@@ -2,7 +2,7 @@
    its Linux build leaves out (vendorusb.h), and the P5 glove (p5glove.c).
    This file finds them, claims their interface and carries their reads and
    writes, in place of libusb and of the fork's libusb backend
-   (src/hidapi/libusb/hid.c at a322fcfced).
+   (src/hidapi/libusb/hid.c at 7bd9f13988).
 
    The kernel's own USB calls (linux/usbdevice_fs.h) return at once, so there
    is no thread. Each look takes the transfers the kernel has finished, gives
@@ -164,7 +164,7 @@ static void close_device(struct vendor_device *d, bool there)
 /* Whether the interface at PATH has the driver's endpoint as the fork's rule
    wants it, and a transfer's type and length on it. The packet size is the
    rule's where it names one, and a bulk read holds a whole number of
-   packets (SDL_VendorUSB_SelectEndpoints, SDL_hidapi_vendorusb.c 411-493). */
+   packets (SDL_VendorUSB_SelectEndpoints, SDL_hidapi_vendorusb.c 413-495). */
 static bool take_endpoint(const char *path, uint8_t address, uint16_t size, int bulk_read, struct usbdevfs_urb *urb)
 {
     char folder[96];

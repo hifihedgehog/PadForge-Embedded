@@ -4,7 +4,7 @@
 
    On Windows the SDL fork reads the others through libusb, and its rule
    for each is for Windows alone (SDL_VENDORUSB_WINDOWS_ONLY in
-   src/hidapi/SDL_hidapi_vendorusb.c 146-191 and 255-259 at a322fcfced), so
+   src/hidapi/SDL_hidapi_vendorusb.c 146-191 and 257-261 at 7bd9f13988), so
    SDL's Linux build reads none of them. Each file here does its driver's
    work around the fork's own protocol source, compiled unchanged, and
    vendorusb.c does libusb's. */

@@ -1825,7 +1825,7 @@
     // (MainWindow.xaml.cs 579-580, InputManager.cs 1647-1674). The SDL
     // fork lists that driver with no platform condition
     // (SDL_hidapijoystick_c.h 52 and SDL_hidapijoystick.c 132-134 at
-    // a322fcfced).
+    // 7bd9f13988).
     function flydigiItem(m) {
         return switchItem(m, "FlydigiEnhancedProtocol", W.Settings_FlydigiEnhanced, W.Settings_FlydigiEnhancedTooltip);
     }

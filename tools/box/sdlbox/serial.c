@@ -1,6 +1,6 @@
 /* Controllers on a serial port. On Windows the SDL fork reads them from COM
-   ports (src/joystick/windows/SDL_serialjoystick.c at a322fcfced), a driver
-   its Linux build leaves out (CMakeLists.txt 2776-2789). This file does that
+   ports (src/joystick/windows/SDL_serialjoystick.c at 7bd9f13988), a driver
+   its Linux build leaves out (CMakeLists.txt 2779-2792). This file does that
    driver's work on the box, around the same engine and the same protocol
    sources (src/joystick/serial and src/joystick/dji), which make no system
    call. The line numbers below are the Windows driver's.
@@ -62,7 +62,7 @@
 #define DEV_FOLDER "/dev"
 #endif
 
-/* SDL_hints.h, SDL_joystick.h and SDL_properties.h at a322fcfced, beyond
+/* SDL_hints.h, SDL_joystick.h and SDL_properties.h at 7bd9f13988, beyond
    sdlbox.h's */
 #define SDL_HINT_JOYSTICK_SERIAL "SDL_JOYSTICK_SERIAL"
 #define SDL_HINT_JOYSTICK_SERIAL_AUTO "SDL_JOYSTICK_SERIAL_AUTO"
@@ -662,7 +662,7 @@ static void write_mapping(char *text, size_t size, const SDL_SerialGamepadMap *m
     }
 }
 
-/* The GUID SDL gives the virtual joystick (SDL_joystick.c 4068-4110): bus
+/* The GUID SDL gives the virtual joystick (SDL_joystick.c 4124-4166): bus
    FF, the name's CRC, then the USB IDs or, with none, the name's first nine
    characters, 'v' and the type. A row for one name carries CRC 0 and the
    crc field (SDL_gamepad.c, SDL_PrivateMatchGamepadMappingForGUID). SDL asks
@@ -1019,7 +1019,7 @@ static void scan_auto(void)
 
 /* ---- the hints and the looks ---- */
 
-/* SDL_GetStringBoolean (SDL_hints.c 208-217) */
+/* SDL_GetStringBoolean (SDL_hints.c 211-220) */
 static bool on(const char *value)
 {
     return !value || !value[0] || (strcmp(value, "0") != 0 && strcasecmp(value, "false") != 0);

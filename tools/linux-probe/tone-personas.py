@@ -17,7 +17,7 @@ The three Valve profiles hold whole USB configurations, so their files go to
 persona.c (tools/usb-gadget) and give a device with the pad's own interface
 numbers, endpoints and polling intervals. SDL takes a 2015 pad on a cable by
 its interface 2 alone (SDL_hidapi_steam.c 1074-1101 at the SDL fork's
-a322fcfced), and a uhid device has no interface number. The SInput profile
+7bd9f13988), and a uhid device has no interface number. The SInput profile
 holds a report descriptor alone, and SDL takes that pad by its IDs, so its
 file goes to uhid-persona.c, with the configuration SINPUT-LIB-HID gives
 (sinput_lib_hid.c 132-181) and the profile's answer to the features command.

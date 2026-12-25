@@ -13,7 +13,7 @@ Run it at each SDL take, after PadForge's list is written, and commit both
 files. --check writes nothing and fails when either differs.
 
 On Windows the fork compiles the community rows it keeps into SDL
-(src/joystick/SDL_gamepad_db.h 358, in the SDL_JOYSTICK_DINPUT section alone),
+(src/joystick/SDL_gamepad_db.h 357, in the SDL_JOYSTICK_DINPUT section alone),
 and PadForge's list says for each Windows row how that SDL reads it. A Linux
 build carries SDL's own Linux section and no community row. So the box carries
 the community's rows itself, in ../../box-install/gamecontrollerdb-box.txt,
@@ -26,7 +26,7 @@ place of its Windows one:
 
   S  SDL's Linux section maps the controller. SDL compares a row's bus, vendor
      and product, and sets its version aside when no row has the device's
-     (SDL_gamepad.c 1560-1643), so a controller is those three. PadForge's
+     (SDL_gamepad.c 1724-1807), so a controller is those three. PadForge's
      script compares the vendor and product alone, since each Windows row is
      on the USB bus.
   K  the box carries the row: the fork's own rule keeps it, asked of the Linux
@@ -66,7 +66,7 @@ FIELD = "platform:Linux"
 SECTION = "#if defined(SDL_JOYSTICK_LINUX) || defined(SDL_PLATFORM_OPENBSD)"
 # The ID of a Linux row the box reads: any bus of SDL's standard form, no name
 # checksum, a vendor, a product, any version and no driver mark
-# (SDL_joystick.c 3995-4056, linux/SDL_sysjoystick.c 352).
+# (SDL_joystick.c 4051-4112, linux/SDL_sysjoystick.c 345).
 FORM = re.compile(r"^[01][0-9a-f]000000([0-9a-f]{4})0000([0-9a-f]{4})0000[0-9a-f]{4}0000$")
 
 # A row this repository cannot hold: its spelling check stops at a word of the

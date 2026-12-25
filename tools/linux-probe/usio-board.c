@@ -3,7 +3,7 @@
    dummy_hcd's controller, which connects it to the board's own USB host.
 
    Its IDs and endpoints are those of the SDL fork's rule
-   (src/hidapi/SDL_hidapi_vendorusb.c 123-130 at a322fcfced): one interface
+   (src/hidapi/SDL_hidapi_vendorusb.c 123-130 at 7bd9f13988): one interface
    with bulk OUT 01, bulk IN 82 and interrupt IN 83, at full speed. A 6-byte
    command on 01 asks for a length of bytes at a register, and they go out on
    82 (SDL_hidapi_usio_proto.h). The registers hold 0, but for the

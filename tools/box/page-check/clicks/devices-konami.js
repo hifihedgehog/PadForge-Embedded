@@ -25,7 +25,7 @@
     var out = B.result("Views/DevicesPage.xaml");
     // The names, buttons and layouts the SDL fork gives the two boards
     // (SDL_hidapi_konami_p3io.c 227 and SDL_hidapi_konami_p4io_proto.c 78-96
-    // at a322fcfced), and what the stand-in works, by the numbers PadForge
+    // at 7bd9f13988), and what the stand-in works, by the numbers PadForge
     // gives a gamepad's buttons and any other device's (SdlDeviceWrapper.cs
     // 2123-2189). A dance pad's mapping has five buttons beside the arrows,
     // and PadForge lists those alone (3588-3633): A, Y, LB, RB and Start.

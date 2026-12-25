@@ -1,8 +1,8 @@
 /* The Namco GunCon 2, the PlayStation 2's light gun. The SDL fork's driver
-   for it (src/joystick/hidapi/SDL_hidapi_guncon.c at a322fcfced) runs on
+   for it (src/joystick/hidapi/SDL_hidapi_guncon.c at 7bd9f13988) runs on
    Linux, and PadForge gets no aim through it. SDL gives out an axis's first
    value until the axis has moved more than 409 counts from it
-   (src/joystick/SDL_joystick.c 3773-3784). The gun counts the picture's
+   (src/joystick/SDL_joystick.c 3808-3819). The gun counts the picture's
    lines, about 20 to 240 from top to bottom, so its Y never moves that far
    and PadForge takes every shot for one off the screen. The fork's drivers
    of other small axes call SDL_SeedJoystickDataAxis against that rule, and

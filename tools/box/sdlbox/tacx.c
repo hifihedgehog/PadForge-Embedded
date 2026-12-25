@@ -1,6 +1,6 @@
 /* The Tacx trainer head units T1904 and T1932, as the SDL fork's driver
    reads them on Windows (src/joystick/hidapi/SDL_hidapi_tacx.c at
-   a322fcfced). A head unit answers only after a frame from the host, so the
+   7bd9f13988). A head unit answers only after a frame from the host, so the
    version request and then a stop frame every 100 ms go out whether or not
    its joystick is open. The joystick comes with the first data reply and
    goes 1000 ms after the last one. No resistance is ever set. */

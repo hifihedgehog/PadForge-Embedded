@@ -1,8 +1,8 @@
 /* A uinput joystick for tests: X, Y, a twist and a throttle, one hat,
    and eight joystick buttons from BTN_TRIGGER, so udev's input_id marks it
    ID_INPUT_JOYSTICK and SDL opens it as a joystick (SDL_evdev_capabilities.c
-   97-123 in the SDL fork at a322fcfced). It carries no BTN_GAMEPAD button,
-   so SDL builds no gamepad mapping for it (SDL_sysjoystick.c 2319), and the
+   100-126 in the SDL fork at 7bd9f13988). It carries no BTN_GAMEPAD button,
+   so SDL builds no gamepad mapping for it (SDL_sysjoystick.c 2299), and the
    box lists it as a joystick, the kind of row the Devices page offers
    Submit Device Mapping for. It carries the pid.codes test IDs (1209:0001),
    not any real stick's, unless VVVV:PPPP gives others: PadForge reads some

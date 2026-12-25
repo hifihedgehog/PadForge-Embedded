@@ -56,6 +56,20 @@
         for (var i = 0; i < rows.length; i++) if (rows[i].boxRowView && rows[i].boxRowView.row === row) return rows[i];
         return null;
     }
+    // A board whose USB port is wired to its own USB host gets the pad it
+    // presents back as one more device, a second or more after a controller
+    // here has taken one. The rows below it then move, also between the look
+    // at a row's place and the press there. So the rows stand still for three
+    // seconds before a row's place is taken.
+    async function rowsAtRest() {
+        var seen = null, since = 0;
+        await B.waitFor(function () {
+            var now = Array.prototype.map.call(document.querySelectorAll("#page-devices .dv-row"),
+                function (e) { return e.boxRowView ? e.boxRowView.row.$id : ""; }).join(" ");
+            if (now !== seen) { seen = now; since = Date.now(); }
+            return Date.now() - since >= 3000;
+        }, 20000, "the list's rows to stand still");
+    }
     // Whether the controller's MappedDevices holds the device.
     function uses(pad, row) {
         var p = S.padOf(pad);
@@ -141,6 +155,7 @@
 
         // The second pill out of the sidebar, let go over the row.
         B.step("the second pill onto the row");
+        await rowsAtRest();
         rowEl = rowElOf(device);
         if (!rowEl) throw new Error("the row is gone after the drop");
         var target = middle(rowEl.querySelector(".dv-namecell") || rowEl);
@@ -187,6 +202,7 @@
         } else {
             B.step("two picked rows onto the second pill");
             if (uses(second, other)) throw new Error("slot " + second + " holds the second device before its drag");
+            await rowsAtRest();
             var one = middle(rowElOf(device).querySelector(".dv-namecell") || rowElOf(device));
             await B.mouse("mouseMoved", one[0], one[1], 0);
             await B.mouse("mousePressed", one[0], one[1], 1);

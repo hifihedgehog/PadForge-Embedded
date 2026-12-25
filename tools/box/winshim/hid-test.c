@@ -1192,7 +1192,7 @@ static void closed_number_part(void)
    hid-core.c, usbhid_get_raw_report), so the device side answers 0 and
    the 16 bytes, as a USB device reaches hidraw. Windows leaves byte 0 out
    of IOCTL_HID_GET_FEATURE's count for such a report, and hidapi adds it
-   back (the SDL fork's src/hidapi/windows/hid.c 1983-1988 at a322fcfced),
+   back (the SDL fork's src/hidapi/windows/hid.c 1987-1992 at 7bd9f13988),
    as PadForge's HidReportChannel.GetFeatureCounted does. */
 static const char unnumbered_feature_rd[] = "06a0ff0901a1010903150026ff007508952081020905150026ff00750895209102"
                                             "09099510b102c0";

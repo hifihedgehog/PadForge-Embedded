@@ -16,7 +16,7 @@ gamecontrollerdb_baseline.txt
 gamecontrollerdb_padforge.txt
     PadForge's own rows (the file of that name in PadForge.App), as the box
     gives them to SDL. SDL_AddGamepadMapping reads no platform field
-    (src/joystick/SDL_gamepad.c 3071-3082 at a322fcfced), so a row's bindings
+    (src/joystick/SDL_gamepad.c 3287-3298 at 7bd9f13988), so a row's bindings
     are read for whatever controller its ID names, whichever system they were
     written for. OWN below says what becomes of each row, and a row it does
     not name stops the build.
@@ -38,7 +38,7 @@ OWN = {
     # that driver's device by the checksum of its Windows name (d823), and
     # its bindings are that driver's report. On Linux the kernel's hid-sony
     # reads the controller, and SDL's Linux section maps that reading
-    # (SDL_gamepad_db.h, the rows of 054c:0268 between 515 and 807).
+    # (SDL_gamepad_db.h, the rows of 054c:0268 between 520 and 813).
     "0300d8234c0500006802000000000000": None,
     # The PS VR Aim, which PadForge's file gives the DualShock 4's DirectInput
     # layout. No driver of the kernel names 054c:0bb2 (drivers/hid/hid-ids.h,
@@ -46,7 +46,7 @@ OWN = {
     # kernel), so its generic HID driver reads it: button n of a game pad is
     # key BTN_GAMEPAD + n - 1, and X, Y, Z, Rx, Ry, Rz are axes 0 to 5
     # (hid-input.c 768-808 and 891-906). SDL numbers both in that order
-    # (linux/SDL_sysjoystick.c 1229-1330), which is DirectInput's order. SDL's
+    # (linux/SDL_sysjoystick.c 1216-1317), which is DirectInput's order. SDL's
     # own Linux rows for a DualShock 4 under the generic driver, versions 0100
     # and 0111 of 054c:05c4 and 054c:09cc, bind it with the same fields as
     # PadForge's row binds the Aim. So the row holds on Linux as written, and

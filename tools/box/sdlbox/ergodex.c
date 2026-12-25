@@ -1,5 +1,5 @@
 /* The Ergodex DX1's pad, interface 1, as the SDL fork's driver reads it on
-   Windows (src/joystick/hidapi/SDL_hidapi_ergodex.c at a322fcfced). Its
+   Windows (src/joystick/hidapi/SDL_hidapi_ergodex.c at 7bd9f13988). Its
    keyboard, interface 0, stays with the system. The pad forgets its keys at
    power-off, so each connection programs them again, one output at a time
    and 10 ms apart, which the protocol source times.

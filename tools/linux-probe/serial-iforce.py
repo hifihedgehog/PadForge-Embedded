@@ -6,7 +6,7 @@ serial-iforce.py --pty LINK SECONDS [joystick]   on a pseudo terminal LINK point
 serial-iforce.py PORT SECONDS [joystick]         on a port, such as a USB gadget's ttyGS0
 
 The bytes are the SDL fork's (src/joystick/SDL_iforce_proto.c and the replies
-in test/testserialiforce.c at a322fcfced). A frame is 2B, its type, the
+in test/testserialiforce.c at 7bd9f13988). A frame is 2B, its type, the
 length of its data, the data and the XOR of all of that. The host asks with
 type FF and a letter, and this answers as a Boeder Force Feedback Wheel, or as
 a Logitech WingMan Force with joystick, that holds 10 effects in 200 bytes.

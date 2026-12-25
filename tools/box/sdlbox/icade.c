@@ -1,7 +1,7 @@
 /* The ION iCade cabinet and pads in iCade mode. They pair as Bluetooth
    keyboards and type one letter when a control is pressed and another when
    it is released. On Windows the SDL fork's driver reads them
-   (src/joystick/windows/SDL_icadejoystick.c at a322fcfced), and the fork
+   (src/joystick/windows/SDL_icadejoystick.c at 7bd9f13988), and the fork
    builds it for Windows alone. This file does that driver's work on the box,
    around the same decoder, SDL_icade_proto.c, which holds no Windows call.
 

@@ -135,7 +135,7 @@ namespace PadForge.Common.Input
         /// and hold until set again, Push and Pop keep and give them back,
         /// and a usage with four bytes brings its own page. The usage is the
         /// last one named before the collection, as hidapi takes it (the SDL
-        /// fork's src/hidapi/linux/hid.c 362-424 at a322fcfced).</summary>
+        /// fork's src/hidapi/linux/hid.c 362-424 at 7bd9f13988).</summary>
         static List<TopLevel> Collections(byte[] d)
         {
             var found = new List<TopLevel>();

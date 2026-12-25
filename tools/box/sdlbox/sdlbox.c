@@ -18,7 +18,7 @@
    lists SDL_HAPTIC_CONSTANT. Linux adds rumble to any device that lists
    periodic effects (drivers/input/ff-core.c 326-328 at rpi-6.18.y c9052a6),
    SDL's Linux haptic code lists that rumble as left-right
-   (src/haptic/linux/SDL_syshaptic.c 114 at the SDL fork's a322fcfced), and
+   (src/haptic/linux/SDL_syshaptic.c 115 at the SDL fork's 7bd9f13988), and
    PadForge closes the haptic device of a controller that has SDL's rumble
    and left-right, as a gamepad's (PadForge.Engine/Common/SdlDeviceWrapper.cs
    1080-1089 at bb59658c8). Only force feedback drivers list constant force,
@@ -38,8 +38,8 @@
    SDL then says rumble (src/joystick/windows/SDL_dinputjoystick.c
    1180-1181). On the box hid-generic reads these wheels and reports none,
    and SDL's Linux code says rumble only for a device that lists FF_RUMBLE
-   or FF_SINE (src/joystick/linux/SDL_sysjoystick.c 1451-1459 and
-   1622-1624). PadForge gives a device its force feedback state only where
+   or FF_SINE (src/joystick/linux/SDL_sysjoystick.c 1438-1446 and
+   1603-1605). PadForge gives a device its force feedback state only where
    SDL says rumble or opens a haptic device (PadForge.Engine/Data/
    UserDevice.cs 1116-1120), and its Thrustmaster and Fanatec writers run
    behind that state (InputManager.Step2.UpdateInputStates.cs 959-978). For
@@ -55,7 +55,7 @@
 #include <string.h>
 
 /* include/SDL3/SDL_haptic.h 192 and 317, and SDL_init.h 82-84, at
-   a322fcfced. */
+   7bd9f13988. */
 #define SDL_HAPTIC_CONSTANT (1u << 0)
 #define SDL_HAPTIC_LEFTRIGHT (1u << 11)
 #define SDL_INIT_JOYSTICK 0x00000200u
@@ -133,7 +133,7 @@ static void update_pad(void *userdata)
 }
 
 /* The GUID SDL gives a virtual joystick (SDL_virtualjoystick.c 324 and
-   SDL_joystick.c 4068-4110): bus FF, the name's CRC, the ids, version 0,
+   SDL_joystick.c 4124-4166): bus FF, the name's CRC, the ids, version 0,
    'v' and the type. With CRC 0 it is the GUID of a mapping row that matches
    the ids under any name. */
 static SDL_GUID pad_guid(const struct pad *pad, uint16_t crc)
@@ -145,7 +145,7 @@ static SDL_GUID pad_guid(const struct pad *pad, uint16_t crc)
 }
 
 /* SDL asks for a joystick's gamepad mapping as it is added and keeps the
-   answer (SDL_gamepad.c 3625-3652), so the reader's mapping goes in first.
+   answer (SDL_gamepad.c 3835-3862), so the reader's mapping goes in first.
    A row SDL already holds for the pad stays: it is one the user made in
    PadForge. */
 static void add_mapping(const struct pad *pad)
@@ -389,7 +389,7 @@ EXPORT void SDL_PumpEvents(void)
         real();
 }
 
-/* SDL_SetHint (SDL_hints.c 253 at a322fcfced). PadForge gives SDL a list of
+/* SDL_SetHint (SDL_hints.c 260 at 7bd9f13988). PadForge gives SDL a list of
    joysticks to leave alone, the pads it reads itself and hands SDL as virtual
    joysticks (InputManager.cs 75-90 and 1106). A DualShock 3 is such a pad and
    not in the list, since its driver on a PC is WinUSB and SDL finds no
@@ -408,7 +408,7 @@ EXPORT bool SDL_SetHint(const char *name, const char *value)
     return real(name, value);
 }
 
-/* SDL_joystick.h 128, 787 and 969, and SDL_hints.h 4068 */
+/* SDL_joystick.h 128, 792 and 975, and SDL_hints.h 4070 */
 #define SDL_JOYSTICK_TYPE_WHEEL 2
 int SDL_GetJoystickType(SDL_Joystick *joystick);
 SDL_PropertiesID SDL_GetJoystickProperties(SDL_Joystick *joystick);
@@ -416,13 +416,13 @@ SDL_PropertiesID SDL_GetJoystickProperties(SDL_Joystick *joystick);
 
 /* SDL_OpenHapticFromJoystick (SDL_haptic.h 1112): SDL's own, once a wheel is
    in SDL's list of devices with a set number of force axes, with one
-   (SDL_hints.h 4048-4068). SDL reads the list as the device opens
+   (SDL_hints.h 4050-4070). SDL reads the list as the device opens
    (src/haptic/SDL_haptic.c 424-433) and takes the first entry of a device,
    so one that is there already stays.
 
    Nothing on Linux says how many axes a device's forces act on, and SDL's
    Linux code answers 2 for every device (src/haptic/linux/SDL_syshaptic.c
-   413). Its Windows code counts the axes the driver lists as actuators
+   414). Its Windows code counts the axes the driver lists as actuators
    (src/haptic/windows/SDL_dinputhaptic.c 217-247). On one axis PadForge puts
    the side a force pushes to into the sign of its level. On two it sends the
    game's level with a direction (PadForge.Engine/Common/
@@ -603,7 +603,7 @@ EXPORT const char *SDL_GetJoystickPath(SDL_Joystick *joystick)
     return path ? path : real ? real(joystick) : NULL;
 }
 
-/* SDL_GetJoystickFirmwareVersion (SDL_joystick.h 940), or what gip.c knows
+/* SDL_GetJoystickFirmwareVersion (SDL_joystick.h 946), or what gip.c knows
    of a pad that SDL has no version for. */
 EXPORT uint16_t SDL_GetJoystickFirmwareVersion(SDL_Joystick *joystick)
 {
@@ -693,13 +693,13 @@ static bool own_wheel(uint16_t vendor, uint16_t product)
     return false;
 }
 
-/* SDL_GetJoystickProperties (SDL_joystick.h 787): SDL's own answer, with
+/* SDL_GetJoystickProperties (SDL_joystick.h 792): SDL's own answer, with
    rumble set for such a wheel, and set or cleared for a Bluetooth LE
    controller. SDL decides that one as it opens the joystick, and a Switch 2
    controller's driver can find the rumble later. PadForge asks again every
    five seconds for a controller without it (PadForge.Engine/Common/
    SdlDeviceWrapper.cs 97-124). SDL keeps one set of properties for each open
-   joystick (src/joystick/SDL_joystick.c 3082-3099), so setting the value
+   joystick (src/joystick/SDL_joystick.c 3117-3134), so setting the value
    again at each call changes nothing. */
 EXPORT SDL_PropertiesID SDL_GetJoystickProperties(SDL_Joystick *joystick)
 {

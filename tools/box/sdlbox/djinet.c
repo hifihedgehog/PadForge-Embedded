@@ -1,7 +1,7 @@
 /* DJI's screen remotes over the network, the DJI RC and the DJI RC 2 on
    firmware that still opens TCP port 40007. On Windows the SDL fork reads
-   them with src/joystick/windows/SDL_djitcpjoystick.c (a322fcfced), and
-   CMakeLists.txt 2776-2789 builds that driver and its protocol sources for
+   them with src/joystick/windows/SDL_djitcpjoystick.c (7bd9f13988), and
+   CMakeLists.txt 2779-2792 builds that driver and its protocol sources for
    Windows alone. This file does the driver's work on the box, around the
    same protocol sources, SDL_dji_tcp_proto.c, SDL_dji_remote_proto.c,
    SDL_dji_duml.c and SDL_serial_proto.c, which make no system call.
@@ -321,9 +321,9 @@ static void *run_host(void *data)
 
 /* The mapping the session names for the joystick, as the driver's
    GetGamepadMapping answers it. SDL asks as the joystick is added
-   (SDL_gamepad.c 3625-3652), so the row goes in first. A remote has no IDs,
+   (SDL_gamepad.c 3835-3862), so the row goes in first. A remote has no IDs,
    and the GUID SDL gives a virtual joystick without them holds the first
-   nine characters of its name (SDL_joystick.c 4068-4110). A row SDL already
+   nine characters of its name (SDL_joystick.c 4124-4166). A row SDL already
    holds for that GUID stays: it is one the user made in PadForge. */
 static void add_mapping(const SDL_SerialIdentity *identity)
 {

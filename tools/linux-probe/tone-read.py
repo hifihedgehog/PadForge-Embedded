@@ -9,7 +9,7 @@ It reads each report as the pads' own side and other projects' code read it:
   report: the pad, how long a pulse is on and off in microseconds and how many
   follow, then the gain in decibels where the length covers it
   (MsgFireHapticPulse, the SDL fork's hidapi/steam/controller_structs.h 72-80
-  at a322fcfced). The frequency is one over a pulse's on and off time. No
+  at 7bd9f13988). The frequency is one over a pulse's on and off time. No
   pulses is a stop.
 - 83, the 2026 Steam Controller's tone, an output report: the side, the gain
   in decibels, the frequency, how long, and the modulation (MsgHapticLfoTone,

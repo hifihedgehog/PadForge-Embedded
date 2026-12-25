@@ -188,7 +188,9 @@ static void check_ergodex(void)
     SDL_Joystick *j = come("ergodex", name, 0x1603, 0x0002, 1, 0, 52);
     if (!j)
         return;
-    check(keyboard_is_the_systems(SDL_GetJoystickPathForID(SDL_GetJoystickID(j))), "its keyboard stays with the kernel");
+    /* The kernel may still be loading its keyboard driver. */
+    check(UNTIL(keyboard_is_the_systems(SDL_GetJoystickPathForID(SDL_GetJoystickID(j))), 3000),
+          "its keyboard stays with the kernel");
     check(UNTIL(board_says("ready 1"), 2000), "its keys are set and it is enabled");
     check(none(j), "nothing held");
     for (int key = 1; key <= 50; key++) {

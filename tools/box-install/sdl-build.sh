@@ -29,7 +29,7 @@ here=$(cd "$(dirname "$0")" && pwd)
 sdl=$(cd "$1" && pwd)
 mkdir -p "$2"
 out=$(cd "$2" && pwd)
-commit=${3:-a322fcfced}
+commit=${3:-7bd9f13988}
 work=${WORK:-$HOME/box-sdl}
 root=$work/root
 rm -rf "$work/src" "$work/plain" "$work/box"

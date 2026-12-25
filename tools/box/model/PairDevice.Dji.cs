@@ -3,8 +3,8 @@
 // (PairDeviceDialog.xaml.cs 354-390), the settings hand the list to SDL's
 // hint (MainWindow.xaml.cs 824-828 at bb59658c8 and SettingsService.cs 2747), and the
 // box's reader connects to each address in it (sdlbox/djinet.c), since the
-// SDL fork builds its own for Windows alone (CMakeLists.txt 2776-2789 at
-// a322fcfced).
+// SDL fork builds its own for Windows alone (CMakeLists.txt 2779-2792 at
+// 7bd9f13988).
 using System.Linq;
 using System.Windows;
 

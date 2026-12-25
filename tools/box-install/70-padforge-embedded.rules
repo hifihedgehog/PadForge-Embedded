@@ -23,7 +23,7 @@ ACTION=="unbind", SUBSYSTEM=="hid", ENV{HID_ID}=="0005:0000057E:00000306|0005:00
 # GameCube adapter and the Switch 2 controllers, the Xbox 360 Big Button
 # receiver, the Intel Wireless Series base station and the train controllers
 # (SDL_vendorusb_libusb_required in SDL_hidapi_vendorusb.c at the SDL fork's
-# a322fcfced). Debian lets root alone write to a USB device's node, and SDL
+# 7bd9f13988). Debian lets root alone write to a USB device's node, and SDL
 # then opens none of them. The two Namco USIO boards and the GunCon 2 are
 # read by the box itself (sdlbox/usio.c and guncon.c), and so are Konami's
 # P3IO and P4IO (sdlbox/konami.c), a DJI RC (sdlbox/djirc.c) and a Logitech

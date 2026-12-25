@@ -7,7 +7,7 @@
    through SDL as on Windows. PadForge and SDL do not change.
 
    The box holds no SDL headers, so the declarations below are copied from
-   include/SDL3 at the fork's a322fcfced. */
+   include/SDL3 at the fork's 7bd9f13988. */
 #ifndef SDLBOX_H
 #define SDLBOX_H
 
@@ -66,12 +66,12 @@ uint16_t SDL_GetJoystickProductVersion(SDL_Joystick *joystick);
 void SDL_LockJoysticks(void);
 void SDL_UnlockJoysticks(void);
 
-/* SDL_properties.h 66 and 341, and SDL_joystick.h 793 */
+/* SDL_properties.h 66 and 341, and SDL_joystick.h 798 */
 typedef uint32_t SDL_PropertiesID;
 bool SDL_SetBooleanProperty(SDL_PropertiesID props, const char *name, bool value);
 #define SDL_PROP_JOYSTICK_CAP_RUMBLE_BOOLEAN "SDL.joystick.cap.rumble"
 
-/* SDL_guid.h, SDL_gamepad.h 365 and 486, SDL_stdinc.h 1515 and 2568 */
+/* SDL_guid.h, SDL_gamepad.h 390 and 511, SDL_stdinc.h 1515 and 2568 */
 typedef struct SDL_GUID
 {
     uint8_t data[16];
@@ -81,7 +81,7 @@ char *SDL_GetGamepadMappingForGUID(SDL_GUID guid);
 void SDL_free(void *memory);
 uint16_t SDL_crc16(uint16_t crc, const void *data, size_t length);
 
-/* SDL_hints.h 6539-6567, 6639, 6656, 6678 and 6699, and the hints the readers
+/* SDL_hints.h 6554-6582, 6654, 6671, 6693 and 6714, and the hints the readers
    take */
 #define SDL_HINT_OVERRIDE 2
 bool SDL_SetHintWithPriority(const char *name, const char *value, int priority);
@@ -89,14 +89,14 @@ bool SDL_SetHintWithPriority(const char *name, const char *value, int priority);
 #define SDL_HINT_JOYSTICK_ICADE_DEVICES "SDL_JOYSTICK_ICADE_DEVICES"
 #define SDL_HINT_JOYSTICK_HIDAPI "SDL_JOYSTICK_HIDAPI"
 #define SDL_HINT_JOYSTICK_HIDAPI_GUNCON "SDL_JOYSTICK_HIDAPI_GUNCON"
-#define SDL_HINT_JOYSTICK_HIDAPI_P5GLOVE "SDL_JOYSTICK_HIDAPI_P5GLOVE" /* 3129 */
+#define SDL_HINT_JOYSTICK_HIDAPI_P5GLOVE "SDL_JOYSTICK_HIDAPI_P5GLOVE" /* 3131 */
 #define SDL_HINT_JOYSTICK_HIDAPI_USIO "SDL_JOYSTICK_HIDAPI_USIO"
 #define SDL_HINT_JOYSTICK_HIDAPI_USIO_LAYOUT "SDL_JOYSTICK_HIDAPI_USIO_LAYOUT"
 #define SDL_HINT_HIDAPI_LIBUSB_WHITELIST "SDL_HIDAPI_LIBUSB_WHITELIST" /* 1278 */
-#define SDL_HINT_JOYSTICK_HIDAPI_GIP "SDL_JOYSTICK_HIDAPI_GIP"         /* 3824 */
+#define SDL_HINT_JOYSTICK_HIDAPI_GIP "SDL_JOYSTICK_HIDAPI_GIP"         /* 3826 */
 typedef void (*SDL_HintCallback)(void *userdata, const char *name, const char *old_value, const char *new_value);
 const char *SDL_GetHint(const char *name);
-bool SDL_SetHint(const char *name, const char *value); /* 6589 */
+bool SDL_SetHint(const char *name, const char *value); /* 6604 */
 bool SDL_GetHintBoolean(const char *name, bool default_value);
 bool SDL_AddHintCallback(const char *name, SDL_HintCallback callback, void *userdata);
 
@@ -162,7 +162,7 @@ void vendorusb_start(void);
 void vendorusb_look(void);
 void vendorusb_stop(void);
 /* DJI's remotes: over the network (djinet.c) and on USB (djirc.c), and
-   their hints, SDL_hints.h 3304 and 3331. */
+   their hints, SDL_hints.h 3306 and 3333. */
 #define SDL_HINT_JOYSTICK_HIDAPI_DJI_REMOTE "SDL_JOYSTICK_HIDAPI_DJI_REMOTE"
 #define SDL_HINT_JOYSTICK_DJI_REMOTE_TCP_HOSTS "SDL_JOYSTICK_DJI_REMOTE_TCP_HOSTS"
 void djinet_start(void);

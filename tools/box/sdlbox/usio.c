@@ -1,7 +1,7 @@
 /* The Namco USIO, the I/O board of the System 357 and 369 cabinets, and the
    H050 USJ(C), which may be one under another product ID. On Windows the
    SDL fork reads them through libusb (src/joystick/hidapi/
-   SDL_hidapi_usio.c at a322fcfced), and its rule for them is for Windows
+   SDL_hidapi_usio.c at 7bd9f13988), and its rule for them is for Windows
    alone (src/hidapi/SDL_hidapi_vendorusb.c 123-130). This file does that
    driver's work on the box, around the same protocol source,
    SDL_hidapi_usio_proto.c, which makes no system call.

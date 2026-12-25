@@ -18,7 +18,7 @@ namespace PadForge.Common.Input
     /// (ForceFeedbackState.cs 588-595 and 630-634): StopRumble at zero, else
     /// SetRumble with the 16-bit levels, and SetTriggerRumble. Those are
     /// SDL_RumbleJoystick and SDL_RumbleGamepadTriggers, which take SDL's
-    /// joystick lock (SDL_joystick.c 3183-3227), so a call from the window's
+    /// joystick lock (SDL_joystick.c 3218-3262), so a call from the window's
     /// thread is safe beside the poll thread's. SdlDeviceWrapper holds both
     /// past SDL's 65.5 s cap (RenewHeldRumble), which ApplyForceFeedback
     /// calls for this pad on every pass
@@ -27,10 +27,10 @@ namespace PadForge.Common.Input
     /// <para>A wired pad that SDL's Xbox One driver holds (sdlbox/gip.c)
     /// takes all four levels in one GIP rumble command
     /// (SDL_hidapi_xboxone.c 601-687). A pad the kernel's xpad driver holds
-    /// plays an evdev FF_RUMBLE effect (SDL_sysjoystick.c 1628-1668), which
+    /// plays an evdev FF_RUMBLE effect (SDL_sysjoystick.c 1609-1649), which
     /// xpad sends as that command with both trigger motors at zero (xpad.c
     /// xpad_play_effect, XTYPE_XBOXONE). SDL's Linux joystick driver has no
-    /// trigger rumble (SDL_sysjoystick.c 2793-2805) and refuses a trigger
+    /// trigger rumble (SDL_sysjoystick.c 2773-2785) and refuses a trigger
     /// level there, and the caller hands a refused write over again on its
     /// next pass.</para>
     /// </summary>

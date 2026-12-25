@@ -26,13 +26,13 @@ Environment=SDL_VIDEO_DRIVER=dummy
 # The rows SDL reads before it lists the controllers, a Bliss-Box port's
 # among them (gamecontrollerdb-box.txt, which install.sh puts there).
 # SDL_Quit clears the hints SDL_SetHint sets (SDL.c 764 at the SDL fork's
-# a322fcfced), and PadForge quits SDL at each stop of its engine
+# 7bd9f13988), and PadForge quits SDL at each stop of its engine
 # (InputManager.cs 1408 at PadForge bb59658c8), while SDL_GetHint reads the
-# environment first (SDL_hints.c 258-280).
+# environment first (SDL_hints.c 265-287).
 Environment=SDL_GAMECONTROLLERCONFIG_FILE=/usr/lib/padforge-embedded/gamecontrollerdb-box.txt
 # SDL's own drivers for the wired Xbox 360 pad, its wireless receiver and the
 # original Xbox devices reach them through libusb. On Linux SDL lists such a
-# device there only with this off (SDL_hidapi_vendorusb.c 261-316). The nodes
+# device there only with this off (SDL_hidapi_vendorusb.c 263-318). The nodes
 # that 70-padforge-embedded.rules opens decide which of them it can take, and
 # the kernel's xpad keeps the rest.
 Environment=SDL_HIDAPI_LIBUSB_WHITELIST=0

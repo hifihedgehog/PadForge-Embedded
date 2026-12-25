@@ -49,7 +49,7 @@ internal static class BoxLink
     /// when it is one, and else the address the kernel holds for the pad at
     /// <paramref name="devicePath"/>, when that is on Bluetooth. A pad SDL
     /// reads through evdev has udev's ID_SERIAL_SHORT for a serial (the SDL
-    /// fork's src/joystick/linux/SDL_sysjoystick.c 1604, SDL_udev.c
+    /// fork's src/joystick/linux/SDL_sysjoystick.c 1585, SDL_udev.c
     /// 321-358), which a Bluetooth pad has none of, where Windows' HID
     /// serial string is the pad's address on any of SDL's
     /// drivers.</summary>

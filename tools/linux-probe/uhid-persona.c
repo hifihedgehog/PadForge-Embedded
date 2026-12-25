@@ -59,7 +59,7 @@
    that many half seconds long, the first of them set. With stroke, the four
    bytes from OFFSET carry one finger on a DualSense's touchpad, as SDL reads
    touch 1 of its USB report (SDL_hidapi_ps5.c 124-125 and 1424-1427 at
-   a322fcfced, one place on for the report ID): a byte whose bit 7 is clear
+   7bd9f13988, one place on for the report ID): a byte whose bit 7 is clear
    while the finger is down and whose low bits count the touches, then X and
    Y in 12 bits each. Every 1.5 s from the first report on, the finger comes
    down at 20 percent of the pad's 1920 by 1070 (1418-1419) and moves in a

@@ -1,5 +1,5 @@
 /* The Oculus Rift DK1's head tracker. On Windows the SDL fork's driver reads
-   it (src/joystick/hidapi/SDL_hidapi_riftdk1.c at a322fcfced). On Linux that
+   it (src/joystick/hidapi/SDL_hidapi_riftdk1.c at 7bd9f13988). On Linux that
    driver claims nothing, since OpenHMD drives the tracker there. The box has
    no OpenHMD, so this file does the driver's work around the same two
    sources, SDL_hidapi_riftdk1_proto.c and SDL_hidapi_riftdk1_fusion.c, which
@@ -28,7 +28,7 @@
 
 #include "SDL_hidapi_riftdk1_proto.h"
 
-/* usb_ids.h 205 and 206 */
+/* usb_ids.h 209 and 210 */
 #define OCULUS 0x2833
 #define RIFT_DK1 0x0001
 /* USB_PACKET_LENGTH, SDL_hidapijoystick_c.h */

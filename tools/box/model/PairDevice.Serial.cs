@@ -3,8 +3,8 @@
 // take it off (PairDeviceDialog.xaml.cs 288-346), the settings hand the list
 // to SDL's hint (MainWindow.xaml.cs 817-821 at bb59658c8 and InputManager.cs 1721-1733),
 // and the box's reader opens each port in it (sdlbox/serial.c), since the
-// SDL fork builds its own for Windows alone (CMakeLists.txt 2776-2789 at
-// a322fcfced). The ports are winshim.c's.
+// SDL fork builds its own for Windows alone (CMakeLists.txt 2779-2792 at
+// 7bd9f13988). The ports are winshim.c's.
 using System;
 using System.Linq;
 using System.Windows;

@@ -4,7 +4,7 @@
    board's own USB host.
 
    The P3IO, 1CCF:8008, has bulk OUT 02, bulk IN 81 and interrupt IN 83 on one
-   interface (SDL_hidapi_konami_p3io_proto.h at the SDL fork's a322fcfced). No
+   interface (SDL_hidapi_konami_p3io_proto.h at the SDL fork's 7bd9f13988). No
    source records the P4IO's endpoint addresses, only their order: bulk OUT,
    bulk IN and interrupt IN (SDL_hidapi_konami_p4io_proto.h, and bemanitools
    src/main/p4iodrv/usb.c). Here they are 01, 82 and 83.

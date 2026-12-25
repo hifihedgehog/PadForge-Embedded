@@ -1,6 +1,6 @@
 /* The DJI RC (RM330) on USB, over its DUML bulk interface. On Windows the
    SDL fork reads it through libusb (src/joystick/hidapi/
-   SDL_hidapi_djiremote.c at a322fcfced). Its rule is for Windows alone
+   SDL_hidapi_djiremote.c at 7bd9f13988). Its rule is for Windows alone
    (src/hidapi/SDL_hidapi_vendorusb.c 71-80), and so is the build of its
    driver (src/joystick/hidapi/SDL_hidapijoystick_c.h 69-73). This file does
    that driver's work on the box, around the same protocol source,

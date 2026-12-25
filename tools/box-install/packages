@@ -18,7 +18,7 @@ ca-certificates
 # SDL3 loads these by name at run time (the .note.dlopen entries of
 # libSDL3.so.0), so ldd does not show them: libudev to find and watch
 # controllers, libusb for the devices SDL reaches only through it, the
-# GameCube adapter among them (src/hidapi/SDL_hidapi.c 795-812).
+# GameCube adapter among them (src/hidapi/SDL_hidapi.c 873-890).
 libudev1
 libusb-1.0-0
 # Commands: pgrep and pkill, which the box runs (model/BoxGadget.cs),

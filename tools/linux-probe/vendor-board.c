@@ -5,7 +5,7 @@
    which connects it to the board's own USB host.
 
    Each behaves as the SDL fork's protocol sources and vendor rules describe
-   it at a322fcfced (src/joystick/hidapi/SDL_hidapi_*_proto.h,
+   it at 7bd9f13988 (src/joystick/hidapi/SDL_hidapi_*_proto.h,
    src/hidapi/SDL_hidapi_vendorusb.c):
 
      ergodex    the Ergodex DX1, a keyboard on interface 0 and the pad on 1,

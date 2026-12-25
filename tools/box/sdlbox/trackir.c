@@ -1,6 +1,6 @@
 /* The NaturalPoint TrackIR 2 and TrackIR 3 head trackers, as the SDL fork's
    driver reads them on Windows (src/joystick/hidapi/SDL_hidapi_trackir.c at
-   a322fcfced). The camera starts on a timed list of commands and stops on
+   7bd9f13988). The camera starts on a timed list of commands and stops on
    another, which turns its infrared lights off. Both are in the protocol
    source, whose clock counts milliseconds. */
 #include "vendorusb.h"

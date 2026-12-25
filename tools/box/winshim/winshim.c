@@ -3524,7 +3524,7 @@ struct box_keyboard
 /* The box's layer over SDL reads the keyboards here for its iCade reader
    (sdlbox/icade.c), as the SDL fork's driver reads them on Windows with
    GetRawInputDeviceList, GetRawInputDeviceInfoW and HidD_GetAttributes
-   (SDL_icadejoystick.c ICADE_Rescan, at a322fcfced). BoxKeyboardChanges
+   (SDL_icadejoystick.c ICADE_Rescan, at 7bd9f13988). BoxKeyboardChanges
    stands in for the device notification that driver lists again on. Windows
    has no such calls. BoxKeyboards writes at most COUNT entries and returns
    how many it wrote. */
@@ -3601,7 +3601,7 @@ EXPORT uint32_t BoxKeyboards(struct box_keyboard *list, uint32_t count)
    for a device that numbers no reports, and the box adds that 0 to a
    report read from such a device and takes it off one written to it.
    hidapi below is the copy in the SDL fork PadForge ships (src/hidapi at
-   a322fcfced). */
+   7bd9f13988). */
 
 #define HID_IN 0
 #define HID_OUT 1
@@ -4755,7 +4755,7 @@ EXPORT BOOL HidD_SetOutputReport(HANDLE file, const void *buffer, DWORD length)
    SendOutputReport, 708-719). A get uses the output buffer both ways
    (METHOD_OUT_DIRECT, Wine's device.c 450-454). Its count leaves out byte 0
    of a report with no ID, as Windows counts it (hidapi windows/hid.c
-   1983-1988), where Wine's hidraw bridge counts that byte (bus_udev.c
+   1987-1992), where Wine's hidraw bridge counts that byte (bus_udev.c
    412-416). A set takes its report from the input buffer (device.c
    455-458) and sends it as HidD_SetFeature and HidD_SetOutputReport do,
    which make the same two requests (Wine's dlls/hid/hidd.c 111-115 and
@@ -6611,7 +6611,7 @@ static void update_key(uint8_t vk, int down)
    kbdus.c's E1 entry. RawInputDemo reads that record as Pause
    (RawInputDeviceKeyboard.cpp 254-258). Windows follows it with a second
    record, make code 0x45, which SDL reads to finish the sequence
-   (SDL_windowsevents.c 759-763 and 796-803). The box sends no second
+   (SDL_windowsevents.c 773-777 and 819-826). The box sends no second
    record, since the Engine reads a key by its virtual key
    (RawInputListener.cs 2022-2034 at b07026f6f).
 
@@ -6735,7 +6735,7 @@ static int key_event(struct node *d, unsigned code, int down, int again)
 }
 
 /* The mouse buttons Raw Input carries, in SDL's order of evdev's buttons
-   (SDL_evdev.c 142-151): left, right, middle, then side and extra as the
+   (SDL_evdev.c 149-158): left, right, middle, then side and extra as the
    fourth and fifth (XBUTTON1 and XBUTTON2). Forward, back and task have no
    place in a RAWMOUSE. */
 static const struct
@@ -6845,12 +6845,12 @@ static struct record *mouse_record(struct node *d)
 
 /* One SYN_REPORT frame of a mouse. Its motion, buttons and wheel go out in
    one record, as SDL sends a frame's motion and wheel together (SDL_evdev.c
-   488-524) and Wine's rawmouse_init fills a record and sends it only when
+   545-581) and Wine's rawmouse_init fills a record and sends it only when
    something moved or changed (queue.c 1983-2036). The horizontal wheel goes
    in a second record, since a RAWMOUSE carries one wheel's amount. A wheel
    moves 120 a notch, REL_WHEEL_HI_RES's unit and Windows' WHEEL_DELTA, or
    REL_WHEEL's notches times 120 on a mouse without it (event-codes.rst
-   194-216, SDL_evdev.c 466-485 and 930-935). An absolute pointer's position
+   194-216, SDL_evdev.c 523-542 and 987-992). An absolute pointer's position
    is scaled to 0-65535 with MOUSE_MOVE_ABSOLUTE, the form the Engine reads
    for its buttons and wheel and whose motion it skips (RawInputListener.cs
    1958-1986 at b09a9a31c). Caller holds ui. */
@@ -7040,7 +7040,7 @@ static void node_event(struct node *d, const struct input_event *ev)
         forward(d, ev->type, ev->code, ev->value);
 }
 
-/* SDL's test of an event node's name (SDL_sysjoystick.c 655-688). */
+/* SDL's test of an event node's name (SDL_sysjoystick.c 644-677). */
 static int is_event_node(const char *name)
 {
     if (strncmp(name, "event", 5) || !name[5])
@@ -7053,20 +7053,20 @@ static int is_event_node(const char *name)
 
 /* Which nodes are keyboards and mice. A keyboard has every key code from 1
    to 31, Esc through S, the test SDL and udev both make
-   (SDL_evdev_capabilities.c 157-163, udev-builtin-input_id.c 349-353),
+   (SDL_evdev_capabilities.c 160-166, udev-builtin-input_id.c 349-353),
    and it is made on every node, as udev makes it apart from its pointer
    tests (lines 398-401). A mouse has relative X and Y and a left button, or
    absolute X and Y and a left button with no pen or finger tool, SDL's two
-   mouse tests (SDL_evdev_capabilities.c 97-104 and 126-130). An
-   accelerometer and a touchpad are neither (lines 62-65 and 72-76), nor is
+   mouse tests (SDL_evdev_capabilities.c 100-107 and 129-133). An
+   accelerometer and a touchpad are neither (lines 65-68 and 75-79), nor is
    a pen tablet or a touchscreen. A node marked as a pointing stick is a
    mouse only when those tests find one, as udev wants a mouse button of it
    (udev-builtin-input_id.c 193-198, 258-264 and 298-301). SDL takes every
-   pointing stick for a mouse (SDL_evdev_capabilities.c 67-70), but the
+   pointing stick for a mouse (SDL_evdev_capabilities.c 70-73), but the
    kernel marks every remote control receiver as one (rc-main.c 1824-1828),
    the Raspberry Pi's HDMI CEC inputs among them, which have no button and
    send only keys (cec-adap.c 2162-2196). A mouse with relative X and Y is
-   relative, as SDL reads it (SDL_evdev.c 930-935). */
+   relative, as SDL reads it (SDL_evdev.c 987-992). */
 static void classify(int fd, struct node *d)
 {
     unsigned long props[LONGS(INPUT_PROP_CNT)], ev[LONGS(EV_CNT)], abs[LONGS(ABS_CNT)], key[LONGS(KEY_CNT)],
@@ -7325,7 +7325,7 @@ static void free_node(struct node *d)
 /* Whether udev or SDL could take the node for a joystick: a button of the
    joystick and gamepad ranges, a D-pad button or a trigger-happy one, or an
    axis from ABS_RX up to ABS_PRESSURE (udev-builtin-input_id.c 209-230),
-   or BTN_1 with absolute X and Y (SDL_evdev_capabilities.c 111-122). Such a
+   or BTN_1 with absolute X and Y (SDL_evdev_capabilities.c 114-125). Such a
    node is never grabbed, so the SDL fork goes on reading the controller,
    and none of its keys is held back. udev's tests that undo a joystick
    (lines 217 and 270-296) are left out, so a keyboard with a stray
@@ -7455,7 +7455,7 @@ static void pad_ticks(void);
    precision touchpad, which is read for its pointer alone, or that has a
    keyboard's keys (extra_keys). A node that
    cannot be opened yet is tried again at its next IN_ATTRIB, as SDL waits
-   for udev to set its permissions (SDL_sysjoystick.c 718-757). It is opened
+   for udev to set its permissions (SDL_sysjoystick.c 707-746). It is opened
    for writing as well when it can be, so the lights the console sets on its
    copy reach it (read_mirror). A copy this library made is not listed.
    Called on the reader thread, or by the start before that thread runs. */
@@ -7649,7 +7649,7 @@ static int watch_input(void)
     return inotify_add_watch(reader_inotify, "/dev/input", IN_CREATE | IN_DELETE | IN_MOVE | IN_ATTRIB);
 }
 
-/* /dev/input's changes, as SDL reads them (SDL_sysjoystick.c 718-757): a
+/* /dev/input's changes, as SDL reads them (SDL_sysjoystick.c 707-746): a
    node made, moved in or given new permissions is tried, and one deleted or
    moved away leaves. The same for the hidraw nodes in /dev. A /dev/input that
    comes later is watched first and then listed, so no node is missed. */
@@ -7880,7 +7880,7 @@ static void *reader(void *arg)
 
 /* The reader starts at the first Raw Input call. It watches /dev/input
    before it lists the nodes there, as SDL does (SDL_sysjoystick.c
-   1035-1056), so no node made between the two is missed, and it runs on a
+   1022-1043), so no node made between the two is missed, and it runs on a
    thread of its own from then on. The hidraw nodes in /dev are watched and
    listed the same way. /dev is watched before /dev/input, which may not be
    there yet (read_watch). */
@@ -8123,7 +8123,7 @@ EXPORT int winshim_input_read(struct box_input *out, int room)
    value, such as a trackball's X or a spinner's Dial. The kernel gives such
    a value as a relative event (hid-input.c, the HID_MAIN_ITEM_RELATIVE cases
    of hidinput_configure_usage), which SDL's joystick driver counts as a ball
-   and lists as no axis (SDL_sysjoystick.c 1331-1333), so the Engine adds the
+   and lists as no axis (SDL_sysjoystick.c 1318-1320), so the Engine adds the
    axis itself from the HID reports (SdlDeviceWrapper.cs 3023-3060). It files
    the values under the Raw Input name and asks for them by the path SDL
    opened (RelativeHidAxes.cs 71-74 and 243-262), so the collection's name
@@ -11897,7 +11897,7 @@ struct box_serial_port
 
 /* The box's layer over SDL reads the ports here for its serial reader
    (sdlbox/serial.c), as the SDL fork's driver reads them on Windows from the
-   port class (SDL_serialjoystick.c SERIAL_ReadPortNode, at a322fcfced), so
+   port class (SDL_serialjoystick.c SERIAL_ReadPortNode, at 7bd9f13988), so
    PadForge's list and the reader's are one. Windows has no such call.
    Returns how many it wrote, at most COUNT. */
 EXPORT uint32_t BoxSerialPorts(struct box_serial_port *list, uint32_t count)

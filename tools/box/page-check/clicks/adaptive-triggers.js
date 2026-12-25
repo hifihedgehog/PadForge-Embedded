@@ -41,7 +41,7 @@
 // What reaches the device is read from the test DualSense's own log after
 // the run: output report 0x02 carries the right trigger's block at bytes
 // 11-21 and the left's at 22-32 (SDL_hidapi_ps5.c 177-178 and 1127-1133
-// in the SDL fork at a322fcfced), each block encoded by
+// in the SDL fork at 7bd9f13988), each block encoded by
 // Ds5EffectSynthesizer.cs 1239-1295. The notes give the order of the writes
 // for that reading. The controller is deleted at the end, whatever happened
 // before. Run it with the settings copied first and put back

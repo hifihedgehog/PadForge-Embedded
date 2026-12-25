@@ -38,7 +38,7 @@
     // The names are PadForge's (Services/VendorUsbDriverInstaller.cs 153-159
     // and 320 at bb59658c8), and the SDL fork's drivers give the same. The
     // button and the axes are where the fork's protocol sources put what the
-    // lines send, at a322fcfced (src/joystick/hidapi/SDL_hidapi_*_proto.c),
+    // lines send, at 7bd9f13988 (src/joystick/hidapi/SDL_hidapi_*_proto.c),
     // with PadForge's 32768 added to each axis (SdlDeviceWrapper.cs 2515).
     // A TrackIR's axes and the Prodikeys' velocity keep their last value.
     var KNOWN = {

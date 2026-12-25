@@ -4,13 +4,13 @@
    Guide light's level or the firmware version (drivers/input/joystick/xpad.c
    1633-1649 at raspberrypi-linux c9052a6). SDL's driver has the trigger
    motors, the Elite's paddles, the light and the version
-   (src/joystick/hidapi/SDL_hidapi_xboxone.c at the SDL fork's a322fcfced).
+   (src/joystick/hidapi/SDL_hidapi_xboxone.c at the SDL fork's 7bd9f13988).
 
    SDL reaches a device that is not HID through libusb. On Linux it does so
    only for a list these pads are not on, unless SDL_HIDAPI_LIBUSB_WHITELIST
-   is 0 (src/hidapi/SDL_hidapi_vendorusb.c 261-316). A device on that list
+   is 0 (src/hidapi/SDL_hidapi_vendorusb.c 263-318). A device on that list
    goes through libusb whatever the hint says, and any other HID device stays
-   with its hidraw node (src/hidapi/SDL_hidapi.c 1400-1424). The fork's newer
+   with its hidraw node (src/hidapi/SDL_hidapi.c 1489-1513). The fork's newer
    GIP driver asks for these pads before the Xbox One driver does
    (SDL_hidapijoystick.c 121-126). It has no hint for the Guide light, so
    SDL_JOYSTICK_HIDAPI_GIP is 0 here. Both hints can be set in the

@@ -48,7 +48,7 @@
     var ST_TEKKEN = "Reading the Namco USIO as four Tekken sticks.", ST_TAIKO = "Reading the Namco USIO as two Taiko drums."; // 1693-1694
     var ST_ICADE = "Reading {0} as an iCade controller.", ST_KEYBOARD = "Reading {0} as a keyboard again.";    // 1695-1696
     // The names the SDL fork gives them (SDL_icadejoystick.c 1003 and
-    // SDL_hidapi_usio_proto.c 62-73 at a322fcfced).
+    // SDL_hidapi_usio_proto.c 62-73 at 7bd9f13988).
     var PAD = "iCade Controller (0x1234/0x5678)";
     var DRUMS = ["Namco USIO Taiko Drum P1", "Namco USIO Taiko Drum P2"];
     var STICKS = ["Namco USIO Tekken P1", "Namco USIO Tekken P2", "Namco USIO Tekken P3", "Namco USIO Tekken P4"];

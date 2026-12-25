@@ -61,7 +61,7 @@ int SDL_GetGamepadPowerInfo(SDL_Gamepad *gamepad, int *percent);
 bool SDL_SetHint(const char *name, const char *value);
 void SDL_CleanupTLS(void); /* a thread SDL did not make frees its error text with this */
 
-/* SDL_haptic.h 566-861 at a322fcfced: the fields that constant, periodic and
+/* SDL_haptic.h 566-861 at 7bd9f13988: the fields that constant, periodic and
    condition effects share, the 16-bit ones each has after them, and at least
    the size of the whole union, 72 bytes */
 typedef struct SDL_Haptic SDL_Haptic;

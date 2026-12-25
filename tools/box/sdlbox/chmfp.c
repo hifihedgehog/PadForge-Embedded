@@ -1,5 +1,5 @@
 /* The CH Products Multi-Function Panel, as the SDL fork's driver reads it on
-   Windows (src/joystick/hidapi/SDL_hidapi_chmfp.c at a322fcfced). Its one
+   Windows (src/joystick/hidapi/SDL_hidapi_chmfp.c at 7bd9f13988). Its one
    interface is of the vendor class, so the kernel's HID driver leaves it
    alone. The panel is never written to. */
 #include "vendorusb.h"

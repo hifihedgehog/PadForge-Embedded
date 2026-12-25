@@ -36,7 +36,7 @@ namespace PadForge.Common.Input
         /// <summary>The path of every hidraw node, /dev/hidraw and its
         /// number, in the order of the numbers. hidapi's Linux backend lists
         /// the HID devices it can open as every device in the hidraw subsystem
-        /// (the SDL fork's src/hidapi/linux/hid.c 1038-1041 at a322fcfced),
+        /// (the SDL fork's src/hidapi/linux/hid.c 1038-1041 at 7bd9f13988),
         /// which udev finds under /sys/class (systemd v252,
         /// src/libsystemd/sd-device/device-enumerator.c 951-963 and 766-772),
         /// and the kernel names each node hidraw and its number

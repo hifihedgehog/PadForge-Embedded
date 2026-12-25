@@ -4,7 +4,7 @@
 
    The SDL library is named on the command line and loaded at run time, so no
    SDL headers are needed. The declarations are those of the fork's
-   include/SDL3 at a322fcfced.
+   include/SDL3 at 7bd9f13988.
 
    Lines on standard input:
 

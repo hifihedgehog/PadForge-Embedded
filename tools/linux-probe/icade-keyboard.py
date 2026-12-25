@@ -11,7 +11,7 @@ and lets it go for half a second, over and over.
 
 VENDOR and PRODUCT are hex. 15E4 0132 is the ION iCade cabinet, which PadForge
 reads with no setting. LETTERS is the control's press and release letters,
-"yt" unless given (SDL_icade_proto.c at the SDL fork's a322fcfced). Run as
+"yt" unless given (SDL_icade_proto.c at the SDL fork's 7bd9f13988). Run as
 root. The end, or a signal, takes the keyboard away.
 """
 import os

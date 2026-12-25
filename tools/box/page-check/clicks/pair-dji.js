@@ -39,7 +39,7 @@
         success: "Added the remote at {0}.", // 4658
         invalid: /^Enter an IPv4 address such as [0-9.]+, with the port after a colon when it is not 40007\.$/ // 4659
     };
-    // The remote's name, from SDL_dji_remote_proto.c 173 at a322fcfced.
+    // The remote's name, from SDL_dji_remote_proto.c 173 at 7bd9f13988.
     var NAME = "DJI RC (RM330)", HOST = "127.0.0.1", KEY = "127.0.0.1:40007";
 
     function q(sel, root) { return (root || document).querySelector(sel); }

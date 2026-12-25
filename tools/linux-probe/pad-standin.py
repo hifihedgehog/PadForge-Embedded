@@ -154,7 +154,7 @@ class Wii:
 
 class Steam:
     """The controller. Its reports: SDL_hidapi_steam_triton.c and
-    steam/controller_structs.h at the SDL fork's a322fcfced."""
+    steam/controller_structs.h at the SDL fork's 7bd9f13988."""
     name, vendor, product, descriptor = b"Steam Controller", 0x28DE, 0x1303, STEAM_DESCRIPTOR
     period = 0.008
     gone = False

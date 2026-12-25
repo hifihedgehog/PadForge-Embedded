@@ -1,9 +1,9 @@
 /* Konami's P3IO, the I/O board of the DDR SuperNova 2 and DDR X cabinets,
    and the P4IO, that of jubeat and of the DDR White cabinet. On Windows the
    SDL fork reads them through libusb (src/joystick/hidapi/
-   SDL_hidapi_konami_p3io.c and SDL_hidapi_konami_p4io.c at a322fcfced), and
+   SDL_hidapi_konami_p3io.c and SDL_hidapi_konami_p4io.c at 7bd9f13988), and
    its rules for them are for Windows alone (src/hidapi/
-   SDL_hidapi_vendorusb.c 137, 144 and 257). This file does those drivers'
+   SDL_hidapi_vendorusb.c 137, 144 and 259). This file does those drivers'
    work on the box, around the same protocol sources,
    SDL_hidapi_konami_p3io_proto.c and SDL_hidapi_konami_p4io_proto.c, which
    make no system call.
@@ -40,7 +40,7 @@
 #define P3IO 0x8008
 #define P4IO 0x8010
 
-/* SDL_hints.h 3472, 3494 and 3520, and SDL_joystick.h 124-137. */
+/* SDL_hints.h 3474, 3496 and 3522, and SDL_joystick.h 124-137. */
 #define SDL_HINT_JOYSTICK_HIDAPI_KONAMI_P3IO "SDL_JOYSTICK_HIDAPI_KONAMI_P3IO"
 #define SDL_HINT_JOYSTICK_HIDAPI_KONAMI_P4IO "SDL_JOYSTICK_HIDAPI_KONAMI_P4IO"
 #define SDL_HINT_JOYSTICK_HIDAPI_KONAMI_P4IO_LAYOUT "SDL_JOYSTICK_HIDAPI_KONAMI_P4IO_LAYOUT"

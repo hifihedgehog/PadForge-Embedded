@@ -1,7 +1,7 @@
 /* Force feedback of the serial I-Force wheels and joysticks. The SDL fork's
    I-Force driver beside this file runs unchanged, and this file does what
    SDL's haptic core does around it (src/haptic/SDL_haptic.c and
-   src/haptic/hidapi/SDL_hidapihaptic.c at a322fcfced). libSDL3 keeps that
+   src/haptic/hidapi/SDL_hidapihaptic.c at 7bd9f13988). libSDL3 keeps that
    driver for the joysticks of its own HIDAPI and serial drivers, and a serial
    controller of the box is a virtual joystick there.
 

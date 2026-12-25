@@ -9,7 +9,7 @@
    gives, as on Windows.
 
    The functions below without a comment do what the fork's
-   src/joystick/SDL_joystick.c does for a joystick of a driver, at a322fcfced.
+   src/joystick/SDL_joystick.c does for a joystick of a driver, at 7bd9f13988.
    They run under SDL's joystick lock, as there. */
 #include "ble.h"
 
@@ -335,7 +335,7 @@ static void add_field(char *row, size_t size, const char *name, const SDL_InputM
 
 /* The Switch 2 controllers' rows, which SDL makes by itself only for a
    joystick of its own HIDAPI or Bluetooth LE driver
-   (SDL_CreateMappingForHIDAPIGamepad, SDL_gamepad.c 1312-1341) */
+   (SDL_CreateMappingForHIDAPIGamepad, SDL_gamepad.c 1460-1489) */
 static const char *switch2_row(Uint16 vendor, Uint16 product)
 {
     const bool vertical = SDL_GetHintBoolean(SDL_HINT_JOYSTICK_HIDAPI_VERTICAL_JOY_CONS, false);

@@ -22,7 +22,7 @@
 # so its line ends are the repository's. The protocol sources that the box's
 # readers in tools/box/sdlbox are built around come the same way from
 # a clone of the SDL fork, SDL-hifihedgehog, at SDLSOURCE
-# (default a322fcfced, the commit the box's SDL is built from), and so do the
+# (default 7bd9f13988, the commit the box's SDL is built from), and so do the
 # drivers of its Bluetooth LE reader (tools/box/sdlble), with git
 # archive told to keep the same line ends.
 # The program's HTTP listener is built from .NET's source in a clone
@@ -93,7 +93,7 @@ done
 rg="$src/raw-gadget"
 rgc="$(git -C "$rg" rev-parse --short=7 "${RAWGADGET:-8c6de54}")"
 sdl="$src/SDL-hifihedgehog"
-sdlc="$(git -C "$sdl" rev-parse --short=10 "${SDLSOURCE:-a322fcfced}")"
+sdlc="$(git -C "$sdl" rev-parse --short=10 "${SDLSOURCE:-7bd9f13988}")"
 # PadForge's source is the tree that padforge.source names, whichever commits
 # the checkout has, and VERSIONS names the public commit that makes it, with
 # the one picked on top of it if there is one.

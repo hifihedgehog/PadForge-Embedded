@@ -20,7 +20,7 @@
 
    The frames and the reports are those of the fork's own tests
    (test/testkonamip3io.c 97-100 and 203, test/testkonamip4io.c 48-60 at
-   a322fcfced), and the inputs' bits those of its protocol headers. */
+   7bd9f13988), and the inputs' bits those of its protocol headers. */
 #define _GNU_SOURCE
 #include "sdlbox.h"
 

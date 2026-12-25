@@ -35,7 +35,7 @@ namespace HIDMaestro
         /// connected now, as Windows gives each collection an interface of its
         /// own. hidapi's Linux backend lists them the same way, a record for
         /// each collection of a node, all with the node's ids and strings (the
-        /// SDL fork's src/hidapi/linux/hid.c 862-906 at a322fcfced). A device
+        /// SDL fork's src/hidapi/linux/hid.c 862-906 at 7bd9f13988). A device
         /// that leaves while it is read is left out, as one whose handle no
         /// longer opens is on Windows (HidDeviceEnumerator.cs 191-193). No
         /// node is opened, as Windows' listing asks for no access

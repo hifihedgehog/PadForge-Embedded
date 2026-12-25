@@ -219,7 +219,7 @@
     },
     "prefix": "",
     "suffix": "",
-    "sha": "cdfdad5f8c68483a",
+    "sha": "4cd73336655c9c55",
     "left": "4ce9cb327e19ad1f"
   },
   {
@@ -3597,7 +3597,7 @@
     },
     "prefix": "",
     "suffix": "",
-    "sha": "2b0b86051a1d1081",
+    "sha": "31300d545c47d96f",
     "left": "5df15c9d4aacff99"
   },
   {
@@ -3982,7 +3982,7 @@
     },
     "prefix": "",
     "suffix": "",
-    "sha": "b7df4e939356425c",
+    "sha": "8140943c43b32cf0",
     "left": "3d4e389a65d755c8"
   },
   {
@@ -5176,14 +5176,14 @@
         "last": 35
       },
       {
-        "text": "        // 36-41 hold the ID of a Windows row, on the USB bus with no version.\n        // SDL's evdev driver writes the controller's bus and version into its\n        // ID (linux/SDL_sysjoystick.c 352 at the fork's a322fcfced), and the\n        // community's Linux rows are written so. SDL compares every part of\n        // an ID but the name checksum, and sets the version aside once no row\n        // has the controller's (SDL_gamepad.c 1560-1643). The name stays,\n        // since other lines read it.\n        /// <summary>A controller's ID on Linux with no name hash: a bus below\n        /// 0x20, the vendor, the product and the version, each followed by\n        /// zeros, and no driver mark (SDL_CreateJoystickGUID,\n        /// SDL_GetJoystickGUIDInfo).</summary>\n        private static readonly Regex UsbGuid = new(@\"\\A[01][0-9a-f]000000[0-9a-f]{4}0000[0-9a-f]{4}0000[0-9a-f]{4}0000\\z\",\n            RegexOptions.CultureInvariant | RegexOptions.Compiled);"
+        "text": "        // 36-41 hold the ID of a Windows row, on the USB bus with no version.\n        // SDL's evdev driver writes the controller's bus and version into its\n        // ID (linux/SDL_sysjoystick.c 345 at the fork's 7bd9f13988), and the\n        // community's Linux rows are written so. SDL compares every part of\n        // an ID but the name checksum, and sets the version aside once no row\n        // has the controller's (SDL_gamepad.c 1724-1807). The name stays,\n        // since other lines read it.\n        /// <summary>A controller's ID on Linux with no name hash: a bus below\n        /// 0x20, the vendor, the product and the version, each followed by\n        /// zeros, and no driver mark (SDL_CreateJoystickGUID,\n        /// SDL_GetJoystickGUIDInfo).</summary>\n        private static readonly Regex UsbGuid = new(@\"\\A[01][0-9a-f]000000[0-9a-f]{4}0000[0-9a-f]{4}0000[0-9a-f]{4}0000\\z\",\n            RegexOptions.CultureInvariant | RegexOptions.Compiled);"
       },
       {
         "first": 42,
         "last": 220
       },
       {
-        "text": "        // 221-248 give the row ID SDL reads a joystick through on Windows,\n        // where no ID has a version and a Bluetooth controller falls back to\n        // the USB bus. SDL compiles that fallback for DirectInput and IOKit\n        // alone (SDL_gamepad.c 1657-1668), so on Linux a joystick reaches the\n        // rows of its own bus and there is no second ID.\n        /// <summary>A joystick's ID as a row for it is written: its name hash\n        /// cleared and its version kept. The lists it is looked up in follow\n        /// SDL from there to a row of another version\n        /// (<see cref=\"ControllerDatabaseBaseline.TryFind\"/>,\n        /// <see cref=\"ControllerDatabaseSection.TryFindNew\"/>).</summary>\n        internal static string LookupId(string joystickGuid, Func<string, bool> hasRow)\n        {\n            string id = LookupId(joystickGuid);\n            return id == null ? null : string.Concat(id.AsSpan(0, 24), joystickGuid.Substring(24, 4).ToLowerInvariant(), id.AsSpan(28));\n        }\n\n        /// <summary>Null: SDL has no such fallback on Linux.</summary>\n        internal static string UsbBusFallback(string joystickGuid) => null;"
+        "text": "        // 221-248 give the row ID SDL reads a joystick through on Windows,\n        // where no ID has a version and a Bluetooth controller falls back to\n        // the USB bus. SDL compiles that fallback for DirectInput and IOKit\n        // alone (SDL_gamepad.c 1821-1832), so on Linux a joystick reaches the\n        // rows of its own bus and there is no second ID.\n        /// <summary>A joystick's ID as a row for it is written: its name hash\n        /// cleared and its version kept. The lists it is looked up in follow\n        /// SDL from there to a row of another version\n        /// (<see cref=\"ControllerDatabaseBaseline.TryFind\"/>,\n        /// <see cref=\"ControllerDatabaseSection.TryFindNew\"/>).</summary>\n        internal static string LookupId(string joystickGuid, Func<string, bool> hasRow)\n        {\n            string id = LookupId(joystickGuid);\n            return id == null ? null : string.Concat(id.AsSpan(0, 24), joystickGuid.Substring(24, 4).ToLowerInvariant(), id.AsSpan(28));\n        }\n\n        /// <summary>Null: SDL has no such fallback on Linux.</summary>\n        internal static string UsbBusFallback(string joystickGuid) => null;"
       },
       {
         "first": 249,
@@ -5208,7 +5208,7 @@
     "prefix": "",
     "suffix": "",
     "sha": "b52e318a7cfdd22a",
-    "left": "54872ea1190737c3"
+    "left": "95ba50f41308e79e"
   },
   {
     "name": "ControllerDatabaseMapping.Platform.cs",
@@ -5216,26 +5216,26 @@
     "parts": [
       {
         "first": 1,
-        "last": 240
+        "last": 243
       },
       {
         "text": "                        // 241 takes Windows rows. The box takes rows for\n                        // Linux, the platform its SDL runs on\n                        // (ControllerDatabaseRow.Platform.cs).\n                        if (!string.Equals(value, \"Linux\", StringComparison.Ordinal)) { why = SdlRowRefusal.OtherPlatform; return false; }"
       },
       {
-        "first": 242,
-        "last": 534
+        "first": 245,
+        "last": 537
       }
     ],
     "check": {
       "7": "namespace PadForge.Common.Input",
-      "240": "case \"platform\":",
-      "241": "if (!string.Equals(value, \"Windows\", StringComparison.Ordinal)) { why = SdlRowRefusal.OtherPlatform; return false; }",
-      "242": "continue;",
-      "151": "return sb.Append(ControllerDatabaseRow.WindowsField).ToString();"
+      "243": "case \"platform\":",
+      "244": "if (!string.Equals(value, \"Windows\", StringComparison.Ordinal)) { why = SdlRowRefusal.OtherPlatform; return false; }",
+      "245": "continue;",
+      "154": "return sb.Append(ControllerDatabaseRow.WindowsField).ToString();"
     },
     "prefix": "",
     "suffix": "",
-    "sha": "cf55d4f0ea8f1b96",
+    "sha": "489e3c6e7ed176f6",
     "left": "7dc6b52d507860f0"
   },
   {
@@ -9699,7 +9699,7 @@
     },
     "prefix": "",
     "suffix": "",
-    "sha": "8f404ba42c0cd0bb",
+    "sha": "c7135dde014b1980",
     "left": "0eb4f5d6007195a0"
   },
   {
@@ -9761,7 +9761,7 @@
     },
     "prefix": "",
     "suffix": "",
-    "sha": "bc8755881fcf6e6f",
+    "sha": "30f2e5dcdd8e90b2",
     "left": "0123eb0087d1c76f"
   },
   {
@@ -9787,7 +9787,7 @@
     },
     "prefix": "",
     "suffix": "",
-    "sha": "cb58a8a3cc6522bd",
+    "sha": "4e2a74f9356ead8d",
     "left": "bbe06fba86c224a2"
   },
   {
@@ -10044,7 +10044,7 @@
         "last": 93
       },
       {
-        "text": "        // 94-99 find the line of an ID with no version. On Linux an ID has\n        // the controller's, and SDL reads a controller through a row of\n        // another version when no row has its own (SDL_gamepad.c 1631-1643 at\n        // the fork's a322fcfced). So an ID with no line of its own has the\n        // line of its controller, whose lines share one verdict\n        // (linuxrows.py). Its hash is another row's, so a row for a version\n        // the box has none for is a changed one where the box carries the\n        // controller's row, and SDL is given it as it starts.\n        public bool TryFind(string id, out ControllerDatabaseBaselineEntry entry)\n        {\n            if (id != null && _entries.TryGetValue(id, out entry)) return true;\n            entry = default;\n            return ControllerDatabaseRow.TryReadUsbGuid(id, out _, out _)\n                && ByController().TryGetValue(ControllerDatabaseRow.LookupId(id), out entry);\n        }\n\n        private Dictionary<string, ControllerDatabaseBaselineEntry> _byController;\n\n        /// <summary>The first line of each controller, by its ID with the\n        /// version cleared.</summary>\n        private Dictionary<string, ControllerDatabaseBaselineEntry> ByController()\n        {\n            var lines = _byController;\n            if (lines != null) return lines;\n            lines = new Dictionary<string, ControllerDatabaseBaselineEntry>(StringComparer.Ordinal);\n            foreach (var (id, entry) in _entries)\n                if (ControllerDatabaseRow.TryReadUsbGuid(id, out _, out _)) lines.TryAdd(ControllerDatabaseRow.LookupId(id), entry);\n            return _byController = lines;\n        }"
+        "text": "        // 94-99 find the line of an ID with no version. On Linux an ID has\n        // the controller's, and SDL reads a controller through a row of\n        // another version when no row has its own (SDL_gamepad.c 1795-1807 at\n        // the fork's 7bd9f13988). So an ID with no line of its own has the\n        // line of its controller, whose lines share one verdict\n        // (linuxrows.py). Its hash is another row's, so a row for a version\n        // the box has none for is a changed one where the box carries the\n        // controller's row, and SDL is given it as it starts.\n        public bool TryFind(string id, out ControllerDatabaseBaselineEntry entry)\n        {\n            if (id != null && _entries.TryGetValue(id, out entry)) return true;\n            entry = default;\n            return ControllerDatabaseRow.TryReadUsbGuid(id, out _, out _)\n                && ByController().TryGetValue(ControllerDatabaseRow.LookupId(id), out entry);\n        }\n\n        private Dictionary<string, ControllerDatabaseBaselineEntry> _byController;\n\n        /// <summary>The first line of each controller, by its ID with the\n        /// version cleared.</summary>\n        private Dictionary<string, ControllerDatabaseBaselineEntry> ByController()\n        {\n            var lines = _byController;\n            if (lines != null) return lines;\n            lines = new Dictionary<string, ControllerDatabaseBaselineEntry>(StringComparer.Ordinal);\n            foreach (var (id, entry) in _entries)\n                if (ControllerDatabaseRow.TryReadUsbGuid(id, out _, out _)) lines.TryAdd(ControllerDatabaseRow.LookupId(id), entry);\n            return _byController = lines;\n        }"
       },
       {
         "first": 100,
@@ -10081,7 +10081,7 @@
         "last": 98
       },
       {
-        "text": "        // 99-105 find a row by an ID with no version. On Linux SDL looks for\n        // a row of the controller's version, then for one of any version\n        // (SDL_gamepad.c 1616-1643 at the fork's a322fcfced), and so does\n        // this.\n        /// <summary>The new row for a controller ID, if the section has one:\n        /// the row of that ID, or the first of the same controller at another\n        /// version.</summary>\n        public bool TryFindNew(string id, out ControllerDatabaseStoredRow row)\n        {\n            row = null;\n            if (id == null) return false;\n            if (_newById.TryGetValue(id, out row)) return true;\n            string controller = ControllerDatabaseRow.LookupId(id);\n            foreach (var stored in Rows)\n            {\n                if (stored.Kind != ControllerDatabaseRowKind.New\n                    || !string.Equals(ControllerDatabaseRow.LookupId(stored.Row.Guid), controller, StringComparison.Ordinal)) continue;\n                row = stored;\n                return true;\n            }\n            return false;\n        }"
+        "text": "        // 99-105 find a row by an ID with no version. On Linux SDL looks for\n        // a row of the controller's version, then for one of any version\n        // (SDL_gamepad.c 1780-1807 at the fork's 7bd9f13988), and so does\n        // this.\n        /// <summary>The new row for a controller ID, if the section has one:\n        /// the row of that ID, or the first of the same controller at another\n        /// version.</summary>\n        public bool TryFindNew(string id, out ControllerDatabaseStoredRow row)\n        {\n            row = null;\n            if (id == null) return false;\n            if (_newById.TryGetValue(id, out row)) return true;\n            string controller = ControllerDatabaseRow.LookupId(id);\n            foreach (var stored in Rows)\n            {\n                if (stored.Kind != ControllerDatabaseRowKind.New\n                    || !string.Equals(ControllerDatabaseRow.LookupId(stored.Row.Guid), controller, StringComparison.Ordinal)) continue;\n                row = stored;\n                return true;\n            }\n            return false;\n        }"
       },
       {
         "first": 106,
@@ -10156,7 +10156,7 @@
     },
     "prefix": "",
     "suffix": "",
-    "sha": "02e6231fb652803d",
+    "sha": "1a5fa064ce983a4a",
     "left": "7c7aa045b847b5aa"
   },
   {
@@ -10168,7 +10168,7 @@
         "last": 62
       },
       {
-        "text": "                // 63 takes a joystick SDL reads as a gamepad for one a row or\n                // a driver reads. On Linux SDL also makes a mapping of its own\n                // for a game pad no row is for, from the kernel's button\n                // codes, and it does so for a row added later to override\n                // (SDL_gamepad.c 2650-2653 at the fork's a322fcfced). SDL\n                // keeps it under the joystick's ID with its version, so only a\n                // row of that version is read in its place (1616-1643). For\n                // such a row the joystick counts as one nothing reads yet.\n                string own = ControllerDatabaseRow.LookupId(guid, null);\n                bool made = section.TryFindNew(own, out var stored) && string.Equals(stored.Row.Guid, own, StringComparison.Ordinal)\n                    && SdlMadeTheMapping(instanceId);\n                var answers = new ControllerDatabaseUse.SdlAnswers(guid, SDL_IsGamepad(instanceId) && !made, SDL_GetJoystickTypeForID(instanceId),"
+        "text": "                // 63 takes a joystick SDL reads as a gamepad for one a row or\n                // a driver reads. On Linux SDL also makes a mapping of its own\n                // for a game pad no row is for, from the kernel's button\n                // codes, and it does so for a row added later to override\n                // (SDL_gamepad.c 2864-2867 at the fork's 7bd9f13988). SDL\n                // keeps it under the joystick's ID with its version, so only a\n                // row of that version is read in its place (1616-1643). For\n                // such a row the joystick counts as one nothing reads yet.\n                string own = ControllerDatabaseRow.LookupId(guid, null);\n                bool made = section.TryFindNew(own, out var stored) && string.Equals(stored.Row.Guid, own, StringComparison.Ordinal)\n                    && SdlMadeTheMapping(instanceId);\n                var answers = new ControllerDatabaseUse.SdlAnswers(guid, SDL_IsGamepad(instanceId) && !made, SDL_GetJoystickTypeForID(instanceId),"
       },
       {
         "first": 64,
@@ -10387,7 +10387,7 @@
     },
     "prefix": "",
     "suffix": "",
-    "sha": "c95a0db820e77849",
+    "sha": "c073fa802624f982",
     "left": "c8bfca56b719b0c0"
   },
   {

@@ -18,7 +18,7 @@
      answer is input report 0x21: the pad's state to byte 12, the ack with
      bit 7 set at byte 13, the subcommand at 14 and its data from 15
      (SwitchSubcommandInputPacket_t, SDL_hidapi_switch.c 219-262 and
-     ReadSubcommandReply 470-503 at a322fcfced).
+     ReadSubcommandReply 470-503 at 7bd9f13988).
    - Subcommand 0x02 answers the version, the kind (1 left, 2 right, 3 Pro)
      and the address, 0x10 repeats the address and length it was asked for
      and then the flash's bytes (BReadDeviceInfo 745-777, LoadStickCalibration

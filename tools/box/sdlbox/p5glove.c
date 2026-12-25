@@ -1,5 +1,5 @@
 /* The P5 Glove, 0D7F:0100, as the SDL fork's driver reads it on Windows
-   (src/joystick/hidapi/SDL_hidapi_p5glove.c at a322fcfced): the bends of
+   (src/joystick/hidapi/SDL_hidapi_p5glove.c at 7bd9f13988): the bends of
    five fingers as axes, and four buttons. The glove is never written to, so
    its mouse mode and its settings stay as they are.
 

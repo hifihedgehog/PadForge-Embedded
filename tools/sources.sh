@@ -31,7 +31,7 @@ list() {
     cat << END
 PadForge program,inputs hifihedgehog/PadForge $PFCOMMIT
 HIDMaestro program hifihedgehog/HIDMaestro 927e13db0d3428ce84150090019405ac383d00fd
-SDL-hifihedgehog program,inputs hifihedgehog/SDL a322fcfced9debe9bdfdd0f5fbe94d0305c2f0a1
+SDL-hifihedgehog program,inputs hifihedgehog/SDL 7bd9f1398805a3e0df21149af72d8e53be9a4448
 raw-gadget program xairy/raw-gadget 8c6de5448ef2b8e4fc37021208c86c3f4dd579dc
 Tmds.DBus program tmds/Tmds.DBus rel/0.95.2
 +Selawik program microsoft/Selawik 89362e84731d1f5777fa078fd4d5ebbd339e4378

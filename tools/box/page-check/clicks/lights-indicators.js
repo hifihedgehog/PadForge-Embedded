@@ -26,7 +26,7 @@
 // the run: output report 0x02 carries the mute LED at byte 9, the
 // brightness at 43 and the player row at 44 (HIDMaestro's
 // dualsense-composite profile, and SDL_hidapi_ps5.c 175 and 183-184 in the
-// SDL fork at a322fcfced). The notes give the order of the writes for that
+// SDL fork at 7bd9f13988). The notes give the order of the writes for that
 // reading. The controller is deleted at the end, whatever happened before.
 // Run it with the settings copied first and put back after, and
 // the test DualSense running. The notes name no device.

@@ -5,7 +5,7 @@
 // protocol B, and event-codes.rst 333-350 in the kernel's source).
 //
 // One thread reads all of them. It watches /dev/input before it lists the nodes
-// there, as SDL does (SDL_sysjoystick.c 1035-1056), so a panel may come and go
+// there, as SDL does (SDL_sysjoystick.c 1022-1043), so a panel may come and go
 // at any time. Without a panel it sleeps.
 using System.Collections.Generic;
 using System.IO;

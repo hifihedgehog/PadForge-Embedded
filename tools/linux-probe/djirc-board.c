@@ -4,7 +4,7 @@
    host.
 
    Its IDs and its interface are those of the SDL fork's rule
-   (src/hidapi/SDL_hidapi_vendorusb.c 71-80 at a322fcfced), of
+   (src/hidapi/SDL_hidapi_vendorusb.c 71-80 at 7bd9f13988), of
    DJI-RC-Emulator (src/usb_transport.py 21-55) and of dji-rc-joystick by
    gregszero (dji_joystick.py 24-25): 2CA3:1023, interface 1 of class FF and
    subclass 43 with bulk OUT 02 and bulk IN 83. The remote's other two

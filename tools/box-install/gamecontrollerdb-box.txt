@@ -1,26 +1,26 @@
 # The rows the box gives SDL before SDL lists the controllers.
 # padforge-embedded.service names this file in SDL_GAMECONTROLLERCONFIG_FILE,
 # and SDL reads it in SDL_InitGamepadMappings (src/joystick/SDL_gamepad.c
-# 3394-3420 at the SDL fork's a322fcfced), which SDL_InitJoysticks runs
-# before the drivers list the controllers (SDL_joystick.c 1847 and 1861).
+# 3616-3642 at the SDL fork's 7bd9f13988), which SDL_InitJoysticks runs
+# before the drivers list the controllers (SDL_joystick.c 1878 and 1892).
 # SDL adds a row of this file through SDL_AddGamepadMapping (SDL_gamepad.c
-# 2745-2795 and 3071-3082), as PadForge adds its own rows after SDL_Init
+# 2961-3011 and 3287-3298), as PadForge adds its own rows after SDL_Init
 # (InputManager.cs 1281-1292 and 1516-1560 at PadForge bb59658c8). So a row
 # PadForge adds later for the same controller replaces the one here, as it
 # replaces SDL's built-in row on Windows. SDL reads a line of a file only
-# when the line names the platform it runs on (2771-2782), so a line
+# when the line names the platform it runs on (2987-2998), so a line
 # without that field, such as this one, is passed over.
 #
 # A Bliss-Box port's five rows, one for each player's product and one for
 # the older 0A60, as the fork's copy of SDL_GameControllerDB gives them
-# (src/joystick/SDL_gamepad_db_community.h 306-310, zlib License, from the
-# database's commit e0e7f132d3). SDL compiles that copy for DirectInput
-# alone (SDL_gamepad_db.h 38-359). Each row here is the fork's with the
+# (src/joystick/SDL_gamepad_db_community.h 305-309, zlib License, from the
+# database's commit 3fcd764d76). SDL compiles that copy for DirectInput
+# alone (SDL_gamepad_db.h 38-362). Each row here is the fork's with the
 # Linux platform field added. Without them SDL's Linux driver makes a
 # mapping of its own that puts the triggers on Z and Rz
-# (src/joystick/linux/SDL_sysjoystick.c 2256 and 2477-2541), and SDL sets
+# (src/joystick/linux/SDL_sysjoystick.c 2236 and 2457-2521), and SDL sets
 # those axes to their minimum when it applies that mapping (SDL_gamepad.c
-# 2351-2363). A port plugged in before Read Bliss-Box Adapters goes on then
+# 2565-2577). A port plugged in before Read Bliss-Box Adapters goes on then
 # reads Z and Rz at 0 until they move, and through the mapping its first
 # button reads as A, where the Windows row reads it as X.
 03000000d0160000040d000000000000,4Play Adapter,a:b1,b:b3,back:b4,dpdown:b11,dpleft:b12,dpright:b13,dpup:b10,leftshoulder:b6,leftstick:b14,lefttrigger:b8,leftx:a0,lefty:a1,rightshoulder:b7,rightstick:b15,righttrigger:b9,rightx:a3,righty:a4,start:b5,x:b0,y:b2,platform:Linux,
@@ -34,12 +34,12 @@
 # same row to PadForge's code, which adds it once SDL has started. It has to
 # be here as well. SDL makes a mapping of its own for a game pad it lists and
 # has no row for, under the controller's ID with its version (SDL_gamepad.c
-# 2643-2702), and a row without a version, added later, is not read past it
-# (1616-1643).
+# 2857-2918), and a row without a version, added later, is not read past it
+# (1780-1807).
 030000004c050000b20b000000000000,Sony PS VR Aim Controller,a:b1,b:b2,back:b8,dpdown:h0.4,dpleft:h0.8,dpright:h0.2,dpup:h0.1,guide:b12,leftshoulder:b4,leftstick:b10,lefttrigger:a3,leftx:a0,lefty:a1,rightshoulder:b5,rightstick:b11,righttrigger:a4,rightx:a2,righty:a5,start:b9,x:b0,y:b3,platform:Linux,
 
 # The community's rows for Linux, written by linuxrows.py. Do not edit below.
-# 191 of the 754 Linux rows of SDL_GameControllerDB at e0e7f132d331019eea12ca1a9c4172f15de2fc22,
+# 190 of the 758 Linux rows of SDL_GameControllerDB at 3fcd764d7663159540146fc2840e044938581c1e,
 # as written and in its order: those for a controller SDL reads no other way.
 03000000c82d00000951000000010000,8BitDo Dogbone,a:b1,b:b0,back:b10,dpdown:h0.4,dpleft:h0.8,dpright:h0.2,dpup:h0.1,leftx:a0,lefty:a1,rightx:a2,righty:a3,start:b11,platform:Linux,
 03000000021000000090000011010000,8BitDo FC30 Pro,a:b1,b:b0,back:b10,dpdown:h0.4,dpleft:h0.8,dpright:h0.2,dpup:h0.1,leftshoulder:b6,leftstick:b13,lefttrigger:b8,leftx:a0,lefty:a1,rightshoulder:b7,rightstick:b14,righttrigger:b9,rightx:a2,righty:a3,start:b11,x:b4,y:b3,platform:Linux,
@@ -182,7 +182,6 @@
 030000009b2800006000000001010000,Raphnet GC and N64 Adapter,a:b0,b:b7,dpdown:b11,dpleft:b12,dpright:b13,dpup:b10,lefttrigger:b4,leftx:a0,lefty:a1,rightshoulder:b2,righttrigger:b5,rightx:a3,righty:a4,start:b3,x:b1,y:b8,platform:Linux,
 030000009b2800003c00000001010000,Raphnet N64 Adapter,+rightx:b9,+righty:b7,-rightx:b8,-righty:b6,a:b0,b:b1,dpdown:b11,dpleft:b12,dpright:b13,dpup:b10,leftshoulder:b4,lefttrigger:b2,leftx:a0,lefty:a1,rightshoulder:b5,start:b3,platform:Linux,
 030000009b2800006100000001010000,Raphnet N64 Adapter,+rightx:b9,+righty:b7,-rightx:b8,-righty:b6,a:b0,b:b1,dpdown:b11,dpleft:b12,dpright:b13,dpup:b10,leftshoulder:b4,lefttrigger:b2,leftx:a0,lefty:a1,rightshoulder:b5,start:b3,platform:Linux,
-030000009b2800006300000001010000,Raphnet N64 Adapter,+rightx:b9,+righty:b7,-rightx:b8,-righty:b6,a:b0,b:b1,dpdown:b11,dpleft:b12,dpright:b13,dpup:b10,leftshoulder:b4,lefttrigger:b2,leftx:a0,lefty:a1,rightshoulder:b5,start:b3,platform:Linux,
 030000009b2800006400000001010000,Raphnet N64 Adapter,+rightx:b9,+righty:b7,-rightx:b8,-righty:b6,a:b0,b:b1,dpdown:b11,dpleft:b12,dpright:b13,dpup:b10,leftshoulder:b4,lefttrigger:b2,leftx:a0,lefty:a1,rightshoulder:b5,start:b3,platform:Linux,
 03000000f8270000bf0b000011010000,Razer Kishi,a:b0,b:b1,back:b10,dpdown:h0.4,dpleft:h0.8,dpright:h0.2,dpup:h0.1,guide:b12,leftshoulder:b6,leftstick:b13,lefttrigger:a5,leftx:a0,lefty:a1,rightshoulder:b7,rightstick:b14,righttrigger:a4,rightx:a2,righty:a3,start:b11,x:b3,y:b4,platform:Linux,
 0300000032150000290a000001010000,Razer Wolverine V2 Xbox Controller,a:b0,b:b1,back:b6,dpdown:h0.4,dpleft:h0.8,dpright:h0.2,dpup:h0.1,guide:b8,leftshoulder:b4,leftstick:b9,lefttrigger:a2,leftx:a0,lefty:a1,rightshoulder:b5,rightstick:b10,righttrigger:a5,rightx:a3,righty:a4,start:b7,x:b2,y:b3,platform:Linux,

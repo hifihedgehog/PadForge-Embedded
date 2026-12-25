@@ -5,7 +5,7 @@ serial-pad.py --pty LINK SECONDS   on a pseudo terminal LINK points at
 serial-pad.py PORT SECONDS         on a port, such as a USB gadget's ttyGS0
 
 The bytes are the SDL fork's (src/joystick/serial/SDL_serial_stinger_proto.c
-at a322fcfced): the host writes " E5E5", the pad answers 0D 0A
+at 7bd9f13988): the host writes " E5E5", the pad answers 0D 0A
 "0600520058C272", then sends four bytes for each state. It moves the stick
 right, left, up and down, then presses A, B, X, Y and Start one at a time,
 each for 400 ms, and starts over.

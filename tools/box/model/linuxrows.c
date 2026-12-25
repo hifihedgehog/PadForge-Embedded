@@ -2,7 +2,7 @@
    leaves out in a Linux build. linuxrows.py builds and runs it.
 
    The rule is the fork's (build-scripts/gen_community_mappings.c 21-55 and
-   820-838 at a322fcfced): a row is left out for a controller that
+   820-838 at 7bd9f13988): a row is left out for a controller that
    controller_list.h lists, that a HIDAPI driver supports on any interface,
    that SDL types as a flight stick or a wheel, or that has vJoy's shared ID.
    The fork's generator asks it of the Windows rows, and this asks it of the

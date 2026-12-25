@@ -11,14 +11,14 @@
    Its axes and buttons are the test joystick's (uinput-joystick.c), not a
    G29's: X, Y, a twist and a throttle, one hat and eight buttons from
    BTN_TRIGGER, so udev marks it ID_INPUT_JOYSTICK and SDL opens it as a
-   joystick through evdev (SDL_evdev_capabilities.c 97-123 in the SDL fork
-   at a322fcfced). Its name is "PadForge Test Wheel".
+   joystick through evdev (SDL_evdev_capabilities.c 100-126 in the SDL fork
+   at 7bd9f13988). Its name is "PadForge Test Wheel".
 
    It reports the force feedback a G29 reports under hid-lg4ff: constant
    force and autocenter (hid-lg4ff.c 88-92 and 1350-1352 at rpi-6.18.y
    c9052a6) and the gain and 16 effects input_ff_create_memless adds
    (ff-memless.c 27, 513 and 515). So SDL opens it as a haptic device
-   (SDL_syshaptic.c 88-117 and 504-515 in the SDL fork) and PadForge keeps
+   (SDL_syshaptic.c 89-118 and 505-516 in the SDL fork) and PadForge keeps
    a force feedback state for it (UserDevice.cs 1116-1120),
    which its force feedback pass needs before it steps the wheel's
    centering (InputManager.Step2.UpdateInputStates.cs 959-984 and 1721).
@@ -32,17 +32,17 @@
    angle that PadForge reads moves while it runs. With hold N, X stands N
    from its middle for the whole run, so the wheel stays still off center.
    SDL reads that value when it first updates the joystick
-   (SDL_sysjoystick.c 1911-1913 in the SDL fork at a322fcfced).
+   (SDL_sysjoystick.c 1891-1893 in the SDL fork at 7bd9f13988).
 
    With generic it takes the IDs of a Simagic wheelbase (0483:0522), which
-   SDL types a wheel (SDL_joystick.c 632) and PadForge's native writers do
+   SDL types a wheel (SDL_joystick.c 634) and PadForge's native writers do
    not take. PadForge maps SDL's wheel type to its Driving type
    (SdlDeviceWrapper.cs 3273 at bb59658c8) and reads such a wheel's modes
    from its haptic features: Vehicle with a constant force, Spring with a
    spring (WheelCenteringFacts.cs 50-59, ForceFeedbackState.cs 931-936 and
    1110-1115). It then reports a constant force, a spring, a damper, a
    friction and the gain, each a haptic feature to SDL (SDL_syshaptic.c
-   100-113), and PadForge steps its centering in the generic branch
+   101-114), and PadForge steps its centering in the generic branch
    (InputManager.Step2.UpdateInputStates.cs 1950-1969). PadForge lists no
    torque for these IDs (WheelTorqueList.cs 33-60). nospring leaves the
    spring out. noconstant leaves the constant force out, and PadForge then
@@ -51,14 +51,14 @@
    as hid-pidff lists for a wheel that has one (hid-pidff.c 1374-1377 at
    rpi-6.18.y c9052a6). The kernel then adds rumble to the device
    (ff-core.c 326-328), which SDL lists as left-right (SDL_syshaptic.c
-   114).
+   115).
 
    The kernel holds the process that sends an effect until this one
    answers, so the run waits on the device between its 20 ms steps and
    answers each request as it comes. The closing line counts the requests
    by effect and gives the last and the largest constant force level, and
    the last spring's coefficients on its first axis, which SDL copies from
-   its own (SDL_syshaptic.c 843-844) and PadForge sets both to the Auto
+   its own (SDL_syshaptic.c 844-845) and PadForge sets both to the Auto
    Centering Strength's share of 32767 (ForceFeedbackState.cs 957-958 and
    1082-1083 at bb59658c8).
 
@@ -71,7 +71,7 @@
      along its direction. Direction 0x4000 is left (uapi input.h 467-471),
      so a positive level there pushes X down. PadForge's centering sends
      every level from the east (ForceFeedbackState.cs 1178-1189 at
-     bb59658c8), which SDL turns into 0x4000 (SDL_syshaptic.c 663-666, and
+     bb59658c8), which SDL turns into 0x4000 (SDL_syshaptic.c 664-667, and
      SDL_haptic.h 466-467 for a direction as where a force comes from). A
      driver takes the sine of the direction as the level's share on X
      (ff-memless.c 252-257, new-lg4ff 2092db1 hid-lg4ff.c 753 and 639).
@@ -98,7 +98,7 @@
    For the first 10 s the wheel turns itself 30 degrees each way, as a
    real one does when it is plugged in, and stops at its middle. SDL gives
    no motion of an axis until it has moved an 80th of its range from its
-   first value (SDL_joystick.c 3773-3784 in the SDL fork), so a wheel that
+   first value (SDL_joystick.c 3808-3819 in the SDL fork), so a wheel that
    had never turned would hide the start of its first motion.
 
    trace FILE writes, as the run ends, a line for each millisecond in which
