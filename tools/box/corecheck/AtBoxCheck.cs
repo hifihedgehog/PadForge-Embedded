@@ -23,6 +23,7 @@ static class AtBoxCheck
 
     static long s_now = 1_000_000;
     static bool s_runs, s_lit;
+    static int s_starts;
     static readonly List<string> s_said = [];
     static int s_failed;
 
@@ -66,6 +67,7 @@ static class AtBoxCheck
             TheEnd();
             TooMany();
             TheDisplay();
+            TheEngine();
             ByItself();
             OneLook();
         }
@@ -179,9 +181,9 @@ static class AtBoxCheck
     /// <summary>A watch that looks when the check says so.</summary>
     static AtBox New()
     {
-        (s_runs, s_lit) = (true, false);
+        (s_runs, s_lit, s_starts) = (true, false, 0);
         s_said.Clear();
-        return new AtBox(() => s_now, () => new TaskCompletionSource().Task, () => s_runs, () => s_lit, s_said.Add);
+        return new AtBox(() => s_now, () => new TaskCompletionSource().Task, () => s_runs, () => s_starts++, () => s_lit, s_said.Add);
     }
 
     /// <summary>A browser asks, from an address that is its own. The result is its
@@ -652,6 +654,41 @@ static class AtBoxCheck
         Unplug(pad);
     }
 
+    /// <summary>Without the engine nothing reads a controller, and the page that
+    /// starts it asks for the code.</summary>
+    static void TheEngine()
+    {
+        var box = New();
+        var pad = Plug(Wired);
+        Ask(box, Phone);
+        Is("an engine that runs is left alone", s_starts == 0);
+
+        (box, s_runs) = (New(), false);
+        Is("an ask at a stopped engine shows its keys at once", box.Ask(Phone, "its address"), AtBoxSays.Press);
+        Is("and starts it", s_starts == 1);
+        Is("the log says so", string.Join(" ", s_said), "Somebody asks for the access code with a controller, and the engine is stopped. It starts now");
+        Ask(box, Tablet);
+        Is("another ask waits for the same start", s_starts == 1);
+        Pass(box, 1500, Phone, Tablet);
+        Is("the keys stay meanwhile", box.Wait(Phone), AtBoxSays.Press);
+        s_runs = true;
+        Pass(box, 50, Phone, Tablet);
+        Tap(box, pad, box.Wait(Phone).Keys, Phone);
+        Is("it runs, and the keys bring the code", box.Wait(Phone), AtBoxSays.Code);
+
+        (box, s_runs) = (New(), false);
+        Ask(box, Phone);
+        Pass(box, AtBox.StartMs, Phone);
+        Is("an engine that does not start", box.Wait(Phone), AtBoxSays.Engine);
+        Is("another press of the button tries it again", box.Ask(Phone, "its address").Says + " " + s_starts, "Press 2");
+
+        (box, s_runs, s_lit) = (New(), false, true);
+        Is("the pages of a display need it as well", box.Ask(Phone, "its address").Says + " " + s_starts, "Display 1");
+        s_lit = false;
+        s_runs = true;
+        Unplug(pad);
+    }
+
     // ----- on the real clock -----------------------------------------------
 
     /// <summary>The watch as the box runs it.</summary>
@@ -661,7 +698,7 @@ static class AtBoxCheck
         bool breaks = false;
         var said = new List<string>();
         var box = new AtBox(() => Environment.TickCount64, () => Task.Delay(AtBox.LookMs), () => breaks ? throw new InvalidOperationException("made up") : true,
-            () => false, line => { lock (said) said.Add(line); });
+            () => { }, () => false, line => { lock (said) said.Add(line); });
         var keys = Ask(box, Phone);
         Thread.Sleep(300);
         long slowest = 0;

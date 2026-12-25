@@ -39,7 +39,9 @@ namespace BoxModel
     /// deletion (persistent.cpp 517-539), then tries again at growing
     /// intervals for about two hours (usbip2_ude.inf 78-80, vhci.cpp
     /// 264-270). The box has no such deletion, so it starts the bridge again
-    /// after 1 s, five times a minute at most.</para>
+    /// after 1 s. One that ended five times in a row, never after a minute's
+    /// run, is started once a minute from then on, for as long as its port is
+    /// plugged in.</para>
     ///
     /// <para>The port reports the computer's link to the device going down
     /// (<see cref="LinkDown"/>), where a real pad stops its motors: on the
@@ -52,7 +54,7 @@ namespace BoxModel
     public sealed class BoxGadget : IBoxGadget, IBoxPortLink
     {
         private const string Bridge = "usbip-gadget";
-        private const int RestartDelayMs = 1000, RestartLimit = 5, RestartWindowMs = 60000;
+        private const int RestartLimit = 5, SteadyMs = 60000;
         private const int StopWaitMs = 5000, StopAgainMs = 200, KillWaitMs = 2000;
 
         private readonly string _script, _trace;
@@ -60,7 +62,10 @@ namespace BoxModel
         private readonly Action<string> _line;
         private readonly object _lock = new();
         private readonly Stopwatch _clock = Stopwatch.StartNew();
-        private readonly Queue<long> _restarts = new();
+        // How often the bridge ended in a row, each time before it had run for
+        // SteadyMs, and when it was started last.
+        private int _ended;
+        private long _started;
         private Process _process;
         private Timer _restart;
         private int _generation;
@@ -88,6 +93,11 @@ namespace BoxModel
         /// IN endpoint at least, so MaxEndpoints bounds the devices of all
         /// the ports together at the bridge's MAX_MEMBERS.</summary>
         internal const int PairPorts = 2;
+
+        /// <summary>How long a bridge that ended by itself waits for its next
+        /// start, at first and once it has ended RestartLimit times in a
+        /// row.</summary>
+        internal int RestartMs = 1000, RestartLateMs = 60000;
 
         /// <summary>Called when the box's own keyboard and mouse left the port
         /// for a controller, outside the port's locks (Plug).</summary>
@@ -583,7 +593,7 @@ namespace BoxModel
                 // starts anew. A device that goes while the computer sends to
                 // it ends the bridge before its port is unplugged, and that
                 // was counted as well.
-                _restarts.Clear();
+                _ended = 0;
                 p = _process;
                 _process = null;
             }
@@ -654,6 +664,7 @@ namespace BoxModel
             p.Exited += (_, _) => OnExited(p, generation);
             // Set first, so an exit that is reported at once finds it.
             _process = p;
+            _started = _clock.ElapsedMilliseconds;
             try
             {
                 p.Start();
@@ -706,22 +717,24 @@ namespace BoxModel
             lock (_lock)
             {
                 if (_plugs.Count == 0 || generation != _generation || !ReferenceEquals(_process, p)) return;
-                long now = _clock.ElapsedMilliseconds;
-                while (_restarts.Count > 0 && now - _restarts.Peek() > RestartWindowMs) _restarts.Dequeue();
-                if (_restarts.Count >= RestartLimit)
-                {
-                    message = "box-gadget: the bridge ended while its port was plugged in, five times in a minute. Not starting it again.";
-                }
-                else
-                {
-                    _restarts.Enqueue(now);
-                    _restart?.Dispose();
-                    _restart = new Timer(_ => Restart(generation), null, RestartDelayMs, Timeout.Infinite);
-                    message = "box-gadget: the bridge ended while its port was plugged in. Starting it again.";
-                }
+                if (_clock.ElapsedMilliseconds - _started >= SteadyMs) _ended = 0;
+                message = RestartLocked(generation)
+                    ? "box-gadget: the bridge ended while its port was plugged in, five times in a row. Starting it again in a minute."
+                    : "box-gadget: the bridge ended while its port was plugged in. Starting it again.";
             }
             _line(message);
             Report("exit");
+        }
+
+        /// <summary>Starts the bridge again in a while. True when it has ended
+        /// so often that the wait is the long one.</summary>
+        private bool RestartLocked(int generation)
+        {
+            bool often = _ended >= RestartLimit;
+            if (!often) _ended++;
+            _restart?.Dispose();
+            _restart = new Timer(_ => Restart(generation), null, often ? RestartLateMs : RestartMs, Timeout.Infinite);
+            return often;
         }
 
         private void Restart(int generation)
@@ -739,6 +752,7 @@ namespace BoxModel
                 catch (Exception e)
                 {
                     failure = "box-gadget: the bridge could not start: " + e.Message;
+                    RestartLocked(generation);
                 }
             }
             if (failure != null) _line(failure);

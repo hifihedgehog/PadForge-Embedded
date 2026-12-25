@@ -187,7 +187,7 @@ def main():
             block = load[1]
             # Direction 8192 of 32767 is 90 degrees, a force from the east,
             # which the decoder splits toward one side
-            # (HMaestroFfbDecoder.cs 358-369).
+            # (HMaestroFfbDecoder.cs 358-369 at 7c6027999).
             step("Set Effect", dev.output, [0x11, block, 1, 0xFF, 0xFF, 0, 0, 0, 0, 0, 0, 255, 0xFF,
                                             0x05, 0x00, 0x20, 0, 0, 0, 0, 0, 0])
             step("Set Constant Force", dev.output, [0x15, block, mag[0], mag[1]])

@@ -5,7 +5,7 @@
 // back on a fresh connection. Click's Record goes as the Records of
 // clicks/menus-cells.js do: twice where the slot has a device online, and
 // once, with the box's answer on the status line, where it has none
-// (RecorderService.cs 301-351). Layer shows only while the slot has shift
+// (RecorderService.StartRecordingFreeform). Layer shows only while the slot has shift
 // layers or the menu a scope, and Layer Holds the Menu Open only once a
 // layer is named, so a new slot passes over both. Show on Web Controller
 // shows on a Touch Grid menu (MenuEditorItem.cs 347), so the run sets the
@@ -309,7 +309,7 @@
             await B.waitFor(function () { return box.value === String(value); }, 3000, g[1] + "'s box to show " + value);
             return box;
         }
-        // Their tooltips (Strings.resx 5322-5324), the label's and the box's.
+        // Their tooltips (Strings.resx 5326-5328), the label's and the box's.
         var APOS = String.fromCharCode(0x2019), POS_TIP = "Where the overlay" + APOS + "s center sits on screen, in percent. 50 and 50 is the middle.";
         var GEO_TIPS = { PosXPercent: POS_TIP, PosYPercent: POS_TIP, ScalePercent: "Overlay size, in percent of its normal size.", OpacityPercent: "Overlay opacity. 100% is fully solid." };
         var geoWas = GEO.map(function (g) { return m()[g[0]]; });

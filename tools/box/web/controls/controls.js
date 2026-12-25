@@ -1438,6 +1438,7 @@
             select.selectedIndex = index;
             refresh();
             if (changed) select.dispatchEvent(new Event("change", { bubbles: true }));
+            else fire(select, "pickedagain");
         }
 
         // The first enabled option from index on, walking by step (1 or

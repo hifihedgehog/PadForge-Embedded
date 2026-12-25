@@ -246,6 +246,7 @@
             src.set(d, picked, values[i]);
             src.settle(d, picked, pick);
         });
+        global.BoxPadKit.endsRecording(src, select, d, picked);
         src.watch(d, groups, fill);
         src.watch(d, picked, pick);
         src.watch(d, [placeholder, tip], function () {

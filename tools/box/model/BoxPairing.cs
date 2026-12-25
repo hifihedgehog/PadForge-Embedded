@@ -49,6 +49,8 @@ internal static class PairBus
     const string Bluez = "org.bluez";
     internal const string AdapterIface = "org.bluez.Adapter1";
     internal const string DeviceIface = "org.bluez.Device1";
+    const string ServiceIface = "org.bluez.GattService1";
+    const string CharacteristicIface = "org.bluez.GattCharacteristic1";
     const string Props = "org.freedesktop.DBus.Properties";
     const string Objects = "org.freedesktop.DBus.ObjectManager";
 
@@ -229,6 +231,46 @@ internal static class PairBus
         }
         return devices;
     }
+
+    /// <summary>What a device answers for one characteristic of one of its
+    /// services, read from the device (GattCharacteristic.rst, ReadValue).
+    /// BlueZ uses the Device Information service itself and lets other
+    /// programs read it (main.conf, ExportClaimedServices). Null when the
+    /// device has no such service, which is final. It is not final while the
+    /// device is not connected or BlueZ still reads its services
+    /// (Device.rst, ServicesResolved).</summary>
+    internal static (byte[] Value, bool Final) ReadCharacteristic(ulong address, Guid service, Guid characteristic, int ms)
+    {
+        if (address == 0) return (null, true);
+        var all = All();
+        var (device, p) = all.Where(o => o.Value.TryGetValue(DeviceIface, out var d)
+                && PadForge.Common.Input.BluetoothFirmwareService.ParseAddress(Text(d, "Address")) == address)
+            .Select(o => (o.Key, o.Value[DeviceIface])).OrderByDescending(o => Flag(o.Item2, "Connected")).FirstOrDefault();
+        if (device == null) return (null, true);
+        if (!Flag(p, "Connected") || !Flag(p, "ServicesResolved")) return (null, false);
+        string at = Under(all, device, ServiceIface, service);
+        if (at != null) at = Under(all, at, CharacteristicIface, characteristic);
+        if (at == null) return (null, true);
+        var bus = Bus();
+        try
+        {
+            return (Wait(bus.CallMethodAsync(Call(bus, at, CharacteristicIface, "ReadValue", "a{sv}",
+                (ref MessageWriter w) => w.WriteDictionary(new Dictionary<string, VariantValue>())),
+                (m, _) => m.GetBodyReader().ReadArrayOfByte()), ms), true);
+        }
+        catch (Exception e) when (e is not DBusErrorReplyException)
+        {
+            Drop(bus);
+            throw;
+        }
+    }
+
+    /// <summary>The object right under <paramref name="parent"/> that has the
+    /// interface and the UUID, or null.</summary>
+    static string Under(Dictionary<string, Dictionary<string, Dictionary<string, VariantValue>>> all, string parent, string iface, Guid uuid)
+        => all.Where(o => o.Key.StartsWith(parent + "/", StringComparison.Ordinal) && o.Value.TryGetValue(iface, out var p)
+                && string.Equals(Text(p, "UUID"), uuid.ToString(), StringComparison.OrdinalIgnoreCase))
+            .Select(o => o.Key).OrderBy(k => k, StringComparer.Ordinal).FirstOrDefault();
 
     static string Text(Dictionary<string, VariantValue> p, string name)
         => p.TryGetValue(name, out var v) && v.Type == VariantValueType.String ? v.GetString() : "";

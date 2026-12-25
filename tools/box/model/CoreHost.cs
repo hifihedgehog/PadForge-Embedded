@@ -106,6 +106,16 @@ public sealed class CoreHost
 
     internal void Post(Action work) => _core?.Post(work);
 
+    /// <summary>Starts the engine as the page's button does, unless it runs by
+    /// then. One that still stops starts once the stop is through. Any thread
+    /// may call it.</summary>
+    internal void StartEngine() => Post(() =>
+    {
+        if (DisplayHost.EngineRuns) return;
+        if (_core.ViewModel.IsEngineRunning) _core.Home.StartTheEngine();
+        else _core.Home.ToggleEngine();
+    });
+
     /// <summary>PadForge's input service, or null before it is made. Any
     /// thread may read it: it stays the same one while the program
     /// runs.</summary>
@@ -153,12 +163,14 @@ public sealed class CoreHost
             _core.Create();
             _core.Initialize();
             PageRoot.SweepKept(PageRoot.KeptFolder, _core.ViewModel.Settings.SettingsFilePath, _log);
+            PageRoot.SweepPackages(AppDomain.CurrentDomain.BaseDirectory, _core.ViewModel.Settings.SettingsFilePath, _log);
             _core.Pump(TimeSpan.FromSeconds(1));
             _core.Start();
             WordRemoteLinkStopped();
             Strings.CultureChanged += WordRemoteLinkStopped;
             // The Touch Controller's windows (MainWindow.xaml.cs 777).
             DisplayHost.Fingers.Join(_core.Input, _core.ViewModel);
+            _core.SlotsClosingUp += FollowControllers;
             _root = new PageRoot(_core);
             _root.StartRemotePlay(DisplayHost, Display);
             // The unlock Start could not show without a page
@@ -168,8 +180,8 @@ public sealed class CoreHost
             _flush = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(PassMs) };
             _flush.Tick += (_, _) => FlushAll();
             // MainWindow's always-on 5 s status lane, of which the box has
-            // the message line's decay (MainWindow.xaml.cs 3400-3405 and
-            // 3415-3420). The lane's other duties read Windows drivers.
+            // the message line's decay (MainWindow.xaml.cs 3373-3378 and
+            // 3388-3393). The lane's other duties read Windows drivers.
             var status = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(5) };
             status.Tick += (_, _) => _core.SweepStatusMessage();
             status.Start();
@@ -193,6 +205,17 @@ public sealed class CoreHost
     {
         var home = _core.ViewModel.Dashboard;
         if (!home.EnableRemoteLink && !home.IsRemoteLinkRunning) home.RemoteLinkStatus = Strings.Instance.Common_Stopped;
+    }
+
+    /// <summary>A page that shows a controller behind a deleted one goes
+    /// along with it, without a word to the box when the box went there
+    /// too. So the tag kept for each page goes along here.</summary>
+    void FollowControllers(int[] to)
+    {
+        foreach (var s in _sessions)
+            if (s.Tag != null && s.Tag.StartsWith("Pad", StringComparison.Ordinal)
+                && int.TryParse(s.Tag.AsSpan(3), NumberStyles.None, CultureInfo.InvariantCulture, out int n) && n >= 1 && n <= to.Length)
+                s.Tag = to[n - 1] < 0 ? "Home" : "Pad" + (to[n - 1] + 1).ToString(CultureInfo.InvariantCulture);
     }
 
     void Attach(CoreSession s)

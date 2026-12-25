@@ -1,14 +1,14 @@
 // Plays a Play Sound step through PadForge's macro engine on a box
 // (InputManager.Step4b.EvaluateMacros.cs), for a run that listens on the
 // box's sound output. The engine runs a slot's macros only while a device
-// is online (InputManager.cs 2378-2468, BeginIdlePoll), so the run makes an
+// is online (InputManager.cs 2436-2526, BeginIdlePoll), so the run makes an
 // Xbox controller holding the Series pad that
 // tools/linux-probe/uinput-series.c makes, as Add a Controller's tiles make one
-// (MainWindow.xaml.cs 6305-6322), makes a
-// sound macro with New Sound Macro's command (PadViewModel.cs 7492-7507),
+// (MainWindow.xaml.cs 6297-6314), makes a
+// sound macro with New Sound Macro's command (PadViewModel.cs 7590-7605),
 // gives its Play Sound step a file through Browse... (a quarter second of
 // a 440 Hz tone at half scale), adds a Delay step of a second with Add
-// Action (MacroItem.cs 2840-2846) and sets the macro to run Always. The
+// Action (MacroItem.cs 2867-2873) and sets the macro to run Always. The
 // engine starts an Always macro again each time it ends
 // (EvaluateMacros.cs 683-684 and 840-841), so the tone plays once a
 // second. The run waits the seconds window.__boxClick gives (4 unless

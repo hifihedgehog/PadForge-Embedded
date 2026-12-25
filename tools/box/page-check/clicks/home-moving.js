@@ -207,9 +207,9 @@
         var pad = await B.waitFor(function () { return list(M.root().Pads).filter(function (p) { return before.indexOf(p.PadIndex) < 0; })[0]; }, 10000, "the new controller");
         made = pad.PadIndex;
         // The box opens the new controller's page (MainWindow.xaml.cs
-        // 6317-6321) and the page follows, as after Add a Controller. The
+        // 6309-6313) and the page follows, as after Add a Controller. The
         // box reads what is held for the cards only while it shows Home
-        // (InputService.cs 3113), so Home comes after that move.
+        // (InputService.cs 3085), so Home comes after that move.
         await B.waitFor(function () { return location.hash === "#/pad/" + (made + 1); }, 10000, "the controller's page");
         location.hash = "#/home";
         await B.waitFor(function () { return M.root().Main.SelectedNavTag === "Home" && card() && summary(); }, 10000, "the controller's card");

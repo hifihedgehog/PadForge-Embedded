@@ -4,7 +4,6 @@
 # file BoxModel.csproj imports. A file that cannot compile whole on the box
 # is in lines.json instead.
 PadForge.App/Common/SettingsManager.cs
-PadForge.App/Common/Input/InputManager.Step3.UpdateOutputStates.cs
 PadForge.App/Common/Input/InputManager.Step3.MappingSetEval.cs
 PadForge.App/Common/Input/InputManager.Step4.CombineOutputStates.cs
 PadForge.App/Common/Input/VoicePulse.cs
@@ -238,7 +237,6 @@ PadForge.App/Services/GyroCalibratorService.cs
 PadForge.App/Services/LayerFlyoutDirector.cs
 PadForge.App/Services/RtssOverlay.cs
 PadForge.App/Services/PageSocket.cs
-PadForge.App/Services/WebControllerServer.cs
 PadForge.App/Services/PcAddresses.cs
 PadForge.App/Services/RemotePlay/RemotePlayWeb.cs
 PadForge.App/Services/RemotePlay/RemotePlaySessions.cs
@@ -504,7 +502,6 @@ PadForge.App/Services/QrCode.cs
 PadForge.App/Services/RemoteAssignmentService.cs
 PadForge.App/Services/SlotAppearancePersistence.cs
 PadForge.App/Services/TouchController/Overlay/OverlayArt.cs
-PadForge.App/Services/TouchController/Overlay/TouchControllerPressFeedback.cs
 PadForge.App/Services/TouchController/TouchControllerArrangeHost.cs
 PadForge.App/Services/TouchController/TouchControllerArrangeSession.cs
 PadForge.App/Services/UiThreadMeter.cs

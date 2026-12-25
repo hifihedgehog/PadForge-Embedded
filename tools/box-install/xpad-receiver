@@ -1,0 +1,36 @@
+#!/bin/sh
+# Gives a copy of the Xbox 360 wireless receiver to the kernel's xpad, which has
+# no entry for its number. Told the number, xpad reads from an interface's
+# protocol that it belongs to a receiver (xpad_probe, drivers/input/joystick/
+# xpad.c 2137-2144 at raspberrypi-linux c9052a6).
+#
+# Half of a receiver's interfaces are for headsets, and xpad would take each of
+# those for a wired controller that is always there. So they are shut first: the
+# kernel gives an interface that is not authorized to no driver
+# (Documentation/usb/authorization.rst).
+#
+# xpad has the number for as long as this script needs. With it left there, the
+# kernel would bind every interface of a receiver that is plugged in again before
+# this script runs. The interfaces that xpad holds stay with it.
+#
+# udev runs this for each such receiver that appears, with the device's name,
+# such as 1-1.2, as its argument (70-padforge-embedded.rules).
+set -u
+x=/sys/bus/usb/drivers/xpad
+cd "/sys/bus/usb/devices/$1" || exit 0
+exec 9< "$0" && flock -w 10 9
+# The kernel announces a device before its interfaces are there.
+n=0
+while [ "$n" -lt 30 ]; do
+    want=$(tr -cd 0-9 < bNumInterfaces)
+    [ -z "$want" ] || [ "$(ls -d "$1":* 2> /dev/null | wc -l)" -lt "$want" ] || break
+    sleep 0.1
+    n=$((n + 1))
+done
+modprobe xpad || exit 1
+for i in "$1":*; do
+    [ "$(cat "$i/bInterfaceProtocol")" = 81 ] || echo 0 > "$i/authorized"
+done
+id="$(cat idVendor) $(cat idProduct)"
+echo "$id" > "$x/new_id"
+echo "$id" > "$x/remove_id"

@@ -54,6 +54,10 @@ static class LinkCheck
         public long Address;
         public volatile bool Connected = true, Blocked;
         public bool Down;
+        /// <summary>What the device tells of itself (service 0x180A), or null
+        /// for a device without that service.</summary>
+        public volatile string Firmware;
+        public volatile bool Resolved = true;
         public string Path => Adapter + "/dev_" + Spelled(Address, '_').ToUpperInvariant();
     }
 
@@ -131,6 +135,14 @@ static class LinkCheck
                     Empty(context);
                     break;
                 }
+                case "org.bluez.GattCharacteristic1.ReadValue":
+                    lock (Records) at = Records.FirstOrDefault(r => path.StartsWith(r.Path + "/", StringComparison.Ordinal));
+                    Note((at?.Name ?? "no record") + " ReadValue " + path[^4..]);
+                    var bytes = context.CreateReplyWriter("ay");
+                    bytes.WriteArray(Encoding.UTF8.GetBytes(at?.Firmware ?? ""));
+                    context.Reply(bytes.CreateMessage());
+                    bytes.Dispose();
+                    break;
                 default:
                     Note((at?.Name ?? "no record") + " " + q.MemberAsString);
                     context.ReplyUnknownMethodError();
@@ -154,6 +166,16 @@ static class LinkCheck
                 Entry(ref w, adapter, "org.bluez.Adapter1", new() { ["Powered"] = VariantValue.Bool(true) });
             lock (Records)
                 foreach (var d in Records)
+                {
+                    if (d.Firmware != null)
+                    {
+                        // The services as BlueZ names them. The maker's name
+                        // (0x2A29) stands before the revision (0x2A26).
+                        string s = d.Path + "/service0010";
+                        Entry(ref w, s, "org.bluez.GattService1", new() { ["UUID"] = VariantValue.String("0000180a-0000-1000-8000-00805f9b34fb") });
+                        Entry(ref w, s + "/char0011", "org.bluez.GattCharacteristic1", new() { ["UUID"] = VariantValue.String("00002a29-0000-1000-8000-00805f9b34fb") });
+                        Entry(ref w, s + "/char0013", "org.bluez.GattCharacteristic1", new() { ["UUID"] = VariantValue.String("00002a26-0000-1000-8000-00805f9b34fb") });
+                    }
                     Entry(ref w, d.Path, "org.bluez.Device1", new()
                     {
                         ["Address"] = VariantValue.String(Spelled(d.Address, ':').ToUpperInvariant()),
@@ -162,8 +184,10 @@ static class LinkCheck
                         ["Trusted"] = VariantValue.Bool(true),
                         ["Blocked"] = VariantValue.Bool(d.Blocked),
                         ["Connected"] = VariantValue.Bool(d.Connected),
+                        ["ServicesResolved"] = VariantValue.Bool(d.Resolved),
                         ["UUIDs"] = VariantValue.Array(new[] { d.Service }),
                     });
+                }
             w.WriteDictionaryEnd(all);
             context.Reply(w.CreateMessage());
             w.Dispose();
@@ -336,6 +360,7 @@ static class LinkCheck
         Check("an idle Low Energy pad: " + got + ", held off " + held.ToString("F1") + " s",
             got == "Low Energy pad Blocked on, Low Energy pad Blocked off" && held is > 29.5 and < 31);
         Threads();
+        Firmware(le, b, wired);
 
         // The macro step.
         Fresh();
@@ -355,7 +380,7 @@ static class LinkCheck
             "Low Energy pad Blocked on, pad A Disconnect, pad B Disconnect, pad on the second adapter Disconnect");
 
         // The hold on the Low Energy pad ends when PadForge stops, on the
-        // thread that stops the engine (InputService.cs 2662), as here.
+        // thread that stops the engine (InputService.cs 2633), as here.
         BluetoothLinkHelper.ReEnablePendingDevNodes();
         Case("PadForge stops inside the 30 s", "Low Energy pad Blocked off", 1);
 
@@ -368,6 +393,54 @@ static class LinkCheck
         a.Pad.DevicePath = radio;
 
         bus.Dispose();
+    }
+
+    /// <summary>The Firmware line of a controller whose SDL driver gives no
+    /// version: a Low Energy one tells its own, and one on another link is
+    /// asked nothing (BluetoothFirmwareService).</summary>
+    static void Firmware(Made le, Made classic, Made wired)
+    {
+        uint next = 0x7F000000;
+        string Line(Made m, out string calls, Action before = null)
+        {
+            Fresh();
+            before?.Invoke();
+            // SDL opens only a device it knows, so the wrapper is filled here.
+            var sdl = (SdlDeviceWrapper)RuntimeHelpers.GetUninitializedObject(typeof(SdlDeviceWrapper));
+            void Put(string field, object value)
+            {
+                var at = typeof(SdlDeviceWrapper).GetField(field, BindingFlags.Instance | BindingFlags.NonPublic)
+                    ?? typeof(SdlDeviceWrapper).GetField("<" + field + ">k__BackingField", BindingFlags.Instance | BindingFlags.NonPublic);
+                at.SetValue(sdl, value);
+            }
+            foreach (var f in typeof(SdlDeviceWrapper).GetFields(BindingFlags.Instance | BindingFlags.NonPublic))
+                if (f.FieldType == typeof(string)) f.SetValue(sdl, "");
+            Put(typeof(SdlDeviceWrapper).GetField("_sdlInstanceId", BindingFlags.Instance | BindingFlags.NonPublic) != null ? "_sdlInstanceId" : "SdlInstanceId", next++);
+            Put("SdlDevicePath", m.Node);
+            var device = new UserDevice { InstanceGuid = Guid.NewGuid(), IsOnline = true };
+            device.Device = sdl;
+            string line = PadForge.Services.InputService.DossierFirmware(device);
+            for (int i = 0; i < 40 && line.Length == 0; i++)
+            {
+                Thread.Sleep(50);
+                line = PadForge.Services.InputService.DossierFirmware(device);
+            }
+            calls = string.Join(", ", s_blue.Take().Select(c => c.Text));
+            return line;
+        }
+        le.Record.Firmware = "5.23.6.0";
+        string got = Line(le, out string calls);
+        Check("the Firmware line of a Low Energy pad: " + got + ", BlueZ is asked " + calls, got == "5.23.6.0" && calls == "Low Energy pad ReadValue 0013");
+        got = Line(le, out calls, () => le.Record.Resolved = false);
+        Check("one whose services BlueZ still reads has none yet: " + got, got == "" && calls == "");
+        le.Record.Resolved = true;
+        le.Record.Firmware = null;
+        got = Line(le, out calls);
+        Check("one that tells none has no line: " + got, got == "" && calls == "");
+        classic.Record.Firmware = wired.Record.Firmware = "1.0";
+        got = Line(wired, out calls);
+        Check("a wired pad is asked nothing: " + got, got == "" && calls == "");
+        classic.Record.Firmware = wired.Record.Firmware = null;
     }
 
     // -- A real link --

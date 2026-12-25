@@ -65,6 +65,7 @@
     // key).
     var W = BoxWords({
         Common_Save: "Save",                                         // 62
+        Common_Delete: "Delete",                                     // 64
         Common_More: "More",                                         // 79
         Common_Clear: "Clear",                                       // 109
         Common_Ms: "ms",                                             // 121
@@ -105,7 +106,6 @@
         Settings_ThemeSaveCopy: "Save a Copy\u2026",                 // 1106
         Settings_ThemeSaveCopyTip: "Write the picked theme to a file you can change or share.", // 1107
         Settings_ThemeEdit: "Edit Theme",                            // 1108
-        Settings_ThemeRemoveTip: "Remove from the list. The file stays where it is.", // 1109
         Settings_InputEngine: "Input Engine",                        // 1153
         Settings_InputEngineDesc: "Configure polling behavior and background processing.", // 1154
         Settings_HardwareSupport: "Hardware Support",                // 1155
@@ -999,7 +999,7 @@
             buttons.appendChild(edit);
             var remove = S.h("div", "tg-file-button tg-remove");
             remove.setAttribute("role", "button");
-            remove.title = W.Settings_ThemeRemoveTip;
+            remove.title = W.Common_Delete;
             remove.appendChild(UI.kindIcon(String.fromCharCode(0xE711), null, 9));
             buttons.appendChild(remove);
             el.appendChild(buttons);

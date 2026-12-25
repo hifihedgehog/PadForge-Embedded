@@ -59,6 +59,7 @@ import subprocess
 import sys
 import tarfile
 import time
+import urllib.error
 import urllib.parse
 import urllib.request
 
@@ -112,10 +113,34 @@ def write_all(fd, data):
         view = view[os.write(fd, view):]
 
 
-def reason(e):
+def not_prepared(e):
+    """The answer for a file that could not be written or read."""
     if e.errno == errno.ENOSPC:
-        return "the card is full"
-    return e.strerror or type(e).__name__
+        return {"full": True}
+    return {"error": "the update could not be prepared: %s" % (e.strerror or type(e).__name__)}
+
+
+def no_answer(e):
+    """The answer when the update address gave none. GitHub says with 403 or
+    429 that this network has asked too often (docs.github.com, "Rate limits
+    for the REST API"), by the rule of UpdateService.cs 529-543. An address
+    that stops in the middle is PadForge's download that stopped responding.
+    Any other reason goes on in the network's own words, as PadForge shows
+    it."""
+    if isinstance(e, urllib.error.HTTPError):
+        try:
+            body = e.read(MAX_FEED).decode("utf-8", "replace").lower()
+        except (OSError, ValueError, http.client.HTTPException):
+            body = ""
+        if e.code == 429 or e.code == 403 and (
+                e.headers.get("Retry-After") or e.headers.get("x-ratelimit-remaining") == "0" or "secondary rate limit" in body):
+            return {"limited": True}
+    cause = getattr(e, "reason", None)
+    if isinstance(cause, OSError):
+        e = cause
+    if isinstance(e, (TimeoutError, http.client.HTTPException)):
+        return {"stalled": True}
+    return {"error": getattr(e, "strerror", None) or str(e) or type(e).__name__}
 
 
 def write_atomic(path, text, mode):
@@ -218,10 +243,11 @@ def refusal(feed, asked):
     try:
         rel = fetch_release(feed, asked["pre"], asked["major"])
     except (OSError, ValueError, http.client.HTTPException) as e:
-        return {"error": "the update address did not answer: %s" % type(e).__name__}
+        return no_answer(e)
     digest = published_digest(rel, asked["asset"])
     if digest is None:
-        return {"error": "the update address does not list this download"}
+        # A newer build has taken its place since.
+        return {"wrong_build": True}
     if digest != asked["sha256"]:
         return {"mismatch": True}
     if not same_build(rel, asked["pre"], asked["build"], asked["commit"], asked["version"]):
@@ -306,7 +332,7 @@ class Helper:
         try:
             write_atomic(self.vouched, json.dumps({"feed": feed, **asked}), 0o600)
         except OSError as e:
-            return {"error": "the update could not be prepared: %s" % reason(e)}
+            return not_prepared(e)
         log("the update address lists %s" % asked["asset"])
         return {"ok": True}
 
@@ -361,7 +387,7 @@ class Helper:
             log("prepared %s, %s" % (uid, folder))
             return {"ok": True, "id": uid}
         except OSError as e:
-            return {"error": "the update could not be prepared: %s" % reason(e)}
+            return not_prepared(e)
         finally:
             if not ok:
                 shutil.rmtree(work, ignore_errors=True)
@@ -452,7 +478,8 @@ class Helper:
                 os.unlink(path)
             except OSError:
                 pass
-            return {"error": "the install did not start: %s" % type(e).__name__}
+            log("the install did not start: %s" % type(e).__name__)
+            return {"no_start": True}
         del self.prepared[uid]
         log("installing %s" % uid)
         return {"ok": True}

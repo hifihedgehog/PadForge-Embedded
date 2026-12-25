@@ -247,6 +247,9 @@
         await realClick(udpBox.closest("label"), W.udp);
         await B.waitFor(function () { return e().HeadTrackingEnabled === true && !portBox.disabled; }, 8000, "the UDP port to wake");
         await setByTyping(W.port, "HeadTrackingUdpPort", MOVED);
+        // The box's user may open no port below 1024.
+        await typeNumber(portBox, 1023);
+        await B.waitFor(function () { return e().HeadTrackingUdpPort === 1024 && portBox.value === "1024"; }, 8000, "a port below 1024 to become 1024");
         await resetTo(W.port, "HeadTrackingUdpPort", PORT);
         await realClick(udpBox.closest("label"), W.udp);
         await B.waitFor(function () { return e().HeadTrackingEnabled === false && portBox.disabled; }, 8000, "the UDP port to rest again");

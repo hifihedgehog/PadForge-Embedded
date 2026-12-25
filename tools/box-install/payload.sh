@@ -143,7 +143,7 @@ cp "$inputs/vosk/libvosk.so" "$p/app/libvosk.so"
 # The decoder of AAC, M4A and WMA sound files, there for the same reason
 # (model/shims/BoundaryAudioFiles.cs).
 cp "$inputs/ffmpeg/libboxsound.so" "$p/app/libboxsound.so"
-for f in install.sh packages gadget-run hid-generic-rebind padforge-embedded-modprobe.conf padforge-embedded.service 70-padforge-embedded.rules padforge-embedded-pads.rules dkms.conf \
+for f in install.sh packages gadget-run hid-generic-rebind xpad-receiver padforge-embedded-modprobe.conf padforge-embedded.service 70-padforge-embedded.rules padforge-embedded-pads.rules dkms.conf \
     padforge-embedded-power-switch.rules padforge-embedded-polkit.rules padforge-embedded-sysctl.conf padforge-embedded-system.conf padforge-embedded-logind.conf \
     bootloader-settings padforge-embedded-bootloader.service setup_helper.py setup-redirect \
     padforge-embedded-setup.service padforge-embedded-setup-redirect.socket \

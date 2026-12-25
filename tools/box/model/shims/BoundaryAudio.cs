@@ -17,7 +17,7 @@
 //   566-569).
 // - The reader gives 32-bit floats at the file's own rate and channel count.
 //   Media Foundation gives PCM (MediaFoundationReader.cs 151), which PadForge
-//   turns into floats with ToSampleProvider (SoundMacroService.cs 529).
+//   turns into floats with ToSampleProvider (SoundMacroService.cs 529 at 87cb34a07).
 // - WasapiOut plays to the default endpoint or to a given one, as NAudio's
 //   does (WasapiOut.cs 52-53 and 88-97). BoundaryAudioEndpoints.cs lists the
 //   box's endpoints and picks the default.
@@ -57,7 +57,7 @@ namespace NAudio.Wave
 {
     /// <summary>NAudio's WASAPI player, over ALSA. The constructors are the
     /// two PadForge calls: Windows' default endpoint
-    /// (SoundMacroService.cs 462) and an endpoint of NAudio's list
+    /// (SoundMacroService.cs 465) and an endpoint of NAudio's list
     /// (RumbleAudioService.cs 547, AudioPassthroughService.cs 3940). The
     /// latency they give is not used: a shared stream has one buffer
     /// (AlsaOutput.LatencyMs).</summary>
@@ -477,7 +477,7 @@ namespace NAudio.Wave
 
     /// <summary>NAudio's Media Foundation file reader, over libsndfile, and
     /// over libboxsound for AAC, M4A and WMA (BoundaryAudioFiles.cs). PadForge
-    /// calls it with a file's path (SoundMacroService.cs 528).</summary>
+    /// calls it with a file's path (SoundMacroService.cs 531).</summary>
     public class MediaFoundationReader : WaveStream
     {
         /// <summary>The highest rate a sound may state, the most a FLAC header
@@ -599,7 +599,7 @@ namespace NAudio.Wave
 
     /// <summary>NAudio's reader of a stream, over libsndfile's virtual
     /// input or libboxsound. PadForge calls it with a sound package's bytes
-    /// (SoundMacroService.cs 527). libsndfile copies the table of calls and
+    /// (SoundMacroService.cs 527 at 87cb34a07). libsndfile copies the table of calls and
     /// calls them until the file closes (sndfile.c 507-509, file_io.c), so
     /// the reader keeps them. None may throw into native code.</summary>
     public class StreamMediaFoundationReader : MediaFoundationReader

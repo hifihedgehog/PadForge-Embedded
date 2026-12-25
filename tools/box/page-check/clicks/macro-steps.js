@@ -68,7 +68,7 @@
         { type: "ComboBreak", flag: "IsComboBreakType", note: true },
         { type: "CenterMouseSteering", flag: "IsCenterMouseSteeringType", note: true },
         {
-            type: "MouseNudge", flag: "IsMouseNudgeType", caveat: 14524, rows: [
+            type: "MouseNudge", flag: "IsMouseNudgeType", rows: [
                 { prop: "NudgeDx", pf: 14524, kind: "text", typed: "-7", value: -7, shows: "-7", reset: 14525, def: 0, defShows: "0" },
                 { prop: "NudgeDy", pf: 14529, kind: "text", typed: "12", value: 12, shows: "12", reset: 14530, def: 0, defShows: "0" }
             ]
@@ -196,10 +196,11 @@
         // mode goes by its name. Battery stands eighth in
         // the list and is LightbarMode 14 (DeviceSlotConfig.cs 2256 at bb59658c8), so its
         // index, 7, sent in its stead would set LightbarMode 7, Audio Pulse:
-        // Rainbow Cycle.
+        // Rainbow Cycle. A step from a PC that sets Screen Color, which the
+        // list leaves out, shows Off and keeps its mode.
         {
             type: "LightbarModeSet", flag: "IsLightbarModeSetType", rows: [
-                { prop: "LightbarTargetMode", pf: 15265, kind: "combo", value: "Battery", reset: 15286, def: "Static" }
+                { prop: "LightbarTargetMode", pf: 15265, kind: "combo", from: { value: "ScreenColor", as: "Off" }, value: "Battery", reset: 15286, def: "Static" }
             ]
         },
         { type: "LightbarModeCycle", flag: "IsLightbarModeCycleType", run: function () { return modeCycle(LIGHTBAR_CYCLE); } },
@@ -343,6 +344,14 @@
             var n = pf(fields, row.pf);
             return n && (row.kind !== "combo" && row.kind !== "pick" || n.boxCombo) && n;
         }, 4000, what) : null;
+        if (row.from) {
+            M.set(action, row.prop, row.from.value);
+            await waitValue(action, row.prop, row.from.value, row.prop);
+            var stands = wordsOf(node, row.from.as);
+            await B.waitFor(function () { return controlShows(row, node) === stands; }, 4000, what + " to show " + text(stands) + " for " + text(row.from.value));
+            if ((await B.fresh()).get(action.$id, row.prop) !== row.from.value) throw new Error(row.prop + " did not keep " + text(row.from.value));
+            out.notes.push(row.prop + " " + text(row.from.value) + ", which the list leaves out, shows as " + text(stands) + " and stays in the step");
+        }
         if (row.kind === "combo") {
             await B.comboPick(node, function (o) { return o.value === String(row.value); }, what);
         } else if (row.kind === "pick") {
@@ -622,8 +631,8 @@
             var heard = B.asks(SOURCE_CALLS), d = devs[0], axs, x;
             try {
                 await B.comboPick(dev, function (o) { return o.index === 0; }, devWhat);
-                await value("SourceDeviceGuid", d.InstanceGuid, dev, d.ResolvedName, "");
-                axs = await listed(axis, "Axes", "DisplayName", axisWhat, d.ResolvedName + "'s axes for " + axisWhat);
+                await value("SourceDeviceGuid", d.InstanceGuid, dev, d.Name, "");
+                axs = await listed(axis, "Axes", "DisplayName", axisWhat, d.Name + "'s axes for " + axisWhat);
                 x = axs[0];
                 await B.comboPick(axis, function (o) { return o.index === 0; }, axisWhat);
                 await value("SourceDeviceAxisIndex", x.InputIndex, axis, x.DisplayName, "");
@@ -643,8 +652,8 @@
             await B.waitFor(function () { return !held("Axes").length && !axis.options.length; }, 8000, axisWhat + " to list no axis with no device picked");
             await readBoth(EMPTY, -1, " after the Device reset");
             await B.comboPick(dev, function (o) { return o.index === 0; }, devWhat);
-            await value("SourceDeviceGuid", d.InstanceGuid, dev, d.ResolvedName, " the second time");
-            await listed(axis, "Axes", "DisplayName", axisWhat, d.ResolvedName + "'s axes again for " + axisWhat);
+            await value("SourceDeviceGuid", d.InstanceGuid, dev, d.Name, " the second time");
+            await listed(axis, "Axes", "DisplayName", axisWhat, d.Name + "'s axes again for " + axisWhat);
             await B.comboPick(axis, function (o) { return o.index === 0; }, axisWhat);
             await value("SourceDeviceAxisIndex", x.InputIndex, axis, x.DisplayName, " the second time");
             B.click(pf(fields, L.clear), "Clear (" + L.clear + ")");
@@ -652,7 +661,7 @@
             await value("SourceDeviceAxisIndex", -1, axis, "", " after Clear");
             await readBoth(EMPTY, -1, " after Clear");
             out.records.push({
-                line: L.device, check: "SourceDeviceGuid " + text(EMPTY) + " to the InstanceGuid of " + d.ResolvedName + ", picked from the " + devs.length
+                line: L.device, check: "SourceDeviceGuid " + text(EMPTY) + " to the InstanceGuid of " + d.Name + ", picked from the " + devs.length
                     + " device(s) the box listed for slot " + slot + " when the part was made, read on a fresh connection, and the picker shows it"
             });
             out.records.push({
@@ -671,7 +680,7 @@
         });
         var devs;
         try {
-            devs = await listed(dev, "Devices", "ResolvedName", devWhat, "the devices of slot " + slot + " for " + devWhat);
+            devs = await listed(dev, "Devices", "Name", devWhat, "the devices of slot " + slot + " for " + devWhat);
         } catch (e) {
             if (!madeSlot || held("Devices").length || list(M.byId(pad.$id).MappedDevices).length) throw e;
             devs = [];
@@ -687,7 +696,7 @@
         } else {
             out.notes.push("as the part was made, the page sent " + SOURCE_CALLS.join(" and ") + " on the pad with the step, heard on its own model, and "
                 + devWhat + " listed the " + devs.length + " device(s) the box found for slot " + slot + " ("
-                + devs.map(function (d) { return d.ResolvedName; }).join(", ") + ") before any list opened");
+                + devs.map(function (d) { return d.Name; }).join(", ") + ") before any list opened");
         }
         if (devs.length) await pickBoth();
         var rec = pf(fields, L.record), tip = M.byId(action.$id).SourceRecordTooltip, recWhat = "Record (" + L.record + ")";
@@ -2457,11 +2466,6 @@
                 frames(tapped.stop(), heard.stop(), "the target set to Specific Device and the made-up device saved");
             }
             if (t.gate) out.notes.push(t.type + ": the rows of " + t.gate.pf.join(" and ") + " were hidden before " + t.gate.by + " was on, and took their writes once it was");
-            if (t.caveat) {
-                var cpart = pf(fields, t.caveat).closest(".macro-actions-part");
-                if (!shown(cpart && cpart.querySelector(".macro-actions-note"))) throw new Error(t.type + "'s caveat does not show");
-                out.notes.push(t.type + ": its caveat shows under its rows");
-            }
             var set = await B.fresh();
             if (set.get(action.$id, "Type") !== t.type) throw new Error("a fresh connection reads Type " + text(set.get(action.$id, "Type")));
             t.rows.forEach(function (row) {

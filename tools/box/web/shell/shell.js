@@ -574,6 +574,7 @@
         if (!r || !Model || !Model.on) return;
         watching.push(Model.on(r, "*", function (value, prop) {
             if (prop === "Main" || prop === "Live") watch();
+            else if (prop === "SlotMoves") goAlong();
             else if (prop === "AddController") addControllerChanged();
             else if (prop === "TypeBar") typeBarChanged();
             schedule();
@@ -1364,13 +1365,35 @@
         document.addEventListener("dragend", ended);
     }
 
-    // A controller's page whose slot is gone, deleted here or on another
-    // page, gives way to Home once the box has sent its controllers. The
-    // box leaves the page the same way when it shows it (DeleteSlotNow,
-    // 4965-4967).
+    // The controllers behind a deleted one close up. The page of one of them
+    // goes along with it, and the page of the deleted one gives way to Home,
+    // whether the delete came from this page or another one (DeleteSlotNow,
+    // MainWindow.xaml.cs 4978-5003). The box sends its last deletes, so a
+    // page that was behind another tab catches up on each. A page that has
+    // just opened took its address from the numbers as they are.
+    var slotTurn = null;
+    function goAlong() {
+        var r = rootOf(), moves = r && Array.isArray(r.SlotMoves) ? r.SlotMoves : [];
+        var newest = moves.length ? moves[moves.length - 1].Turn : 0, since = slotTurn;
+        slotTurn = newest;
+        if (since === null || newest <= since || current !== "pad") return;
+        var slot = currentSlot - 1;
+        moves.forEach(function (m) { if (m.Turn > since && slot >= 0) slot = m.To[slot]; });
+        if (!(slot >= 0)) moveTo("#/home", false, false);
+        else if (slot !== currentSlot - 1) {
+            history.replaceState(null, "", location.pathname + location.search + "#/pad/" + (slot + 1));
+            route();
+        }
+    }
+
+    // A controller's page whose slot is gone, with a profile that has fewer
+    // controllers, gives way to Home once the box has sent its controllers
+    // (LeavePageOfMissingController, MainWindow.xaml.cs 5009-5014).
     function leaveGonePad() {
         var r = rootOf();
-        if (!r || !r.Main || current !== "pad") return;
+        if (!r || !r.Main) return;
+        goAlong();
+        if (current !== "pad") return;
         if (!Shell.navItemOf(currentSlot - 1)) moveTo("#/home", false, false);
     }
 
@@ -2080,8 +2103,8 @@
     // echo of its own. Any other change came from another page on the same
     // box and is left alone: PadForge has one window, and each page keeps its
     // own. A page that makes the call says so through Shell.expectMove. A
-    // deleted controller's page needs none of this, since each page leaves it
-    // by itself (leaveGonePad).
+    // delete needs none of this, since each page leaves a deleted controller
+    // or goes along with a moved one by itself (goAlong).
     var moving = null;
     function expectMove(focus) {
         if (moving) clearTimeout(moving.timer);

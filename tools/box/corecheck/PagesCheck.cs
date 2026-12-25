@@ -23,6 +23,7 @@ using PadForge.Common.Input;
 using PadForge.Common.Input.Peripherals;
 using PadForge.Engine;
 using PadForge.Engine.Data;
+using PadForge.Resources.Strings;
 using PadForge.Services;
 using PadForge.ViewModels;
 using PadForge.Views;
@@ -389,6 +390,8 @@ static class PagesCheck
         }
         Is("  a tag read then runs its macros again", !NfcTagRegistry.RegistrationCaptureActive && On(() => Main.Devices.RegisterNfcTagDialog) == null);
         On(() => Main.Devices.RegisterNfcTagDialog?.PressClose());
+        TagSource();
+        NoSoundOutput();
 
         using (new Page())
         {
@@ -554,5 +557,58 @@ static class PagesCheck
         Is("  so is the page of an overlay", Refused(s_root, "OverlayPageOpen") == null, Refused(s_root, "OverlayPageOpen"));
         Is("  a click elsewhere is refused", Refused(s_root, "NavigateToTag") != null && Refused(gun, "Escape") != null && Refused(Main.Settings, "Shown") != null);
         On(() => Main.Settings.ConfirmDialog.Cancel());
+    }
+
+    /// <summary>The Bass Shakers line where nothing plays: a picked output is
+    /// gone, or the box has no output for System Default to be.</summary>
+    static void NoSoundOutput()
+    {
+        var pad = On(() => s_root.Pads[1]);
+        var page = On(() => Field<PadPage>(pad, "_deviceFactsPage"));
+        var said = (string[])typeof(RumbleAudioService).GetField("_slotStatus", Inner).GetValue(null);
+        var set = SettingsManager.SlotMappingSets[pad.PadIndex];
+        var before = set.RumbleAudio;
+        string Line(string endpoint) => On(() =>
+        {
+            set.RumbleAudio = new RumbleAudioConfig { EndpointId = endpoint };
+            said[pad.PadIndex] = "!missing";
+            typeof(PadPage).GetMethod("UpdateBassShakerMeters", Inner).Invoke(page, null);
+            return pad.BassShakerStatusText;
+        });
+        string none = Line(""), gone = Line("an adapter");
+        Is("  no sound output: the Bass Shakers line says what to connect", none == Strings.Get("Box_NoSoundOutput") && none.StartsWith("This device has no sound output"), none);
+        Is("  a picked output that is gone is called gone", gone == Strings.Instance.Pad_RumbleAudio_Status_Missing, gone);
+        On(() => { set.RumbleAudio = before; said[pad.PadIndex] = null; });
+    }
+
+    /// <summary>The NFC Tags window names what can read a tag: a reader while
+    /// one is plugged in, and a Switch controller while none is. The smart
+    /// card service answers in both cases.</summary>
+    static void TagSource()
+    {
+        var active = typeof(NfcReaderService).GetProperty("Active");
+        var before = active.GetValue(null);
+        var service = (NfcReaderService)Activator.CreateInstance(typeof(NfcReaderService), nonPublic: true);
+        string Line(params string[] readers)
+        {
+            typeof(NfcReaderService).GetField("_readers", Inner).SetValue(service, new List<string>(readers));
+            using var page = new Page();
+            return On(() =>
+            {
+                Field<DevicesPage>(s_root, "_devicesPage").RegisterNfcTag();
+                var text = Main.Devices.RegisterNfcTagDialog.StatusTextText;
+                Main.Devices.RegisterNfcTagDialog.PressClose();
+                return text;
+            });
+        }
+        active.SetValue(null, service);
+        try
+        {
+            var none = Line();
+            Is("  without a reader the window names a Switch controller", none == Strings.Instance.Nfc_WaitingController, none);
+            var one = Line("A reader");
+            Is("  with one it names the reader", one == Strings.Instance.Nfc_TapPrompt, one);
+        }
+        finally { active.SetValue(null, before); }
     }
 }

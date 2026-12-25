@@ -736,19 +736,26 @@
     // the slider, the value typed in place, its unit and the reset. o: {
     // label, sub (DzSubLabel), labelTip, sliderTip, boxTip, sliderName and
     // boxName (AutomationProperties.Name, where the markup sets one), prop,
-    // min, max, tick, small, large, int, percent, format, unit, command,
-    // resetTip }.
+    // min, max, tick, small, large, int, percent, format, unit, turn,
+    // command, resetTip }. turn is the member that holds the value as
+    // degrees per turn: with Units on Degrees per Screen Turn a box that
+    // shows it and takes it stands in the first one's place, with its own
+    // unit (8917-8922 and 8938-8942).
     function sliderRow(src, pad, obj, o) {
         var box = o.percent
             ? percentEdit(src, obj, o.prop, { name: o.boxName, tip: o.boxTip })
             : valueEdit(src, obj, o.prop, { int: o.int, format: o.format, label: o.boxName, tip: o.boxTip });
-        return settingRow().add(
+        var value = [box, o.unit ? unit(o.unit) : null], turn = [];
+        if (o.turn) {
+            value.forEach(function (part) { showWhile(src, pad, "GyroSensitivityInDegrees", part, true); });
+            turn = [valueEdit(src, obj, o.turn), unit(DEGREE)];
+            turn.forEach(function (part) { showWhile(src, pad, "GyroSensitivityInDegrees", part); });
+        }
+        var row = settingRow().add(
             rowLabel(o.sub ? "dz-sub-label" : "dz-label", o.label, o.labelTip),
             dzSlider(src, obj, o.prop, { min: o.min, max: o.max, tick: o.tick, small: o.small, large: o.large,
-                name: o.sliderName, tip: o.sliderTip, int: o.int, percent: o.percent }),
-            box,
-            o.unit ? unit(o.unit) : null,
-            resetButton(src, pad, o.command, o.resetTip));
+                name: o.sliderName, tip: o.sliderTip, int: o.int, percent: o.percent }));
+        return row.add.apply(row, value.concat(turn, resetButton(src, pad, o.command, o.resetTip)));
     }
 
     // A row of a value typed in place with no slider (10239-10247, 10294-
@@ -1163,18 +1170,20 @@
     function F1(v) { return fixedF(v, 1); }
     function F0(v) { return fixedF(v, 0); }
 
-    // Horizontal and Vertical Sensitivity (8866-8893).
+    // Horizontal and Vertical Sensitivity (8904-8946).
     function sensitivityRows(src, pad) {
         var col = stack();
         col.appendChild(sliderRow(src, pad, pad, {
             label: SW.Settings_GyroSensitivityH, labelTip: SW.Settings_GyroSensitivityH_Tooltip,
             sliderTip: SW.Settings_GyroSensitivityH_Tooltip, prop: "GyroSensitivityH", min: 0.1, max: 10, tick: 0.05, small: 0.1, large: 1,
-            format: f2, unit: TIMES, command: "ResetGyroSensitivityHCommand", resetTip: SW.Pad_ResetGyroSensitivityH
+            format: f2, unit: TIMES, turn: "GyroSensitivityH_DegPerTurn",
+            command: "ResetGyroSensitivityHCommand", resetTip: SW.Pad_ResetGyroSensitivityH
         }));
         col.appendChild(sliderRow(src, pad, pad, {
             label: SW.Settings_GyroSensitivityV, labelTip: SW.Settings_GyroSensitivityV_Tooltip,
             sliderTip: SW.Settings_GyroSensitivityV_Tooltip, prop: "GyroSensitivityV", min: 0.1, max: 10, tick: 0.05, small: 0.1, large: 1,
-            format: f2, unit: TIMES, command: "ResetGyroSensitivityVCommand", resetTip: SW.Pad_ResetGyroSensitivityV
+            format: f2, unit: TIMES, turn: "GyroSensitivityV_DegPerTurn",
+            command: "ResetGyroSensitivityVCommand", resetTip: SW.Pad_ResetGyroSensitivityV
         }));
         return col;
     }
@@ -1358,6 +1367,7 @@
             src.set(pad, "GyroAimEngageSelectedInput", c);
             src.settle(pad, "GyroAimEngageSelectedInput", choose);
         });
+        K.endsRecording(src, select, pad, "GyroAimEngageSelectedInput");
         src.watch(pad, "SlotAvailableInputs", fill);
         src.offs.push(global.padforge.pad.pickerFilter.follow(pad, fill));
         src.watch(pad, "GyroAimEngageSelectedInput", choose);
@@ -1563,11 +1573,11 @@
         });
         var col = fold.body;
         col.appendChild(sliderRow(src, pad, pad, {
-            label: SW.Pad_Steering_MotionInnerDz, prop: "MotionSteerInnerDz", min: 0, max: 179, unit: DEGREE,
+            label: SW.Pad_Steering_MotionInnerDz, prop: "MotionSteerInnerDz", min: 0, max: 179, unit: DEGREE, format: K.upTo2,
             command: "ResetMotionSteerInnerCommand", resetTip: SW.Pad_Steering_Reset_MotionInnerDz
         }));
         col.appendChild(sliderRow(src, pad, pad, {
-            label: SW.Pad_Steering_MotionOuterDz, prop: "MotionSteerOuterDz", min: 0, max: 179, unit: DEGREE,
+            label: SW.Pad_Steering_MotionOuterDz, prop: "MotionSteerOuterDz", min: 0, max: 179, unit: DEGREE, format: K.upTo2,
             command: "ResetMotionSteerOuterCommand", resetTip: SW.Pad_Steering_Reset_MotionOuterDz
         }));
         col.appendChild(pickerRow(src, pad, SW.Pad_Steering_Orientation, null,
@@ -1592,11 +1602,11 @@
         var col = fold.body;
         col.appendChild(sliderRow(src, pad, pad, {
             label: SW.Pad_GyroTilt_Range, labelTip: SW.Pad_GyroTilt_Range_Tooltip, sliderTip: SW.Pad_GyroTilt_Range_Tooltip,
-            prop: "GyroTiltRangeDeg", min: 1, max: 90, unit: DEGREE, command: "ResetGyroTiltRangeCommand", resetTip: SW.Pad_GyroTilt_Reset_Range
+            prop: "GyroTiltRangeDeg", min: 1, max: 90, unit: DEGREE, format: K.upTo2, command: "ResetGyroTiltRangeCommand", resetTip: SW.Pad_GyroTilt_Reset_Range
         }));
         col.appendChild(sliderRow(src, pad, pad, {
             label: SW.Pad_GyroTilt_Deadzone, labelTip: SW.Pad_GyroTilt_Deadzone_Tooltip, sliderTip: SW.Pad_GyroTilt_Deadzone_Tooltip,
-            prop: "GyroTiltInnerDz", min: 0, max: 89, unit: DEGREE, command: "ResetGyroTiltInnerCommand",
+            prop: "GyroTiltInnerDz", min: 0, max: 89, unit: DEGREE, format: K.upTo2, command: "ResetGyroTiltInnerCommand",
             resetTip: SW.Pad_GyroTilt_Reset_Deadzone
         }));
         function summary() { fold.setSummary(typeof pad.GyroTiltRangeDeg === "number" ? f0(pad.GyroTiltRangeDeg) + DEGREE : ""); }
@@ -1627,8 +1637,8 @@
     }
 
     // Compass Yaw (9591-9621), on a Switch 2 controller with a
-    // magnetometer: its switch and the calibration's button, Stop while it
-    // runs.
+    // magnetometer: its switch, the calibration's button, Stop while it
+    // runs, and beside it how the last one ended (9659-9675).
     function compassFold(src, pad) {
         var fold = glyphCard(src, "E774", {
             key: "Pad.Motion.Compass", header: SW.Pad_Gyro_Compass_Header, hint: SW.Pad_Compass_FoldHint,
@@ -1645,6 +1655,10 @@
         function draw() { b.textContent = pad.MagCalibrating === true ? SW.Pad_Gyro_MagCalibrate_Stop : SW.Pad_Gyro_MagCalibrate; }
         draw();
         src.watch(pad, "MagCalibrating", draw);
+        var ended = el("span", "mag-ended", null, line);
+        function result() { ended.textContent = text(pad.MagCalibrationLabel); }
+        result();
+        src.watch(pad, "MagCalibrationLabel", result);
         return fold;
     }
 

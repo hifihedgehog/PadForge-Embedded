@@ -55,13 +55,29 @@ static class SetUpCheck
     {
         Layouts();
         s_failed = 0;
-        TheBoxsKey();
-        TheCode();
-        TheKeys();
-        TheNetworks();
-        TheKeyboard();
-        TheFinger();
-        TheWindowsCalls();
+        // The layouts picked here are kept in a folder of the check's own, so the
+        // one of a device in use stays.
+        const string Settings = PadForge.Services.SettingsService.BenchSettingsFileVariable;
+        string before = Environment.GetEnvironmentVariable(Settings), folder = Directory.CreateTempSubdirectory("setupcheck").FullName;
+        string own = Path.Combine(AppContext.BaseDirectory, "keyboard-layout.json");
+        var written = File.GetLastWriteTimeUtc(own);
+        Environment.SetEnvironmentVariable(Settings, Path.Combine(folder, "PadForge.xml"));
+        try
+        {
+            TheBoxsKey();
+            TheCode();
+            TheKeys();
+            TheNetworks();
+            TheKeyboard();
+            TheFinger();
+            TheWindowsCalls();
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable(Settings, before);
+            Directory.Delete(folder, recursive: true);
+        }
+        Is("the keyboard layout beside the program is left alone", File.GetLastWriteTimeUtc(own) == written);
         Console.WriteLine(s_failed == 0 ? "all hold" : s_failed + " failed");
         return s_failed == 0 ? 0 : 1;
     }
@@ -319,8 +335,10 @@ static class SetUpCheck
         const string All = "Attic, Cellar, Cafe, Office, Other Network, Search Again", Tries = " (>Try Again, Choose Another Network)";
         var room = new Room();
         var helper = room.Helper;
-        Is("before the helper answers no row leads there", Rows(room.Page), "");
-        var page = room.Later(ScreenNetwork.GlanceMs);
+        var page = room.Page;
+        Is("before the helper answers no row leads there", Rows(page), "");
+        Is("and nobody knows yet whether the page's address leads anywhere", page.Address == "" && page.Lists);
+        page = room.Later(ScreenNetwork.GlanceMs);
         Is("a box without any network lists them by itself", Says(page), "Set Up Wi-Fi / Choose the network PadForge joins. (>" + All + ")");
         Is("the display is woken for it", room.Woken > 0);
         Is("each has its bars, and a lock where it takes a password", string.Join(" ", page.Rows.Where(r => r.Wifi.Bars > 0).Select(r => r.Wifi.Bars + (r.Wifi.Locked ? "locked" : ""))), "4locked 3locked 2 1");
@@ -346,7 +364,9 @@ static class SetUpCheck
         (helper.State, helper.Network, helper.Saved) = ("connected", "Attic", true);
         page = room.Later();
         Is("it worked", Says(page) + " " + page.Address, "Connected / PadForge is on Attic. (>Done) " + Address);
-        Is("the first page has a row for it now", Rows(room.Press(PadKey.Accept)), ">Wi-Fi = Attic");
+        page = room.Press(PadKey.Accept);
+        Is("the first page has a row for it now", Rows(page), ">Wi-Fi = Attic");
+        Is("and the address of the box's page", page.Address, Address);
 
         // Later, by that row.
         helper.Heard();
@@ -411,6 +431,29 @@ static class SetUpCheck
         room = new Room();
         room.Helper.Saved = true;
         Is("a box that knows a network waits for it", room.Later(ScreenNetwork.GlanceMs).Id, "start");
+        // Somebody without a controller and without a keyboard sees the first page
+        // on a new box.
+        room = new Room(new ScreenCode(() => ("120987", true))) { Facts = Facts() with { Controllers = 0, Code = "120987", LinkRuns = false } };
+        page = room.Later(ScreenNetwork.GlanceMs);
+        Is("a new box without a controller says how a phone does it", Says(page) + " " + page.Note, "PadForge / Choose the network PadForge joins. (>Wi-Fi = Not connected, Show the Access Code) A phone can do this too. Join PadForge-Setup-1234 with it.");
+        Is("it shows no address that leads nowhere", page.Address + page.Code == "" && page.Lists);
+        page = (room.Facts = room.Facts with { EngineRuns = false }) is null ? null : room.Page;
+        Is("nor with a stopped engine", page.Address + page.Code == "" && page.Lists && page.Rows.Count == 2);
+        room.Facts = room.Facts with { EngineRuns = true, Pcs = [new("D1", "Desk", false, false)] };
+        page = room.Page;
+        Is("a paired PC keeps its row", Says(page) + page.Address, "PadForge / Remote Link is off, so no PC can be reached. Open PadForge in a browser and turn it on under Extras. (>Wi-Fi = Not connected, Show the Access Code)");
+        room.Facts = room.Facts with { Pcs = [], LinkRuns = true };
+        foreach (string state in new[] { "starting", "connecting", "joining" })
+        {
+            room.Helper.State = state;
+            Is("no address either while the helper is " + state, room.Later(ScreenNetwork.GlanceMs).Address, "");
+        }
+        room.Helper.State = "connected";
+        page = room.Later(ScreenNetwork.GlanceMs);
+        Is("on a network the address is there, with its code", page.Address + page.Code, Address + "120987");
+        room = new Room();
+        room.Helper.Silent = true;
+        Is("without a helper nobody knows of a network, and the address stays", room.Later(ScreenNetwork.GlanceMs).Address, Address);
         room = new Room { Facts = Facts() with { Holds = false } };
         Is("nothing comes while others have the controllers", room.Later(ScreenNetwork.GlanceMs).Id, "start");
         // Those play on, and somebody taps the display.

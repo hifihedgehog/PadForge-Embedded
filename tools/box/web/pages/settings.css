@@ -31,6 +31,13 @@
     min-width: 0;
 }
 
+/* While a theme's picture lies behind the page's top (shell/look.js) the
+   line runs to the page's end, where the other pages have their buttons, so
+   the search box covers neither the picture's logo nor its subject
+   (PlaceSearchBox, SettingsPage.xaml.cs 72-83). */
+:root[data-picture] #page-settings .st-page { max-width: none; }
+:root[data-picture] #page-settings .st-body { max-width: 1040px; }
+
 /* The group buttons and the groups (301-325): a FlexLinePanel 20 under the
    title with 28 between its parts and 20 between its lines. The buttons
    stand in a column 190 wide, and the groups take what the line leaves up

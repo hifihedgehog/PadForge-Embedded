@@ -12,7 +12,7 @@ public sealed partial class PageRoot
     {
         _devicesPage ??= new DevicesPage { DataContext = _main.Devices };
         // Calibrate (DevicesPage.xaml 2727-2731): GunCalibrate_Click
-        // (DevicesPage.xaml.cs 766-782, lines.json
+        // (DevicesPage.xaml.cs 786-802, lines.json
         // DevicesPage.GunCalibration.cs). The button shows while the selected
         // row's ShowGunCalibration holds and is on while its gun is connected.
         // arg: { "page" }, the name the page gives itself.

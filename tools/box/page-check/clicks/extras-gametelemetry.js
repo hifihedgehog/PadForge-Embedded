@@ -195,7 +195,15 @@
         if (B.comboShows(picker()) !== option("Auto").Display) throw new Error("the picker does not show Auto-Detect");
         await pick("ProjectCars2", "Project CARS 2");
         await B.waitFor(function () { return e().GameTelemetryPort === 5606 && inputOf(W.port).value === "5606"; }, 8000, "the port to follow the game");
-        var ac = await pick("AssettoCorsa", "Assetto Corsa");
+        // Assetto Corsa and the truck simulators keep their data on the PC,
+        // so the list has neither. Settings from a PC can have picked one,
+        // which then shows until another game is picked.
+        function offers(o) { return Array.prototype.some.call(picker().options, function (x) { return x.textContent === o.Display; }); }
+        var ac = option("AssettoCorsa"), trucks = option("TruckSimulator");
+        if (offers(ac) || offers(trucks)) throw new Error("the list offers a game whose data stays on the PC");
+        M.set(e(), "SelectedGameTelemetryOption", ac);
+        await B.waitFor(function () { return e().GameTelemetryFormat === "AssettoCorsa" && offers(ac) && !offers(trucks) && B.comboShows(picker()) === ac.Display; }, 8000,
+            "the game that a PC's settings picked");
         await B.waitFor(function () { return e().GameTelemetryReadsUdp === false && inputOf(W.port).disabled && inputOf(W.forward).disabled && !shows(hint()); }, 8000,
             "the ports to rest and the hint to go for " + ac.Display);
         if (inputOf(W.speed).disabled) throw new Error("Full Speed rests with the ports");
@@ -203,8 +211,9 @@
         await B.waitFor(function () { return e().GameTelemetryFormat === "Auto" && B.comboShows(picker()) === option("Auto").Display && e().GameTelemetryPort === PORT; }, 8000,
             "the game's reset");
         if (await fresh("GameTelemetryFormat") !== "Auto") throw new Error("a fresh connection reads another game after the reset");
+        if (offers(ac)) throw new Error("the list still offers Assetto Corsa after the reset");
         out.notes.push("Project CARS 2 set port 5606, Assetto Corsa rested the ports and hid the hint, and the reset gave Auto-Detect and " + PORT);
-        out.records.push({ line: 1110, check: "the game picker shows the box's SelectedGameTelemetryOption and rests while telemetry is off. Picked with the mouse, Project CARS 2 sets GameTelemetryFormat and port 5606, Assetto Corsa rests the ports and hides the hint, each read on a fresh connection, and the reset sends ResetGameTelemetryGameCommand: Auto-Detect and port 20777" });
+        out.records.push({ line: 1110, check: "the game picker shows the box's SelectedGameTelemetryOption and rests while telemetry is off. Picked with the mouse, Project CARS 2 sets GameTelemetryFormat and port 5606, read on a fresh connection. The list leaves out Assetto Corsa and the truck simulators, whose data stays on the PC. Picked by a PC's settings, Assetto Corsa shows, rests the ports and hides the hint, and the reset sends ResetGameTelemetryGameCommand: Auto-Detect and port 20777" });
 
         // -- More --
         B.step("More");

@@ -353,6 +353,22 @@
         if (labels.join(" ") !== "20 50 100 200 500 1k 2k 5k 10k 20k -24 -12 +12 +24") throw new Error("the curve's numbers read " + labels.join(" "));
         var pathD = one(cv, "path.eq-line", "the curve's line").getAttribute("d");
         if (pathD.split(/[ML]/).length - 1 !== Math.max(64, Math.floor(cr.width)) + 1) throw new Error("the line has " + (pathD.split(/[ML]/).length - 1) + " points");
+        // On a narrow card a frequency that would touch the one at its right
+        // gives way, and the last one always stands.
+        host.style.width = "300px";
+        await B.waitFor(function () { var r = curve().getBoundingClientRect(); return Math.round(r.width) === 300 && all(curve(), "text.eq-label").length < 14; }, 5000, "the curve at a width of 300");
+        var below = all(curve(), "text.eq-label").filter(function (t) { return /^\d+k?$/.test(t.textContent); }).map(function (t) {
+            var r = t.getBoundingClientRect();
+            return { text: t.textContent, left: r.left, right: r.right };
+        }).sort(function (a, b) { return a.left - b.left; });
+        below.forEach(function (t, i) {
+            if (i && t.left < below[i - 1].right + 1) throw new Error(below[i - 1].text + " and " + t.text + " touch at a width of 300");
+        });
+        if (below.length < 5 || below[below.length - 1].text !== "20k") throw new Error("at a width of 300 the frequencies read " + below.map(function (t) { return t.text; }).join(" "));
+        out.notes.push("at a width of 300 the frequencies read " + below.map(function (t) { return t.text; }).join(" "));
+        host.style.width = "";
+        await B.waitFor(function () { return Math.round(curve().getBoundingClientRect().width) === Math.round(cr.width) && all(curve(), "text.eq-label").length === 14; }, 5000, "the curve at its own width again");
+        cv = curve();
         // A press away from every handle leaves the focus where it was.
         document.activeElement && document.activeElement.blur && document.activeElement.blur();
         await B.mouse("mouseMoved", cr.left + 4, cr.top + 4, 0);

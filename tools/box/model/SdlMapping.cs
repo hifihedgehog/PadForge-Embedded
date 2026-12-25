@@ -20,8 +20,8 @@ namespace PadForge.ViewModels
 
         /// <summary>The SDL mapping dialog the Devices page has open, which
         /// the page shows, or null while none is open. PadForge's Devices
-        /// page shows it with ShowDialog (DevicesPage.xaml.cs 957, 969 and
-        /// 978, SdlMappingDialog.xaml.cs 122-126).</summary>
+        /// page shows it with ShowDialog (DevicesPage.xaml.cs 977, 989 and
+        /// 998, SdlMappingDialog.xaml.cs 122-126).</summary>
         public Views.SdlMappingDialog SdlMappingDialog
         {
             get => _sdlMappingDialog;

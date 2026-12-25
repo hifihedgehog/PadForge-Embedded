@@ -373,7 +373,7 @@ static class KbmCheck
         });
         var found = BoxModel.CableRoom.Find(keys, new[] { Pad(5, VirtualControllerType.Nintendo, "switch2-pro-controller-composite") });
         Expect("the box's own keys beside a Switch 2 Pro with its vendor interface",
-            found == new BoxModel.CableRoom.Change(5, VirtualControllerType.Nintendo, "switch-pro"), found?.ToString() ?? "nothing");
+            found == new BoxModel.CableRoom.Change(5, VirtualControllerType.Nintendo, "switch-pro", false), found?.ToString() ?? "nothing");
         found = BoxModel.CableRoom.Find(Pad(3, VirtualControllerType.PlayStation, "dualshock-4-v2"),
             Enumerable.Range(5, 7).Select(i => Pad(i, VirtualControllerType.PlayStation, "dualshock-4-v2")).ToArray());
         Expect("no change of preset makes room beside seven", found == null, found?.ToString() ?? "nothing");

@@ -1,5 +1,5 @@
 // PadForge's theme gallery on the box (#591): the tiles under the Theme row
-// of Settings' Appearance card (SettingsPage.xaml 393-412). PadForge's own
+// of Settings' Appearance card (SettingsPage.xaml 393-412 at 7c6027999). PadForge's own
 // lines build the tiles, pick the one the settings name, put a picked one on,
 // say why the picked theme is not the one showing, take a theme file off the
 // list, list one the page sent, write the picked theme as a file and open
@@ -23,6 +23,8 @@
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
+using System.Globalization;
+using System.IO;
 using System.Linq;
 using System.Runtime.CompilerServices;
 using System.Security.Cryptography;
@@ -42,7 +44,7 @@ namespace PadForge.ViewModels
         Views.Controls.ThemeGallery _themeGallery;
 
         /// <summary>The gallery under the Theme row, which the page draws.
-        /// PadForge's Settings page holds it (SettingsPage.xaml 411), and its
+        /// PadForge's Settings page holds it (SettingsPage.xaml 413), and its
         /// DataContext is the page's, this view model.</summary>
         public Views.Controls.ThemeGallery ThemeGallery
         {
@@ -56,13 +58,13 @@ namespace PadForge.Views
 {
     public partial class SettingsPage
     {
-        /// <summary>The gallery under the Theme row (SettingsPage.xaml 411),
+        /// <summary>The gallery under the Theme row (SettingsPage.xaml 413),
         /// which the Theme row's buttons ask (SettingsPage.xaml.cs
-        /// 264-270).</summary>
+        /// 295-301).</summary>
         internal Controls.ThemeGallery ThemeGalleryView;
 
         // The Theme row's Add Theme and Save a Copy (SettingsPage.xaml
-        // 400-405), each a page call.
+        // 402-407), each a page call.
         internal void AddTheme() => AddTheme_Click(this, new RoutedEventArgs());
         internal void SaveThemeCopy() => SaveThemeCopy_Click(this, new RoutedEventArgs());
     }
@@ -102,7 +104,7 @@ namespace PadForge.Views.Controls
         }
 
         /// <summary>Puts the gallery on the Settings page. Its DataContext is
-        /// the page's, the Settings view model (SettingsPage.xaml 411 sets
+        /// the page's, the Settings view model (SettingsPage.xaml 411 at 7c6027999 sets
         /// none of its own), and it loads as the page does: its Loaded line
         /// hooks it to the list, the look, the language and the settings and
         /// builds the tiles (99-108). The box's own watch on what it shows is
@@ -175,24 +177,50 @@ namespace PadForge.Views.Controls
         {
             if (Tiles.ItemsSource is List<ThemeTile> tiles
                 && tiles.FirstOrDefault(t => t.IsFile && string.Equals(t.Id, id, StringComparison.Ordinal)) is { } tile)
-                RemoveTile_Click(new FrameworkElement { Tag = tile.Id }, new RoutedEventArgs());
+                AskToRemove(tile, () => RemoveTile_Click(new FrameworkElement { Tag = tile.Id }, new RoutedEventArgs()));
+        }
+
+        /// <summary>Asks before a theme file leaves the list. On Windows the
+        /// file stays in a folder of the user's and can be added again. Here
+        /// it lies beside the settings, where nobody opens a folder, and a
+        /// theme built on the page lies nowhere else, so the question comes
+        /// first and the file goes with its tile. A tile whose file is gone
+        /// has nothing to lose and goes at once.</summary>
+        void AskToRemove(ThemeTile tile, Action remove)
+        {
+            string file = tile.Id.StartsWith(ThemeManager.FilePrefix, StringComparison.Ordinal)
+                ? ThemeManager.ResolvePath(tile.Id[ThemeManager.FilePrefix.Length..]) : null;
+            if (Settings == null || !File.Exists(file))
+            {
+                remove();
+                return;
+            }
+            var s = Strings.Instance;
+            Settings.ShowConfirmDialog(ConfirmDialog.Open(
+                string.Format(CultureInfo.CurrentCulture, s.Profiles_DeleteConfirmTitle_Format, tile.Name), null, s.Common_Delete), () =>
+            {
+                remove();
+                PageRoot.DropTheme(file);
+            });
         }
 
         /// <summary>A key on a tile while the tile itself has the focus,
         /// named as Pick names it: Tiles_PreviewKeyDown (288-301), with the
         /// focused ListBoxItem as the key's OriginalSource, as the list's
         /// PreviewKeyDown hands it. Its lines act on a theme file's tile
-        /// alone (290). Delete takes the file off the list, and Enter opens
-        /// the builder on it (Edit, 324-329). A tile the list no longer holds
-        /// takes no key.</summary>
+        /// alone (290). Delete takes the file off the list, after the
+        /// question (AskToRemove), and Enter opens the builder on it (Edit,
+        /// 324-329). A tile the list no longer holds takes no key.</summary>
         internal void TileKey(int stockIndex, string id, Key key)
         {
             if (Tiles.ItemsSource is not List<ThemeTile> tiles) return;
             var tile = stockIndex >= 0
                 ? tiles.FirstOrDefault(t => t.StockIndex == stockIndex)
                 : tiles.FirstOrDefault(t => t.StockIndex < 0 && string.Equals(t.Id, id, StringComparison.Ordinal));
-            if (tile != null)
-                Tiles_PreviewKeyDown(Tiles, new KeyEventArgs(key) { OriginalSource = new ListBoxItem { Content = tile } });
+            if (tile == null) return;
+            void Press() => Tiles_PreviewKeyDown(Tiles, new KeyEventArgs(key) { OriginalSource = new ListBoxItem { Content = tile } });
+            if (key == Key.Delete && tile.IsFile) AskToRemove(tile, Press);
+            else Press();
         }
 
         /// <summary>ConfirmDialog.Notice (ConfirmDialog.xaml.cs 69-74) for

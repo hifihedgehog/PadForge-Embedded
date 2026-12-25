@@ -181,7 +181,7 @@ public static class Members
 
     /// <summary>The pictures the page shows, by class and member: a tile of
     /// the icon picker (IconPicker.xaml 160-161), a menu cell's icon
-    /// (PadPage.xaml 17057-17061), the selected device's 2D art
+    /// (PadPage.xaml 17070-17074), the selected device's 2D art
     /// (DevicesPage.xaml 974), a profile's controller's (ProfilesPage.xaml
     /// 95), a Touch Controller's pad in its list and each control of a pad in
     /// Arrange. Each goes out as the picture's address, or null while it has none
@@ -325,7 +325,7 @@ public static class Members
 
     /// <summary>The points of a line, "x,y x,y", to a tenth: the outline of a
     /// stick's measured reach has 360 and goes out again at each step of the
-    /// sweep that measures it (StickConfigItem.cs 935). Null for null.</summary>
+    /// sweep that measures it (StickConfigItem.cs 935 at b09a9a31c). Null for null.</summary>
     static string TextOf(System.Windows.Media.PointCollection points)
     {
         if (points == null) return null;
@@ -444,7 +444,7 @@ public sealed class GraphWriter
     /// <summary>A value written as a JSON string, number, bool or null.
     /// A culture is written as its name: the pages bind a culture only to
     /// match a language row and to set a row's Language (SettingsPage.xaml
-    /// 340-351), and its own members are the framework's formats.</summary>
+    /// 342-353), and its own members are the framework's formats.</summary>
     public static bool IsScalar(object v) =>
         v is null or string or bool or char or Enum or byte or sbyte or short or ushort or int or uint
             or long or ulong or decimal or float or double or Guid or DateTime or DateTimeOffset or TimeSpan
@@ -565,7 +565,7 @@ public sealed class GraphWriter
             {
                 // A list the getter builds anew on every read, items and all
                 // (PadForge's choice lists, such as MappingItem.Shaping.cs
-                // 88). Its items have no life to keep an id for: they are
+                // 89). Its items have no life to keep an id for: they are
                 // written as values, without "$id", and nothing watches them.
                 w.WriteStartArray();
                 var items = Items(list);

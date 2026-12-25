@@ -22,6 +22,7 @@ static class RoomCheck
 {
     const ushort Vendor = 0x1209, First = 0x0002, Second = 0x0003;
     const string Ds4 = "dualshock-4-v2", Loud = "dualsense-composite", LoudIds = "054c:0ce6", Ds4Ids = "054c:09cc", Xbox360 = "xbox-360-wired";
+    const string LoudName = "DualSense (PS5): Full";
     const string CannotShare = "This controller cannot share the USB cable with the others.", NoRoom = CannotShare + " Turn one of them off to use it.";
 
     static int s_failed;
@@ -87,6 +88,7 @@ static class RoomCheck
     {
         NoGipInAComposite();
         ControllersFirst();
+        TheBridgeStartsAgain();
         var (one, pad) = Plug(First, "Room Pad");
         var (other, second) = Plug(Second, "Second Pad");
         if (pad == null || second == null) return;
@@ -157,10 +159,10 @@ static class RoomCheck
         // other. The one left out keeps its words and comes once it fits.
         var plain = Add(VirtualControllerType.PlayStation, pad, Ds4);
         Wait(20, () => plain.CableNote != "");
-        Expect("a DualShock 4 beside it is told the DualSense", plain.CableNote == Told(loud, "DualSense (PS5)"), plain.CableNote);
+        Expect("a DualShock 4 beside it is told the other's preset", plain.CableNote == Told(LoudName), plain.CableNote);
         s_core.Input.SwapSlots(loud.PadIndex, plain.PadIndex);
         s_core.Pump(TimeSpan.FromSeconds(6));
-        Expect("and still is once it stands above it", s_port.Says() == LoudIds && plain.CableNote == Told(loud, "DualSense (PS5)"),
+        Expect("and still is once it stands above it", s_port.Says() == LoudIds && plain.CableNote == Told(LoudName),
             plain.CableNote + " " + s_port.Says());
         Off(loud);
         Wait(20, () => s_port.Says() == Ds4Ids);
@@ -225,7 +227,8 @@ static class RoomCheck
         var last = Add(VirtualControllerType.Xbox, pad, "xbox-series-xs");
         Wait(20, () => Failed(last));
         s_core.Pump(TimeSpan.FromSeconds(2));
-        Expect("two are left out beside the DualSense", gone.PadIndex < last.PadIndex && gone.CableNote != "" && last.CableNote != "" && s_port.Says() == LoudIds,
+        Expect("two are left out beside the DualSense", gone.PadIndex < last.PadIndex && gone.CableNote == Told(LoudName)
+                && last.CableNote == Told("PlayStation, " + LoudName) && s_port.Says() == LoudIds,
             "[" + gone.CableNote + "] [" + last.CableNote + "] " + s_port.Says());
         Off(loud);
         Wait(20, () => s_port.Says() == "045e:0b12");
@@ -279,7 +282,7 @@ static class RoomCheck
         s_core.Pump(TimeSpan.FromSeconds(1));
         On(gone);
         Wait(20, () => gone.CableNote != "");
-        bool waits = s_port.Says() == LoudIds && gone.CableNote == Told(loud, "DualSense (PS5)");
+        bool waits = s_port.Says() == LoudIds && gone.CableNote == Told(LoudName);
         SDL.SDL_DetachVirtualJoystick(one);
         s_core.Pump(TimeSpan.FromSeconds(3));
         Expect("one whose pad has just left keeps the port", waits && s_port.Says() == LoudIds && gone.CableNote != "",
@@ -412,6 +415,27 @@ static class RoomCheck
         Off(layout);
         Wait(20, () => s_port.Says() == "");
 
+        // An Xbox controller and a Nintendo one. Each is told the Nintendo
+        // preset, so that both are what the cable's numbers say.
+        string nintendo = "Nintendo, " + HMaestroProfileCatalog.DisplayName(HMaestroProfileCatalog.GetProfileById("switch-pro"));
+        retyped.OutputType = VirtualControllerType.Nintendo;
+        retyped.ProfileId = "switch-pro";
+        On(retyped);
+        Wait(20, () => s_port.Says() == "057e:2009");
+        On(layout);
+        Wait(20, () => layout.CableNote != "");
+        Expect("an Xbox controller beside a Nintendo one is told its preset", layout.CableNote == Told(nintendo), "[" + s_port.Says() + "] " + layout.CableNote);
+        Off(retyped);
+        Wait(20, () => s_port.Says() == "045e:028e");
+        On(retyped);
+        Wait(20, () => retyped.CableNote != "");
+        Expect("and the Nintendo one beside it names it for the other", retyped.CableNote == Told(layout, nintendo), "[" + s_port.Says() + "] " + retyped.CableNote);
+        Off(retyped);
+        Off(layout);
+        retyped.OutputType = VirtualControllerType.PlayStation;
+        retyped.ProfileId = Ds4;
+        Wait(20, () => s_port.Says() == "");
+
         // A slot below the one left out is deleted, and the slots move down.
         On(loud);
         Wait(20, () => s_port.Says() == LoudIds);
@@ -434,6 +458,9 @@ static class RoomCheck
 
     /// <summary>The message line for a slot that is left out.</summary>
     static string Line(PadViewModel vm) => "Error: " + BoxModel.CableRoom.Label(vm.PadIndex) + " could not be created.\n" + vm.CableNote;
+
+    /// <summary>The line of a controller that has to change itself.</summary>
+    static string Told(string preset) => CannotShare + " It can once it is set to " + preset + ".";
 
     static string Told(PadViewModel other, string preset) => CannotShare + " It can once " + BoxModel.CableRoom.Label(other.PadIndex) + " is set to " + preset + ".";
 
@@ -501,6 +528,39 @@ static class RoomCheck
         var refused = HMaestroProfileCatalog.AllProfiles.Where(p => BoxModel.CableRoom.Form(p.Id) is { } form
             && BoxModel.BoxGadget.Refusal(form, Array.Empty<BoxModel.BoxDeviceInfo>()) != null).Select(p => p.Id).ToList();
         Expect("the one preset too large for the port is refused alone", refused.Count == 1 && refused[0] == "xbox-360-wireless", string.Join(" ", refused));
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        var leftOut = new PadViewModel(0).PresetsLeftOut;
+        Expect("and the page's Preset leaves it out", leftOut.SequenceEqual(refused), string.Join(" ", leftOut));
+        Expect("asked for at once the second time", ReferenceEquals(leftOut, new PadViewModel(1).PresetsLeftOut), "after " + watch.ElapsedMilliseconds + " ms");
+    }
+
+    /// <summary>A bridge that ends by itself is started again, soon at first
+    /// and once in a while from then on, until its port is unplugged. A script
+    /// that ends at once stands in for it.</summary>
+    static void TheBridgeStartsAgain()
+    {
+        string folder = Directory.CreateTempSubdirectory("room-check").FullName, runs = Path.Combine(folder, "runs"), script = Path.Combine(folder, "run.sh");
+        File.WriteAllText(script, "echo run >> " + runs + "\n");
+        var lines = new System.Collections.Concurrent.ConcurrentQueue<string>();
+        var port = new BoxModel.BoxGadget(script, null, lines.Enqueue, false) { RestartMs = 20, RestartLateMs = 600 };
+        int Runs() => File.Exists(runs) ? File.ReadAllLines(runs).Length : 0;
+        bool Within(int seconds, Func<bool> done)
+        {
+            for (var until = DateTime.UtcNow.AddSeconds(seconds); !done() && DateTime.UtcNow < until;) Thread.Sleep(10);
+            return done();
+        }
+        port.Plug(0, "socket", BoxModel.CableRoom.Form(Ds4));
+        Expect("a bridge that ends at once is started five times more at once", Within(20, () => Runs() >= 6), Runs() + " runs");
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        Within(20, () => Runs() >= 8);
+        Expect("and goes on being started, with longer waits", Runs() == 8 && watch.ElapsedMilliseconds > 900
+            && lines.Count(l => l.EndsWith("Starting it again.")) == 5 && lines.Any(l => l.EndsWith("Starting it again in a minute.")),
+            Runs() + " runs, the last two in " + watch.ElapsedMilliseconds + " ms");
+        port.Unplug(0);
+        int then = Runs();
+        Thread.Sleep(900);
+        Expect("until its port is unplugged", Runs() == then, Runs() - then + " more");
+        Directory.Delete(folder, recursive: true);
     }
 
     /// <summary>Every preset whose interface is a GIP gamepad's is refused

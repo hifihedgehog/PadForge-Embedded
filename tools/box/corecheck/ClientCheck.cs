@@ -320,6 +320,7 @@ static partial class ClientCheck
         internal volatile Corner Mark;
         internal readonly StreamClient Client;
         internal volatile (string, string)[] Pcs = [];
+        internal volatile string Calls; // the PC that an attempt to connect goes on to
         internal volatile LinkServer Own;
         internal volatile bool Cable, Motion, Browser, Engine = true;
         internal volatile int Opened, Looks;
@@ -352,6 +353,7 @@ static partial class ClientCheck
         public IReadOnlyList<ScreenCodec> Codecs { get; internal set; } = [ScreenCodec.H264];
         public LinkServer Link => Own;
         public IEnumerable<(string Fingerprint, string Name)> Paired { get { Looks++; return Pcs; } }
+        public bool IsConnecting(string fingerprint) => Calls == fingerprint;
         public bool EngineRuns => Engine;
         public bool CableTaken => Cable;
         public bool MotionIsRead => Motion;
@@ -645,6 +647,15 @@ static partial class ClientCheck
         box.Pcs = [("FF", "Attic")];
         Comes("a paired PC that is off", () => box.Shows, "PadForge / Play a paired PC\u2019s games on this display. (>Attic Offline)");
         Is("can have no controllers, so the screen keeps them", box.Pads.Held);
+        // PadForge saves a pairing a moment before its connection counts.
+        box.Calls = "EE";
+        box.Pcs = [("FF", "Attic"), ("EE", "Cellar")];
+        Stays("a PC that is just being paired is not offline", () => box.Shows == "PadForge / Play a paired PC\u2019s games on this display. (>Attic Offline)");
+        box.Calls = null;
+        Comes("one whose attempt is over is", () => box.Shows, "PadForge / Play a paired PC\u2019s games on this display. (>Attic Offline, Cellar Offline)");
+        box.Calls = "EE";
+        Stays("and it stays while it is called again", () => box.Shows == "PadForge / Play a paired PC\u2019s games on this display. (>Attic Offline, Cellar Offline)");
+        box.Calls = null;
         box.Pcs = [(s_pcId.ToLowerInvariant(), "Desk")];
         Comes("one that is there", () => box.Shows, FirstPage);
         Comes("the controllers may play there, so the screen lets them go", () => !box.Pads.Held);
@@ -793,7 +804,9 @@ static partial class ClientCheck
         magnifier.Show(new PadForge.Services.MagnifierData { Mode = PadForge.Services.MagnifierMode.FullScreen, Zoom = 4 });
         Comes("the picture is larger, and nothing is drawn for that", () => box.Screen.Zoom.Whole.Width == box.Screen.Display.CanvasWidth * 4 && box.Screen.Shown.Empty);
         magnifier.Show(new PadForge.Services.MagnifierData());
-        Comes("a lens comes with its ring", () => box.Screen.Zoom is { Whole.Empty: true, To.Width: 400 } && box.Screen.Shown.Width == 408);
+        // Four pixels of ring on each side, and the dark rim it stands in.
+        Comes("a lens comes with its ring", () => box.Screen.Zoom is { Whole.Empty: true, To.Width: 400 }
+            && box.Screen.Shown.Width == 408 + 2 * ScreenLens.Rim(box.Screen.Zoom, new(0, 0, box.Screen.Display.CanvasWidth, box.Screen.Display.CanvasHeight)));
         pc.Say("""{"type":"held","on":true}""");
         Comes("a page over the picture takes it away", () => box.Client.Page?.Id == "away" && box.Screen.Zoom == default);
         pc.Say("""{"type":"held","on":false}""");

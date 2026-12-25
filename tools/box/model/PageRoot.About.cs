@@ -46,7 +46,7 @@ namespace BoxModel
 
         /// <summary>PadForge opens pages of its repository on GitHub: the
         /// front page (AboutPage.xaml.cs 84), the form for a controller's
-        /// mapping (DevicesPage.xaml.cs 919) and the questions, where a
+        /// mapping (DevicesPage.xaml.cs 939) and the questions, where a
         /// report goes (UpdateService.ReportPage). The box's repository has
         /// each at the same place, so an address in PadForge's becomes the
         /// one in the box's. A mapping made here holds Linux's numbers for

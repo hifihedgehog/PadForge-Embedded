@@ -15,7 +15,7 @@
    four sides. With VVVV:PPPP the pad takes those vendor and product IDs in
    place of 045e:0b12. PadForge gives a new device with no serial the first
    offline entry it holds for the same IDs, with that entry's slot links
-   (InputManager.Step1.UpdateDevices.cs 1487-1535), so on a box
+   (InputManager.Step1.UpdateDevices.cs 1488-1536), so on a box
    whose settings hold an Xbox Series pad the copy feeds that pad's slots
    unless it carries other IDs. */
 #include <fcntl.h>

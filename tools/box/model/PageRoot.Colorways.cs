@@ -1,6 +1,6 @@
 // The controller views' colorway pickers on the page's root. Both of
 // PadForge's views write the pad's one colorway store through
-// SetModelAppearance (PadViewModel.cs 7164-7181), the 3D view from its
+// SetModelAppearance (PadViewModel.cs 7261-7278), the 3D view from its
 // model's list and the 2D view from Controller2DColorways. The page's 3D
 // view reads its list from the packed models, which are built from the model
 // classes the box does not compile. Its 2D view reads Controller2DColorways,

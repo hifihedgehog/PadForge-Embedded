@@ -988,6 +988,7 @@
             src.set(pad, selected, c);
             src.settle(pad, selected, choose);
         });
+        K.endsRecording(src, select, pad, selected);
         src.watch(pad, "SlotAvailableInputs", fill);
         src.offs.push(global.padforge.pad.pickerFilter.follow(pad, fill));
         src.watch(pad, selected, choose);

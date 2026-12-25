@@ -110,7 +110,7 @@ namespace BoxModel
         private MagnifierLook _look;
         private (int Width, int Height, ScreenRect Picture) _on;
         private ScreenRect _lens;
-        private int _x, _y;
+        private int _x, _y, _rim;
 
         internal MagnifierLayer(Action wake) => MagnifierService.Changed += _wake = wake;
 
@@ -139,7 +139,9 @@ namespace BoxModel
                     var lens = MagnifierMath.Lens(display, _x, _y, look.Width, look.Height);
                     _lens = new(lens.X, lens.Y, lens.Width, lens.Height);
                     Zoom = new(default, ScreenLens.Source(picture, _x, _y, _lens, look.Zoom), _lens, look.Round, look.Border);
-                    if (look.Border > 0) Place = new(lens.X - look.Border, lens.Y - look.Border, lens.Width + look.Border * 2, lens.Height + look.Border * 2);
+                    _rim = ScreenLens.Rim(Zoom, picture);
+                    int around = look.Border + _rim;
+                    if (look.Border > 0) Place = new(lens.X - around, lens.Y - around, lens.Width + around * 2, lens.Height + around * 2);
                     break;
                 case MagnifierMode.FullScreen:
                     Zoom = new(ScreenLens.Whole(picture, stage.Width, stage.Height, _x, _y, look.Zoom), default, default, false, 0);
@@ -167,7 +169,15 @@ namespace BoxModel
             // (LensFrameView.Show).
             float pen = _look.Border + 1, inset = pen / 2 - _look.Border;
             var line = new SKRect(_lens.X + inset, _lens.Y + inset, _lens.X + _lens.Width - inset, _lens.Y + _lens.Height - inset);
-            (paint.Style, paint.StrokeWidth, paint.Color) = (SKPaintStyle.Stroke, pen, _look.Color);
+            paint.Style = SKPaintStyle.Stroke;
+            if (_rim > 0)
+            {
+                // Under the border, and as far out of it on both sides as the
+                // steps of the lens (ScreenLens.Rim).
+                (paint.StrokeWidth, paint.Color) = (pen + _rim * 2, SKColors.Black);
+                canvas.DrawOval(line, paint);
+            }
+            (paint.StrokeWidth, paint.Color) = (pen, _look.Color);
             if (_look.Round) canvas.DrawOval(line, paint);
             else canvas.DrawRect(line, paint);
         }

@@ -18,7 +18,7 @@ namespace PadForge.Views
         internal void KeepOnTop() { }
     }
 
-    /// <summary>SettingsPage.xaml.cs 15, a page. The box makes one, for the
+    /// <summary>SettingsPage.xaml.cs 16, a page. The box makes one, for the
     /// handlers its page's calls run (PageRoot.Settings.cs, lines.json
     /// SettingsPage.ControllerDatabase.cs).</summary>
     public partial class SettingsPage : System.Windows.Controls.UserControl
@@ -71,7 +71,7 @@ namespace PadForge
 
         public static System.Threading.Tasks.Task OrphanSweepTask { get; private set; }
 
-        /// <summary>App.xaml.cs 34 and 522-528: the UI culture the process
+        /// <summary>App.xaml.cs 34 and 526-532: the UI culture the process
         /// started under, before the saved language applies. The box's host
         /// takes it at the same point, through
         /// <see cref="CaptureStartupUICulture"/>. The box has no display
@@ -117,7 +117,7 @@ namespace PadForge
         /// <summary>MainWindow.xaml.cs 57: the app's SettingsService, which
         /// pages and dialogs reach through Application.Current.MainWindow,
         /// the Extended card's Clone Device 1:1 among them (PadPage.xaml.cs
-        /// 6243-6246). It reads the services' own field, as PadForge's reads
+        /// 6261-6264). It reads the services' own field, as PadForge's reads
         /// the window's.</summary>
         public global::PadForge.Services.SettingsService SettingsService => Services?._settingsService;
     }

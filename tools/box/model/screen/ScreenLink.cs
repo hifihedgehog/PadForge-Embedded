@@ -143,7 +143,11 @@ internal sealed class ScreenLink(IScreenPairing pairing) : IScreenPart
     private (string Fingerprint, string Name) _revoke;
     private int _asks; // each question whether to revoke one begins with Cancel
 
-    public IEnumerable<ScreenRow> Entries(ScreenFacts f) => pairing.Now.Ready ? [new(Entry, ScreenWords.Of("Extras_RemoteLink_PairAnother"))] : [];
+    /// <summary>The words of its row and of the list behind it. The first device
+    /// that is paired is not another one.</summary>
+    private static string Name(ScreenFacts f) => ScreenWords.Of(f.Pcs.Count == 0 ? "Answer_Pair_Title" : "Extras_RemoteLink_PairAnother");
+
+    public IEnumerable<ScreenRow> Entries(ScreenFacts f) => pairing.Now.Ready ? [new(Entry, Name(f))] : [];
 
     public bool Calls(ScreenFacts f, long now) => pairing.Now.Question is { } q && q.Number != _shown && q.Number != _done && now - q.Since < LimitMs;
 
@@ -225,7 +229,7 @@ internal sealed class ScreenLink(IScreenPairing pairing) : IScreenPart
         var rows = p.Near.OrderBy(peer => _order.IndexOf(peer.Fingerprint)).Select(peer => new ScreenRow(PeerId + peer.Fingerprint, peer.Name) { Value = peer.Host }).ToList();
         if (f.Pcs.Count > 0) rows.Add(new(PairedId, ScreenWords.Of("RemoteLink_PairedPeers")) { Value = f.Pcs.Count.ToString(CultureInfo.InvariantCulture) });
         if (rows.Count == 0) rows.Add(new(Back, ScreenWords.Back));
-        return new ScreenPage("near", ScreenGround.Full, ScreenWords.Of("Extras_RemoteLink_PairAnother"))
+        return new ScreenPage("near", ScreenGround.Full, Name(f))
         {
             Busy = p.Near.Count == 0, Line = (p.Near.Count == 0 ? ScreenWords.Of("Extras_RemoteLink_NoNearby") + " " : "") + ScreenWords.Of("Extras_RemoteLink_PairHowTo"),
             Rows = rows, Hints = List,

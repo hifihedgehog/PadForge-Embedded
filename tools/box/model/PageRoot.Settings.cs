@@ -27,7 +27,7 @@ public sealed partial class PageRoot
     partial void ConfigureSettings(GraphWriter gw)
     {
         _settingsPage ??= new SettingsPage { DataContext = _main.Settings };
-        // The gallery under the Theme row (SettingsPage.xaml 411), made once
+        // The gallery under the Theme row (SettingsPage.xaml 413), made once
         // and put on the Settings page (ThemeGallery.cs). The page reads its
         // Shown alone.
         if (_main.Settings.ThemeGallery == null)
@@ -50,15 +50,15 @@ public sealed partial class PageRoot
             ((PadForge.Views.Controls.ThemeGallery)o).Pick(stock, id);
         });
         // A theme file's tile's Remove (ThemeGallery.xaml 102-106), which
-        // takes the file off the list and leaves it beside the program
+        // asks and then takes the file off the list and off the card
         // (ThemeGallery.RemoveTile). arg: { "Id": text }, the tile's own.
         Add(gw, typeof(PadForge.Views.Controls.ThemeGallery), "RemoveTile_Click", (o, a, _) =>
         {
             if (StringOf(a, "Id") is string id) ((PadForge.Views.Controls.ThemeGallery)o).RemoveTile(id);
         });
         // A key on a tile while the tile itself has the focus
-        // (ThemeGallery.TileKey): Delete, which takes a theme file off the
-        // list, or Enter, which opens the builder on it. arg:
+        // (ThemeGallery.TileKey): Delete, which asks and takes a theme file
+        // off the list, or Enter, which opens the builder on it. arg:
         // { "StockIndex": n, "Id": text, "Key": "Delete" or "Enter" }.
         Add(gw, typeof(PadForge.Views.Controls.ThemeGallery), "Tiles_PreviewKeyDown", (o, a, _) =>
         {
@@ -84,8 +84,8 @@ public sealed partial class PageRoot
         // whose pick the page sets as Settings.ComputerKeyboard.Layout. No
         // arg.
         Add(gw, typeof(KeyboardLayoutPick), "ResetSetting_Click", (o, _, _) => ((KeyboardLayoutPick)o).Reset());
-        // New Theme (SettingsPage.xaml 397-399): NewTheme_Click
-        // (SettingsPage.xaml.cs 266) opens the builder on the look in force
+        // New Theme (SettingsPage.xaml 399-401): NewTheme_Click
+        // (SettingsPage.xaml.cs 297) opens the builder on the look in force
         // (ThemeGallery.xaml.cs 332), as Settings.ThemeBuilderDialog
         // (ThemeBuilder.cs). No arg.
         Add(gw, typeof(SettingsViewModel), "NewTheme_Click", (_, _, _) => _settingsPage.NewTheme());
@@ -140,7 +140,7 @@ public sealed partial class PageRoot
         Add(gw, typeof(ThemeBuilderDialog), "SaveButton_Click", (o, _, _) => ((ThemeBuilderDialog)o).Save());
         // Cancel, Escape and its close button. No arg.
         Add(gw, typeof(ThemeBuilderDialog), "Cancel", (o, _, _) => ((ThemeBuilderDialog)o).Cancel());
-        // Add Theme... (SettingsPage.xaml 400-402): AddTheme_Click
+        // Add Theme... (SettingsPage.xaml 400-402 at 7c6027999): AddTheme_Click
         // (SettingsPage.xaml.cs 268) runs the gallery's AddTheme
         // (ThemeGallery.xaml.cs 341-353), whose file dialog answers with the
         // file the page posted first, marked for an open dialog
@@ -154,8 +154,8 @@ public sealed partial class PageRoot
         // not list it. A file that holds no theme gets PadForge's own
         // notice (349). arg: { "token": text }.
         Add(gw, typeof(SettingsViewModel), "AddTheme_Click", (_, a, _) => AddTheme(StringOf(a, "token")));
-        // Save a Copy... (SettingsPage.xaml 403-405): SaveThemeCopy_Click
-        // (SettingsPage.xaml.cs 270) runs the gallery's SaveCopy
+        // Save a Copy... (SettingsPage.xaml 405-407): SaveThemeCopy_Click
+        // (SettingsPage.xaml.cs 301) runs the gallery's SaveCopy
         // (ThemeGallery.xaml.cs 370-395), whose save box is armed for this
         // call alone (Transfers.cs). When the copy was written, the page gets
         // { "op": "transfer", "name": text, "url": text } and fetches the url
@@ -175,24 +175,24 @@ public sealed partial class PageRoot
                 w.WriteString("url", PageServer.TransferPath + token);
             });
         });
-        // Battery Alerts' Test Notification (SettingsPage.xaml 1050-1063):
-        // TestBatteryNotify_Click (SettingsPage.xaml.cs 274-275) runs
-        // InputService.TestBatteryNotification (InputService.cs 6267-6298),
+        // Battery Alerts' Test Notification (SettingsPage.xaml 1052-1065):
+        // TestBatteryNotify_Click (SettingsPage.xaml.cs 305-306) runs
+        // InputService.TestBatteryNotification (InputService.cs 6279-6310),
         // which puts the low-battery notice for the first online device, at
         // the threshold, on the status line and buzzes that device while Also
         // Vibrate the Controller is on. Its tray balloon shows nothing on the
         // box, whose window has no view (shims/BoundaryScreens.cs). No arg.
         Add(gw, typeof(SettingsViewModel), "TestBatteryNotify_Click", (_, _, _) => _core.Input?.TestBatteryNotification());
-        // The Controller Database row's Add Rows (SettingsPage.xaml 752-754),
+        // The Controller Database row's Add Rows (SettingsPage.xaml 754-756),
         // which opens the SDL mapping dialog in its Add Rows mode as
         // Settings.SdlMappingDialog (DownloadFrom.cs). The dialog starts with
         // the box's clipboard when its text passes the check
-        // (SettingsPage.xaml.cs 319, SdlMappingDialog.xaml.cs 117-118), so the
+        // (SettingsPage.xaml.cs 350, SdlMappingDialog.xaml.cs 117-118), so the
         // page puts its computer's clipboard there first where it can
         // (SetClipboardText, PageRoot.Clipboard.cs). Its buttons are the SDL
         // mapping dialog's calls (PageRoot.SdlMapping.cs). No arg.
         Add(gw, typeof(SettingsViewModel), "AddDatabaseRows_Click", (_, _, _) => _settingsPage.AddDatabaseRows());
-        // Download From's Change (SettingsPage.xaml 719-721), which opens the
+        // Download From's Change (SettingsPage.xaml 721-723), which opens the
         // Download From dialog as Settings.DownloadFromDialog
         // (DownloadFrom.cs). No arg.
         Add(gw, typeof(SettingsViewModel), "ChangeDatabaseAddress_Click", (_, _, _) => _settingsPage.ChangeDatabaseAddress());
@@ -205,9 +205,9 @@ public sealed partial class PageRoot
         // Its Cancel, Escape and its close button. No arg.
         Add(gw, typeof(DownloadFromDialog), "Cancel", (o, _, _) => ((DownloadFromDialog)o).Cancel());
         // The Diagnostics card's Start or Stop Recording, Save a Snapshot and
-        // Save the Last 60 Seconds (SettingsPage.xaml 1946-1955, 1959-1971
-        // and 2074-2091), by the page's own handlers (SettingsPage.xaml.cs
-        // 283-298), which ask MainWindow's recorder lines
+        // Save the Last 60 Seconds (SettingsPage.xaml 1948-1957, 1961-1973
+        // and 2076-2093), by the page's own handlers (SettingsPage.xaml.cs
+        // 314-329), which ask MainWindow's recorder lines
         // (MainWindow.ProblemRecording.cs 138-161). What they make opens in
         // Read Your Recording, the main view model's RecordingReview. No arg.
         Add(gw, typeof(SettingsViewModel), "RecordProblem_Click", (_, _, _) => _settingsPage.RecordProblem());
@@ -453,6 +453,15 @@ public sealed partial class PageRoot
     static int? IndexOf(JsonElement a) =>
         a.ValueKind == JsonValueKind.Object && a.TryGetProperty("Index", out var v) && v.ValueKind == JsonValueKind.Number
             && v.TryGetInt32(out int i) ? i : null;
+
+    /// <summary>Deletes a theme file whose tile was removed. Only one that
+    /// lies beside the settings, as every theme the page added or built does,
+    /// and that no other tile lists.</summary>
+    internal static void DropTheme(string path)
+    {
+        if (string.Equals(Path.GetDirectoryName(Path.GetFullPath(path)), Path.TrimEndingDirectorySeparator(Path.GetFullPath(ProgramFolder)), StringComparison.Ordinal)
+            && !ThemeListed(path)) TryDelete(path);
+    }
 
     /// <summary>Whether a theme file PadForge lists is the file there.</summary>
     static bool ThemeListed(string path)

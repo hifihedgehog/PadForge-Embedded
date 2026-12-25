@@ -40,13 +40,13 @@ namespace PadForge.ViewModels
         public event PropertyChangedEventHandler PropertyChanged;
 
         /// <summary>The Device picker's items: the slot's devices
-        /// (UserDevice), shown by ResolvedName and picked by InstanceGuid
-        /// (PadPage.xaml 14627-14628).</summary>
+        /// (PadPage.AxisPickerDevice), shown by Name and picked by
+        /// InstanceGuid (PadPage.xaml 14709).</summary>
         public IEnumerable Devices { get => _devices; internal set => Take(ref _devices, value); }
 
         /// <summary>The Axis picker's items: the device's axes
         /// (AxisPickerItem), shown by DisplayName and picked by InputIndex
-        /// (PadPage.xaml 14637-14638), or null when the step has no device
+        /// (PadPage.xaml 14719), or null when the step has no device
         /// or the device has no objects.</summary>
         public IEnumerable Axes { get => _axes; internal set => Take(ref _axes, value); }
 
@@ -61,8 +61,8 @@ namespace PadForge.ViewModels
         }
 
         /// <summary>Whether two lists hold the same items in the same order:
-        /// the same devices, or axes of the same index and name, since the
-        /// handler makes a new AxisPickerItem for each axis on each refill
+        /// devices of the same id and name, or axes of the same index and
+        /// name, since the handlers make new items on each refill
         /// (PadPage.xaml.cs 6744-6749).</summary>
         static bool Same(IEnumerable a, IEnumerable b)
         {
@@ -79,7 +79,7 @@ namespace PadForge.ViewModels
             return i == x.Count;
         }
 
-        static bool SameItem(object p, object q) => ReferenceEquals(p, q)
+        static bool SameItem(object p, object q) => Equals(p, q)
             || (p is PadForge.Views.AxisPickerItem s && q is PadForge.Views.AxisPickerItem t
                 && s.InputIndex == t.InputIndex && s.DisplayName == t.DisplayName);
     }

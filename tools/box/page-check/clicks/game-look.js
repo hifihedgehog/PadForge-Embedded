@@ -1,6 +1,6 @@
 // Checks the game's look in the profile dialog (Views/ProfileDialog.xaml
 // 55-78) on a box. A profile file the run makes knows a Steam game by its
-// app id, as one from the Community tab does (SettingsService.cs 9469-9490),
+// app id, as one from the Community tab does (SettingsService.cs 9540-9561),
 // and is dropped on the Profiles page. New Profile shows no look, since it
 // knows no game. Wear the Game's Look asks Steam's public servers for the
 // picture, so the run needs the internet. With Community Configs off the

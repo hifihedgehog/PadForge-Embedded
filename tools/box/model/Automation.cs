@@ -131,6 +131,11 @@ namespace PadForge
     internal sealed partial class MainWindowShell
     {
         internal void DeleteNow(int slotIndex) => DeleteSlotNow(slotIndex);
+
+        /// <summary>LeavePageOfMissingController, which MainWindow runs once
+        /// its sidebar's controllers changed (MainWindow.xaml.cs
+        /// 3917-3921).</summary>
+        internal void LeaveGonePage() => LeavePageOfMissingController();
     }
 
     internal sealed partial class MainWindowProfiles

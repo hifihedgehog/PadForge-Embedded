@@ -464,7 +464,7 @@ namespace PadForge.Common.Input
         // probe and the open when a program opens the wheel
         // (src/hid-tmff2.c 643-647 and 489-501). The gain here is full, as
         // PadForge sets it on Windows through SDL
-        // (SdlDeviceWrapper.cs 1117-1119).
+        // (SdlDeviceWrapper.cs 1117-1119 at 7c6027999).
         static readonly byte[][] s_openT300rs =
         {
             new byte[] { 0x60, 0x02, 0xFF },
@@ -821,7 +821,7 @@ namespace PadForge.Common.Input
         /// is opened again. An opening report that fails closes the node and
         /// fails the open, and PadForge asks again as it does for a wheel
         /// that is not ready yet
-        /// (InputManager.Step2.UpdateInputStates.cs 1870-1874). So does an
+        /// (InputManager.Step2.UpdateInputStates.cs 1870-1874 at 7c6027999). So does an
         /// open that takes longer than <see cref="OpenLimitMs"/>, the opening
         /// reports counted in.</para>
         ///

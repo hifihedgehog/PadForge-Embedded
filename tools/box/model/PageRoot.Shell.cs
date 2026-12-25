@@ -33,8 +33,45 @@ public sealed record TypeBarChoice
     }
 }
 
+/// <summary>One delete of a controller: the index that the controller at each
+/// index has afterwards, and -1 where none is left. <see cref="Turn"/> counts
+/// the deletes.</summary>
+public sealed record SlotMove
+{
+    public int Turn { get; }
+    public IReadOnlyList<int> To { get; }
+
+    internal SlotMove(int turn, int[] to)
+    {
+        Turn = turn;
+        To = to;
+    }
+}
+
 public sealed partial class PageRoot
 {
+    /// <summary>The last deletes of controllers, the newest at the end. A
+    /// page's address names a controller by its number, and a page that was
+    /// behind another tab catches up on every delete it missed.</summary>
+    public IReadOnlyList<SlotMove> SlotMoves { get; private set; } = [];
+
+    /// <summary>Has the browser pages go along when controllers close up
+    /// behind a deleted one, and the box leave the page of a controller that
+    /// is not there. MainWindow does the first in DeleteSlotNow
+    /// (MainWindow.xaml.cs 4998-5002) and the second once its sidebar's
+    /// controllers changed (3917-3921).</summary>
+    void FollowControllers()
+    {
+        _core.SlotsClosingUp += to =>
+        {
+            int turn = SlotMoves.Count == 0 ? 1 : SlotMoves[^1].Turn + 1;
+            SlotMoves = SlotMoves.TakeLast(15).Append(new SlotMove(turn, to)).ToList();
+            Raise(nameof(SlotMoves));
+        };
+        _main.NavControllerItemsRefreshed += (_, _) => _core.Dispatcher.BeginInvoke(new Action(() =>
+            (_shell ??= new PadForge.MainWindowShell(_core)).LeaveGonePage()));
+    }
+
     /// <summary>MainWindow's steps for these calls, made once for the root,
     /// since Configure runs for each page connection.</summary>
     PadForge.MainWindowShell _shell;
@@ -49,17 +86,17 @@ public sealed partial class PageRoot
     public IReadOnlyList<TypeBarChoice> TypeBar { get; private set; }
 
     // The box leaves out advice that applies to Windows alone. PadForge gives
-    // a MIDI or VR choice that cannot be made its Windows advice as the
-    // reason: Windows MIDI Services in Settings, under Drivers, or SteamVR,
-    // which Settings installs (ControllerTypeChoice.For,
-    // AddControllerViewModel.cs 103-110, and AddRetypeButtons,
-    // MainWindow.xaml.cs 5838-5846). The box can install neither, so it sends
-    // such a choice with its name as its tooltip, as For gives a type with no
-    // reason, and no line. Its other members stay as PadForge built them,
-    // and a choice without that advice goes out unchanged.
+    // a MIDI choice that cannot be made its Windows advice as the reason:
+    // Windows MIDI Services in Settings, under Drivers
+    // (ControllerTypeChoice.For, AddControllerViewModel.cs 103-110, and
+    // AddRetypeButtons, MainWindow.xaml.cs 5838-5846). The box has no such
+    // program, so it sends such a choice with its name as its tooltip, as For
+    // gives a type with no reason, and no line. Its other members stay as
+    // PadForge built them, and a choice without that advice goes out
+    // unchanged. VR, which the box can never make, says that it needs SteamVR
+    // (PlatformWords.cs, AddController_VrNeedsSteamVr).
     static bool HasPcAdvice(VirtualControllerType type, string tip)
-        => type == VirtualControllerType.Midi && tip == Strings.Instance.Main_MIDI_NotRunning
-            || type == VirtualControllerType.Vr && tip == Strings.Instance.Main_VR_RequiresSteamVR;
+        => type == VirtualControllerType.Midi && tip == Strings.Instance.Main_MIDI_NotRunning;
 
     static ControllerTypeChoice LeaveOutPcAdvice(ControllerTypeChoice c)
         => !HasPcAdvice(c.Type, c.ToolTip) ? c : new ControllerTypeChoice

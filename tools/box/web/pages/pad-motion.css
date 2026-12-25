@@ -228,10 +228,12 @@
     text-overflow: ellipsis;
 }
 
-/* The magnetometer's calibration (9606-9618): a plain button 8 under the
-   line, padded 12 by 6. */
-.motion-section .mag-line { display: flex; margin-top: 8px; }
+/* The magnetometer's calibration (9659-9675): a plain button 8 under the
+   line, padded 12 by 6, and 12 after it how the last one ended, which goes
+   under the button where the card is narrow (WrapPanel). */
+.motion-section .mag-line { display: flex; flex-wrap: wrap; align-items: center; margin-top: 8px; }
 .motion-section .ui-button.mag-calibrate { flex: none; padding: 6px 12px; }
+.motion-section .mag-ended { margin-inline-start: 12px; color: var(--TextFillColorTertiaryBrush); font-size: 13px; }
 
 /* The touchpad picked (9656-9676): its label in the secondary color 8
    before a picker 120 wide, 12 over the rows. StatLabel

@@ -1,5 +1,5 @@
 // The Mappings section's device filter hides a device in every picker of
-// the slot's inputs (PadViewModel.cs 1550-1561 and 1809-1815), here the Source
+// the slot's inputs (PadViewModel.cs 1567-1578 and 1828-1834), here the Source
 // of an open row (pages/pad-mappings.js) and Trigger Routing's Activator
 // (pages/pad-rumble.js), which follow the entries' IsShown
 // (padforge.pad.pickerFilter, pages/pad.js). The run makes a controller with

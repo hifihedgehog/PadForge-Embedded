@@ -314,6 +314,28 @@
         if (ours().length !== 1 || files().length !== files0 + 1) throw new Error("Cancel listed a file");
         out.notes.push(GROUND + " typed in Background's box changed the look, and Cancel put the look back and listed nothing");
 
+        B.step("Remove");
+        // A theme built here lies on the box alone, so its X and the Delete
+        // key ask first. Cancel keeps it, and Delete takes it off the list.
+        function question() {
+            return qa(".pr-dialog").filter(function (x) { var t = q(".pr-dlg-title", x); return t && t.textContent === "Delete " + NAME + "?"; })[0] || null;
+        }
+        var cross = q(".tg-file-button.tg-remove", await B.waitFor(function () { return tileEl(id); }, 8000, "the file's tile"));
+        if (!cross || cross.title !== "Delete") throw new Error("the tile's X does not say Delete");
+        B.click(cross, "the file's X");
+        var asks = await B.waitFor(question, 8000, "the question before the theme goes");
+        var answers = qa(".pr-dlg-foot button", asks);
+        if (answers.map(function (x) { return x.textContent; }).join() !== "Cancel,Delete") throw new Error("the question's buttons are " + answers.map(function (x) { return x.textContent; }).join());
+        B.click(answers[0], "Cancel");
+        await B.waitFor(function () { return !question(); }, 8000, "the question closed");
+        if (ours().length !== 1 || state().id !== id) throw new Error("Cancel took the theme off the list, or off the box");
+        await B.press(tileEl(id), "Delete", "the file's tile");
+        asks = await B.waitFor(question, 8000, "the question after the Delete key");
+        B.click(qa(".pr-dlg-foot button", asks)[1], "Delete");
+        await B.waitFor(function () { return !question() && ours().length === 0 && files().length === files0; }, 15000, "the theme gone");
+        if (state().id === id) throw new Error("the theme that is gone is still picked");
+        out.notes.push("The tile's X and the Delete key asked first, Cancel kept the theme and Delete took it off the list");
+
         out.records.push({ line: 1, check: "New Theme on the Settings page sends NewTheme_Click, and the box opens the builder titled New Theme with PadForge's line under it, read on a fresh connection. A theme file's Edit, and Enter on its tile, open it titled Edit Theme on the file's name, base and colors" });
         out.records.push({ line: 19, check: "Cancel sends Cancel, which closes the builder, lists nothing and puts back the look the page wore before it opened, after a typed Background had changed it" });
         out.records.push({ line: 21, check: "Save is off for a name of spaces and on for the run's name, read on a fresh connection. Save sends SaveButton_Click: the box writes the theme beside its program, lists it, picks it and closes the builder, read on a fresh connection. Opened by Edit, Save writes the same file, which Enter then opens with the new color" });
@@ -333,7 +355,12 @@
                 await closed("the clean-up's Cancel");
             }
             var left = ours();
-            left.forEach(function (t) { M.invoke(gallery(), "RemoveTile_Click", { Id: t.Id }); });
+            for (var gone = 0; gone < left.length; gone++) {
+                M.invoke(gallery(), "RemoveTile_Click", { Id: left[gone].Id });
+                var asked = await B.waitFor(function () { return M.root().Main.Settings.ConfirmDialog; }, 8000, "the question before a theme goes");
+                M.invoke(asked, "ActionButton_Click");
+                await B.waitFor(function () { return !M.root().Main.Settings.ConfirmDialog; }, 8000, "the question gone");
+            }
             await B.waitFor(function () { return ours().length === 0; }, 15000, "the run's file off the list");
             if (s0) {
                 var now = state();

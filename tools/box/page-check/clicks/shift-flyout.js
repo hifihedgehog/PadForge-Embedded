@@ -7,7 +7,7 @@
 //
 // The run makes slot 1 as Add a Controller's Xbox tile does when the box
 // lists no slot, shows the Buttons section's list and presses Add Layer
-// (PadPage.xaml 3107). In the window it opens More, reads the Flyout row's
+// (PadPage.xaml 3108). In the window it opens More, reads the Flyout row's
 // three choices, picks Never on the page, presses the row's reset and
 // presses Cancel, which saves nothing. It then opens Base's window, as a
 // Base tab's Rename does (ShiftLayer_Rename_Click), where the row stands

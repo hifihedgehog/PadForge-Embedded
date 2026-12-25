@@ -90,6 +90,15 @@ static partial class ClientCheck
             + "\n  Desk: Ready [Watch] [Show]\n  Attic: Not connected");
         Is("Home has it", page.IsReady);
         Is("a PC that moved is the same row", ReferenceEquals(den, page.Pcs[0]));
+        var pcs = box.Pcs;
+        (box.Calls, box.Pcs) = ("EE", [.. pcs, ("EE", "Cellar")]);
+        page.Look();
+        Is("one that is just being paired has no row yet", page.Pcs.Count == pcs.Length);
+        box.Calls = null;
+        page.Look();
+        Is("and has one after that", page.Pcs.Count == pcs.Length + 1);
+        box.Pcs = pcs;
+        page.Look();
         var desk = page.Pcs[1];
         Is("the address behind Watch names that PC", desk.Id.Length == 16 && BoxPlay.Pick(box.Own.ConnectedFingerprints(), desk.Id) == s_pcId);
 
@@ -165,13 +174,18 @@ static partial class ClientCheck
         page.Show(page.Pcs[0]);
         pc.Next();
         pc.Allow();
+        Is("no picture of a PC is on the display yet", !page.ShowsPc);
         Comes("a picture is on the display", () => { page.Look(); return page.Pcs[0].IsShown && box.Client.Page == null; });
+        // The tiles of the Magnifier, the Touchpad Overlay and the Touch
+        // Controller read it (web/pages/extras.js, waitsForPicture).
+        Is("and the page's other tiles know it", page.ShowsPc);
         var first = box.Screen;
         page.UsesDisplay = false;
         page.Look();
         Is("the switch stays where the user put it", !page.UsesDisplay);
         Is("off: the PC hears that nobody watches", pc.Next(), Leaves);
         Comes("the box lets go of the display", () => first.Closed && first.Source == null);
+        Comes("and no picture of a PC is on it", () => { page.Look(); return !page.ShowsPc; });
         Comes("and says that it uses none", () => { page.Look(); return Display(page); }, "off, none: While this is off, a desktop or another program can use the display.");
         Is("no controller is held", !box.Pads.Held);
         Comes("the file keeps it", () => box.FileSays.Contains("\"On\":false"));

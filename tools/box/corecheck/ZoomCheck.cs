@@ -238,8 +238,14 @@ static class ZoomCheck
         Is("nothing to see", layer.Look(On(full), 0), false);
         service.Show(new MagnifierData());
         Is("the display's thread is woken", woken, 1);
-        Is("it stands in the middle", layer.Look(On(full), 0) && layer.Place == new ScreenRect(756, 336, 408, 408)
+        Is("it stands in the middle", layer.Look(On(full), 0) && layer.Place == new ScreenRect(751, 331, 418, 418)
             && layer.Zoom == new ScreenZoom(default, new(860, 440, 200, 200), new(760, 340, 400, 400), true, 4), layer.Place + " " + layer.Zoom);
+        service.Show(new MagnifierData { BorderThickness = 20 });
+        Is("a wide border needs no rim", layer.Look(On(full), 0) && layer.Place == new ScreenRect(740, 320, 440, 440), layer.Place.ToString());
+        service.Show(new MagnifierData { LensShape = LensShape.Rectangle });
+        Is("nor does a lens with corners", layer.Look(On(full), 0) && layer.Place == new ScreenRect(756, 336, 408, 408), layer.Place.ToString());
+        service.Show(new MagnifierData());
+        layer.Look(On(full), 0);
         Is("and does so without work", !layer.Look(On(full), 1) && layer.Rests(1) == int.MaxValue);
         Is("a page over the picture has the display", layer.Look(On(full, page), 0) && layer.Place.Empty && layer.Zoom == default);
         layer.Look(On(full), 0);
@@ -300,7 +306,8 @@ static class ZoomCheck
             seen.Encode(file, SKEncodedImageFormat.Png, 90);
         }
 
-        // How far the steps stand out of the ring, in pixels, both ways.
+        // How far the steps stand out of the ring and its rim, in pixels, both
+        // ways.
         string Steps(ScreenZoom zoom, List<LensPart> parts)
         {
             double cx = zoom.To.X + zoom.To.Width / 2.0, cy = zoom.To.Y + zoom.To.Height / 2.0, r = zoom.To.Width / 2.0;
@@ -314,13 +321,15 @@ static class ZoomCheck
                     if (inside) most = Math.Max(most, away);
                     else least = Math.Min(least, away);
                 }
-            return FormattableString.Invariant($"{Math.Max(0, most - r - zoom.Ring):0} {Math.Max(0, r - 1 - least):0}");
+            int rim = ScreenLens.Rim(zoom, new ScreenRect(0, 0, 1920, 1080));
+            return FormattableString.Invariant($"{Math.Max(0, most - r - zoom.Ring - rim):0} {Math.Max(0, r - 1 - rim - least):0}");
         }
 
         using (var seen = Show(new MagnifierData(), picture, out var zoom, out var parts))
         {
             Keep("lens", seen);
-            Is("PadForge's own lens: the steps beside the ring, outside and inside", Steps(zoom, parts), "3 3");
+            Is("PadForge's own lens: no step beside the ring and its rim, outside or inside", Steps(zoom, parts), "0 0");
+            Is("the rim is black", seen.GetPixel(960, 540 - 200 - 4 - 3), SKColors.Black);
         }
         using (var seen = Show(new MagnifierData { LensWidth = 80, LensHeight = 80 }, picture, out var zoom, out var parts))
         {
@@ -330,7 +339,7 @@ static class ZoomCheck
         using (var seen = Show(new MagnifierData { LensWidth = 800, LensHeight = 800, Zoom = 4, BorderThickness = 12, BorderR = 0xE8, BorderG = 0x3E, BorderB = 0x3E }, picture, out var zoom, out var parts))
         {
             Keep("lens-large", seen);
-            Is("a large one with a wide ring", Steps(zoom, parts), "5 5");
+            Is("a large one with a wide ring", Steps(zoom, parts), "0 0");
         }
         using (var seen = Show(new MagnifierData { Border = false }, picture, out _, out _)) Keep("lens-no-border", seen);
         using (var seen = Show(new MagnifierData { LensShape = LensShape.Rectangle, LensWidth = 700, LensHeight = 300, Zoom = 3 }, picture, out _, out _)) Keep("lens-rectangle", seen);

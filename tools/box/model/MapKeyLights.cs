@@ -10,7 +10,7 @@
 //
 // Each name the dialog learns or forgets goes through LearnedKeyMaps, whose
 // Changed runs InputService's handler, which saves the settings
-// (InputService.cs 1059 and 11672), and each lighting backend's, which
+// (InputService.cs 1051 and 11738), and each lighting backend's, which
 // publishes the device's lights again with the names. The view model follows
 // that publishing (MapKeyLightsViewModel.cs 36 and 237-256).
 using System;
@@ -27,7 +27,7 @@ namespace PadForge.ViewModels
         /// <summary>The Map Key Lights dialog the Devices page has open,
         /// which the page shows, or null while none is open. PadForge's
         /// Devices page shows it with ShowDialog (DevicesPage.xaml.cs
-        /// 1083).</summary>
+        /// 1103).</summary>
         public Views.MapKeyLightsDialog MapKeyLightsDialog
         {
             get => _mapKeyLightsDialog;

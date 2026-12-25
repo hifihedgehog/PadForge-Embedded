@@ -1,5 +1,5 @@
 // Checks Keep the Game's Color in the Lighting card (pages/pad-lights.js,
-// holdRow, PadPage.xaml 11928-11953) on a box with a DualSense: the test one
+// holdRow, PadPage.xaml 11928-11953 at 0625499b4) on a box with a DualSense: the test one
 // that tools/linux-probe/uhid-persona.c makes. The run makes an Xbox
 // controller holding that device, whose games color no DualSense, so the row
 // is not there. As a PlayStation controller with a DualSense's profile it

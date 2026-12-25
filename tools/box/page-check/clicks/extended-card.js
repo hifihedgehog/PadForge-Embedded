@@ -2,7 +2,7 @@
 // PadPage.xaml 4427-4525) through its own controls, on the one Extended
 // slot that extended-present.js made, and checks what the card shows and
 // what the slot's config holds after each step against what PadForge's
-// lines do (PadPage.xaml.cs 4901-5004, 5820-5878 and 5998-6034,
+// lines do (PadPage.xaml.cs 4910-5057, 5872-5929 and 6050-6086,
 // PadPage.SettingResets.cs 10-44). The headless page raises no focus
 // events, so the script raises a box's blur by hand. The preset is
 // padforge-custom, whose ids are 0xBEEF and 0xF000 and whose product string
@@ -86,15 +86,22 @@
         check("VID and PID show the preset's ids with no override",
             cfg().VendorId !== 0 || boxes[VID].value === "0xBEEF", boxes[VID].value);
 
-        // 1. The VID box left with no typing: its LostFocus writes the shown
-        // id into the override (4755-4756).
+        // 1. The VID box left with no typing, or with the preset's own id
+        // typed: neither is an override of the user's
+        // (ExtendedSlotConfig.TakeVendorId).
         if (cfg().VendorId === 0) {
             await typeIn(VID, null, "blur");
-            await until("the override from the shown id", function () { return cfg().VendorId === 0xBEEF; });
-            check("an untouched VID box, left, writes 0xBEEF", cfg().VendorId === 0xBEEF && boxes[VID].value === "0xBEEF",
+            check("an untouched VID box, left, writes no override", cfg().VendorId === 0 && boxes[VID].value === "0xBEEF",
                 [cfg().VendorId, boxes[VID].value]);
+            await typeIn(VID, "0x1234", "blur");
+            await until("a typed override", function () { return cfg().VendorId === 0x1234; });
+            await typeIn(VID, "0xBEEF", "blur");
+            await until("the preset's own id typed", function () { return cfg().VendorId === 0; });
+            check("the preset's own id typed is no override", boxes[VID].value === "0xBEEF", boxes[VID].value);
+            await typeIn(VID, "0x1234", "blur");
+            await until("an override again", function () { return cfg().VendorId === 0x1234; });
         }
-        // 2. "zz" parses to 0 (4763-4772), a change, so the card syncs and
+        // 2. "zz" parses to 0 (ParseHexId), a change, so the card syncs and
         // the box shows the preset's id again.
         await typeIn(VID, "zz", "blur");
         await until("the override cleared", function () { return cfg().VendorId === 0; });
@@ -110,7 +117,7 @@
         check("the VID reset shows 0xBEEF again", cfg().VendorId === 0, boxes[VID].value);
 
         // 5. Sticks "abc": no number, no write, and every count box shows its
-        // count again (5793-5806).
+        // count again (ApplyExtendedCustomValues).
         await typeIn(STICKS, "abc", "blur");
         await until("Sticks shown again", function () { return boxes[STICKS].value === String(cfg().ThumbstickCount); });
         check("abc in Sticks shows the count again", cfg().ThumbstickCount === start.sticks, boxes[STICKS].value);
@@ -120,23 +127,23 @@
         check("99 in Sticks is clamped and shown as the config holds it",
             cfg().ThumbstickCount < 99 && boxes[STICKS].value === String(cfg().ThumbstickCount),
             [cfg().ThumbstickCount, boxes[STICKS].value]);
-        // 7. Triggers 0 with Enter (5776-5780).
+        // 7. Triggers 0 with Enter (ExtendedCustomValue_KeyDown).
         await typeIn(TRIGGERS, "0", "enter");
         await until("no triggers", function () { return cfg().TriggerCount === 0; });
         check("Enter in Triggers writes 0", boxes[TRIGGERS].value === "0", boxes[TRIGGERS].value);
         // 8. A count written on the config itself reaches the card through
-        // its handler for the config (4611-4641).
+        // its handler for the config.
         M.set(cfg(), "ButtonCount", 20);
         await until("Buttons 20 on the card", function () { return boxes[BUTTONS].value === "20"; });
         check("ButtonCount set on the config shows in the card", cfg().ButtonCount === 20, boxes[BUTTONS].value);
-        // 9. The product string with Enter (4774-4777 and 4753-4754).
+        // 9. The product string with Enter (ExtendedOverride_KeyDown).
         await typeIn(PRODUCT, "Card Test Wheel", "enter");
         await until("the product string", function () { return cfg().ProductString === "Card Test Wheel"; });
         check("Enter in Product String writes it", boxes[PRODUCT].value === "Card Test Wheel", plain(boxes[PRODUCT].value));
 
         // 10. Customize off: the rows hide, Reset All is disabled, and the
         // picture keeps its height, which counts the card folded
-        // (FoldedSlotCardHeight, 1814-1820).
+        // (FoldedSlotCardHeight).
         var before = ground();
         await click(switches[0]);
         await until("Customize off", function () { return cfg().Customize === false; });
@@ -148,7 +155,7 @@
         await B.sleep(500);
         check("Customize on shows the rows again", rowsShown() && !resetAll.disabled);
 
-        // 11. Force Feedback binds the config (4516), and its reset sets it
+        // 11. Force Feedback binds the config, and its reset sets it
         // (SettingResets.cs 25).
         var ffb = cfg().ForceFeedbackEnabled === true;
         await click(switches[1]);
@@ -158,11 +165,11 @@
         await until("Force Feedback on", function () { return cfg().ForceFeedbackEnabled === true; });
         check("the Force Feedback reset turns it on", switches[1].checked === true);
 
-        // 12. Reset All: the preset's product string and counts, no ids and
-        // no OEM override (5627-5644), shown again (5650).
+        // 12. Reset All: no name and no ids of the user's, no OEM override
+        // and the preset's counts, shown again (ExtendedResetDefaults_Click).
         await click(resetAll);
         await until("Reset All", function () {
-            return cfg().ProductString === "PadForge Game Controller" && cfg().ButtonCount === start.buttons;
+            return cfg().ProductString === "" && cfg().ButtonCount === start.buttons;
         });
         var c = cfg();
         check("Reset All puts the preset's values back",
@@ -184,17 +191,17 @@
         await until("Customize on again", function () { return cfg().Customize === true; });
 
         // 14. Another preset (the header's Preset writes ProfileId): the card's
-        // boxes fill again (4553-4566). With no override set the ids are the
+        // boxes fill again. With no override set the ids are the
         // preset's, the counts are what the preset seeds (PadViewModel.cs
-        // 446 and 528-586 at bb59658c8), and the product string stays the saved one,
-        // which the seeder leaves alone (4696-4702).
+        // 446 and 528-586 at bb59658c8), and the product string is the
+        // preset's own, since the user has set none.
         if (typeof args.preset === "string") {
             M.set(pad(), "ProfileId", args.preset);
             await until("the preset's ids", function () { return boxes[VID].value === args.presetVid; });
             c = cfg();
             check("another preset fills the ids and the counts",
                 pad().ProfileId === args.preset && boxes[PID].value === args.presetPid &&
-                c.ProductString === "PadForge Game Controller" && boxes[PRODUCT].value === c.ProductString &&
+                c.ProductString === "" && boxes[PRODUCT].value !== "" && boxes[PRODUCT].value !== "PadForge Game Controller" &&
                 boxes[STICKS].value === String(c.ThumbstickCount) && boxes[TRIGGERS].value === String(c.TriggerCount) &&
                 boxes[BUTTONS].value === String(c.ButtonCount),
                 [boxes[VID].value, boxes[PID].value, c.ThumbstickCount, c.TriggerCount, c.PovCount, c.ButtonCount]);

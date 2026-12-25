@@ -96,6 +96,13 @@ class Quiet(http.server.SimpleHTTPRequestHandler):
             self.wfile.write(b"100\r\n{")
             self.close_connection = True
             return
+        if self.path.startswith("/busy/"):
+            # GitHub's answer to a network that has asked too often.
+            self.send_response(403)
+            self.send_header("x-ratelimit-remaining", "0")
+            self.end_headers()
+            self.wfile.write(b"{}")
+            return
         super().do_GET()
 
     def log_message(self, *a):
@@ -254,7 +261,7 @@ def vouch(**kw):
 
 SEEN = os.path.join(state, "vouched.json")
 DEV = os.path.join(feed_dir, "f", "releases", "tags", "latest-v7-dev")
-AWAY = {"error": "the update address did not answer: HTTPError"}
+AWAY = {"error": "HTTP Error 404: File not found"}
 os.unlink(DEV)
 check("vouched for with no answer from the address", {**vouch(), "kept": os.path.exists(SEEN)}, {**AWAY, "kept": False})
 check("no network and nothing vouched for", req(name, sha), AWAY)
@@ -333,7 +340,27 @@ check("a box whose installer set the bootloader", options(address), {"options": 
 check("an install that failed keeps the record", ended(3), {"kept": True, "folders": 0})
 check("one that worked takes it away", ended(0), {"kept": False, "folders": 0})
 check("and the address is asked again", req(name, sha), AWAY)
+with open(DEV, "w") as f:
+    json.dump({"name": "PadForge r1702@bbbbbb1", "tag_name": "latest-v7-dev", "assets": []}, f)
+check("the address lists a newer build by then", req(name, sha), {"wrong_build": True})
 release(sha)
+
+
+def full(write):
+    """What the helper answers when its storage takes no more."""
+    was = uh.write_all
+    uh.write_all = write
+    try:
+        return req(name, sha)
+    finally:
+        uh.write_all = was
+
+
+def no_room(fd, data):
+    raise OSError(uh.errno.ENOSPC, "No space left on device")
+
+
+check("a storage that is full", {**full(no_room), "folders": len([d for d in os.listdir(state) if uh.ID.match(d)])}, {"full": True, "folders": 0})
 
 
 # The address can list a build that is older than the installed one.
@@ -392,10 +419,16 @@ with open(address, "w") as f:
 check("a plain address elsewhere installs nothing", req(name, sha), {"error": "there is no update address"})
 with open(address, "w") as f:
     json.dump({"feed": own + "/away"}, f)
-check("a redirect to a plain address elsewhere", req(name, sha), {"error": "the update address did not answer: ValueError"})
+check("a redirect to a plain address elsewhere", req(name, sha), {"error": "a redirect to plain http"})
+with open(address, "w") as f:
+    json.dump({"feed": own + "/busy"}, f)
+check("an address that has been asked too often", req(name, sha), {"limited": True})
+with open(address, "w") as f:
+    json.dump({"feed": "http://127.0.0.1:9/f"}, f)
+check("an address where nothing answers", req(name, sha), {"error": "Connection refused"})
 with open(address, "w") as f:
     json.dump({"feed": own + "/cut"}, f)
-check("an answer that breaks off", req(name, sha), {"error": "the update address did not answer: IncompleteRead"})
+check("an answer that breaks off", req(name, sha), {"stalled": True})
 os.unlink(address)
 check("no address", req(name, sha), {"error": "there is no update address"})
 

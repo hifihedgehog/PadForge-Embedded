@@ -1,5 +1,5 @@
-// The Sound Packages and Icon Packages cards (PadPage.xaml 13469-13506 and
-// 17477-17531): the registries they list, with Add, Create and Remove. On
+// The Sound Packages and Icon Packages cards (PadPage.xaml 13488-13525 and
+// 17490-17544): the registries they list, with Add, Create and Remove. On
 // Windows a package is a file the user keeps where they choose, and the
 // registry names its path (SoundPackageManager.cs 9-27). On the box the
 // user's file comes from the page, so the box keeps it beside the program,
@@ -77,7 +77,8 @@ public sealed partial class PageRoot
             IconPackageManager.ExportPackage, f => IconPackageManager.Register(f)));
         // Remove (PackageRemove_Click, 3135-3139, and IconPackageRemove_Click,
         // 3199-3203) with the list's picked package, which unregisters it by
-        // name and leaves its file. arg: { "name": the package's Name }.
+        // name and leaves its file until the program's next start
+        // (SweepPackages). arg: { "name": the package's Name }.
         Add(gw, typeof(PageRoot), "PackageRemove_Click", (_, a, _) =>
         {
             if (StringOf(a, "name") is string name) SoundPackageManager.Unregister(name);
@@ -159,12 +160,24 @@ public sealed partial class PageRoot
     /// that file is not there or was not read, or a copy of one that was not
     /// read lies beside it (SettingsService.cs 659-667), nothing goes.
     /// </summary>
-    internal static void SweepKept(string folder, string settings, Action<string> log)
+    internal static void SweepKept(string folder, string settings, Action<string> log) =>
+        Sweep(folder, _ => true, settings, "pictures, icons and sounds", log);
+
+    /// <summary>Deletes the packages and theme files beside the settings that
+    /// no list and no setting names, by <see cref="SweepKept"/>'s rule. On
+    /// Windows a package taken off the list stays in the user's folder. Here
+    /// nobody could open that folder, and the file would take its place on
+    /// the card for good.</summary>
+    internal static void SweepPackages(string folder, string settings, Action<string> log) =>
+        Sweep(folder, file => Path.GetExtension(file).ToLowerInvariant() is SoundPackageManager.FileExtension
+            or IconPackageManager.FileExtension or PadForge.Common.Themes.ThemeFile.Extension, settings, "packages and themes", log);
+
+    static void Sweep(string folder, Func<string, bool> ours, string settings, string what, Action<string> log)
     {
         try
         {
             if (!Directory.Exists(folder) || !File.Exists(settings)) return;
-            string[] files = Directory.GetFiles(folder);
+            string[] files = Directory.GetFiles(folder).Where(ours).ToArray();
             if (files.Length == 0) return;
             if (Directory.GetFiles(Path.GetDirectoryName(Path.GetFullPath(settings)), Path.GetFileName(settings) + ".unreadable-*").Length > 0) return;
             string text = TextOf(settings);
@@ -175,11 +188,11 @@ public sealed partial class PageRoot
                 File.Delete(file);
                 gone++;
             }
-            if (gone > 0) log($"model: {gone} pictures, icons and sounds that no setting names are gone");
+            if (gone > 0) log($"model: {gone} {what} that no setting names are gone");
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or XmlException)
         {
-            log("model: the kept pictures, icons and sounds were not looked through: " + e.Message);
+            log($"model: the kept {what} were not looked through: {e.Message}");
         }
     }
 

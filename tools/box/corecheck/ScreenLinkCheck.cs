@@ -177,9 +177,9 @@ static class ScreenLinkCheck
         internal void Gone() => _flow.Gone();
     }
 
-    const string First = "PadForge / No paired PCs. Pair one here, or in a browser under Extras. Then you can play its games here. (>Pair Another Device)";
+    const string First = "PadForge / No paired PCs. Pair one here, or in a browser under Extras. Then you can play its games here. (>Pair a Device)";
     const string HowTo = "Turn Remote Link on in PadForge on the other device. It shows here, and you compare a short code on both screens.";
-    const string TheList1 = "Pair Another Device / " + HowTo + " (>Desk = 10.42.0.7)";
+    const string TheList1 = "Pair a Device / " + HowTo + " (>Desk = 10.42.0.7)";
     const string Ways = "Check that PadForge runs there with Remote Link on, and that its firewall lets PadForge through. Or press Pair there.";
     const string OneNo = "Not Paired / Pairing needs a yes on both devices. One of them said no, or the other one is gone.";
     const string OwnNo = "Not Paired / Nothing was paired. Two different codes mean that another device stands between the two. Try again on a network you trust.";
@@ -199,7 +199,7 @@ static class ScreenLinkCheck
         Is("no row before PadForge has read its settings", room.Page.Rows.Count.ToString(), "0");
         room.Link.Facts = new ScreenLinkFacts { Ready = true };
         room.Facts = room.Facts with { LinkRuns = false };
-        Is("the first page says that it is off", room.Shows, "PadForge / Remote Link is off, so no PC can be reached. Turn it on here, or in a browser under Extras. (>Pair Another Device)");
+        Is("the first page says that it is off", room.Shows, "PadForge / Remote Link is off, so no PC can be reached. Turn it on here, or in a browser under Extras. (>Pair a Device)");
         room.Press(PadKey.Accept);
         Is("so does the page behind it", room.Shows,
             "Remote Link Is Off / Turn it on to pair with a PC on this network. Then you can play its games here with the controllers connected here. (>Turn On, Back)");
@@ -212,7 +212,7 @@ static class ScreenLinkCheck
         room.Link.Facts = room.Link.Facts with { Locked = true };
         Is("or that it needs its password", room.Shows, "Remote Link Is Locked / Open PadForge in a browser and type the password there. (>Back)");
         room.Link.Facts = room.Link.Facts with { Locked = false, Runs = true };
-        Is("then the list is there", room.Shows, "Pair Another Device / No unpaired devices nearby. " + HowTo + " (>Back)");
+        Is("then the list is there", room.Shows, "Pair a Device / No unpaired devices nearby. " + HowTo + " (>Back)");
         Is("and waits", room.Page.Busy);
         room.Press(PadKey.Accept);
         Is("Back leads to the first page", room.Page.Title, "PadForge");
@@ -254,9 +254,9 @@ static class ScreenLinkCheck
         room.Link.Call.SetResult(false);
         Is("one that refuses the connection", room.Page.Title, "No Connection");
         room.Press(PadKey.Back);
-        Is("Back leads to the list", room.Page.Title, "Pair Another Device");
+        Is("Back leads to the list", room.Page.Title, "Pair a Device");
         room.Press(PadKey.Accept, PadKey.Back);
-        Is("Cancel stops the call", room.Link.Heard + " " + room.Page.Title, "ask Desk at 10.42.0.8, stopped Pair Another Device");
+        Is("Cancel stops the call", room.Link.Heard + " " + room.Page.Title, "ask Desk at 10.42.0.8, stopped Pair a Device");
         room.Press(PadKey.Accept);
         _ = room.Link.Heard;
         room.Gone();
@@ -312,9 +312,9 @@ static class ScreenLinkCheck
         room.Agrees();
         _ = room.Link.Heard;
         room.Press(PadKey.Back);
-        Is("Cancel while the other side has not answered", room.Page.Title + " " + room.Link.Heard, "Pair Another Device stopped");
+        Is("Cancel while the other side has not answered", room.Page.Title + " " + room.Link.Heard, "Pair a Device stopped");
         room.Link.Reply.SetResult(false);
-        Is("ends it without another word", room.Page.Title, "Pair Another Device");
+        Is("ends it without another word", room.Page.Title, "Pair a Device");
 
         room.Press(PadKey.Accept);
         room.Asks(5);
@@ -470,7 +470,7 @@ static class ScreenLinkCheck
         room.Facts = room.Facts with { Pcs = [] };
         Is("none is left", room.Shows, "Paired Devices / No paired devices.");
         room.Press(PadKey.Accept);
-        Is("a press leads back then", room.Page.Title, "Pair Another Device");
+        Is("a press leads back then", room.Page.Title, "Pair a Device");
         room.Press(PadKey.Back);
         Is("Back leads out again", room.Shows, First);
     }

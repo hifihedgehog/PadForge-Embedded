@@ -85,11 +85,10 @@ namespace PadForge.Services
             string peer = dialog.Fingerprint;
             bool knew = PairedPcs?.Peers.Any(p => string.Equals(p.FingerprintHex, peer, StringComparison.OrdinalIgnoreCase)) == true, linked = false;
             // Both sides keep a yes that led to a link, so one that has dropped
-            // again already counts as well. The status has the first eight
-            // characters of the fingerprint.
+            // again already counts as well.
             void Hear(LinkServer.LinkStatus status)
             {
-                if (status.Kind == LinkServer.LinkStatusKind.PeerConnected && peer.StartsWith(status.Peer, StringComparison.OrdinalIgnoreCase))
+                if (status.Kind == LinkServer.LinkStatusKind.PeerConnected && string.Equals(status.Peer, peer, StringComparison.OrdinalIgnoreCase))
                     Volatile.Write(ref linked, true);
             }
             if (server != null) server.StatusChanged += Hear;

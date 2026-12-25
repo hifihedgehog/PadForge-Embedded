@@ -32,8 +32,10 @@ namespace BoxModel
         internal sealed record Seat(int Slot, VirtualControllerType Type, string Preset, IReadOnlyList<BoxDeviceInfo> Devices);
 
         /// <summary>The preset that gives every device room, on the slot that
-        /// would take it.</summary>
-        internal sealed record Change(int Slot, VirtualControllerType Type, string Preset);
+        /// would take it, with the controller type that has it.
+        /// <paramref name="Retype"/> says that the slot has another type
+        /// now.</summary>
+        internal sealed record Change(int Slot, VirtualControllerType Type, string Preset, bool Retype);
 
         /// <summary>A PlayStation pad of one HID interface with 1 IN and 1 OUT
         /// endpoint, the least a pad takes, which any computer reads.</summary>
@@ -205,8 +207,12 @@ namespace BoxModel
         internal static string Name(Change change)
         {
             string name = HMaestroProfileCatalog.DisplayName(HMaestroProfileCatalog.GetProfileById(change.Preset));
-            return change.Preset == Plain && change.Type != VirtualControllerType.PlayStation
-                ? Strings.Instance.ControllerType_PlayStation + ", " + name : name;
+            return !change.Retype ? name : (change.Type switch
+            {
+                VirtualControllerType.Xbox => Strings.Instance.ControllerType_Xbox,
+                VirtualControllerType.Nintendo => Strings.Instance.ControllerType_Nintendo,
+                _ => Strings.Instance.ControllerType_PlayStation,
+            }) + ", " + name;
         }
 
         /// <summary>The controller a slot asks for while the port has turned it
@@ -325,29 +331,36 @@ namespace BoxModel
         /// one on the port.</summary>
         internal static Change Find(Seat leftOut, IReadOnlyList<Seat> on)
         {
-            foreach (string preset in Tries(leftOut))
+            foreach (var (type, preset) in Tries(leftOut, on))
                 if (Form(preset) is { } form && Takes(on.SelectMany(s => s.Devices), leftOut with { Devices = new[] { form } }))
-                    return new Change(leftOut.Slot, leftOut.Type, preset);
+                    return new Change(leftOut.Slot, type, preset, type != leftOut.Type);
             foreach (var seat in on)
-                foreach (string preset in Tries(seat))
+                foreach (var (type, preset) in Tries(seat, on.Where(s => s != seat).Prepend(leftOut)))
                     if (Form(preset) is { } form
                         && Takes(on.Where(s => s != seat).SelectMany(s => s.Devices).Append(form), leftOut))
-                        return new Change(seat.Slot, seat.Type, preset);
+                        return new Change(seat.Slot, type, preset, type != seat.Type);
             return null;
         }
 
-        /// <summary>The presets to try on a controller, the nearest to its own
-        /// first: a DualSense without its audio for any DualSense, a retail
+        /// <summary>The presets to try on a controller beside
+        /// <paramref name="others"/>. What they have comes first: the cable has
+        /// the numbers of one controller, and a game that goes by them takes
+        /// each of the others for one of its kind. Then come the nearest to
+        /// its own, a DualSense without its audio for any DualSense, a retail
         /// Xbox 360 pad, which shares the board's own loopback host alone, or
-        /// the first Switch's Pro Controller, and then a DualShock 4 for any.
+        /// the first Switch's Pro Controller, and a DualShock 4 for any.
         /// An Xbox One S pad's Bluetooth form would fit too and is not named,
         /// since over a cable a computer reads it as a plain HID pad
         /// (HMContext.CableModel). A Keyboard + Mouse or MIDI controller has no
-        /// preset.</summary>
-        private static IEnumerable<string> Tries(Seat seat)
+        /// preset, and an Extended one is what its own cards say.</summary>
+        private static IEnumerable<(VirtualControllerType Type, string Preset)> Tries(Seat seat, IEnumerable<Seat> others)
         {
             if (seat.Slot < 0 || InputManager.GetDefaultProfileId(seat.Type) == null) yield break;
             string own = seat.Preset ?? "";
+            if (Retail(seat.Type))
+                foreach (var other in others)
+                    if (other.Slot >= 0 && Retail(other.Type) && other.Preset is { Length: > 0 } shared && shared != own)
+                        yield return (other.Type, shared);
             string near = seat.Type switch
             {
                 VirtualControllerType.PlayStation when own.StartsWith("dualsense-edge", StringComparison.Ordinal) => "dualsense-edge",
@@ -356,9 +369,12 @@ namespace BoxModel
                 VirtualControllerType.Nintendo => InputManager.DefaultNintendoProfileId,
                 _ => null,
             };
-            if (near != null && near != own) yield return near;
-            if (Plain != own && Plain != near) yield return Plain;
+            if (near != null && near != own) yield return (seat.Type, near);
+            if (Plain != own && Plain != near) yield return (VirtualControllerType.PlayStation, Plain);
         }
+
+        private static bool Retail(VirtualControllerType type) =>
+            type is VirtualControllerType.Xbox or VirtualControllerType.PlayStation or VirtualControllerType.Nintendo;
 
         /// <summary>Whether the port takes <paramref name="seat"/>'s devices
         /// beside <paramref name="others"/>. The box's own keyboard and mouse
@@ -380,6 +396,22 @@ namespace BoxModel
         internal static BoxDeviceInfo Form(string id) =>
             HMaestroProfileCatalog.GetProfileById(id) is { } profile
                 ? s_forms.GetValue(profile, static p => new Held(HMContext.OnCable(p))).Device : null;
+
+        /// <summary>The presets that have more endpoints than the box's port
+        /// even alone (BoxGadget.Refusal), by id. The page lists them for no
+        /// slot (web/pages/pad.js, presetsOf). Kept with PadForge's list of
+        /// profiles, which a reload of the catalog replaces.</summary>
+        internal static IReadOnlyList<string> TooLarge()
+        {
+            var all = HMaestroProfileCatalog.AllProfiles;
+            var known = s_tooLarge;
+            if (known.Ids != null && ReferenceEquals(known.Of, all) && known.Count == all.Count) return known.Ids;
+            var ids = all.Where(p => Form(p.Id) is { } form && BoxGadget.Refusal(form, Array.Empty<BoxDeviceInfo>()) != null).Select(p => p.Id).ToArray();
+            s_tooLarge = (all, all.Count, ids);
+            return ids;
+        }
+
+        private static (object Of, int Count, string[] Ids) s_tooLarge;
 
         /// <summary>The change of preset that would let the box's own keyboard
         /// and mouse onto the port, or null when none would.</summary>
@@ -425,6 +457,10 @@ namespace PadForge.ViewModels
         /// language, or empty while it is not left out (CableRoom). The page
         /// shows it at the head of the controller's page.</summary>
         public string CableNote { get; private set; } = "";
+
+        /// <summary>The presets the box's port can never hold
+        /// (CableRoom.TooLarge), which the page's Preset leaves out.</summary>
+        public System.Collections.Generic.IReadOnlyList<string> PresetsLeftOut => BoxModel.CableRoom.TooLarge();
 
         /// <summary>Takes the line and raises the change, as display state and
         /// not a setting (TakeKeysHeldNote).</summary>

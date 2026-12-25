@@ -11,7 +11,10 @@
 // (ImportConfigDialog.xaml.cs 194, MainWindow.xaml.cs 7454-7471), so
 // nothing here loads a profile. The files are made here as PadForge's own
 // test writes one (Ds4WindowsImportTests.cs 30-44), with the one line its
-// MaxOutput_CapsTheStick test reads (602-611). The imported profile is
+// MaxOutput_CapsTheStick test reads (602-611). A drop that holds DS4Windows'
+// Actions.xml beside a profile that uses one of its special actions sends
+// that file first, so that the profile finds the action
+// (model/ImportNotes.cs). The imported profile is
 // deleted at the end, whatever happened before. The notes name no profile
 // but the test's own.
 (async function () {
@@ -27,6 +30,9 @@
         + "<GyroMouseStickOutputStick>RightStick</GyroMouseStickOutputStick>"
         + "<GyroMouseStickOutputStickAxes>XY</GyroMouseStickOutputStickAxes>"
         + "<LightbarMode>Passthru</LightbarMode><LSMaxOutput>90</LSMaxOutput></DS4Windows>";
+    var FILE3 = "page-check import 3.xml", ACTIONS = "Actions.xml", TEXTS = {};
+    TEXTS[FILE3] = XML.replace("</DS4Windows>", "<ProfileActions>Reload</ProfileActions></DS4Windows>");
+    TEXTS[ACTIONS] = "<Actions><Action Name=\"Reload\"><Trigger>Cross/L1</Trigger><Type>Macro</Type><Details>82/82</Details><Extras></Extras></Action></Actions>";
     // The line under the title, from Import_Source_Format and
     // Import_ProfileName_Format (Strings.resx 6494-6495 at bb59658c8) as the dialog
     // joins them (ImportConfigDialog.xaml.cs 62-71), and the message line
@@ -85,7 +91,7 @@
         var dt = new DataTransfer();
         names.forEach(function (n) {
             var notes = n === NOTES;
-            dt.items.add(new File([notes ? "notes" : XML], n, { type: notes ? "text/plain" : "text/xml" }));
+            dt.items.add(new File([notes ? "notes" : TEXTS[n] || XML], n, { type: notes ? "text/plain" : "text/xml" }));
         });
         return dt;
     }
@@ -327,6 +333,21 @@
         if (named(NAME2).length !== 1) throw new Error("the page lists the imported profile " + named(NAME2).length + " times");
         out.records.push({ line: 25, check: "Import invokes Import_Click: the box adds one profile under the dropped file's name" + (kept ? " and leaves the profile in force" : "")
             + ", read on a fresh connection, closes the dialog and reads the import's counts on the message line the page shows" });
+
+        // A profile that uses a special action, dropped ahead of the file
+        // that holds it.
+        B.step("a profile and its Actions.xml");
+        drop([FILE3, ACTIONS], "a profile and its Actions.xml");
+        await opened(FILE3);
+        var last = posts.slice(-2).map(function (rec) { return rec.name; }).join(" ");
+        if (last !== ACTIONS + " " + encodeURIComponent(FILE3)) throw new Error("the page sent " + last + ", not Actions.xml first");
+        got = await boxState();
+        var lines = each(got.f, got.d.CleanListItems).concat(each(got.f, got.d.NeedsLookListItems)).map(function (r) { return text(r.Source) + " " + text(r.Target); });
+        if (got.d.StatSkippedNumText !== "0" || !lines.some(function (l) { return l.indexOf("Reload") >= 0; }))
+            throw new Error("the profile did not find its special action: " + got.d.StatSkippedNumText + " skipped, " + lines.join("; "));
+        B.click(footButton("Cancel"), "Cancel");
+        await closed("Cancel");
+        out.notes.push("Actions.xml went ahead of the profile, which found its special action in it");
         out.ok = true;
     } catch (e) {
         out.error = String(e && e.message || e);

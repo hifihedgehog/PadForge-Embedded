@@ -5,7 +5,7 @@
 // display, so these open in the language of the browser that asks, English
 // where PadForge's table of languages has no row for it
 // (LanguageCatalog.cs). A language picked in PadForge's settings comes
-// first, as a saved one comes before Windows' (App.xaml.cs 530-546).
+// first, as a saved one comes before Windows' (App.xaml.cs 534-550).
 //
 // The two views are files of their own (web/setup.html and
 // web/first-visit.html) that hold their English. The box puts the

@@ -23,6 +23,7 @@
     var out = B.result("Views/ExtrasPage.xaml");
     // The box's own words.
     var NONE = "This shows on a touch screen connected to this device by HDMI and USB, while Use a Display is on.";
+    var WAITS = "Shows once a PC\u2019s picture is on this device\u2019s own display.";
     var made = false;
 
     function q(sel, root) { return (root || document).querySelector(sel); }
@@ -122,7 +123,7 @@
         var sw = q('input[aria-label="Enable Touchpad Overlay"]', t).closest("label");
         await realClick(sw, "the tile's switch");
         await holds("EnableTouchpadOverlay", true, "the tile's switch on");
-        await B.waitFor(function () { return q(".ex-status", t).textContent === (there ? str(e().TouchpadOverlayStatus) : NONE); }, 5000, "the tile's foot");
+        await B.waitFor(function () { return q(".ex-status", t).textContent === (there ? WAITS : NONE); }, 5000, "the tile's foot");
         await shot("tiles");
         await realClick(sw, "the tile's switch");
         await holds("EnableTouchpadOverlay", false, "the tile's switch off");
@@ -132,7 +133,7 @@
         await realClick(q(".ex-open", t), "the tile's face");
         await B.waitFor(function () { return shows(page("TouchpadOverlay")); }, 5000, "the page");
         var status = q(".ex-status-text", page("TouchpadOverlay"));
-        await B.waitFor(function () { return status.textContent === (there ? str(e().TouchpadOverlayStatus) : NONE); }, 5000, "the status card");
+        await B.waitFor(function () { return status.textContent === (there ? WAITS : NONE); }, 5000, "the status card");
         var row = rowOf("Opacity", "TouchpadOverlay"), slider = q(".ui-slider", row), typed = q(".dz-value-edit", row);
         check(Math.round(slider.getBoundingClientRect().width) === 240, "the slider is " + slider.getBoundingClientRect().width + " wide");
         await B.typeThenLeave(typed, "35", "Opacity's number");
@@ -279,8 +280,18 @@
         var card2 = q(".ex-status-card", own), foot = q(".ex-status", tile("TouchController"));
         var says = function (words) { return function () { return q(".ex-status-text", card2).textContent === words() && foot.textContent === words(); }; };
         M.receive({ op: "change", id: e().$id, prop: "HasTouchScreen", value: true });
-        await B.waitFor(says(function () { return str(tc().StatusLine) || "a status"; }), 5000, "PadForge's status with a touch screen");
-        check(q(".ex-flame", card2).classList.contains("wait") === (tc().IsShowing !== true), "the flame does not follow the pad");
+        function pcOnDisplay(is) { M.receive({ op: "change", id: M.root().RemotePlay.$id, prop: "ShowsPc", value: is }); }
+        function padIsUp(is) { M.receive({ op: "change", id: tc().$id, prop: "IsShowing", value: is }); }
+        var showing = tc().IsShowing === true;
+        pcOnDisplay(true);
+        await B.waitFor(says(function () { return str(tc().StatusLine) || "a status"; }), 5000, "PadForge's status with a touch screen and a PC on the display");
+        check(q(".ex-flame", card2).classList.contains("wait") === !showing, "the flame does not follow the pad");
+        padIsUp(true);
+        check(!q(".ex-flame", card2).classList.contains("wait"), "the flame does not burn while the pad shows");
+        pcOnDisplay(false);
+        await B.waitFor(says(function () { return WAITS; }), 5000, "what an open pad waits for without a PC on the display");
+        check(q(".ex-flame", card2).classList.contains("wait"), "the flame burns with no PC on the display");
+        padIsUp(showing);
         out.notes = (out.notes || []).concat("with a touch screen: " + str(tc().StatusLine));
         M.receive({ op: "change", id: e().$id, prop: "HasTouchScreen", value: there });
         if (!there) await B.waitFor(says(function () { return NONE; }), 5000, "the line about a touch screen again");

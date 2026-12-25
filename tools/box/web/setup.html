@@ -167,6 +167,10 @@
     }
     .ui-field input::placeholder { color: var(--TextControlPlaceholderForeground); }
     .ui-field input:focus-visible { outline: none; }
+    /* The field has a button of its own that shows the password, so Edge's
+       stays away. */
+    #password::-ms-reveal { display: none; }
+
     /* A typed password reads left to right, on the side where the page's
        lines start. */
     html[dir="rtl"] .ui-field input:not(:placeholder-shown) { direction: ltr; text-align: right; }

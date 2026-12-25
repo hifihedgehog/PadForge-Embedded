@@ -2875,6 +2875,10 @@
     // (shell/shell.js, postFiles).
     function importDropped(files) {
         var taken = Array.prototype.filter.call(files, function (file) { return file && IMPORTABLE.test(file.name); });
+        // DS4Windows' special actions go ahead of the profiles that use them
+        // (model/ImportNotes.cs).
+        var actions = function (file) { return /^actions\.xml$/i.test(file.name) ? 0 : 1; };
+        taken.sort(function (a, b) { return actions(a) - actions(b); });
         uploads = uploads.then(function () {
             return S.postFiles(taken, { title: W.GetProfiles_File, open: false, each: function (token) {
                 var m = model(), r = m && m.root ? m.root() : null;

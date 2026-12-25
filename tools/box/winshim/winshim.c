@@ -979,8 +979,8 @@ EXPORT uint32_t timeEndPeriod(uint32_t period_ms)
 
 /* SetThreadExecutionState keeps a Windows PC awake or lets it sleep again.
    PadForge calls it with ES_CONTINUOUS alone, so the PC may sleep after SDL's
-   video start, and ignores what it returns (InputManager.cs 1294-1297 and
-   2659-2663). The box has no Windows power manager and does not sleep, so
+   video start, and ignores what it returns (InputManager.cs 1302-1305 and
+   2667-2671). The box has no Windows power manager and does not sleep, so
    the call keeps the thread's flags and changes nothing else. It returns the
    flags the thread had before, ES_CONTINUOUS until a call sets others. */
 EXPORT DWORD SetThreadExecutionState(DWORD flags)
@@ -1721,7 +1721,7 @@ EXPORT BOOL GetThreadTimes(HANDLE thread, int64_t *creation, int64_t *exit_time,
    PadForge's memory, processor and handles, its window and drawing objects,
    and the machine's free memory, load and power (ProblemRecorder.Watch.cs
    1033-1090). It runs on the recorder's thread, where a call the stand-in
-   lacked ended the recording (ProblemRecorder.cs 1020-1030). The box answers
+   lacked ended the recording (ProblemRecorder.cs 1031-1041). The box answers
    each call from Linux's own counts. */
 
 /* GetCurrentProcess returns the pseudo handle for the calling process, -1,
@@ -1797,7 +1797,7 @@ EXPORT BOOL K32GetProcessMemoryInfo(HANDLE process, PROCESS_MEMORY_COUNTERS *cou
 
 /* K32EnumProcesses lists no process. PadForge looks through the list for
    programs of Windows, such as a keyboard maker's own (ProcessPresence.cs
-   214-250), and none of those runs here. The names of the processes there are
+   244-280), and none of those runs here. The names of the processes there are
    would each need OpenProcess, which the box has not. */
 EXPORT BOOL K32EnumProcesses(DWORD *ids, DWORD size, DWORD *returned)
 {
@@ -3699,7 +3699,7 @@ static DWORD error_of(uint32_t status)
    answers ENODEV once the node's device is gone (drivers/hid/hidraw.c
    122-125, 201-204 and 519-524), the case in which Windows answers
    ERROR_DEVICE_NOT_CONNECTED, as PadForge measured on Windows
-   (InputManager.Step1.UpdateDevices.cs 2440, Ds3DirectService.cs
+   (InputManager.Step1.UpdateDevices.cs 2440 at 7c6027999, Ds3DirectService.cs
    752-753) and its readers take as the end of the device
    (AudioPassthroughService.cs 1019-1021, TouchSenseChannel.cs 308-310).
    Wine answers a new request on a removed collection with
@@ -6300,7 +6300,7 @@ static HANDLE open_hid_path(const WCHAR *name, DWORD access, int *taken)
 }
 
 /* CloseHandle for a hidraw node's descriptor, for the callers that hold
-   it as an IntPtr (SdlDeviceWrapper.cs 3380-3410, AudioPassthroughService's
+   it as an IntPtr (SdlDeviceWrapper.cs 3445-3475, AudioPassthroughService's
    jack watch): its pending reads end as canceled, as a close ends them on
    Windows, and the descriptor closes. Returns 1 when the handle was one. */
 static int close_hid_fd(HANDLE handle)
@@ -8124,7 +8124,7 @@ EXPORT int winshim_input_read(struct box_input *out, int room)
    a value as a relative event (hid-input.c, the HID_MAIN_ITEM_RELATIVE cases
    of hidinput_configure_usage), which SDL's joystick driver counts as a ball
    and lists as no axis (SDL_sysjoystick.c 1318-1320), so the Engine adds the
-   axis itself from the HID reports (SdlDeviceWrapper.cs 3023-3060). It files
+   axis itself from the HID reports (SdlDeviceWrapper.cs 3023-3060 at 7c6027999). It files
    the values under the Raw Input name and asks for them by the path SDL
    opened (RelativeHidAxes.cs 71-74 and 243-262), so the collection's name
    here is its event node's path. A controller with no relative value is left
@@ -9013,10 +9013,10 @@ static void pad_ticks(void)
 }
 
 /* The foreground window, for PadForge's foreground probe (InputService.cs
-   3036-3050) and the On-Screen Keyboard's layout (OskWindows.cs 108-113,
+   3010-3024) and the On-Screen Keyboard's layout (OskWindows.cs 108-113,
    KbmHidKeyMap.cs 488-497). The box has no window in front, so
    GetForegroundWindow returns NULL, as Windows does while no window has the
-   activation. PadForge then reads itself as behind (InputService.cs 3044) and
+   activation. PadForge then reads itself as behind (InputService.cs 3016) and
    asks for thread 0's layout. */
 EXPORT HANDLE GetForegroundWindow(void)
 {
@@ -9090,7 +9090,7 @@ EXPORT HANDLE GetKeyboardLayout(DWORD thread)
 /* GetKeyboardLayoutList: the user's layouts, which on the box are the one
    above. A count of 0 asks for the number alone. PadForge's recorder reads
    the list to tell which keys of an analog keyboard type a letter or a
-   digit (ProblemRecorderHost.cs 689), and an empty list would leave them
+   digit (ProblemRecorderHost.cs 692), and an empty list would leave them
    readable in a recording. */
 EXPORT int GetKeyboardLayoutList(int count, HANDLE *list)
 {
@@ -11408,7 +11408,7 @@ EXPORT HANDLE GetShellWindow(void)
    service, answers SCARD_E_NO_SERVICE, as Windows does with the Smart Card
    service stopped (WinScard.cs 87): NfcReaderService.Start then starts nothing
    (NfcReaderService.cs 43-50), and Step 1 tries again five seconds later
-   (InputManager.Step1.UpdateDevices.cs 3245-3257).
+   (InputManager.Step1.UpdateDevices.cs 3245-3257 at 7c6027999).
 
    What differs is the form of the values, at pcsc-lite 2.3.3, Debian 13's. Its
    DWORD is an unsigned long, and its LONG and its two handles are longs
@@ -12722,7 +12722,7 @@ EXPORT BOOL PostThreadMessage(DWORD thread, uint32_t message, intptr_t wparam, i
 
 /* A macro's key step, a menu cell's key and a Text Block's Enter and Tab ask
    it for the key's scan code (InputManager.Step4b.EvaluateMacros.cs
-   8203-8208 and 8298-8303). */
+   8172-8177 and 8267-8272). */
 EXPORT DWORD MapVirtualKey(DWORD code, DWORD type)
 {
     return MapVirtualKeyW(code, type);

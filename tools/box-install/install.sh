@@ -25,7 +25,8 @@
 #     /usr/share/padforge-embedded and the notices of what it ships in
 #     /usr/share/doc/padforge-embedded, all owned by root, with the script
 #     that hands a Sony pad from hid-playstation, and a Wii Remote from
-#     hid-wiimote, to hid-generic (hid-generic-rebind).
+#     hid-wiimote, to hid-generic (hid-generic-rebind), and the one that hands
+#     a copy of the Xbox 360 wireless receiver to xpad (xpad-receiver).
 #  4. Builds Raw Gadget with DKMS for each installed kernel.
 #  5. Stops the box and puts what steps 3 and 4 made ready in place. Up to
 #     here the box that was there runs on, and a full card, a failed build or
@@ -275,6 +276,7 @@ gcc -O2 $guard -Wall -fvisibility=hidden -shared -fPIC -o "$M/libboxscreen.so" "
 gcc -O2 $guard -Wall -Wextra -pthread -o "$M/usbip-gadget" "$here/src/usbip-gadget.c"
 install -m 0755 "$here/gadget-run" "$M/gadget-run"
 install -m 0755 "$here/hid-generic-rebind" "$M/hid-generic-rebind"
+install -m 0755 "$here/xpad-receiver" "$M/xpad-receiver"
 for d in web assets; do
     cp -r "$here/$d" "$S/$d.new"
     chown -R root:root "$S/$d.new"

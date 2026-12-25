@@ -21,7 +21,7 @@ public sealed partial class PageRoot
     public TelemetryChoicesRoot TelemetryChoices { get; } = new();
 
     /// <summary>The entries of a macro variable's telemetry picker, which
-    /// PadForge's markup reads as a static (PadPage.xaml 14206-14210). The
+    /// PadForge's markup reads as a static (PadPage.xaml 14225-14229). The
     /// page writes the picked one back as the variable's
     /// TelemetryOption.</summary>
     public ObservableCollection<TelemetryChannelOption> TelemetryChannelOptions => PadForge.ViewModels.TelemetryChannelOptions.Items;

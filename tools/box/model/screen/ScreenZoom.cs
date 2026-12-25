@@ -6,8 +6,9 @@
 //   which lies beyond the display.
 // - A lens is a part of the same picture once more, on a layer of its own over
 //   it. A layer is a rectangle, and the hardware has no mask for a round one. A
-//   round lens is therefore made of several rectangles in steps along its edge,
-//   and the ring that the drawing lays over the edge covers the steps.
+//   round lens is therefore made of several rectangles in steps along its edge.
+//   The ring that the drawing lays over the edge covers the steps, and where it
+//   is too narrow for them it stands in a dark rim that does (Rim).
 using System;
 using System.Collections.Generic;
 
@@ -41,6 +42,9 @@ internal static class ScreenLens
     /// beside the picture's and the drawing's. A Raspberry Pi 5 has two fewer, and
     /// boxdisp_lenses says so.</summary>
     internal const int MostParts = 15;
+
+    /// <summary>What a Raspberry Pi 5 has.</summary>
+    private const int FewestParts = MostParts - 2;
 
     /// <summary>The most pixels of the picture's width that all parts may have
     /// together. The scaler keeps lines of each layer in a memory for 15,360
@@ -174,6 +178,20 @@ internal static class ScreenLens
             if (zoom.Ring > 0 && Off(steps) * Math.Max(Middle(zoom.To.Width, zoom.Ring), Middle(zoom.To.Height, zoom.Ring)) <= (zoom.Ring + 1) / 2.0) break;
         }
         return parts;
+    }
+
+    /// <summary>How far the steps of a round lens stand out of its ring, inward
+    /// and outward, in pixels of the drawing. 0 where the ring covers them, and
+    /// without a ring.</summary>
+    /// <param name="picture">Where the picture lies on the drawing, which its own
+    /// pixels are taken for. One with fewer gives smaller steps.</param>
+    internal static int Rim(in ScreenZoom zoom, ScreenRect picture)
+    {
+        if (!zoom.Round || zoom.Ring <= 0) return 0;
+        int parts = Parts(zoom, picture, picture.Width, picture.Height, 1, 1, FewestParts).Count;
+        if (parts == 0) return 0;
+        double away = Off((parts + 1) / 2) * Math.Max(Middle(zoom.To.Width, zoom.Ring), Middle(zoom.To.Height, zoom.Ring)) - (zoom.Ring + 1) / 2.0;
+        return Math.Max(0, (int)Math.Ceiling(away));
     }
 
     /// <summary>From the lens's center to the middle of its ring, or to its edge

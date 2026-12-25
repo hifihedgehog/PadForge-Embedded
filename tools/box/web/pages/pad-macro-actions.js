@@ -175,7 +175,6 @@
         Macro_NudgeDx_Label: "Horizontal Offset", // 2793
         Macro_NudgeDy_Label: "Vertical Offset", // 2794
         Macro_RepeatInterval_Label: "Interval", // 2795
-        Macro_CursorWrite_Caveat: "While this is active, PadForge writes the cursor position every frame. Games that move the cursor themselves can interfere.", // 2802
         Macro_RumbleHold_Label: "Hold", // 2803
         Macro_RumbleHold_Reactive: "Reactive (Fade)", // 2804
         Macro_RumbleHold_Sticky: "Sticky (Hold)", // 2805
@@ -705,6 +704,7 @@
             src.set(obj, prop, values[i]);
             src.settle(obj, prop, pick);
         });
+        K.endsRecording(src, select, obj, prop);
         src.watch(obj, prop, o.byValue ? fill : pick);
         if (o.watch) src.watch(o.watch[0], o.watch[1], fill);
         fill();
@@ -770,7 +770,7 @@
     // The Device and Axis rows of a step that reads a device's axis, in
     // the pressure turbo rows (14624-14658) and in Mouse Move
     // (15952-15987), into parent. The device: the devices of the pad's
-    // slot by ResolvedName, writing InstanceGuid, 200 wide at the least,
+    // slot by the name the Devices page shows, writing InstanceGuid, 200 wide at the least,
     // which PadForge's page lists in DeviceAxisPicker_DropDownOpened
     // (PadPage.xaml.cs 6472-6512). The axis: the device's axes by
     // DisplayName, writing InputIndex, 180 wide and 36 tall at the least,
@@ -790,7 +790,7 @@
         device.appendChild(label(SW.Macro_Device));
         var devices = device.appendChild(tag(picker(src, a, "SourceDeviceGuid", {
             items: function () { return pickers.Devices; },
-            display: "ResolvedName", value: "InstanceGuid", minWidth: 200, label: SW.Macro_Device,
+            display: "Name", value: "InstanceGuid", minWidth: 200, label: SW.Macro_Device,
             watch: [pickers, "Devices"]
         }), pf.device));
         device.appendChild(settingReset(src, a, "SourceDeviceGuid", SW.Macro_Device, pf.deviceReset));
@@ -938,8 +938,9 @@
     // each Tag the name of a LightbarMode (PadPage.xaml 15267-15284,
     // DeviceSlotConfig.cs 2232-2270). Left out, since the box cannot see
     // the PC's display: Screen Color (15275), which reads the picture on
-    // it. The list is bound by value, so a step that holds it shows no
-    // mode.
+    // it. A step from a PC that sets it leaves the lights dark here, so the
+    // list shows Off, as the Lighting card does (pages/pad-lights.js,
+    // shownLightbarMode), and the step keeps its mode.
     var LIGHTBAR_MODES = [
         { text: SW.Pad_Lighting_Mode_PlayerNumber, value: "PlayerNumber" },
         { text: SW.Pad_Lighting_Mode_Off, value: "Off" },
@@ -1404,7 +1405,6 @@
                     int: true, cls: "macros-field", label: SW.Macro_NudgeDy_Label
                 }), 14529));
                 dy.appendChild(settingReset(src, a, "NudgeDy", SW.Macro_NudgeDy_Label, 14530));
-                part.appendChild(note(SW.Macro_CursorWrite_Caveat));
                 return part;
             }
         },
@@ -2066,8 +2066,10 @@
                 var part = K.stack();
                 var row = part.appendChild(line());
                 row.appendChild(label(SW.Macro_LightbarTargetMode_Label));
-                row.appendChild(tag(fixedCombo(src, a, "LightbarTargetMode", LIGHTBAR_MODES,
-                    { minWidth: 280, label: SW.Macro_LightbarTargetMode_Label }), 15265));
+                row.appendChild(tag(fixedCombo(src, a, "LightbarTargetMode", LIGHTBAR_MODES, {
+                    minWidth: 280, label: SW.Macro_LightbarTargetMode_Label,
+                    shownAs: function (v) { return v === "ScreenColor" ? "Off" : v; }
+                }), 15265));
                 row.appendChild(settingReset(src, a, "LightbarTargetMode", SW.Macro_LightbarTargetMode_Label, 15286));
                 return part;
             }

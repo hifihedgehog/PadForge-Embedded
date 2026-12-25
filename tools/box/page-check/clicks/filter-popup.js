@@ -1,11 +1,11 @@
 // Opens the Mappings section's device filter (pages/pad-mappings.js
-// toggleFilter and fillFilter, PadPage.xaml 3151-3175) on a box with a
+// toggleFilter and fillFilter, PadPage.xaml 3152-3176) on a box with a
 // DualSense: the test one that tools/linux-probe/uhid-persona.c makes on
 // the board. The run makes an Xbox controller holding that device, as
 // adaptive-triggers.js does, opens its first section and checks:
 // - The popup opens under the filter button, its top on the button's bottom
 //   and its left on the button's left. It is a Popup with Placement Bottom
-//   and no offset (PadPage.xaml 3157-3159), and its child, a FlyoutSurface
+//   and no offset (PadPage.xaml 3158-3160), and its child, a FlyoutSurface
 //   Border, has no margin (App.xaml 1652-1657), so WPF puts the child's top
 //   left on the button's bottom left (wpf Popup.cs 2513-2514 and
 //   2372-2412). Where that would take it past the view's right edge, its
@@ -18,10 +18,10 @@
 //   left on the child's bottom left. The button's row does not scroll in
 //   the List view, so the run makes the view short (kit.js viewSize), as
 //   a window whose bottom is near the button.
-// - The device's box (PadPage.xaml 3168-3169) writes its entry's IsShown,
+// - The device's box (PadPage.xaml 3169-3170) writes its entry's IsShown,
 //   unchecked and then checked again, each read on a fresh connection
-//   (IsShown and OnPickerEntryToggled, PadViewModel.cs 1837-1841 and
-//   1821-1827).
+//   (IsShown and OnPickerEntryToggled, PadViewModel.cs 1856-1860 and
+//   1840-1846).
 // The controller is deleted at the end, whatever happened before. Run it
 // with the settings copied first and put back after, and the
 // test DualSense running. The notes name no device.
@@ -122,7 +122,7 @@
         }, 15000, "the section strip");
         B.click(strip, "the first section");
         // The filter button stands in ListTools, which shows with the List
-        // view (IsButtonsListView, PadPage.xaml 3128-3129).
+        // view (IsButtonsListView, PadPage.xaml 3129-3130).
         var listView = await B.waitFor(function () {
             return Array.prototype.filter.call(document.querySelectorAll(".pm-headrow .segment"), function (b) { return b.textContent === LIST && shown(b); })[0];
         }, 10000, "the Mappings card's List");
@@ -181,7 +181,7 @@
         if (b0.getAttribute("aria-pressed") !== "false") throw new Error("the closed popup's button reads pressed");
 
         // Neither WPF's Popup nor its ToggleButton handles Escape, and the
-        // popup's own handler is on its Border (PadPage.xaml 3161): Escape
+        // popup's own handler is on its Border (PadPage.xaml 3162): Escape
         // on the button leaves it open.
         B.step("Escape on the button");
         await open("the filter popup");
@@ -190,7 +190,7 @@
         if (!shown(pop())) throw new Error("Escape on the filter button closed the popup");
         out.notes.push("Escape on the button left the popup open");
 
-        // StaysOpen False (PadPage.xaml 3159): the popup holds the mouse,
+        // StaysOpen False (PadPage.xaml 3160): the popup holds the mouse,
         // so a press outside closes it and goes no further (Popup.cs
         // 1102-1132).
         B.step("a press outside");

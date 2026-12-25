@@ -43,7 +43,7 @@
             header: "Sound Packages", hint: "Zip files of sounds for sound macros", // 4397, 4398
             add: "Add Package" + HAND, addTip: "Add an existing .pfsounds file to the list.", // 4400, 4401
             create: "Create Package" + HAND, createTip: "Pick sound files and save them as a new .pfsounds package.", // 4402, 4403
-            removeTip: "Remove the selected package from the list. The file is not deleted.", // 4404
+            removeTip: "Remove the selected package from the list.",
             empty: "No sound packages added.", // 4405
             base: "Sounds", ext: ".pfsounds", // 677
             // The description, less its last sentence on keeping packages
@@ -55,7 +55,7 @@
             header: "Icon Packages", hint: "Zip files of images for menu cells", // 4423, 4424
             add: "Add Package" + HAND, addTip: "Add an existing .pficons file to the list.", // 4426, 4427
             create: "Create Package" + HAND, createTip: "Pick image files and save them as a new .pficons package.", // 4428, 4429
-            removeTip: "Remove the selected package from the list. The file is not deleted.", // 4430
+            removeTip: "Remove the selected package from the list.",
             empty: "No icon packages added.", // 4431
             base: "Icons", ext: ".pficons", // 678
             // The description, less its last sentence on keeping packages

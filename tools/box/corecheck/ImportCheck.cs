@@ -10,10 +10,15 @@
 // PC, starts none on the box (model/shims/BoundaryShellLaunch.cs). Returns 0
 // when all of it holds, else 1.
 using System.Globalization;
+using System.Runtime.InteropServices;
+using System.Runtime.Loader;
 using System.Text;
 using System.Windows.Input;
 using BoxModel;
 using PadForge.Common.ConfigImport;
+using PadForge.SteamWorkshop.Model;
+using PadForge.SteamWorkshop.Translation;
+using PadForge.SteamWorkshop.Vdf;
 using Catalog = PadForge.Common.Input.HMaestroProfileCatalog;
 
 static class ImportCheck
@@ -327,6 +332,78 @@ static class ImportCheck
         Is("nor beside settings PadForge could not read", Sweep(), all);
         File.Delete(settings + ".unreadable-20260101-000000");
         Is("with whole settings the ones nobody names go", Sweep(), "a (2).png, b & c.png, d.wav, " + umlaut);
+
+        // The packages and themes that lie beside the settings. A profile
+        // that names one keeps it.
+        string beside = Path.Combine(folder, "beside");
+        Directory.CreateDirectory(beside);
+        foreach (string name in new[] { "Bells.pfsounds", "Drums.pfsounds", "Coins.pficons", "Ocean.pftheme", "Dusk.PFTHEME", "box.json", "notes.txt" })
+            File.WriteAllText(Path.Combine(beside, name), name);
+        File.WriteAllText(settings, "<S><Pack Path=\"Bells.pfsounds\"/><Profile><Theme>Ocean.pftheme</Theme></Profile></S>");
+        PageRoot.SweepPackages(beside, settings, line => Console.WriteLine("     " + line));
+        Is("the packages and themes nobody names go, and no other file", In(beside), "Bells.pfsounds, Ocean.pftheme, box.json, notes.txt");
+        Directory.Delete(folder, recursive: true);
+    }
+
+    /// <summary>What the box cannot do is told in the import's report
+    /// (model/ImportNotes.cs), and DS4Windows' special actions reach the
+    /// profiles that come after their file. The samples have the shape
+    /// PadForge's own tests write them in (Ds4WindowsImportTests.cs,
+    /// RewasdImportTests.cs and SteamRotationKeyTests.cs).</summary>
+    static void NotHere()
+    {
+        string folder = Directory.CreateTempSubdirectory("import-check-here").FullName;
+        string Post(string into, string name, string text)
+        {
+            Directory.CreateDirectory(Path.Combine(folder, into));
+            File.WriteAllText(Path.Combine(folder, into, name), text);
+            return Path.Combine(folder, into, name);
+        }
+        string Lines(TranslationReport report, params string[] about)
+        {
+            int Of(TranslationStatus status) => report.Entries.Count(e => e.Status == status);
+            string counts = Of(TranslationStatus.Clean) == report.CleanCount && Of(TranslationStatus.Partial) == report.PartialCount
+                && Of(TranslationStatus.Skipped) == report.SkippedCount ? "" : " with other counts";
+            return string.Join(", ", report.Entries.Where(e => about.Any(a => e.Binding.Contains(a, StringComparison.Ordinal) || e.Emitted.Contains(a, StringComparison.Ordinal)))
+                .Select(e => e.Status + " " + e.ReasonKey).Distinct().Order(StringComparer.Ordinal)) + counts;
+        }
+
+        const string Ds4 = "<?xml version=\"1.0\" encoding=\"utf-8\"?><DS4Windows app_version=\"3.2.19\" config_version=\"5\">";
+        var read = ImportNotes.Read(Post("1", "Pointer.xml", Ds4 + "<TouchpadOutputMode>AbsoluteMouse</TouchpadOutputMode></DS4Windows>"));
+        Is("DS4Windows' touchpad as an absolute mouse", Lines(read.Report, "Absolute mouse"), "Skipped Box_Import_NoPlace");
+
+        const string Shooter = Ds4 + "<ProfileActions>Reload</ProfileActions></DS4Windows>";
+        // Every DS4Windows profile brings a macro for the light bar.
+        string Macros(ForeignImportResult from) => string.Join(", ", (from.Profile?.Macros ?? Array.Empty<PadForge.Services.MacroData>()).Select(m => m.Name).Where(n => n != "Lightbar"));
+        read = ImportNotes.Read(Post("2", "Shooter.xml", Shooter));
+        Is("a DS4Windows profile without its special actions names them", Lines(read.Report, "Reload") + " [" + Macros(read) + "]", "Skipped Import_Tr_ActionNotFound []");
+        read = ImportNotes.Read(Post("3", "Actions.xml", "<Actions><Action Name=\"Reload\"><Trigger>Cross/L1</Trigger><Type>Macro</Type><Details>82/82</Details><Extras></Extras></Action></Actions>"));
+        Is("Actions.xml by itself is read", read.RefusedKey, "Box_Import_ActionsKept");
+        read = ImportNotes.Read(Post("4", "Shooter.xml", Shooter));
+        Is("and the profile after it has them", Macros(read), "Reload");
+
+        string Rewasd(string shifts, string mappings) => "{\"schemaVersion\":\"3.0\",\"appVersion\":\"9.3.2\",\"config\":{\"appName\":\"Test\",\"processNames\":[\"game.exe\"]}," +
+            "\"devices\":{\"hardware\":[{\"id\":1,\"name\":\"gamepad\",\"convertToVirtual\":true},{\"id\":11,\"name\":\"keyboard\"},{\"id\":23,\"name\":\"mouse\"}]," +
+            "\"virtual\":{\"gamepads\":[{\"id\":1,\"type\":\"360\"}]}},\"shifts\":" + shifts + ",\"masks\":[{\"id\":1,\"set\":[{\"deviceId\":1,\"buttonId\":1}]}],\"commands\":[],\"mappings\":" + mappings + "}";
+        read = ImportNotes.Read(Post("5", "Unlock.rewasd", Rewasd("[{\"id\":1,\"type\":\"unlock\"}]", "[]")));
+        Is("a layer of reWASD's that gives the keyboard and mouse back", Lines(read.Report, "unlock"), "Skipped Box_Import_OwnKeyboard");
+        read = ImportNotes.Read(Post("6", "Region.rewasd", Rewasd("[]", "[{\"condition\":{\"mask\":{\"id\":1,\"activator\":{\"type\":\"single\",\"mode\":\"hold_until_release\"}}}," +
+            "\"mouseRegion\":{\"x1\":0,\"y1\":0,\"x2\":800,\"y2\":600}}]")));
+        Is("reWASD's mouse region", Lines(read.Report, "MouseLimitRegion"), "Skipped Box_Import_NoPlace");
+
+        string Button(string name, string binding) => "\"" + name + "\" { \"activators\" { \"Full_Press\" { \"bindings\" { \"binding\" \"" + binding + ", , \" } } } }\n";
+        var steam = ImportNotes.Settle(new ConfigTranslator().Translate(SteamInputConfig.FromVdf(VdfParser.Parse(
+            "\"controller_mappings\"\n{\n\"version\" \"3\"\n\"title\" \"Here\"\n\"controller_type\" \"controller_ps4\"\n" +
+            "\"group\"\n{\n\"id\" \"1\"\n\"mode\" \"mouse_region\"\n}\n" +
+            "\"group\"\n{\n\"id\" \"2\"\n\"mode\" \"four_buttons\"\n\"inputs\"\n{\n" + Button("button_a", "controller_action SHOW_KEYBOARD") +
+            Button("button_b", "controller_action MOUSE_POSITION 32768 32768 0") + Button("button_x", "xinput_button X") + "}\n}\n" +
+            "\"preset\"\n{\n\"id\" \"0\"\n\"name\" \"Default\"\n\"group_source_bindings\"\n{\n\"1\" \"right_trackpad active\"\n\"2\" \"button_diamond active\"\n}\n}\n}\n")),
+            new TranslationOptions { FileId = 42, PreferredLanguages = new[] { "english" } }));
+        foreach (var e in steam.Report.Entries) Console.WriteLine("     " + e.Status + " " + e.ReasonKey + " | " + e.SourcePath + " | " + e.Binding + " | " + e.Emitted);
+        Is("a Steam config's region on a trackpad", Lines(steam.Report, " Pointer "), "Skipped Box_Import_NoPlace");
+        Is("its warp of the cursor", Lines(steam.Report, "MOUSE_POSITION"), "Skipped Box_Import_NoPlace");
+        Is("its button for the keyboard on the screen", Lines(steam.Report, "SHOW_KEYBOARD"), "Skipped Box_Import_NoScreenKeyboard");
+        Is("and its ordinary button", Lines(steam.Report, "xinput_button"), "Clean Workshop_Tr_RowEmitted");
         Directory.Delete(folder, recursive: true);
     }
 
@@ -415,6 +492,13 @@ static class ImportCheck
         Packages();
         Kept();
         Names();
+        if (OperatingSystem.IsLinux())
+        {
+            // A region is measured against the computer's screens.
+            IntPtr windows = NativeLibrary.Load("libwinshim.so");
+            AssemblyLoadContext.Default.ResolvingUnmanagedDll += (_, library) => library == "user32.dll" ? windows : IntPtr.Zero;
+        }
+        NotHere();
         if (OperatingSystem.IsLinux())
         {
             Pictures();

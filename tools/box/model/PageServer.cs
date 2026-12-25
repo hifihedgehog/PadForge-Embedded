@@ -4,6 +4,7 @@
 // serve the files, and Live and CutStalled run the socket. PadForge's own view
 // models carry the page's state over it. /api/layout is answered by PadForge's
 // own handler (WebLayouts.cs).
+using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Globalization;
 using System.IO;
@@ -155,7 +156,7 @@ public sealed class PageServer
     /// <summary>How long a page whose queue was refused may hold the send in
     /// flight before its socket is aborted. PadForge gives a forwarded pad
     /// that stops answering the same 3 s (GamepadFreshness.DeadlineMs,
-    /// WebControllerServer.cs 2602).</summary>
+    /// WebControllerServer.cs 2609).</summary>
     const int StallMs = 3000;
 
     readonly Options _o;
@@ -185,7 +186,7 @@ public sealed class PageServer
         _host.DisplayHost.Code = () => (Now.Code, !HandsOver());
         _host.DisplayHost.Ask = AskHelper;
         _atBox = new AtBox(() => Environment.TickCount64, () => Task.Delay(AtBox.LookMs, _stop.Token),
-            () => _host.DisplayHost.EngineRuns, () => _host.Display.Lit, _log);
+            () => _host.DisplayHost.EngineRuns, _host.StartEngine, () => _host.Display.Lit, _log);
     }
 
     /// <summary>How long a stop waits for PadForge's services: 5 s less than
@@ -285,7 +286,7 @@ public sealed class PageServer
             }
             if (path == AtBoxScript && req.HttpMethod == "GET")
             {
-                await SendFile(res, Path.Combine(_o.Web, "at-box.js"));
+                await SendFile(req, res, Path.Combine(_o.Web, "at-box.js"));
                 return;
             }
             Pass pass = Now;
@@ -341,7 +342,7 @@ public sealed class PageServer
                     await TakeJoin();
                     await TakeFirstLanguage(req);
                     res.Headers[BuildHeader] = PageWords.Build;
-                    await SendFile(res, Path.Combine(_o.Web, "index.html"));
+                    await SendFile(req, res, Path.Combine(_o.Web, "index.html"));
                     return;
                 case "/api/layout":
                     WebLayouts.Serve(ctx);
@@ -411,7 +412,7 @@ public sealed class PageServer
             }
             string file = Map(path);
             if (file == null) await Text(res, 404, "text/plain", "Not found.");
-            else await SendFile(res, file);
+            else await SendFile(req, res, file);
         }
         catch (Exception e)
         {
@@ -1510,7 +1511,25 @@ public sealed class PageServer
         res.Close();
     }
 
-    static async Task SendFile(HttpListenerResponse res, string path)
+    /// <summary>What marks each file of the page that was sent, by its path:
+    /// a hash of its bytes, with the length and the time it was taken
+    /// at.</summary>
+    static readonly ConcurrentDictionary<string, (long Length, DateTime Written, string Mark)> s_marks = new();
+
+    static async Task<string> MarkOf(string path)
+    {
+        var file = new FileInfo(path);
+        if (s_marks.TryGetValue(path, out var known) && known.Length == file.Length && known.Written == file.LastWriteTimeUtc) return known.Mark;
+        await using var fs = file.OpenRead();
+        string mark = '"' + Convert.ToHexString(await SHA256.HashDataAsync(fs), 0, 12) + '"';
+        s_marks[path] = (file.Length, file.LastWriteTimeUtc, mark);
+        return mark;
+    }
+
+    /// <summary>Sends a file of the page, or tells a browser that has it that
+    /// it is still the same. The page's scripts are several megabytes, which a
+    /// slow Wi-Fi would carry at every load.</summary>
+    static async Task SendFile(HttpListenerRequest req, HttpListenerResponse res, string path)
     {
         string type = ContentType(path);
         if (type == null || !File.Exists(path))
@@ -1524,6 +1543,14 @@ public sealed class PageServer
         // own files with every one.
         res.Headers["Cache-Control"] = type.StartsWith("image/", StringComparison.Ordinal) || type == "application/octet-stream"
             ? "private, max-age=3600" : "no-cache";
+        string mark = await MarkOf(path);
+        res.Headers["ETag"] = mark;
+        if (req.Headers["If-None-Match"] is { } has && has.Contains(mark, StringComparison.Ordinal))
+        {
+            res.StatusCode = 304;
+            res.Close();
+            return;
+        }
         await using var fs = File.OpenRead(path);
         res.ContentLength64 = fs.Length;
         await fs.CopyToAsync(res.OutputStream);
@@ -1559,7 +1586,7 @@ public sealed class PageServer
             using var message = new MemoryStream();
             // A message over the cap stops being copied, is dropped whole at
             // its last frame, and the loop reads on, as PadForge's controller
-            // socket does (WebControllerServer.cs 1848-1877).
+            // socket does (WebControllerServer.cs 1855-1884).
             bool overflowed = false;
             long length = 0;
             try
@@ -1630,9 +1657,9 @@ public sealed class PageServer
         {
             // Disposal does not cancel, and CutStalled waits on this token
             // (as PadForge's deadline task does, WebControllerServer.cs
-            // 1926-1928). Canceled after the close, not before it, as
+            // 1933-1935). Canceled after the close, not before it, as
             // PadForge's picture page socket does (WebControllerServer.cs
-            // 2271-2281), whose receive task also reads on that token.
+            // 2278-2288), whose receive task also reads on that token.
             done.Cancel();
         }
     }
@@ -1643,7 +1670,7 @@ public sealed class PageServer
     /// until TCP gives up, and on a page that is still there but frozen,
     /// TCP never does. The token is canceled, which ends both loops, and the
     /// socket is aborted, as PadForge drops a socket it refuses
-    /// (WebControllerServer.cs 1732 and 1740).</summary>
+    /// (WebControllerServer.cs 1739 and 1747).</summary>
     async Task CutStalled(WebSocket ws, Outbox outbox, CancellationTokenSource done)
     {
         try

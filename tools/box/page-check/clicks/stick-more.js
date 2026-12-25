@@ -1,5 +1,5 @@
 // Clicks a stick's More in Sticks & Triggers (pages/pad-sticks.js stickMore,
-// PadPage.xaml 5480-5849), first on an Xbox controller, then on a Keyboard +
+// PadPage.xaml 5480-5849 at 6eb1a2d43), first on an Xbox controller, then on a Keyboard +
 // Mouse one. It proves:
 // - The charts of the X and the Y axis begin at one height where they stand
 //   side by side.

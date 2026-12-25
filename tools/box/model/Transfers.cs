@@ -1,6 +1,6 @@
 // Files the box hands a page: the box's answer to PadForge's save dialogs.
 // PadForge's lines write to the path a SaveFileDialog gives them (Export,
-// MainWindow.xaml.cs 7232-7258). On the box a page asks for such a file
+// MainWindow.xaml.cs 7224-7250). On the box a page asks for such a file
 // with a call, which arms the dialog for that call alone. ShowDialog then
 // answers as Save, with a path the box picks in its own folder, and after
 // the call's lines the written file is offered to the page that asked,

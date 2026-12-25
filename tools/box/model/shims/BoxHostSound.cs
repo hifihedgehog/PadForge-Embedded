@@ -22,6 +22,11 @@
 //   OnPersonaFrames).
 // - Windows has one default device. Two presented cards that play at once are
 //   added up here.
+// - A pad on a virtual controller with a sound card gets that card's sound
+//   straight from it (AudioPassthroughService.cs RoutePersonaFrames), and on
+//   Windows the default device is hardly ever that card. Here the mirror always
+//   plays the cards, so a pad with the mirror on would play its own card twice.
+//   OwnAlone says which of the two ways it takes.
 // - It gives nothing while the computer plays nothing, as a loopback capture of
 //   an idle device does on Windows.
 using System;
@@ -62,11 +67,64 @@ namespace BoxModel
         /// controller in the last second.</summary>
         internal static bool Plays(long now) => now - System.Threading.Volatile.Read(ref s_heard) <= 1000;
 
+        /// <summary>The card each pad's sound comes straight from.</summary>
+        private static readonly System.Collections.Concurrent.ConcurrentDictionary<Guid, HMAudioOutput> s_own = new();
+
+        /// <summary>A card is quiet once it played nothing louder than this for
+        /// QuietMs, the bound below which PadForge takes a sample for silence
+        /// (1e-4 of full scale).</summary>
+        private const int Quiet = 3, QuietMs = 1000;
+
+        /// <summary>PadForge gives the pad this card's sound straight.</summary>
+        internal static void Straight(Guid pad, HMAudioOutput output)
+        {
+            if (!s_own.TryGetValue(pad, out var had) || !ReferenceEquals(had, output)) s_own[pad] = output;
+        }
+
+        /// <summary>How a pad whose mirror plays the endpoint gets the sound of
+        /// its own card, for the block that is played now. Null leaves both ways
+        /// as they are: the mirror plays something else than the computer's
+        /// sound, or no card gives the pad its sound straight. True means that
+        /// the pad's own card is the one that plays, and it is taken straight
+        /// from it, at the computer's volume and without the mirror's delay.
+        /// False means that others play as well, or none does: the mirror has
+        /// them all, each once.</summary>
+        internal static bool? OwnAlone(Guid pad, string endpoint)
+        {
+            if (endpoint != NAudio.CoreAudioApi.AlsaEndpoints.Computer.ID || !s_own.TryGetValue(pad, out var own)) return null;
+            long now = Environment.TickCount64;
+            lock (s_gate)
+            {
+                bool shown = false, plays = false, others = false;
+                foreach (var c in s_cards)
+                {
+                    bool loud = now - c.LoudAt <= QuietMs;
+                    if (!ReferenceEquals(c.Output, own)) others |= loud;
+                    else (shown, plays) = (true, loud);
+                }
+                if (shown) return plays && !others;
+            }
+            // The card has gone, and its pad hears the mirror alone.
+            s_own.TryRemove(pad, out _);
+            return null;
+        }
+
+        [ThreadStatic] private static float[] t_passed;
+
+        /// <summary>Lets a block of a pad's own card go by unheard, so that what
+        /// is taken straight from the card later is not late.</summary>
+        internal static void Pass(PadForge.Common.Input.AudioPassthroughService.RemoteAudioRing ring, int count)
+        {
+            if (t_passed == null || t_passed.Length < count) t_passed = new float[count];
+            ring.ReadFloatAdd(t_passed, 0, count);
+        }
+
         /// <summary>Takes in a controller the box presents. One without a sound
         /// card is passed over.</summary>
-        internal static void Add(HMController controller)
+        internal static void Add(HMController controller) => Add(controller, controller.UsbAudio?.Output);
+
+        internal static void Add(HMController controller, HMAudioOutput output)
         {
-            var output = controller.UsbAudio?.Output;
             if (output == null || output.Channels == 0 || output.SampleRateHz <= 0 || output.BitsPerSample != 16) return;
             var card = new Card(controller, output);
             lock (s_gate) s_cards.Add(card);
@@ -165,6 +223,10 @@ namespace BoxModel
 
             internal bool Plays(long now) => now - _last <= IdleMs;
 
+            /// <summary>When the computer last played something on it that can
+            /// be heard.</summary>
+            internal long LoudAt { get; private set; } = long.MinValue / 2;
+
             /// <summary>The channel of a side: a DualSense's speaker has one,
             /// and a DualShock 4 calls its two a headset's.</summary>
             private static int Role(HMAudioOutput output, string speaker, string headset)
@@ -192,6 +254,7 @@ namespace BoxModel
                     {
                         int left = BinaryPrimitives.ReadInt16LittleEndian(data[(at + _left)..]);
                         int right = BinaryPrimitives.ReadInt16LittleEndian(data[(at + _right)..]);
+                        if (left is > Quiet or < -Quiet || right is > Quiet or < -Quiet) LoudAt = now;
                         for (; _between < 1; _between += _step, At++)
                         {
                             if (At - s_given == MixFrames) Give(At);

@@ -68,7 +68,7 @@ EDGE = r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe"
 # action for the key, and the modifier bits Input.dispatchKeyEvent takes.
 KEYS = {
     "ArrowLeft": 37, "ArrowUp": 38, "ArrowRight": 39, "ArrowDown": 40, "PageUp": 33, "PageDown": 34,
-    "End": 35, "Home": 36, "Tab": 9, "Enter": 13, "Escape": 27,
+    "End": 35, "Home": 36, "Tab": 9, "Enter": 13, "Escape": 27, "Delete": 46,
 }
 MODIFIERS = {"Alt": 1, "Ctrl": 2, "Meta": 4, "Shift": 8}
 

@@ -306,7 +306,7 @@
         Pad_Menus_IconPackages_Create: "Create Package" + String.fromCharCode(0x2026), // 4428
         Pad_Menus_IconPackages_Create_Tooltip: "Pick image files and save them as a new .pficons package.", // 4429
         Pad_Menus_IconPackages_Remove_Tooltip: "Remove the selected package from the list. The file is not " +
-            "deleted.", // 4430
+            "deleted.", // 4430, which the box words its own way
         Pad_Menus_IconPackages_Empty: "No icon packages added." // 4431
     });
 
@@ -1214,6 +1214,7 @@
             src.set(obj, prop, values[i]);
             src.settle(obj, prop, pick);
         });
+        K.endsRecording(src, select, obj, prop);
         fill();
         if (owner !== obj || list !== prop) src.watch(owner, list, function () { src.frame(fill); });
         src.watch(obj, prop, pick);

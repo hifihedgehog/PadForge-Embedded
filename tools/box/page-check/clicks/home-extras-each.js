@@ -15,6 +15,8 @@
     var out = B.result("Views/HomePage.xaml"), startHash = location.hash, made = -1, was = [];
     var PORTS = { MotionServer: ["DsuMotionServerPort", 27451, 27452], GameTelemetry: ["GameTelemetryPort", 27453, 27454],
         WebController: ["WebControllerPort", 27455, 27456], HeadTracking: ["HeadTrackingUdpPort", 27457, 27458] };
+    // The box's own words (model/PlatformWords.cs, Box_WaitsForPicture).
+    var WAITS = "Shows once a PC\u2019s picture is on this device\u2019s own display.";
     function dash() { var r = M.root(); return r && r.Live && r.Live.Engine; }
     function tiles() { return Array.prototype.slice.call(document.querySelectorAll("#page-home .home-extra-tile")); }
     function tile(key) { return document.querySelector('#page-home .home-extra-tile[data-key="' + key + '"]'); }
@@ -56,7 +58,12 @@
             var line = document.querySelector("#page-home .home-extras-line"), off = all.length - i - 1;
             check(!!line && line.textContent.indexOf(String(off)) === 0, "the line under the tiles does not count " + off);
             // The status, live, or the extra's own line for one with none.
-            var says = function () { return x.statusOf ? x.statusOf(dash()) : x.status ? dash()[x.status] : "On. " + x.line; };
+            // One that shows over a PC's picture alone says so while it is
+            // open and no PC is on the box's display.
+            var says = function () {
+                return x.runs && x.runs(dash()) && M.root().RemotePlay.ShowsPc === false ? WAITS
+                    : x.statusOf ? x.statusOf(dash()) : x.status ? dash()[x.status] : "On. " + x.line;
+            };
             var shown = function () { var s = tile(x.key) && tile(x.key).querySelector(".home-extra-status, .home-extra-online"); return s ? s.textContent : ""; };
             await B.waitFor(function () { return says() && shown() === says(); }, 12000, x.key + "'s status on its tile");
             var read = tile(x.key).querySelector(".home-extra-open").getAttribute("aria-description");

@@ -1,6 +1,6 @@
 // libboxsound.so: the box's decoder of AAC, M4A and WMA sound files. On
 // Windows, PadForge decodes them through Media Foundation
-// (SoundMacroService.cs 526-528). libsndfile, which decodes the box's other
+// (SoundMacroService.cs 529-531). libsndfile, which decodes the box's other
 // sounds (tools/box/model/shims/BoundaryAudio.cs), reads none of the
 // three. This library is FFmpeg's readers and decoders for them, linked in by
 // build-libboxsound.sh, behind the three calls that

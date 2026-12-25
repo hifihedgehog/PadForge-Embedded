@@ -6,7 +6,7 @@
 // (InputManager.Step5.VirtualDevices.cs 3488-3608). --set
 // '{"members":{"Customize":true,"ProductString":"...","VendorId":N,...}}'
 // writes the members in the order given, as the card's controls write them
-// (PadPage.xaml 4427-4525), and waits until each reads back. It hands back
+// (PadPage.xaml 4428-4526), and waits until each reads back. It hands back
 // the values read after a pause for the controller's rebuild, numbers,
 // booleans and the product string only, and leaves them set, so restore
 // the board's settings after it.

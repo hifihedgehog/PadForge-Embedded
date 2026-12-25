@@ -3,7 +3,7 @@
 // - The list offers each preset under PadForge's name for it.
 // - A click on the item sends the slot's ProfileId, which the box keeps.
 // - The picture is the art PadForge has for the preset in 2D and in 3D
-//   (ResolveAssetFolders, HMaestroProfileCatalog.cs 900-983), and for a
+//   (ResolveAssetFolders, HMaestroProfileCatalog.cs 905-988), and for a
 //   preset without art of its own the schematic of its sticks and buttons.
 // - No line of the page says that the box refuses the preset.
 // It makes the slots it needs over the page's own calls and deletes them at
@@ -68,7 +68,9 @@
             await B.waitFor(function () { var p = S.padOf(pi); return p && p.OutputType === type && list(p.PresetChoices).length > 0; }, 60000, "the slot's presets");
             var combo = await B.waitFor(function () {
                 var c = document.querySelector(".pad-preset select.pad-preset-combo");
-                return c && c.boxCombo && c.options.length === list(S.padOf(pi).PresetChoices).length && c;
+                // Less those that the box's port can never hold (left-out.js).
+                var pad = S.padOf(pi), left = list(pad.PresetsLeftOut);
+                return c && c.boxCombo && c.options.length === list(pad.PresetChoices).filter(function (x) { return left.indexOf(x.Id) < 0; }).length && c;
             }, 30000, "the Preset list");
             out.notes.push(type + ": " + combo.options.length + " presets in the list");
             for (var i = 0; i < rows.length; i++) {

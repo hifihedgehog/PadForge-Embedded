@@ -9,7 +9,7 @@ namespace PadForge.Common.Input
     /// an Xbox One or Series pad's motors itself, X1nput's 9-byte report to
     /// the XUSB interface that serves the pad's XInput slot, and never calls
     /// SDL's rumble for these pads (InputManager.Step2.UpdateInputStates.cs
-    /// 993-1001 and 1571-1590). It finds the slot from SDL's "XInput#N" path
+    /// 993-1001 and 1571-1590 at 7c6027999). It finds the slot from SDL's "XInput#N" path
     /// (XboxImpulseHidWriter.cs 155-187 and 296-299), and the box has no
     /// such path, so PadForge's writer would find no slot and send nothing.
     ///
@@ -64,7 +64,7 @@ namespace PadForge.Common.Input
         }
 
         /// <summary>PadForge drops its cached interface handles when the
-        /// device list changes (InputManager.Step1.UpdateDevices.cs 1724).
+        /// device list changes (InputManager.Step1.UpdateDevices.cs 1760).
         /// The box caches none.</summary>
         internal static void InvalidateCachedTargets()
         {

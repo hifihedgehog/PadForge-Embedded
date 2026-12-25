@@ -70,6 +70,11 @@ SUBSYSTEM=="input", KERNEL=="event*", ATTRS{id/vendor}=="046d", ATTRS{id/product
 # the box writes itself (model/shims/BoxApex4.cs).
 SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="045e", ATTR{idProduct}=="028e|0291|02a9|0719", GROUP="_padforge", MODE="0660"
 SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ENV{ID_USB_INTERFACES}=="*:584200:*", GROUP="_padforge", MODE="0660"
+# A copy of the Xbox 360 wireless receiver whose number neither xpad nor SDL
+# knows, and which PadForge names for the driver of Windows
+# (VendorUsbDriverInstaller.cs). Its number is that of a modem as well, so the
+# receiver's own interface has to be there.
+ACTION=="add", SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="05c6", ATTR{idProduct}=="9244", ENV{ID_USB_INTERFACES}=="*:ff5d81:*", RUN+="/usr/lib/padforge-embedded/xpad-receiver %k"
 # On a test board the box presents its own device to the same kernel, on
 # dummy_hcd.0. That node stays closed, or SDL would take the box's own Xbox
 # 360 pad from the board that reads it.

@@ -236,6 +236,12 @@
         return (v < 0 || 1 / v < 0 ? "-" : "") + (digits ? w + "." + t.slice(t.length - digits) : w);
     }
 
+    // The custom format "0.##": two decimals at the most, and no zero at
+    // their end (a controller's number boxes, PadPage.xaml 5126-6441).
+    function upTo2(v) {
+        return fixed(v, 2).replace(/\.?0+$/, "");
+    }
+
     // The standard format "F" with digits, as F0 or F2: the exact value to
     // that many decimals (Number.Formatting.cs 459-471 and 606-611), a half
     // going to the even digit (Number.Dragon4.cs 424-429), so 0.5 shows 0.
@@ -533,6 +539,16 @@
         });
         b.setEnabled = function (on) { outer = !!on; sync(); };
         return b;
+    }
+
+    // A list of inputs with a Record button beside it. A pick of another
+    // entry ends that button's recording in the setter it reaches. A pick of
+    // the entry the list already shows sets nothing, so the box hears of it
+    // (InputListPick.cs, model/PageRoot.Pads.cs, PickedAgain).
+    function endsRecording(src, select, obj, prop) {
+        select.addEventListener("pickedagain", function () {
+            if (src.has(obj, "PickedAgain")) src.invoke(obj, "PickedAgain", prop);
+        });
     }
 
     // Record and Stop of a row that records inputs. The mouse that clicks
@@ -2075,14 +2091,14 @@
         svg: svg, el: el, clamp: clamp, roundEven: roundEven, round: round, format: format,
         animationsOn: animationsOn, look: look, Source: Source, older: older,
         // Values
-        numText: numText, fixed: fixed, fixedF: fixedF, parseTyped: parseTyped, sent: sent, sentAll: sentAll,
+        numText: numText, fixed: fixed, fixedF: fixedF, upTo2: upTo2, parseTyped: parseTyped, sent: sent, sentAll: sentAll,
         isOn: isOn, toByte: toByte, hexToCss: hexToCss, show: show,
         // The pad and its device
         TYPES: TYPES, outputType: outputType, deviceFacts: deviceFacts, list: list, numberOr: numberOr,
         // Words on a row
         rowLabel: rowLabel, unit: unit, description: description, stack: stack, chipSteel: chipSteel,
         // Buttons
-        commandButton: commandButton, recordsUnder: recordsUnder, pasteFromComputer: pasteFromComputer, resetButton: resetButton, settingReset: settingReset,
+        commandButton: commandButton, recordsUnder: recordsUnder, endsRecording: endsRecording, pasteFromComputer: pasteFromComputer, resetButton: resetButton, settingReset: settingReset,
         packageBody: packageBody,
         // Menus
         contextMenu: contextMenu, MENU_SEPARATOR: SEPARATOR,

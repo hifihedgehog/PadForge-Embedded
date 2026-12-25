@@ -1,10 +1,10 @@
 // Checks three of the confirms the page asks itself, on a box: Remove on a
 // device row's X (Views/DevicesPage.xaml 472-478, RemoveDevice_Click,
-// DevicesPage.xaml.cs 572-589), Unassign on the X of a device's pill under
-// Driven by (Views/PadPage.xaml 2798-2805, UnassignDevice_Click and
+// DevicesPage.xaml.cs 577-594), Unassign on the X of a device's pill under
+// Driven by (Views/PadPage.xaml 2799-2806, UnassignDevice_Click and
 // AskToUnassign, PadPage.xaml.cs 2666-2687) and Save Current Setup Here in
 // a profile card's More (Views/ProfilesPage.xaml 376-378, OnSaveSetupHere,
-// MainWindow.xaml.cs 7174-7196). Each handler calls ConfirmDialog.Show,
+// MainWindow.xaml.cs 7166-7188). Each handler calls ConfirmDialog.Show,
 // whose action stands in the danger look unless the caller asks for
 // another (ConfirmDialog.xaml 22, ConfirmDialog.xaml.cs 56-57). The page
 // asks each question itself (BoxDialogWindow.ask, pages/profiles.js
@@ -18,9 +18,9 @@
 // listed as skipped, with no record, and have a run of their own (yes,
 // below). Replace runs on a profile the run
 // makes through New Profile (OnNewProfile and CreateEmptyProfile,
-// MainWindow.xaml.cs 7076-7097), which is neither the default nor in force
+// MainWindow.xaml.cs 7068-7089), which is neither the default nor in force
 // (ShowsSaveHere, SettingsViewModel.cs 2706). The live setup goes into it
-// (MainWindow.xaml.cs 7191-7195), and the run deletes it at the end,
+// (MainWindow.xaml.cs 7183-7187), and the run deletes it at the end,
 // whatever happened before. A new profile holds no slot, so the run
 // records Save Current Setup Here only on a box with a slot, where the
 // card can show the change.
@@ -298,7 +298,7 @@
         out.skipped.push({ file: DEVICES, line: 469, why: "the run answers the confirm without its Remove, which would forget the device and its settings" });
     }
 
-    // Unassign (PadPage.xaml 2798-2805), on the first slot that lists a
+    // Unassign (PadPage.xaml 2799-2806), on the first slot that lists a
     // device with an InstanceGuid, since the page asks about no other
     // (pages/pad.js askToUnassign).
     async function unassignAsked() {

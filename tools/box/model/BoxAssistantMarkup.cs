@@ -179,7 +179,7 @@ internal sealed class BoxMarkupView
 
     /// <summary>A part its page shows one at a time, which hides nothing from
     /// the catalog: an extra's own page (SearchService.PlaceRoot) and a group
-    /// of Settings (SettingsPage.xaml.cs 221-222).</summary>
+    /// of Settings (SettingsPage.xaml.cs 252-253).</summary>
     private bool OneAtATime(string name)
         => name != null && ((_data is DashboardViewModel && name.EndsWith("Page", StringComparison.Ordinal))
             || (_data is SettingsViewModel && name.EndsWith("Group", StringComparison.Ordinal)));

@@ -1,5 +1,5 @@
 // Measures the live views of the Motion & Touch section (pages/pad-motion.js,
-// PadPage.xaml 8777-9900) at the window widths from a phone's to a large
+// PadPage.xaml 8777-9900 at 6eb1a2d43) at the window widths from a phone's to a large
 // screen's, on a box with a controller that has a gyro and a touchpad. The
 // run makes an Xbox controller driven by the first controller it finds and
 // deletes it at the end, or takes the one that is there. What it checks:

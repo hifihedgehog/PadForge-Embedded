@@ -9,7 +9,7 @@
 //   The flame alone changes with the chip's Live. The numbers and the chips
 //   are change messages handed to the page alone.
 // - The keyboard and mouse scope goes back to All when its box leaves, as
-//   PadForge's does (NotifyKbmSurfacesChanged, PadViewModel.cs 1116-1149),
+//   PadForge's does (NotifyKbmSurfacesChanged, PadViewModel.cs 1133-1166),
 //   so the list is not left narrowed with no way back.
 (async function () {
     "use strict";

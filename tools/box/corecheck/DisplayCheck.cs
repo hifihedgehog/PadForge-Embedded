@@ -262,6 +262,15 @@ static class DisplayCheck
         var stopped = New(Facts() with { EngineRuns = false, Holds = false }, 0);
         Is("the engine is stopped", Shows(stopped), "Full: PadForge / The engine is stopped, so no controller works. Open PadForge in a browser and start it there.");
         Is("and no button is promised to work", stopped.Hints.Count == 0 && stopped.Note == "" && stopped.Address != "");
+        // A keyboard and a finger work without it, and the page that starts it
+        // may ask for the access code.
+        var (flow, off) = (new ScreenFlow(new Orders(), [new Room()]), Facts() with { EngineRuns = false, Holds = false });
+        Is("the other pages can be reached all the same", Shows(flow.Page(off, 0)), "Full: PadForge / The engine is stopped, so no controller works. Open PadForge in a browser and start it there. (>A Room, Another Room)");
+        Is("still no button is promised", flow.Page(off, 0).Hints.Count == 0);
+        Is("but a keyboard's key is", string.Join(", ", flow.Page(off with { Keyed = true }, 0).Hints.Select(h => h.Key + " " + h.Text)), "Enter Select");
+        flow.Press(PadKey.Accept, off with { Keyed = true }, 1000);
+        Is("which opens the page", Shows(flow.Page(off with { Keyed = true }, 1000)), "Full: A Room (>One, Two)");
+        Is("there no controller can be called either", flow.Page(off, 1000).Hints.Count == 0);
         Is("no controller", New(Facts() with { Controllers = 0 }, 0).Note, "No controller connected. Connect one with a cable or over Bluetooth.");
         Is("one that nobody has assigned", New(Facts() with { Controllers = 0, Waits = "Switch 2 Pro Controller" }, 0).Note, "Switch 2 Pro Controller connected. No virtual controller uses it.");
         Is("one", New(Facts(), 0).Note, "1 controller connected");

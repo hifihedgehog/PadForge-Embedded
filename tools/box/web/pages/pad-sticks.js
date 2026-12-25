@@ -29,7 +29,7 @@
     // The section kit (pages/pad-kit.js), which the pad sections share.
     var K = global.BoxPadKit;
     var svg = K.svg, el = K.el, clamp = K.clamp, roundEven = K.roundEven, round = K.round, format = K.format,
-        animationsOn = K.animationsOn, look = K.look, Source = K.Source, fixed = K.fixed, sent = K.sent,
+        animationsOn = K.animationsOn, look = K.look, Source = K.Source, fixed = K.fixed, upTo2 = K.upTo2, sent = K.sent,
         show = K.show, rowLabel = K.rowLabel, unit = K.unit, description = K.description, stack = K.stack,
         chipSteel = K.chipSteel, commandButton = K.commandButton, resetButton = K.resetButton,
         settingReset = K.settingReset, resetAllButton = K.resetAllButton, valueEdit = K.valueEdit,
@@ -1343,7 +1343,7 @@
         box.appendChild(settingRow({ grow: true, minHeight: 44 }).add(
             rowLabel("dz-label dz-first-label", label),
             dzSlider(src, item, "DeadZoneBoth", label),
-            valueEdit(src, item, "DeadZoneBoth", { label: label }),
+            valueEdit(src, item, "DeadZoneBoth", { label: label, format: upTo2 }),
             unit("%"),
             resetButton(src, item, "ResetDeadZoneBothCommand", SW.Common_Reset_DeadZone)));
 
@@ -1475,19 +1475,20 @@
         return settingRow({ grow: true, minHeight: 44 }).add(
             rowLabel("dz-label", o.label),
             dzSlider(src, item, o.prop, o.label, { min: o.min, max: o.max }),
-            valueEdit(src, item, o.prop, { label: o.label }),
+            valueEdit(src, item, o.prop, { label: o.label, format: upTo2 }),
             unit("%"),
             o.digit ? digitEdit(src, item, o.digit, o.label) : digitRoom(),
             resetButton(src, item, o.command, o.tip));
     }
 
     // A row of a slider and its value with an optional unit (5735-5784):
-    // o: { label, tip, prop, min, max, unit, format, command, resetTip }.
+    // o: { label, tip, prop, min, max, unit, format, command, resetTip }. With
+    // no format the value has two decimals at the most.
     function valueRow(src, item, o) {
         return settingRow({ grow: true, minHeight: 44 }).add(
             rowLabel("dz-label", o.label, o.tip),
             dzSlider(src, item, o.prop, o.label, { min: o.min, max: o.max, tip: o.tip }),
-            valueEdit(src, item, o.prop, { label: o.label, format: o.format }),
+            valueEdit(src, item, o.prop, { label: o.label, format: o.format || upTo2 }),
             o.unit ? unit(o.unit) : null,
             resetButton(src, item, o.command, o.resetTip));
     }
@@ -1705,7 +1706,7 @@
         return settingRow({ grow: true, minHeight: 44 }).add(
             rowLabel("dz-label", label),
             dzSlider(src, pad, prop, label, { min: 0, max: max }),
-            valueEdit(src, pad, prop, { label: label }),
+            valueEdit(src, pad, prop, { label: label, format: upTo2 }),
             unit(SW.Common_Ms),
             resetButton(src, pad, command, tip));
     }
@@ -1913,7 +1914,7 @@
         return settingRow({ grow: true, minHeight: 44, valueWidth: 110 }).add(
             rowLabel("dz-label", o.label, o.tip),
             dzSlider(src, pad, o.prop, o.label, { min: o.min, max: o.max, tick: o.tick }),
-            valueEdit(src, pad, o.prop, { label: o.label }),
+            valueEdit(src, pad, o.prop, { label: o.label, format: upTo2 }),
             o.unit ? unit(o.unit) : null,
             settingReset(src, pad, o.command, o.label));
     }
@@ -2098,7 +2099,7 @@
         box.appendChild(settingRow({ grow: true, minHeight: 44 }).add(
             rowLabel("dz-label dz-first-label", adz),
             dzSlider(src, item, "AntiDeadZone", adz),
-            valueEdit(src, item, "AntiDeadZone", { label: adz }),
+            valueEdit(src, item, "AntiDeadZone", { label: adz, format: upTo2 }),
             unit("%"),
             resetButton(src, item, "ResetAntiDeadZoneCommand", SW.Pad_ResetAntiDeadZone)));
 
@@ -2188,13 +2189,13 @@
         var col = stack("trigger-more");
         var label = SW.Pad_Range, upper = SW.Pad_Range + ", " + SW.Common_To;
         function to() { return h("span", "range-to", SW.Common_To); }
-        var lead = valueEdit(src, item, "DeadZone", { label: label });
+        var lead = valueEdit(src, item, "DeadZone", { label: label, format: upTo2 });
         lead.classList.add("edit-lead");
         col.appendChild(settingRow({ grow: true, minHeight: 44 }).add(
             rowLabel("dz-label", label),
             lead,
             to(),
-            valueEdit(src, item, "MaxRange", { label: upper }),
+            valueEdit(src, item, "MaxRange", { label: upper, format: upTo2 }),
             unit("%"),
             digitEdit(src, item, "DeadZoneDigit", label),
             to(),
@@ -2327,6 +2328,7 @@
             src.set(pad, "MouseGestureCustomEngageSelectedInput", c);
             src.settle(pad, "MouseGestureCustomEngageSelectedInput", choose);
         });
+        K.endsRecording(src, select, pad, "MouseGestureCustomEngageSelectedInput");
         src.watch(pad, "SlotAvailableInputs", fill);
         src.offs.push(global.padforge.pad.pickerFilter.follow(pad, fill));
         src.watch(pad, "MouseGestureCustomEngageSelectedInput", choose);

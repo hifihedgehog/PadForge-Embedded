@@ -33,6 +33,7 @@
         Dashboard_Slot: "Slot",                                      // 386
         Pad_Tab_Preview: "Preview",                                  // 437
         Extras_Title: "Extras",                                      // 438
+        Box_WaitsForPicture: "Shows once a PC\u2019s picture is on this device\u2019s own display.",
         Extras_Subtitle: "Optional features. Each one stays out of the way until you turn it on.", // 439
         Extras_OnCount_Format: "{0} of {1} on",                    // 440
         Extras_Group_Play: "More Ways to Play",                      // 441
@@ -396,6 +397,23 @@
         var md = model(), r = md && md.root(), o = r && r.RemotePlay;
         return o && o.$id !== undefined ? o : null;
     }
+    // The Magnifier, the Touchpad Overlay and the Touch Controller (x.runs)
+    // show over a PC's picture on the box's display and nowhere else. PadForge
+    // calls one Running once its window is open, which on a PC is when it
+    // shows. Here the status says what it waits for until a PC is on the
+    // display. A box that does not say so changes nothing.
+    function waitsForPicture() {
+        var play = remotePlay();
+        return !!play && play.ShowsPc === false;
+    }
+    function onPicture(m, update) {
+        var play = remotePlay();
+        if (play) m.src.watch(play, "ShowsPc", update);
+    }
+    S.extraStatus = function (x, vm) {
+        if (x.runs && x.runs(vm) && waitsForPicture()) return W.Box_WaitsForPicture;
+        return x.statusOf ? x.statusOf(vm) : (x.of ? x.of() : vm)[x.status];
+    };
     // What an extra binds: the Dashboard, or the object that x.of gives, whose
     // extra has no switch.
     function boundTo(m, x) { return x.of ? x.of() : m.vm; }
@@ -600,7 +618,7 @@
         t.appendChild(parts);
         function update() {
             var on = of[x.on] === true, lit = on && vm.IsEngineOn === true;
-            var words = x.statusOf ? str(x.statusOf(vm)) : str(of[x.status]);
+            var words = str(S.extraStatus(x, vm));
             t.classList.toggle("on", on);
             t.classList.toggle("lit", lit);
             word.textContent = on ? W.Common_On : W.Common_Off;
@@ -616,6 +634,7 @@
         m.src.watch(of, [x.on, x.status], update);
         m.src.watch(vm, "IsEngineOn", update);
         if (x.statusWatch && x.statusWatch.obj(vm)) m.src.watch(x.statusWatch.obj(vm), x.statusWatch.prop, update);
+        if (x.runs) onPicture(m, update);
         update();
         return t;
     }
@@ -654,16 +673,19 @@
     // StatusFlame (ExtraMarks.cs 47-80, ControllerIcons.xaml 1273-1305): an
     // outline while the extra is off, gold while it is on and waits, ember
     // while it works, which pausedProp, where given, holds back (1229-1240).
-    function statusFlame(m, onProp, liveProp, pausedProp) {
+    // overPicture: the extra shows over a PC's picture alone.
+    function statusFlame(m, onProp, liveProp, pausedProp, overPicture) {
         var box = S.h("span", "ex-flame");
         box.setAttribute("aria-hidden", "true");
         function update() {
-            var on = m.vm[onProp] === true, live = on && m.vm[liveProp] === true && !(pausedProp && m.vm[pausedProp] === true);
+            var on = m.vm[onProp] === true, live = on && m.vm[liveProp] === true && !(pausedProp && m.vm[pausedProp] === true)
+                && !(overPicture && waitsForPicture());
             box.textContent = "";
             box.appendChild(Icons.flame(12, live ? "lit" : on ? "cooling" : "cold", 1.2));
             box.classList.toggle("wait", on && !live);
         }
         m.src.watch(m.vm, pausedProp ? [onProp, liveProp, pausedProp] : [onProp, liveProp], update);
+        if (overPicture) onPicture(m, update);
         update();
         return box;
     }
@@ -1063,7 +1085,9 @@
         more.classList.add("more-card-row", "ex-more");
         var portRow = row(m, W.Dashboard_HeadTrackingPort, W.Dashboard_HeadTrackingPort_Tooltip);
         var port = numberBox(m, "HeadTrackingUdpPort", W.Dashboard_HeadTrackingPort,
-            { min: 1, max: 65535, delay: 1000, tip: W.Dashboard_HeadTrackingPort_Tooltip });
+            // From 1024 on, as every port here: the box's user may open none
+            // below, which on Windows anybody may.
+            { min: 1024, max: 65535, delay: 1000, tip: W.Dashboard_HeadTrackingPort_Tooltip });
         port.classList.add("ex-w72");
         var portReset = commandReset(m, "ResetHeadTrackingPortCommand", W.Dashboard_HeadTrackingPort);
         portRow.add(port, portReset);
@@ -1144,11 +1168,16 @@
 
         // The game picker (1104-1119), which rests while the switch is off:
         // GameTelemetryOptions by Display, the pick bound as SelectedItem.
+        // Two of them give their data to the PC they run on and to nothing
+        // else: Assetto Corsa and ACC share it in memory, and the truck
+        // simulators' plugin sends it to 127.0.0.1. The list leaves them out,
+        // but for one that settings from a PC have picked.
         var card = S.h("div", "card-border ex-extra-card");
         card.appendChild(S.h("h2", "ex-card-title ex-card-title-alone", W.Dashboard_GameTelemetryGame));
         var gameRow = row(m, W.Dashboard_GameTelemetryGame, W.Dashboard_GameTelemetryGame_Tooltip);
         var pick = window.BoxMacroActions.picker(m.src, vm, "SelectedGameTelemetryOption", {
-            items: function () { return vm.GameTelemetryOptions; }, display: "Display", item: true,
+            items: function () { return vm.GameTelemetryOptions; }, display: "Display", item: true, byValue: true,
+            leftOut: function (o) { return (o.Format === "AssettoCorsa" || o.Format === "TruckSimulator") && o !== vm.SelectedGameTelemetryOption; },
             minWidth: 320, minHeight: 34, label: W.Dashboard_GameTelemetryGame, watch: [vm, "GameTelemetryOptions"]
         });
         pick.setAttribute("data-tip", W.Dashboard_GameTelemetryGame_Tooltip);
@@ -1238,11 +1267,14 @@
         var vm = m.vm;
         o = o || {};
         var card = S.h("div", "card-border ex-status-card" + (o.hint ? " ex-status-top" : ""));
-        card.appendChild(statusFlame(m, onProp, liveProp, o.paused));
+        card.appendChild(statusFlame(m, onProp, liveProp, o.paused, o.overPicture));
         var words = S.h(o.hint ? "div" : "span", "ex-status-text");
         words.setAttribute("aria-live", "polite");
-        function statusShown() { words.textContent = str(vm[statusProp]); }
+        function statusShown() {
+            words.textContent = o.overPicture && vm[liveProp] === true && waitsForPicture() ? W.Box_WaitsForPicture : str(vm[statusProp]);
+        }
         m.src.watch(vm, statusProp, statusShown);
+        if (o.overPicture) onPicture(m, statusShown);
         statusShown();
         if (!o.hint) {
             card.appendChild(words);
@@ -3390,7 +3422,7 @@
     // pages/extras-overlays.js).
     S.extrasParts = {
         crumb: crumb, pageHead: pageHead, statusCard: statusCard, row: row, reset: reset, open: open, badge: badge,
-        linkNote: linkNote, checkBox: checkBox
+        linkNote: linkNote, checkBox: checkBox, waitsForPicture: waitsForPicture, onPicture: onPicture
     };
 
     // The page of an extra while it shows, for Search's landing

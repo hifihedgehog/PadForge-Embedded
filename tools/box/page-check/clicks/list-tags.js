@@ -1,5 +1,5 @@
 // Measures the List of a controller's Mappings (pages/pad-mappings.js,
-// PadPage.xaml 2104-2193 and 1276-1530) at the window widths from a phone's
+// PadPage.xaml 2104-2193 and 1276-1530 at 6eb1a2d43) at the window widths from a phone's
 // to a large screen's, on a box with a connected controller. The run makes
 // an Xbox controller driven by the first controller it finds and deletes it
 // at the end. What it checks:

@@ -568,7 +568,7 @@ namespace System.Windows
         public List<Window> Windows { get; } = new();
         /// <summary>WPF's GetResourceStream for PadForge's Resource files,
         /// which only the web controller reads on the box
-        /// (WebControllerServer.cs 2403-2454). The box carries the 2D models
+        /// (WebControllerServer.cs 2410-2461). The box carries the 2D models
         /// in the art folder beside its page, under img/ by their paths
         /// (PageServer.AssetsRoot, tools/box-install/payload.sh), and the
         /// others it needs in its own assembly as PadForge.Resource.PATH
@@ -611,7 +611,7 @@ namespace System.Windows.Markup
 {
     /// <summary>XamlParseException.cs 31-192, which WPF throws when XAML fails
     /// to load. PadForge's crash log adds its file and line (App.xaml.cs
-    /// 697-704). The box loads no XAML, so none is thrown.</summary>
+    /// 701-708). The box loads no XAML, so none is thrown.</summary>
     [BoxModel.WpfShim]
     public class XamlParseException : SystemException
     {

@@ -134,15 +134,6 @@ namespace PadForge.Common.Input
         public IMidiInputSession CreateInputSession(string name) => null;
         public List<(string Id, string Name)> EnumerateNormalEndpoints() => new();
     }
-
-    /// <summary>BluetoothFirmwareService.cs, left out: it reads a pad's
-    /// firmware revision through Windows.Devices.Bluetooth (WinRT). It
-    /// answers as that file does for a pad it cannot read, with null
-    /// (TryGet, 80).</summary>
-    internal static class BluetoothFirmwareService
-    {
-        public static string TryGet(SdlDeviceWrapper sdl) => null;
-    }
 }
 
 namespace PadForge.Common.Input.ScreenColor

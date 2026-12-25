@@ -60,7 +60,7 @@ public sealed partial class PageRoot
 
     partial void ConfigureRemotePlay(GraphWriter gw)
     {
-        gw.Only[typeof(RemotePlayRoot)] = new[] { "Status", "StatusText", "IsReady", "Pcs", "UsesDisplay", "HasDisplay", "DisplayText", "Words" };
+        gw.Only[typeof(RemotePlayRoot)] = new[] { "Status", "StatusText", "IsReady", "Pcs", "UsesDisplay", "HasDisplay", "ShowsPc", "DisplayText", "Words" };
         gw.Only[typeof(RemotePlayPc)] = new[] { "Id", "Name", "StateText", "IsReady", "WatchText", "IsShown", "CanShow", "ShowText" };
         // Show on Display, and Stop while the display shows that PC. No arg.
         Add(gw, typeof(RemotePlayPc), "Show", (o, _, _) => RemotePlay.Show((RemotePlayPc)o));
@@ -73,10 +73,11 @@ public sealed partial class PageRoot
 public sealed class RemotePlayRoot : ObservableObject
 {
     IStreamHost _host;
+    PairedList _paired;
     StreamClient _display;
     Func<bool> _linkIsOn;
     string _status = "", _statusText = "", _displayText = "";
-    bool _isReady, _usesDisplay, _hasDisplay;
+    bool _isReady, _usesDisplay, _hasDisplay, _showsPc;
     // How often the user moved the switch, and how many of those the display's
     // thread has taken. That thread counts the second.
     int _asked, _taken;
@@ -117,6 +118,11 @@ public sealed class RemotePlayRoot : ObservableObject
     /// <summary>A display is on.</summary>
     public bool HasDisplay { get => _hasDisplay; private set => SetProperty(ref _hasDisplay, value); }
 
+    /// <summary>The display shows a PC, or asks it for its screen. The
+    /// Magnifier, the Touchpad Overlay and the Touch Controller show over a
+    /// PC's picture alone.</summary>
+    public bool ShowsPc { get => _showsPc; private set => SetProperty(ref _showsPc, value); }
+
     /// <summary>The display's name, its size and its rate, or why there is
     /// none.</summary>
     public string DisplayText { get => _displayText; private set => SetProperty(ref _displayText, value); }
@@ -127,37 +133,35 @@ public sealed class RemotePlayRoot : ObservableObject
     /// still be on.</param>
     internal void Use(IStreamHost host, StreamClient display, Func<bool> linkIsOn)
     {
-        (_host, _display, _linkIsOn) = (host, display, linkIsOn);
+        (_host, _paired, _display, _linkIsOn) = (host, new PairedList(host), display, linkIsOn);
         _usesDisplay = display.Uses;
     }
 
     /// <summary>Looks at everything once.</summary>
     internal void Look()
     {
-        var link = _host.Link;
-        var there = link?.ConnectedFingerprints() ?? [];
         var (on, shown) = _display.Shown;
         bool decodes = _host.Decodes;
         int at = 0;
-        foreach (var (fingerprint, name) in _host.Paired)
+        foreach (var pc in _paired.Look())
         {
             int was = at;
-            while (was < Pcs.Count && !Same(Pcs[was].Fingerprint, fingerprint)) was++;
-            if (was == Pcs.Count) Pcs.Insert(at, new RemotePlayPc(fingerprint));
+            while (was < Pcs.Count && !Same(Pcs[was].Fingerprint, pc.Fingerprint)) was++;
+            if (was == Pcs.Count) Pcs.Insert(at, new RemotePlayPc(pc.Fingerprint));
             else if (was != at) Pcs.Move(was, at);
-            bool connected = there.Contains(fingerprint, StringComparer.OrdinalIgnoreCase);
-            Pcs[at++].Look(name, connected, connected && link.KnowsRemotePlay(fingerprint), decodes, Same(shown, fingerprint));
+            Pcs[at++].Look(pc.Name, pc.Connected, pc.KnowsPlay, decodes, Same(shown, pc.Fingerprint));
         }
         while (Pcs.Count > at) Pcs.RemoveAt(at);
 
         var ready = Pcs.Where(pc => pc.IsReady).Select(pc => pc.Name).ToList();
-        Status = !_linkIsOn() ? "LinkOff" : !_host.EngineRuns ? "EngineStopped" : link == null ? "LinkDown"
+        Status = !_linkIsOn() ? "LinkOff" : !_host.EngineRuns ? "EngineStopped" : _host.Link == null ? "LinkDown"
             : Pcs.Count == 0 ? "NoPcs" : ready.Count == 0 ? "NoneReady" : "Ready";
         IsReady = Status == "Ready";
         StatusText = IsReady ? string.Format(RemotePlayWords.Of("Ready_Format"), PadForge.MainWindow.JoinNames(ready)) : RemotePlayWords.Of(Status);
 
         if (Volatile.Read(ref _taken) == _asked) SetProperty(ref _usesDisplay, _display.Uses, nameof(UsesDisplay));
         HasDisplay = on != null;
+        ShowsPc = shown != null;
         DisplayText = on != null
             ? string.Format(CultureInfo.CurrentCulture, RemotePlayWords.Of("Display_Format"), on.Name is { Length: > 0 } own ? own : on.Socket, on.Width, on.Height, (on.MilliHertz / 1000.0).ToString("0.##", CultureInfo.CurrentCulture))
             : RemotePlayWords.Of(!UsesDisplay ? "DisplayOff" : _display.IsTaken ? "DisplayTaken" : "NoDisplay");

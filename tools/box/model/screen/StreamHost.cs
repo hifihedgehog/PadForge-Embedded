@@ -53,6 +53,9 @@ internal interface IStreamHost
     /// them by.</summary>
     IEnumerable<(string Fingerprint, string Name)> Paired { get; }
 
+    /// <summary>An attempt to connect to that PC goes on.</summary>
+    bool IsConnecting(string fingerprint) => Link?.IsPeerConnecting(fingerprint) == true;
+
     bool EngineRuns { get; }
 
     /// <summary>A computer or a console on the box's USB port has the
@@ -74,6 +77,35 @@ internal interface IStreamHost
     /// somebody who asks for it with a controller in hand
     /// (ScreenCode).</summary>
     (string Code, bool Used) Access => ("", true);
+}
+
+/// <summary>The paired PCs for a list that somebody reads (StreamClient and
+/// RemotePlayRoot, each with its own).</summary>
+internal sealed class PairedList(IStreamHost host)
+{
+    private HashSet<string> _had; // the ones of the last look, or null before the first
+
+    /// <summary>The PCs as they stand now, in Remote Link's own order. PadForge
+    /// saves a pairing a moment before its connection counts, and the PC's name
+    /// comes in between (LinkConnection.RunAsync). So a PC that is new here waits
+    /// until it is connected or the attempt is over. Otherwise it would be offline
+    /// and without its name for that moment.</summary>
+    internal IReadOnlyList<ScreenPc> Look()
+    {
+        var link = host.Link;
+        var there = link?.ConnectedFingerprints() ?? [];
+        var all = new List<ScreenPc>();
+        foreach (var (fingerprint, name) in host.Paired)
+        {
+            bool connected = there.Contains(fingerprint, StringComparer.OrdinalIgnoreCase);
+            // A connection is there before its attempt is gone, so one of the two
+            // says so. The next look has the name too.
+            if (!connected && _had?.Contains(fingerprint) == false && (host.IsConnecting(fingerprint) || link?.IsPeerConnected(fingerprint) == true)) continue;
+            all.Add(new ScreenPc(fingerprint, name, connected, connected && link.KnowsRemotePlay(fingerprint)));
+        }
+        _had = all.Select(pc => pc.Fingerprint).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        return all;
+    }
 }
 
 /// <param name="input">PadForge's input service, or null before it is

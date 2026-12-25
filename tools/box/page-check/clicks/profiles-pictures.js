@@ -90,7 +90,7 @@
             made.push(pad.PadIndex);
             // The box opens each new controller's page and the page follows,
             // as after Add a Controller. The box gives the cards their
-            // pictures as Profiles opens (InputService.cs 4407-4417), so
+            // pictures as Profiles opens (InputService.cs 4397-4407), so
             // Profiles comes after those moves.
             await B.waitFor(function () { return location.hash === "#/pad/" + (pad.PadIndex + 1); }, 10000, "the new controller's page");
         }

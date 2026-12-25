@@ -42,7 +42,7 @@ internal static class PlatformWords
         "Server_HttpsBindFailed", "Server_HttpsListenerRejected_Format",
         // The Pair dialog's DualShock 3 and Move step that registers the pad
         // with the system's Bluetooth, and the fault line for a refused
-        // access (Strings.resx 6122 and 6124, Ds3PairingService.cs 71 and
+        // access (Strings.resx 6127 and 6129, Ds3PairingService.cs 71 and
         // 700): on the box it is Linux's Bluetooth, BlueZ, that keeps the
         // record, and Linux that refuses (BoxPairing.cs).
         "Ds3Pair_Step_Register", "Ds3Pair_FaultAccess",
@@ -65,7 +65,7 @@ internal static class PlatformWords
         "Settings_SaveSnapshot_Hint",
         "Pad_RumbleAudio_OutputDevice_Tooltip", "Settings_CommunityConfigsDesc",
         // The Controller Screen's step that gives an Apex 4 back, and its end
-        // for a pad that did not answer as one (Strings.resx 1704 and 1715):
+        // for a pad that did not answer as one (Strings.resx 1704 and 1715 at b09a9a31c):
         // on the box it is Linux that has the pad back (shims/BoxApex4.cs).
         "FlydigiScreen_Step_HandingBack", "FlydigiScreen_Fail_NotApex4",
         // A recording that could not be saved where it was to go
@@ -131,9 +131,10 @@ internal static class PlatformWords
         // the address it was opened at (pages/extras.js).
         ["Extras_StatusHint_GameTelemetry"] = "Turn on telemetry output in the game and point it at this device and port.",
         ["Dashboard_GameTelemetryFooter"] = "Turn on telemetry output in each game and point it at this device and port. F1, the Codemasters games " +
-            "and EA SPORTS WRC use 20777 unless changed, Project CARS 2 and Automobilista 2 always use 5606, and " +
-            "MrHokss\u2019s plugin for the truck simulators uses 49001. Assetto Corsa and ACC give their data " +
-            "through memory on the PC they run on, which this device cannot read.",
+            "and EA SPORTS WRC use 20777 unless changed, and Project CARS 2 and Automobilista 2 always use 5606. " +
+            "Assetto Corsa, ACC and the truck simulators give their data only to programs on the PC they run on, " +
+            "so it does not get here.",
+        ["Dashboard_GameTelemetryGame_Tooltip"] = "Auto-Detect tells the game from its packets.",
         ["Dashboard_GameTelemetryForwardPort_Tooltip"] = "Copies every packet to this port on the PC that sends it, so another program such as SimHub keeps " +
             "receiving it. 0 forwards nothing.",
         ["Extras_StatusHint_MotionServer"] = "In an emulator, add a motion source at 127.0.0.1 and this port.",
@@ -163,6 +164,9 @@ internal static class PlatformWords
         ["Extras_TouchController_NoPads"] = "No pads yet. New Pad makes one from a starter and opens Arrange.",
         ["Extras_TouchController_PrimaryDisplay"] = "this device\u2019s display",
         ["Extras_TouchController_Footer"] = "The pad shows over a PC\u2019s picture on this device\u2019s own display.",
+        // The Bass Shakers line with System Default picked and no output to be it.
+        ["Box_NoSoundOutput"] = "This device has no sound output. Connect a display with speakers or a USB sound adapter.",
+        ["Box_WaitsForPicture"] = "Shows once a PC\u2019s picture is on this device\u2019s own display.",
         ["Box_NoTouchScreen"] = "This shows on a touch screen connected to this device by HDMI and USB, while Use a Display is on.",
         ["Dashboard_WebPlainLocalOnly"] = "This Device Only",
         ["Dashboard_WebPlainLocalOnlyHint"] = "For a tunnel or reverse proxy on this device. Other devices cannot open the plain address.",
@@ -303,8 +307,8 @@ internal static class PlatformWords
         ["Extras_Crosshair_Footer"] = "Crosshairs show at the center of the PC\u2019s picture. While this page is open, they also show " +
             "without a PC\u2019s picture. A macro can show or hide a crosshair by its number.",
         ["Box_Display_Own"] = "This device\u2019s own display",
-        // The Novint Falcon card (Strings.resx 6214-6218, 6222, 6224, 6228,
-        // 6229, 6235, 6244 and 6246). The box loads libdhd.so from Force Dimension's SDK for
+        // The Novint Falcon card (Strings.resx 6219-6223, 6227, 6229, 6233,
+        // 6234, 6240, 6249 and 6251). The box loads libdhd.so from Force Dimension's SDK for
         // Linux on aarch64, which the user downloads and chooses on the card
         // (PageRoot.Falcon.cs), where PadForge finds the dhd64.dll the SDK
         // installed on the PC. A Falcon needs no driver on the box
@@ -375,7 +379,7 @@ internal static class PlatformWords
         // The Controller Screen's words for an Apex 4 that name WinUSB: its
         // note, the question before the send, the step that takes the pad and
         // the end for a pad it could not take (Strings.resx 1695, 1696, 1700
-        // and 1716). The box takes the pad from Linux's Xbox driver and moves
+        // and 1716 at b09a9a31c). The box takes the pad from Linux's Xbox driver and moves
         // it to no other (shims/BoxApex4.cs).
         ["FlydigiScreen_Note_Apex4"] = "Connect the controller by cable. For the send, PadForge switches it to Xbox mode and takes it from " +
             "Linux\u2019s Xbox driver, then puts both back.",
@@ -674,7 +678,7 @@ internal static class PlatformWords
         ["Box_Bluetooth_ConnectAsk_Format"] = "Let {0} connect to this device?",
         // The line over the editor of a slot's macros and menus while the box's
         // USB port has no room for its own keyboard and mouse (shims/BoxInput.cs).
-        // The first is PadForge's own sentence on motion (Strings.resx 6681)
+        // The first is PadForge's own sentence on motion (Strings.resx 6686)
         // said of keys, text and mouse input.
         ["Box_KeysHeld_Xbox"] = "An Xbox virtual controller keeps keys, text and mouse input from the computer. Pick a PlayStation or " +
             "Nintendo controller type to send them.",
@@ -710,7 +714,7 @@ internal static class PlatformWords
         ["Devices_WiiCalibrateTooltip"] = "Shows four targets on this screen in turn. From where you play, point the Wii Remote at each " +
             "target and press B. The remote has to be connected to this device.",
         // Get Profiles' fault line and the line for a config Steam lists no
-        // file for (Strings.resx 5061 and 5063). The box has no Steam folder
+        // file for (Strings.resx 5065 and 5067). The box has no Steam folder
         // that a subscription could fill.
         ["Workshop_ErrorBody"] = "Couldn\u2019t reach Steam. Check your connection. Profiles you\u2019ve already imported keep " +
             "working: they live on this device.",
@@ -721,14 +725,14 @@ internal static class PlatformWords
         ["Review_SaveAndPost_Line"] = "Save and Post downloads the zip, copies the summary and opens PadForge\u2019s page " +
             "where reports go. Paste the summary there and drop the file on it.",
         // The tooltips of a Keyboard + Mouse slot's two device pickers
-        // (Strings.resx 5742-5747). PadForge's compare a model with Windows
+        // (Strings.resx 5747-5752). PadForge's compare a model with Windows
         // input. On the box nothing picked is a model too, the plain one of
         // KbmDefaults.cs.
         ["Pad_Kbm_Device_Keyboard_Tooltip"] = "PadForge types each key on a virtual keyboard, which the computer sees as the model you " +
             "pick here. Default is a plain keyboard. The mapping table hides the keys the model cannot send.",
         ["Pad_Kbm_Device_Mouse_Tooltip"] = "PadForge moves the pointer with a virtual mouse, which the computer sees as the model you " +
             "pick here. Default is a plain mouse. The mapping table hides the buttons and wheels the model does not have.",
-        // The Lighting card's Keep the Game's Color (Strings.resx 2129), without
+        // The Lighting card's Keep the Game's Color (Strings.resx 2129 at ab78779f0), without
         // the two sentences on Until the Game Closes, which the box leaves out
         // of the list (PageRoot.cs, GameColorHoldRoot).
         ["Pad_Lighting_GameColorHold_Tooltip"] = "How long this device keeps the lighting a game set, counted from the game\u2019s " +
@@ -760,6 +764,7 @@ internal static class PlatformWords
         ["Update_NoBuildForThisPc"] = "The newest version has no build for this device\u2019s processor yet.",
         // The update card while the helper installs: it stops this program and
         // starts it again, and the page waits for it.
+        ["Box_Update_NoRoom"] = "This device\u2019s storage is full.",
         ["Box_Update_Installing"] = "Installing the update. PadForge restarts when it is done, and then this page comes back by itself.",
         ["RemoteLink_StatusWrongMachine"] = "Remote Link identity is secured to another device. Switch to a portable mode on the " +
             "original device to move it.",
@@ -772,6 +777,9 @@ internal static class PlatformWords
             "device: yaw, pitch, roll, and the three translations. Map head yaw to a stick axis to look around while " +
             "both thumbs stay on the buttons.",
         ["Dashboard_HeadTrackingEnable_Tooltip"] = "Receive head tracking over UDP.",
+        // The Test Controller's By Hand. The page is used on a phone too, so
+        // the text names no mouse.
+        ["Plugins_TC_ByHand_Help"] = "Stops the motion. Set its inputs below.",
         ["Extras_PageLine_HeadTracking"] = "Look around with a head tracker while both thumbs stay on the buttons.",
         ["Extras_Tile_HeadTracking"] = "Look around with a head tracker.",
         // Game Telemetry's text without Assetto Corsa's shared memory, which
@@ -840,6 +848,13 @@ internal static class PlatformWords
         ["Settings_AudioRumbleDesc"] = "Drive controller rumble from the bass in the sound your computer plays to this virtual " +
             "controller. Only a PlayStation virtual controller takes sound.",
         ["Pad_AudioRumble_FoldHint"] = "Rumble from the bass in your computer\u2019s sound",
+        // The Audio card. On a PC the sound that is mirrored and the output of
+        // a pad with no speaker are both the system default output. On the box
+        // the first is the computer's, and the second is the box's own.
+        ["Pad_Audio_Mirror_Tooltip"] = "Plays the sound your computer plays to a virtual controller on this controller\u2019s " +
+            "built-in speaker. Works over USB and Bluetooth.",
+        ["Pad_Audio_NoSpeakerRoute"] = "PadForge has no path to a speaker on the selected device over this connection. Macro sounds " +
+            "for this pad play on the sound output of the device that runs PadForge.",
         // Adaptive triggers without the game mods. A mod sends its trigger
         // effects to a program on the PC that runs the game, so none of them
         // reaches the box.
@@ -860,10 +875,24 @@ internal static class PlatformWords
         // flag. That flag names a controller in the registry of Windows.
         ["Pad_ExtendedResetDefaultsTooltip"] = "Snap every override field back to the current profile\u2019s catalog values " +
             "(Product String, VID, PID, stick/trigger/POV/button counts).",
+        // The box holds a copy of a package that the page sends, and the copy
+        // of one that has left the list goes at the next start (PageRoot.Packages.cs).
+        ["Pad_Audio_Packages_Remove_Tooltip"] = "Remove the selected package from the list.",
+        ["Pad_Menus_IconPackages_Remove_Tooltip"] = "Remove the selected package from the list.",
         // What an imported Steam config would run or start. The box starts no
         // program that a config names.
         ["Import_NoteRuns_Format"] = "Its buttons run these on a PC, and nothing here: {0}.",
         ["Import_NoteStarts_Format"] = "On a PC it starts this program when it loads. Here it starts nothing: {0}.",
+        // DS4Windows' file of special actions, which PadForge looks for beside
+        // the folder of the profiles. The box gets each file from the page
+        // (ImportNotes.cs).
+        ["Import_Tr_ActionNotFound"] = "This profile uses a special action from DS4Windows\u2019 Actions.xml: {0}. Import that " +
+            "file first, then this profile.",
+        ["Box_Import_ActionsKept"] = "PadForge has read the special actions. Now import the profile that uses them.",
+        // Why a line of an import does nothing on the box (ImportNotes.cs).
+        ["Box_Import_NoPlace"] = "A virtual mouse moves the pointer. It cannot put it in a place or keep it in an area.",
+        ["Box_Import_NoScreenKeyboard"] = "PadForge has no on-screen keyboard on this device.",
+        ["Box_Import_OwnKeyboard"] = "What is connected to this device reaches the computer only where it is mapped.",
         // Text Block. PadForge hands the text to Windows, which takes any
         // character. The box presses the keys of a keyboard, in the layout
         // chosen on the Settings page (Box_KeyboardLayout), so a character
@@ -879,6 +908,10 @@ internal static class PlatformWords
         // PadForge lists a theme file by its path and reads it there. A browser
         // hands over the file and not its path, so the box keeps a copy.
         ["Settings_ThemeAddTip"] = "List a theme file. PadForge keeps a copy of it.",
+        // Why Add a Controller cannot make a VR controller, without the
+        // sentence that Settings installs SteamVR, which Linux on the box
+        // cannot run.
+        ["AddController_VrNeedsSteamVr"] = "Needs SteamVR.",
     };
 
     /// <summary>The keys that borrow another key's words, in every language.

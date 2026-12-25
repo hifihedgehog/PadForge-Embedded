@@ -45,12 +45,12 @@
         Pad_Scope_Device: "This device", // 1981
         Pad_ResetSection_Format: "Reset {0}", // 2087
         Pad_Audio_NoSpeakerRoute: "PadForge has no path to a speaker on the selected device over this " +
-            "connection. Macro sounds for this pad play on the system default output.", // 4387
+            "connection. Macro sounds for this pad play on the system default output.", // 4387, which the box words its own way
         Pad_Audio_MasterVolume: "Master Volume", // 4335
         Pad_Audio_Reset_MasterVolume: "Reset Master Volume", // 4336
         Pad_Audio_Mirror: "Mirror System Audio to the Controller Speaker", // 4359
         Pad_Audio_Mirror_Tooltip: "Copies whatever the system default output plays to this controller" + RSQUO +
-            "s built-in speaker, in parallel. Works over USB and Bluetooth.", // 4386
+            "s built-in speaker, in parallel. Works over USB and Bluetooth.", // 4386, which the box words its own way
         Pad_ResetAudioMirror: "Reset Audio Mirror", // 4882
         Common_More: "More", // 79
         Common_Cancel: "Cancel", // 63
@@ -215,7 +215,7 @@
         Pad_Audio_Packages_Add_Tooltip: "Add an existing .pfsounds file to the list.", // 4401
         Pad_Audio_Packages_Create: "Create Package" + String.fromCharCode(0x2026), // 4402
         Pad_Audio_Packages_Create_Tooltip: "Pick sound files and save them as a new .pfsounds package.", // 4403
-        Pad_Audio_Packages_Remove_Tooltip: "Remove the selected package from the list. The file is not deleted.", // 4404
+        Pad_Audio_Packages_Remove_Tooltip: "Remove the selected package from the list. The file is not deleted.", // 4404, which the box words its own way
         Pad_Audio_Packages_Empty: "No sound packages added." // 4405
     });
 
@@ -495,6 +495,7 @@
             src.set(pad, "MirrorEngageSelectedInput", c);
             src.settle(pad, "MirrorEngageSelectedInput", choose);
         });
+        K.endsRecording(src, select, pad, "MirrorEngageSelectedInput");
         src.watch(pad, "SlotAvailableInputs", fill);
         src.offs.push(global.padforge.pad.pickerFilter.follow(pad, fill));
         src.watch(pad, "MirrorEngageSelectedInput", choose);
@@ -989,6 +990,7 @@
                 size = sizes[words] = { w: t.getComputedTextLength(), h: box.height };
             }
             var at = place(size);
+            if (!at) return void t.remove();
             t.setAttribute("x", at[0]);
             t.setAttribute("y", at[1]);
         }
@@ -997,11 +999,18 @@
             var w = width, hgt = EQ_CURVE_HEIGHT;
             if (w <= 1) return;
             svg("rect", { x: 0, y: 0, width: w, height: hgt, "class": "eq-ground" }, root);
-            EQ_GRID_HZ.forEach(function (hz) {
+            // On a narrow page a number that would touch the next one stays away.
+            var next = Infinity;
+            EQ_GRID_HZ.slice().reverse().forEach(function (hz) {
                 var x = roundEven(xOf(hz)) + 0.5;
                 svg("line", { x1: x, y1: 0, x2: x, y2: hgt, "class": "eq-grid" }, root);
                 var words = hz >= 1000 ? tenths(hz / 1000) + "k" : String(hz);
-                label(words, function (size) { return [Math.min(x + 3, w - size.w - 3), hgt - size.h - 1]; });
+                label(words, function (size) {
+                    var left = Math.min(x + 3, w - size.w - 3);
+                    if (left + size.w + 3 > next) return null;
+                    next = left;
+                    return [left, hgt - size.h - 1];
+                });
             });
             for (var db = -EQ_MAX_DB; db <= EQ_MAX_DB; db += 12) {
                 var y = roundEven(yOf(db)) + 0.5;

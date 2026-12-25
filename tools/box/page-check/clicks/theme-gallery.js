@@ -12,7 +12,7 @@
 // System back. The theme is every page's on the board, so the run puts the
 // settings' pick back however it ends. Run it with the settings copied
 // first and put back after. It makes no records, since the Theme row's
-// unit (SettingsPage.xaml 394) stays absent until its three buttons work.
+// unit (SettingsPage.xaml 396) stays absent until its three buttons work.
 (async function () {
     "use strict";
     var B = window.BoxClick, M = window.padforge && window.padforge.model;

@@ -36,6 +36,7 @@ using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Threading;
+using PadForge.Resources.Strings;
 using PadForge.Services;
 using PadForge.ViewModels;
 
@@ -490,6 +491,9 @@ namespace BoxModel
         static readonly Dictionary<string, UpdateOffer> OfferOf = new(StringComparer.Ordinal);
         static readonly object OfferLock = new();
 
+        // ENOSPC, which .NET gives an IOException as its HResult on Linux.
+        const int NoSpace = 28;
+
         /// <summary>DownloadAsync (UpdateService.cs 780-822) for the box: the
         /// payload kept whole in the box's download folder, named by its
         /// offer's StageKey and its asset, hashed as it arrives and refused on
@@ -531,6 +535,11 @@ namespace BoxModel
                 // HttpClient's own timeout, while it waited for the feed's answer.
                 TryDelete(part);
                 throw new UpdateDownloadStalledException();
+            }
+            catch (IOException e) when (e.HResult == NoSpace)
+            {
+                TryDelete(part);
+                throw new InvalidOperationException(Strings.Get("Box_Update_NoRoom"), e);
             }
             catch
             {
@@ -749,11 +758,16 @@ namespace BoxModel
 
         /// <summary>The helper's refusals are PadForge's (UpdateService.cs
         /// 146-184): a file that does not match its digest, a payload of
-        /// another build, or a helper that does not answer.</summary>
+        /// another build, an address that stops in the middle or has been
+        /// asked too often, or a helper that does not answer. Storage with no
+        /// room is the box's own.</summary>
         static void ThrowIfRefused(JsonElement root)
         {
             if (Flag(root, "mismatch")) throw new UpdateVerificationException();
             if (Flag(root, "wrong_build")) throw new UpdateHelperException(HelperFailure.WrongBuild);
+            if (Flag(root, "stalled")) throw new UpdateDownloadStalledException();
+            if (Flag(root, "limited")) throw new InvalidOperationException(Strings.Instance.Update_RateLimited);
+            if (Flag(root, "full")) throw new InvalidOperationException(Strings.Get("Box_Update_NoRoom"));
             if (!Flag(root, "ok")) throw Refused(root);
         }
 

@@ -22,7 +22,7 @@ namespace PadForge.ViewModels
 
         /// <summary>The SDL mapping dialog the Settings page has open for Add
         /// Rows, which the page shows, or null while none is open. PadForge's
-        /// Settings page shows it with ShowDialog (SettingsPage.xaml.cs 321,
+        /// Settings page shows it with ShowDialog (SettingsPage.xaml.cs 352,
         /// SdlMappingDialog.xaml.cs 122-126).</summary>
         public Views.SdlMappingDialog SdlMappingDialog
         {
@@ -32,7 +32,7 @@ namespace PadForge.ViewModels
 
         /// <summary>The Download From dialog the Settings page has open, which
         /// the page shows, or null while none is open. PadForge's Settings
-        /// page shows it with ShowDialog (SettingsPage.xaml.cs 330-331).</summary>
+        /// page shows it with ShowDialog (SettingsPage.xaml.cs 361-362).</summary>
         public Views.DownloadFromDialog DownloadFromDialog
         {
             get => _downloadFromDialog;
@@ -94,7 +94,7 @@ namespace PadForge.Views
         }
 
         // The Controller Database row's Add Rows and Download From's Change
-        // (SettingsPage.xaml 752-754 and 719-721), each a page call.
+        // (SettingsPage.xaml 754-756 and 721-723), each a page call.
         internal void AddDatabaseRows() => AddDatabaseRows_Click(this, new RoutedEventArgs());
         internal void ChangeDatabaseAddress() => ChangeDatabaseAddress_Click(this, new RoutedEventArgs());
     }

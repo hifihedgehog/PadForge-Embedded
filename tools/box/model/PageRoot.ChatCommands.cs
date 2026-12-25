@@ -25,7 +25,7 @@ public sealed partial class PageRoot
         Add(gw, typeof(DashboardViewModel), "ManageChatCommands_Click", (_, _, _) => _extrasPage.ManageChatCommands());
         // The Devices page's Manage Chat Commands, the Twitch Chat row's tool
         // (DevicesPage.xaml 2784-2786): ManageChatCommands_Click
-        // (DevicesPage.xaml.cs 1094-1098, lines.json
+        // (DevicesPage.xaml.cs 1114-1118, lines.json
         // DevicesPage.ChatCommands.cs), which opens the same dialog, held as
         // the Dashboard's. No arg.
         _devicesPage ??= new DevicesPage { DataContext = _main.Devices };

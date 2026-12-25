@@ -25,6 +25,13 @@ internal interface IScreenPart : IDisposable
     /// played it waits all the same.</summary>
     bool Urgent => false;
 
+    /// <summary>What the first page says while the box is on no network, or null
+    /// when it is on one or nobody knows. The address of the box's page leads
+    /// nowhere until then.</summary>
+    /// <returns>The line under the title and the note under the rows, and nothing
+    /// for both where the usual ones stay.</returns>
+    (string Line, string Note)? NoNetwork => null;
+
     /// <summary>One of its rows was picked, or it called, and then the entry is
     /// empty.</summary>
     void Open(string entry, ScreenFacts f, long now);

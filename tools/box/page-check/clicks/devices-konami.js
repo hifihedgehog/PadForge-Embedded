@@ -27,7 +27,7 @@
     // (SDL_hidapi_konami_p3io.c 227 and SDL_hidapi_konami_p4io_proto.c 78-96
     // at 7bd9f13988), and what the stand-in works, by the numbers PadForge
     // gives a gamepad's buttons and any other device's (SdlDeviceWrapper.cs
-    // 2123-2189). A dance pad's mapping has five buttons beside the arrows,
+    // 2123-2189 at 7c6027999). A dance pad's mapping has five buttons beside the arrows,
     // and PadForge lists those alone (3588-3633): A, Y, LB, RB and Start.
     var BOARDS = {
         p3io: { product: 0x8008, gamepad: true, rows: [

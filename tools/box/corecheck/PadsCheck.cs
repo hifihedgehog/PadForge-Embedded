@@ -125,11 +125,45 @@ static class PadsCheck
         TheMotionServer();
         WhoHasThem();
         ADecksRumble();
+        AFingerOnThePad();
         Console.WriteLine(s_failed == 0 ? "RESULT all of it holds" : $"RESULT {s_failed} failed");
         return s_failed == 0 ? 0 : 1;
     }
 
     static InputManager Engine() => new() { OnScreenKeyboardOutputOverride = new NoKeys() };
+
+    /// <summary>The box cannot place the computer's pointer, so a finger on a
+    /// touchpad must not take the pointer from the stick. Every starter that
+    /// moves a mouse gives the row to both.</summary>
+    static void AFingerOnThePad()
+    {
+        var ud = Plug(new Pad());
+        string guid = ud.InstanceGuid.ToString();
+        var read = typeof(InputManager).GetMethod("MapInputToKbmRaw", BindingFlags.NonPublic | BindingFlags.Static);
+        int seen = 0;
+        foreach (var starter in StarterProfileCatalog.All)
+        {
+            if (starter.OutputType != VirtualControllerType.KeyboardMouse) continue;
+            var set = starter.Build().SlotMappingSets[0];
+            var rows = set.Rows.Where(r => r.Target == "KbmMouseX" && r.LayerMask == "Base").ToArray();
+            if (rows.Length == 0 || !rows[0].Sources.Any(s => s.Descriptor.Contains(" Pointer X"))) continue;
+            seen++;
+            int axis = rows[0].Sources.Any(s => s.Descriptor.Contains("LeftStick")) ? 0 : 3;
+            int Moved(bool finger)
+            {
+                var state = new CustomInputState { Touchpads = [new TouchpadInputState(1)] };
+                foreach (int i in (int[])[0, 1, 3, 4]) state.Axis[i] = 32768;
+                state.Axis[axis] = 65535;
+                state.Touchpads[0].FingerDown[0] = finger;
+                state.Touchpads[0].FingerX[0] = state.Touchpads[0].FingerY[0] = 0.5f;
+                return ((KbmRawState)read.Invoke(null, [state, new PadSetting(), set, guid, 0])).MouseDeltaX;
+            }
+            int alone = Moved(false), held = Moved(true);
+            Is($"{starter.Key}: the stick moves the pointer, and it does so with a finger on the pad", alone > 0 && held == alone ? "so" : $"{alone}, then {held}", "so");
+        }
+        Is("starters that move a pointer", seen > 0);
+        Unplug(ud);
+    }
 
     /// <summary>A computer sets a rumble on the virtual Steam Deck and plays a
     /// haptic over it, and then its cable is pulled (PortLink.StopMotors). The

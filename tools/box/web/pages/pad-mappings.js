@@ -2982,7 +2982,7 @@
         return !!row && arr(row.ExtraSources).length === 0 && row.IsPrimaryDirect === true
             && row.IsDeadZoneApplicable !== true && row.ShouldShowCustomExpression !== true && row.IsMotionAxisRow !== true
             && row.IsInvertOutputApplicable !== true && row.IsGyroSource !== true && row.IsGyroLeanSource !== true
-            && row.IsParamAccelApplicable !== true && row.IsMouseCursorSource !== true && row.IsIrPointerSource !== true
+            && row.IsParamAccelApplicable !== true && row.IsShapingShown !== true && row.IsMouseCursorSource !== true && row.IsIrPointerSource !== true
             && row.IsMouseMotionSource !== true && row.ShouldShowEmptyDirectionHint !== true;
     }
 
@@ -5245,8 +5245,8 @@
     // The Source picker's entries carry a mouse family's line, where it has
     // one, under its name (SourceInputChoice). The Steer Input picker's
     // list is a line's own (MouseTravelLine.SteerInputs), which no filter
-    // narrows. No picker offers the inputs the page leaves out
-    // (padforge.pad.leftOutInput in pages/pad.js).
+    // narrows. No picker offers the inputs the page leaves out, on every row
+    // or on the source's own (padforge.pad.leftOutInput in pages/pad.js).
     function fillChoices(p) {
         var s = p.select;
         var filter = p.unfiltered ? null : filterOf();
@@ -5254,7 +5254,7 @@
         s.textContent = "";
         var groups = Object.create(null);
         arr(p.list()).forEach(function (c) {
-            if (!c || c.$id === undefined || (leftOut && leftOut(c))) return;
+            if (!c || c.$id === undefined || (leftOut && leftOut(c, p.target))) return;
             if (filter && !pickerFilter().matches(c, filter)) return;
             var label = c.DeviceLabel == null ? "" : String(c.DeviceLabel);
             var g = groups[label];
@@ -5386,7 +5386,8 @@
         if (o.width) s.classList.add("fixed");
         if (o.width) s.style.width = o.width + "px";
         if (o.ek) s.setAttribute("data-ek", o.ek);
-        var p = { select: s, list: listOf, chosen: function () { return obj[prop]; }, describe: !!o.describe, unfiltered: !!o.unfiltered };
+        var p = { select: s, list: listOf, chosen: function () { return obj[prop]; }, describe: !!o.describe, unfiltered: !!o.unfiltered,
+            target: o.source && ed.row ? ed.row.TargetSettingName : null };
         if (o.source) {
             // The Source picker's entries (SourceInputChoice), the closed
             // box showing the name alone, and DropDownClosed, which ends a
@@ -5404,6 +5405,7 @@
             var c = arr(listOf()).filter(function (x) { return !!x && String(x.$id) === s.value; })[0];
             if (c) edWrite(ed, obj, prop, c, function (now) { chooseChoice(s, now); });
         });
+        s.addEventListener("pickedagain", function () { run(obj, "PickedAgain", prop); });
         hear(obj, prop, function (v) { chooseChoice(s, v); }, bag.offs);
         if (o.listProp) hear(obj, o.listProp, function () { fillChoices(p); }, bag.offs);
         return s;
@@ -5616,12 +5618,13 @@
         return part;
     }
 
-    // Bidirectional can be set only while Half is on, Invert only while the
-    // source's input can be inverted, Half only on an axis.
+    // Each can be set only where the row reads it from its source
+    // (SourceSwitches.cs): Bidirectional also needs Half on, Invert an input
+    // that can be inverted, Half an axis.
     var SWITCHES = [
         { cls: "sl-invert", prop: "LineInvert", word: "Pad_Invert", enabledBy: "IsInvertApplicable" },
         { cls: "sl-half", prop: "LineHalf", word: "Pad_Half", enabledBy: "IsHalfAxisApplicable" },
-        { cls: "sl-either", prop: "LineBidirectional", word: "Pad_Either", enabledBy: "LineHalf", tip: "Pad_Either_Tooltip" }
+        { cls: "sl-either", prop: "LineBidirectional", word: "Pad_Either", enabledBy: "IsBidirectionalApplicable", tip: "Pad_Either_Tooltip" }
     ];
 
     // The value box's words for a number, as .NET writes a double under a
@@ -5964,11 +5967,11 @@
         { id: "Reset_Mapping_ParamAntiDeadzone", flag: "IsShapingShown", word: "Mapping_SourceAntiDeadzone", tip: "Mapping_SourceAntiDeadzone_Tooltip",
             slider: { prop: "ParamAntiDeadzonePercent", min: 0, max: 99, small: 1, large: 5 },
             box: { prop: "ParamAntiDeadzonePercent", fmt: "0" }, unit: PERCENT, reset: ["ResetParamAntiDeadzoneCommand"] },
-        { id: "Reset_Mapping_ParamStickDeadZoneShape", flag: "IsShapingShown", word: "Mapping_SourceDeadZoneShape",
+        { id: "Reset_Mapping_ParamStickDeadZoneShape", flag: "IsDeadZoneShapingShown", word: "Mapping_SourceDeadZoneShape",
             tip: "Mapping_SourceDeadZoneShape_Tooltip",
             pick: { prop: "ParamStickDeadZoneShape", list: "ParamStickDeadZoneShapeChoices", min: 110, plain: true },
             reset: ["ResetParamStickDeadZoneShapeCommand"] },
-        { id: "Reset_Mapping_ParamStickDeadZoneInner", flag: "IsShapingShown", word: "Mapping_SourceInnerDeadzone",
+        { id: "Reset_Mapping_ParamStickDeadZoneInner", flag: "IsDeadZoneShapingShown", word: "Mapping_SourceInnerDeadzone",
             tip: "Mapping_SourceInnerDeadzone_Tooltip",
             slider: { prop: "ParamStickDeadZoneInnerPercent", min: 0, max: 99, small: 1, large: 5 },
             box: { prop: "ParamStickDeadZoneInnerPercent", fmt: "0" }, unit: PERCENT, reset: ["ResetParamStickDeadZoneInnerCommand"] }

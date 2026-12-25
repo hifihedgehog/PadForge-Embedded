@@ -1,5 +1,5 @@
 // Drives a Novint Falcon on a box: Settings' Drive Novint Falcon with its
-// two buttons (Views/SettingsPage.xaml 1270-1306, pages/settings.js), the
+// two buttons (Views/SettingsPage.xaml 1272-1308, pages/settings.js), the
 // Falcon's row on the Devices page with its line, its handle, its axes and
 // its buttons, and Calibrate Reach (Views/DevicesPage.xaml 1095-1096,
 // 1461-1473 and 2820-2828, pages/devices.js).
@@ -234,7 +234,7 @@
         check(text(qa("button", buttonsLine()).map(function (b) { return b.textContent; })) === text([CHOOSE, GET]), "the buttons are not Choose and Get");
         check(button(CHOOSE).title === CHOOSE_TIP && button(GET).title === GET_TIP, "a button's tooltip is not the box's");
         // The row's own margin of 2 and the panel's 2 (SettingsPage.xaml 21-23
-        // and 1293), and 12 after each button.
+        // and 1295), and 12 after each button.
         var row = q(".setting-row", item()).getBoundingClientRect(), first = button(CHOOSE).getBoundingClientRect(), second = button(GET).getBoundingClientRect();
         check(Math.abs(first.top - row.bottom - 4) < 1 && Math.abs(second.left - first.right - 12) < 1, "the buttons stand " + (first.top - row.bottom)
             + " under the row and " + (second.left - first.right) + " apart");
@@ -303,7 +303,7 @@
             throw new Error(e.message + ", they read " + names());
         });
         // PadForge numbers a raw button by its place in the state, from 0
-        // (DevicesViewModel.cs 1140-1150).
+        // (DevicesViewModel.cs 1141-1151).
         check(text(cells().map(function (c) { return c.textContent; })) === text(["0", "1", "2", "3"]), "the buttons are not 0 to 3");
         check(v.IsFalconDevice === true && onPage("Handle"), "the handle is not shown");
         // Half the stand-in's eight seconds are the buttons' turns.
@@ -349,6 +349,8 @@
             await B.waitFor(function () { return chip.IsAssigned === true && chipEl.classList.contains("checked"); }, 5000, "the Falcon on the controller");
             await B.sleep(3500);
             await press(chipEl, "the first controller's chip");
+            // A lit chip asks before it takes the device off.
+            await press(await B.waitFor(function () { return document.querySelectorAll(".cf-dialog .pr-dlg-foot > button")[1]; }, 3000, "the question's Unassign"), "Unassign");
             await B.waitFor(function () { return chip.IsAssigned !== true; }, 5000, "the Falcon off the controller");
             slotted = null;
             out.notes.push("the Falcon was on a controller for 3.5 s");

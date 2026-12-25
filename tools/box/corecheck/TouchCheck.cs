@@ -8,8 +8,12 @@
 // does. With "show" it puts a pad on a display (TouchShow.cs).
 using System.Reflection;
 using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
+using System.Runtime.Loader;
 using BoxModel;
+using NAudio.Wave;
 using PadForge.Common;
+using PadForge.Common.Input;
 using PadForge.Common.TouchController;
 using PadForge.Engine.Menus;
 using PadForge.Engine.RemotePlay;
@@ -46,6 +50,7 @@ static class TouchCheck
         TheSurface();
         TheArrange();
         ThePages();
+        ThePressSound();
         Console.WriteLine(s_failed == 0 ? "RESULT all of it holds" : $"RESULT {s_failed} failed");
         return s_failed == 0 ? 0 : 1;
     }
@@ -1051,6 +1056,71 @@ static class TouchCheck
             Do(TouchStep.Down, at);
             Do(TouchStep.Up, at);
             return Told();
+        }
+    }
+
+    /// <summary>What plays in place of the box's own output: the test asks it
+    /// for a tenth of a second, and it says whether anything was heard.</summary>
+    sealed class Ear : IWavePlayer
+    {
+        IWaveProvider _from;
+        public event EventHandler<StoppedEventArgs> PlaybackStopped;
+        public float Volume { get; set; } = 1;
+        public PlaybackState PlaybackState { get; private set; }
+        public WaveFormat OutputWaveFormat => _from?.WaveFormat;
+        public void Init(IWaveProvider from) => _from = from;
+        public void Play() => PlaybackState = PlaybackState.Playing;
+        public void Pause() => PlaybackState = PlaybackState.Paused;
+        public void Stop() { PlaybackState = PlaybackState.Stopped; PlaybackStopped?.Invoke(this, new StoppedEventArgs()); }
+        public void Dispose() { }
+
+        internal bool Hears()
+        {
+            if (_from == null) return false;
+            var buffer = new byte[_from.WaveFormat.AverageBytesPerSecond / 10 / 8 * 8];
+            int n = _from.Read(buffer, 0, buffer.Length);
+            return System.Runtime.InteropServices.MemoryMarshal.Cast<byte, float>(buffer.AsSpan(0, n)).ToArray().Any(v => Math.Abs(v) > 0.01f);
+        }
+    }
+
+    /// <summary>Press Sound where the pad plays on a PC and no virtual
+    /// controller of the box has it: the click is on the box's own output.
+    /// </summary>
+    static void ThePressSound()
+    {
+        if (OperatingSystem.IsLinux())
+        {
+            // The service's sound thread asks Windows for a finer clock.
+            IntPtr windows = NativeLibrary.Load("libwinshim.so");
+            AssemblyLoadContext.Default.ResolvingUnmanagedDll += (_, library) => library == "winmm.dll" ? windows : IntPtr.Zero;
+        }
+        Ear ear = null;
+        var player = typeof(SoundMacroService).GetField("PlayerForTest", BindingFlags.NonPublic | BindingFlags.Static);
+        var engine = (InputManager)RuntimeHelpers.GetUninitializedObject(typeof(InputManager));
+        var runs = typeof(InputManager).GetField("_running", BindingFlags.NonPublic | BindingFlags.Instance);
+        var slots = SettingsManager.SlotCreated;
+        player.SetValue(null, (Func<IWavePlayer>)(() => ear = new Ear()));
+        try
+        {
+            string Heard(bool sound, bool on = true, params int[] taken)
+            {
+                SoundMacroService.StopAll();
+                ear = null;
+                runs.SetValue(engine, on);
+                SettingsManager.SlotCreated = Enumerable.Range(0, InputManager.MaxPads).Select(i => taken.Contains(i)).ToArray();
+                TouchControllerPressFeedback.Play(sound, true, engine);
+                return ear == null ? "no output" : ear.Hears() ? "a click" : "silence";
+            }
+            Is("a press with no virtual controller is heard", Heard(true), "a click");
+            Is("and beside a virtual controller that has no such pad", Heard(true, true, 0, 15), "a click");
+            Is("not with Press Sound off", Heard(false), "no output");
+            Is("nor while the engine is stopped", Heard(true, false), "no output");
+        }
+        finally
+        {
+            SoundMacroService.StopAll();
+            player.SetValue(null, null);
+            SettingsManager.SlotCreated = slots;
         }
     }
 

@@ -143,6 +143,13 @@ static class WebLayouts
         WritePrivate(null, ctx.Response, 200, "text/html; charset=utf-8", WebThemeSheet.Dress("/play.html", Encoding.UTF8.GetBytes(page)), null);
     }
 
+    /// <summary>A file that PadForge's web server gives a phone, with the
+    /// sentence that takes PadForge for a program on a PC in words that hold
+    /// here too (WebAssets/gamepad.html 39). The server's copy calls it
+    /// (lines.json, WebControllerServer.cs).</summary>
+    internal static byte[] ForPhone(string path, byte[] file) => path != "/gamepad.html" ? file
+        : Encoding.UTF8.GetBytes(Encoding.UTF8.GetString(file).Replace("sees it as a controller on the PC.", "sees it as a controller."));
+
     static WebControllerServer Make()
     {
         // The constructor starts nothing (WebControllerServer.cs 86-105 at bb59658c8).

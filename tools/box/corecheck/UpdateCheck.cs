@@ -17,6 +17,7 @@ using System.Text;
 using System.Text.Json;
 using System.Windows.Threading;
 using BoxModel;
+using PadForge.Resources.Strings;
 using PadForge.Services;
 using PadForge.ViewModels;
 
@@ -252,7 +253,7 @@ static class UpdateCheck
                     string op = r.GetProperty("op").GetString(), names = string.Join(" ", Named.Select(k => r.TryGetProperty(k, out var v) ? v.GetRawText() : "none"));
                     Did.Add(op);
                     string answer = "{\"ok\":true,\"id\":\"0123456789abcdef\"}";
-                    if (op == "vouch" || op == "prepare" && names != _vouched) answer = Feed ?? "{\"error\":\"the update address did not answer: URLError\"}";
+                    if (op == "vouch" || op == "prepare" && names != _vouched) answer = Feed ?? "{\"error\":\"Temporary failure in name resolution\"}";
                     if (op == "vouch" && answer.Contains("ok")) _vouched = names;
                     if (answer == "{\"ok\":true}" && op == "prepare") answer = "{\"ok\":true,\"id\":\"0123456789abcdef\"}";
                     await stream.WriteAsync(Encoding.UTF8.GetBytes(answer + "\n"));
@@ -332,18 +333,26 @@ static class UpdateCheck
             Is("a helper that never comes", Start(true), "starts, failed, no record, 1 files");
             Directory.Delete(Path.Combine(home, "updates"), true);
             Is("a download with no helper", Download(dev), "UpdateHelperException: " + new UpdateHelperException(HelperFailure.NoAnswer).Message);
+            var words = Strings.ValueSeam;
             using (var helper = new Helper(socket))
+            try
             {
+                PlatformWords.Apply();
                 foreach (var (says, shows) in new[]
                 {
                     ("{\"mismatch\":true}", new UpdateVerificationException().Message), ("{\"wrong_build\":true}", new UpdateHelperException(HelperFailure.WrongBuild).Message),
-                    ("{\"error\":\"the update address does not list this download\"}", "the update address does not list this download"),
+                    ("{\"stalled\":true}", new UpdateDownloadStalledException().Message),
+                    ("{\"no_start\":true}", new UpdateHelperException(HelperFailure.NoAnswer).Message),
+                    ("{\"limited\":true}", "GitHub is limiting requests from this network. Try again later."),
+                    ("{\"full\":true}", "This device\u2019s storage is full."),
+                    ("{\"error\":\"Temporary failure in name resolution\"}", "Temporary failure in name resolution"),
                 })
                 {
                     helper.Feed = says;
                     Is("a download the feed does not vouch for: " + shows, Download(dev).Split(": ", 2)[^1] + ", " + Left(), shows + ", no record, 0 files");
                 }
             }
+            finally { Strings.ValueSeam = words; }
         }
         finally
         {
@@ -390,7 +399,7 @@ static class UpdateCheck
             Is("Check Now can be pressed on a box with no network", card.CheckForUpdatesNowCommand.CanExecute(null) && !card.IsUpdateBusy, "busy " + card.IsUpdateBusy);
             Is("the automatic check says nothing meanwhile", string.IsNullOrEmpty(card.UpdateStatusText), card.UpdateStatusText);
             _ = dispatcher.BeginInvoke(() => card.CheckForUpdatesNowCommand.Execute(null));
-            string start = string.Format(PadForge.Resources.Strings.Strings.Instance.Update_CheckFailed_Format, "").TrimEnd('.', ' ');
+            string start = string.Format(Strings.Instance.Update_CheckFailed_Format, "").TrimEnd('.', ' ');
             Is("a press says that the check failed", Until(() => !card.IsUpdateBusy && (card.UpdateStatusText ?? "").StartsWith(start, StringComparison.Ordinal), 4000),
                 "busy " + card.IsUpdateBusy + ", " + card.UpdateStatusText);
             Until(() => false, 300);

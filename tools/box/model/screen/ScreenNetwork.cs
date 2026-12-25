@@ -71,6 +71,9 @@ internal sealed class ScreenNetwork(Func<object, Task<JsonDocument>> ask, Action
     }
 
     private volatile Word _word;
+    /// <summary>The first question is over, with an answer or without
+    /// one.</summary>
+    private volatile bool _heard;
     /// <summary>When the last question was asked that has its answer.</summary>
     private long _heardAt;
     private int _asking;
@@ -106,6 +109,7 @@ internal sealed class ScreenNetwork(Func<object, Task<JsonDocument>> ask, Action
             catch (Exception) { _word = null; }
             finally
             {
+                _heard = true;
                 Volatile.Write(ref _heardAt, now);
                 Volatile.Write(ref _asking, 0);
             }
@@ -148,6 +152,20 @@ internal sealed class ScreenNetwork(Func<object, Task<JsonDocument>> ask, Action
 
     public IEnumerable<ScreenRow> Entries(ScreenFacts f)
         => _word is { } word ? [new(Entry, ScreenWords.Own("Wifi")) { Value = word.On ?? (word.State == "connected" ? "" : ScreenWords.Of("Home_Device_NotConnected")) }] : [];
+
+    /// <summary>The setup network stands while there is no other. Before that the
+    /// helper waits for one, and it says nothing in the first
+    /// moment.</summary>
+    public (string Line, string Note)? NoNetwork
+        => _word is { } word ? word.State switch
+        {
+            "hotspot" => (ScreenWords.Of("Box_SetUp_Lead"), ByPhone(word)),
+            "connected" or "" => null,
+            _ => ("", ""),
+        }
+        : _heard ? null : ("", "");
+
+    private static string ByPhone(Word word) => word is { State: "hotspot", Phone.Length: > 0 } ? ScreenWords.Own("Wifi_Phone_Format", word.Phone) : "";
 
     public bool Calls(ScreenFacts f, long now)
     {
@@ -232,7 +250,7 @@ internal sealed class ScreenNetwork(Func<object, Task<JsonDocument>> ask, Action
             Rows = rows,
             Lists = true,
             Picked = first,
-            Note = word is { State: "hotspot", Phone.Length: > 0 } ? ScreenWords.Own("Wifi_Phone_Format", word.Phone) : "",
+            Note = word == null ? "" : ByPhone(word),
             Hints = Select(_called ? ScreenWords.Own("Wifi_NotNow") : ScreenWords.Back),
             Sudden = _called,
         };

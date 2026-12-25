@@ -1,5 +1,10 @@
 // What each pad the sidebar lists needs before the page reads it.
+using System;
+using System.Text.Json;
+using BoxModel.Channel;
+using PadForge.Common;
 using PadForge.ViewModels;
+using PadForge.Views;
 
 namespace BoxModel;
 
@@ -25,5 +30,21 @@ public sealed partial class PageRoot
         pad.WireKbmPicture();
         pad.WireInputWords();
         pad.WireGyroLayer();
+    }
+
+    /// <summary>A pick of the entry a list of inputs already shows ends the
+    /// recording for the input the list sets, as a pick of another entry does
+    /// in its setter, and the next press replaces nothing (InputListPick.cs).
+    /// arg: the property the list writes. The Shift Layer window's lists are
+    /// named for themselves there, so theirs lose what the page adds to the
+    /// name (Layers.cs).</summary>
+    partial void ConfigurePicks(GraphWriter gw)
+    {
+        foreach (var type in new[] { typeof(MappingItem), typeof(MappingSourceItem), typeof(PadViewModel), typeof(MacroAction),
+            typeof(MacroExpressionVariable), typeof(MenuEditorItem), typeof(KeyboardInputRow), typeof(ShiftActivatorDialog) })
+            Add(gw, type, "PickedAgain", (o, a, _) =>
+            {
+                if (a.ValueKind == JsonValueKind.String) ((IRecordedInputs)o).EndRecording(a.GetString().Replace("SelectedItem", ""));
+            });
     }
 }

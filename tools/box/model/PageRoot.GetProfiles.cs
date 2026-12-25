@@ -132,7 +132,10 @@ public sealed partial class PageRoot
         foreach (string token in Tokens(a))
             if (Transfers.TakeUpload(token, out string path)) paths.Add(path);
         if (paths.Count == 0) return;
-        try { press(paths.ToArray()); }
+        // A profile of DS4Windows and the file of its special actions can come
+        // together, in either order (ImportNotes.cs).
+        var profiles = paths.Where(path => !ImportNotes.KeepsActions(path)).ToArray();
+        try { press(profiles.Length > 0 ? profiles : paths.ToArray()); }
         finally { foreach (string path in paths) Transfers.Remove(path); }
     }
 }

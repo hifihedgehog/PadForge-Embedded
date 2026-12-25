@@ -54,84 +54,9 @@
 // holds the page's access code), --trace (the gadget bridge's trace) and
 // --seven, which gives the check's port the board's room for seven devices.
 //
-// With --pictures as the first argument, the program checks the box's
-// picture decoder under PadForge's own theme code and stops there
-// (PictureCheck.cs). With --art it makes every controller's 2D art as a Home
-// card shows it and stops there (ArtCheck.cs). With --languages it reads
-// Accept-Language headers and puts each language into the setup view and the
-// first visit's view, and stops there (LanguageCheck.cs). With --sound, it decodes and
-// plays sounds through
-// PadForge's sound code on the box's sound and stops there (SoundCheck.cs).
-// --host-sound counts what a computer plays to the presented DualSense
-// (HostSoundCheck.cs).
-// --peer-sound plays a Remote Link peer's sound on a Sony pad (SoundCheck.cs).
-// --screen SDL_LIBRARY sends pictures to a Flydigi screen's port, and --serial
-// adds a serial controller through the Pair dialog (SerialCheck.cs).
-// --show plays a saved stream on the box's own screen (ScreenCheck.cs).
-// --pads checks who has the controllers, the box's screen or the PCs and the
-// console they play on (PadsCheck.cs).
-// --at-box checks which browser gets the access code when somebody presses its
-// keys on a controller, and on which controllers that counts (AtBoxCheck.cs).
-// --pages checks what goes on as the pages of a browser come and go
-// (PagesCheck.cs).
-// --display checks the pages of the box's own display, and draws them into a
-// folder that is named (DisplayCheck.cs).
-// --guide draws the pictures that the guide shows of that display
-// (GuidePictures.cs).
-//
-// --over checks PadForge's overlays on that display, and draws them into a
-// folder that is named (OverCheck.cs).
-// --client checks the thread that shows them and a linked PC's screen
-// (ClientCheck.cs).
-// --zoom checks the magnifier over that screen, and draws it into a folder
-// that is named (ZoomCheck.cs).
-// --playpage checks Extras' Remote Play page: the paired PCs, and what it asks
-// of that display (ClientCheck.Page.cs).
-// --cross checks PadForge's crosshairs and Screen Overlays on that display, and
-// draws them into a folder that is named (CrossCheck.cs).
-// --screensetup checks the settings of the display on its own pages
-// (ScreenSetupCheck.cs), and --screenlink the pairing there, with PadForge's own
-// when the SDL library is named (ScreenLinkCheck.cs).
-// --touch checks a touch panel on that display and what it is used for, and
-// draws PadForge's touch pads into a folder that is named (TouchCheck.cs).
-// --play checks a browser's talk with a linked PC through the box, what it does
-// there with touch, mouse and keys, and the files of the page (PlayCheck.cs).
-// --imports reads files of other mapping programs (ImportCheck.cs).
-// --updates checks when the update check waits for the network (UpdateCheck.cs).
-// --visits checks what the listener does with visitors that mean harm
-// (VisitCheck.cs).
-// --wifi checks when a box restarts for its Wi-Fi chip (WifiCheck.cs), and what
-// a new box needs on its own display (SetUpCheck.cs).
-// --apex4 sends a picture to an Apex 4's Controller Screen (Apex4Check.cs).
-// --capture runs several captures of one microphone at once (CaptureCheck.cs).
-// --cards prints each endpoint's mute as PadForge reads it, what comes and
-// goes, and what a stream on it does meanwhile (CardsCheck.cs).
-// --outputs checks an output without a mute switch and one that is busy for a
-// moment, on the kernel's dummy card (OutputCheck.cs).
-// --hid runs PadForge's readers of a HID descriptor on a hidraw node
-// (HidCheck.cs).
-// --nodes checks how the box lists HID devices and names them for PadForge's
-// matchers, on a device tree of its own (NodeCheck.cs).
-// --presets makes Controller Presets' preset of each connected HID device and
-// checks it against the kernel's own ids and descriptor (PresetCheck.cs).
-// With --link, it ends Bluetooth controllers' links through PadForge's own
-// callers against a stand-in for BlueZ and stops there (LinkCheck.cs).
-// --pair pairs with devices of a stand-in for BlueZ that ends a pairing late or
-// not at all (PairCheck.cs).
-// --kbm checks what a Keyboard + Mouse slot with nothing picked presents, on a
-// stand-in port (KbmCheck.cs).
-// --room checks what controllers the port has no room for are told, and that they
-// come once they fit (RoomCheck.cs).
-// --midi reads MIDI bytes as the box reads a MIDI device (MidiCheck.cs).
-// --search checks what the title bar's Search finds, what the box leaves out of
-// it, two pages at once, German, and the time a letter takes (SearchCheck.cs).
-// --padpage checks what a controller's page gets in place of a WPF control:
-// a stick's measured outline, the Engage card's layer and the saved inputs in
-// words (PadPageCheck.cs).
-// --keys checks what the box's own keyboard and mouse send for a macro's keys,
-// text and clicks (KeysCheck.cs).
-// --shims checks what PadForge's code leans on in the stand-ins for WPF
-// (ShimCheck.cs).
+// With one of the switches in s_checks as the first argument, the program checks
+// one part and stops there. --help lists them. The head of each check's file
+// says what it needs and what it prints.
 // With --web it is PadForge's web helper, which serves the network door and
 // which the box starts itself (model/shims/BoxDoor.cs).
 //
@@ -164,51 +89,71 @@ static class CoreCheck
     /// IDs --pad gives.</summary>
     static ushort s_padVendor = 0x045E, s_padProduct = 0x0B12;
 
+    /// <summary>The checks of one part each, by their switch: how many more
+    /// arguments each needs, what it checks, and its code.</summary>
+    static readonly (string Switch, int Least, string What, Func<string[], int> Run)[] s_checks =
+    {
+        ("--pictures", 0, "the picture decoder under PadForge's theme code", PictureCheck.Run),
+        ("--host-sound", 0, "what a computer plays to the presented DualSense", HostSoundCheck.Run),
+        ("--mirror", 0, "the computer's sound is played once, on whichever way a controller gets it", _ => MirrorCheck.Run()),
+        ("--art", 0, "every controller's art as a card on Home shows it", ArtCheck.Run),
+        ("--languages", 0, "the language of a first visit, and every language's words", LanguageCheck.Run),
+        ("--search", 0, "what the search in the title bar finds, and how long a letter takes", SearchCheck.Run),
+        ("--sound", 0, "sounds as PadForge's code decodes and plays them", SoundCheck.Run),
+        ("--screen", 1, "pictures to a Flydigi controller's screen", SerialCheck.Screen),
+        ("--show", 0, "a saved stream on this device's own display", ScreenCheck.Run),
+        ("--pads", 0, "who has the controllers, this device's display or the PCs", _ => PadsCheck.Run()),
+        ("--at-box", 0, "which browser gets the access code when its keys are pressed on a controller", _ => AtBoxCheck.Run()),
+        ("--pages", 0, "what goes on as the pages of a browser come and go", PagesCheck.Run),
+        ("--display", 0, "the pages of the display, drawn into a folder that is named", DisplayCheck.Run),
+        ("--over", 0, "PadForge's overlays on the display, drawn into a folder that is named", OverCheck.Run),
+        ("--guide", 0, "draws the pictures of the display that the documentation shows", GuidePictures.Run),
+        ("--client", 0, "a linked PC's screen on the display", _ => ClientCheck.Run().GetAwaiter().GetResult()),
+        ("--zoom", 0, "the magnifier over that screen, drawn into a folder that is named", ZoomCheck.Run),
+        ("--playpage", 0, "the page for Remote Play under Extras", _ => ClientCheck.RunPage().GetAwaiter().GetResult()),
+        ("--cross", 0, "crosshairs and Screen Overlays, drawn into a folder that is named", CrossCheck.Run),
+        ("--screensetup", 0, "the settings of the display on its own pages", ScreenSetupCheck.Run),
+        ("--screenlink", 0, "pairing with a PC on the display, with PadForge's own part when the SDL library is named", ScreenLinkCheck.Run),
+        ("--touch", 0, "a touch panel on the display, with PadForge's touch pads drawn into a folder that is named", TouchCheck.Run),
+        ("--updates", 0, "when the update check waits, and what an update that fails says", _ => UpdateCheck.Run()),
+        ("--imports", 0, "files of other mapping programs", _ => ImportCheck.Run()),
+        ("--visits", 0, "what the page server does with visitors that mean harm", _ => VisitCheck.Run()),
+        ("--wifi", 0, "the restart for a Wi-Fi chip that hangs, and the setup on the display", _ => WifiCheck.Run()),
+        ("--play", 0, "a browser's talk with a linked PC", _ => PlayCheck.Run().GetAwaiter().GetResult()),
+        ("--serial", 3, "adds a serial controller through the Pair dialog", SerialCheck.Dialog),
+        ("--kbm", 0, "what a Keyboard + Mouse controller with nothing picked presents", KbmCheck.Run),
+        ("--room", 0, "what a controller that finds no room on the cable is told", RoomCheck.Run),
+        ("--peer-sound", 0, "a linked PC's sound on a Sony controller", SoundCheck.Peer),
+        ("--apex4", 0, "a picture on a Flydigi Apex 4's screen", Apex4Check.Run),
+        ("--capture", 0, "several captures of one microphone at once", CaptureCheck.Run),
+        ("--cards", 0, "the sound cards as they come, go and mute", CardsCheck.Run),
+        ("--outputs", 0, "an output with no mute switch and one that is busy, on the kernel's dummy card", _ => OutputCheck.Run()),
+        ("--hid", 0, "PadForge's readers of a HID descriptor, on a hidraw node", HidCheck.Run),
+        ("--nodes", 0, "how HID devices are listed and named, on a device tree of its own", _ => NodeCheck.Run()),
+        ("--presets", 0, "the preset that is made of each connected HID device", PresetCheck.Run),
+        ("--link", 0, "ends Bluetooth controllers' links, with a stand-in for BlueZ", LinkCheck.Run),
+        ("--pair", 0, "pairs over Bluetooth, with a stand-in for BlueZ", PairCheck.Run),
+        ("--midi", 0, "MIDI bytes as a MIDI device sends them", MidiCheck.Run),
+        ("--padpage", 0, "what a controller's page gets in place of a control of Windows", _ => PadPageCheck.Run()),
+        ("--keys", 0, "what a macro's keys, text and clicks send", KeysCheck.Run),
+        ("--shims", 0, "the stand-ins for Windows' types that PadForge's code leans on", _ => ShimCheck.Run()),
+    };
+
+    static int Help()
+    {
+        Console.WriteLine("CoreCheck SDL_LIBRARY --serve runs PadForge Embedded. The whole line stands in padforge-embedded.service.");
+        Console.WriteLine("CoreCheck SDL_LIBRARY [SECONDS] [--keep] [--gadget GADGET_RUN_SH] [--pad-path DEVICE_PATH] checks the engine with a connected controller.");
+        Console.WriteLine("Each of these checks one part and ends:");
+        int width = s_checks.Max(c => c.Switch.Length);
+        foreach (var (name, _, what, _) in s_checks) Console.WriteLine($"  {name.PadRight(width)}  {what}");
+        return 0;
+    }
+
     static int Main(string[] args)
     {
-        if (args.Length > 0 && args[0] == "--pictures") return PictureCheck.Run(args);
-        if (args.Length > 0 && args[0] == "--host-sound") return HostSoundCheck.Run(args);
-        if (args.Length > 0 && args[0] == "--art") return ArtCheck.Run(args);
-        if (args.Length > 0 && args[0] == "--languages") return LanguageCheck.Run(args);
-        if (args.Length > 0 && args[0] == "--search") return SearchCheck.Run(args);
-        if (args.Length > 0 && args[0] == "--sound") return SoundCheck.Run(args);
-        if (args.Length > 1 && args[0] == "--screen") return SerialCheck.Screen(args);
-        if (args.Length > 0 && args[0] == "--show") return ScreenCheck.Run(args);
-        if (args.Length > 0 && args[0] == "--pads") return PadsCheck.Run();
-        if (args.Length > 0 && args[0] == "--at-box") return AtBoxCheck.Run();
-        if (args.Length > 0 && args[0] == "--pages") return PagesCheck.Run(args);
-        if (args.Length > 0 && args[0] == "--display") return DisplayCheck.Run(args);
-        if (args.Length > 0 && args[0] == "--over") return OverCheck.Run(args);
-        if (args.Length > 0 && args[0] == "--guide") return GuidePictures.Run(args);
-        if (args.Length > 0 && args[0] == "--client") return ClientCheck.Run().GetAwaiter().GetResult();
-        if (args.Length > 0 && args[0] == "--zoom") return ZoomCheck.Run(args);
-        if (args.Length > 0 && args[0] == "--playpage") return ClientCheck.RunPage().GetAwaiter().GetResult();
-        if (args.Length > 0 && args[0] == "--cross") return CrossCheck.Run(args);
-        if (args.Length > 0 && args[0] == "--screensetup") return ScreenSetupCheck.Run(args);
-        if (args.Length > 0 && args[0] == "--screenlink") return ScreenLinkCheck.Run(args);
-        if (args.Length > 0 && args[0] == "--touch") return TouchCheck.Run(args);
-        if (args.Length > 0 && args[0] == "--updates") return UpdateCheck.Run();
-        if (args.Length > 0 && args[0] == "--imports") return ImportCheck.Run();
-        if (args.Length > 0 && args[0] == "--visits") return VisitCheck.Run();
-        if (args.Length > 0 && args[0] == "--wifi") return WifiCheck.Run();
-        if (args.Length > 0 && args[0] == "--play") return PlayCheck.Run().GetAwaiter().GetResult();
-        if (args.Length > 3 && args[0] == "--serial") return SerialCheck.Dialog(args);
-        if (args.Length > 0 && args[0] == "--kbm") return KbmCheck.Run(args);
-        if (args.Length > 0 && args[0] == "--room") return RoomCheck.Run(args);
-        if (args.Length > 0 && args[0] == "--peer-sound") return SoundCheck.Peer(args);
-        if (args.Length > 0 && args[0] == "--apex4") return Apex4Check.Run(args);
-        if (args.Length > 0 && args[0] == "--capture") return CaptureCheck.Run(args);
-        if (args.Length > 0 && args[0] == "--cards") return CardsCheck.Run(args);
-        if (args.Length > 0 && args[0] == "--outputs") return OutputCheck.Run();
-        if (args.Length > 0 && args[0] == "--hid") return HidCheck.Run(args);
-        if (args.Length > 0 && args[0] == "--nodes") return NodeCheck.Run();
-        if (args.Length > 0 && args[0] == "--presets") return PresetCheck.Run(args);
-        if (args.Length > 0 && args[0] == "--link") return LinkCheck.Run(args);
-        if (args.Length > 0 && args[0] == "--pair") return PairCheck.Run(args);
-        if (args.Length > 0 && args[0] == "--midi") return MidiCheck.Run(args);
-        if (args.Length > 0 && args[0] == "--padpage") return PadPageCheck.Run();
-        if (args.Length > 0 && args[0] == "--keys") return KeysCheck.Run(args);
-        if (args.Length > 0 && args[0] == "--shims") return ShimCheck.Run();
+        if (args.Length > 0 && args[0] is "--help" or "-h") return Help();
+        foreach (var (name, least, _, run) in s_checks)
+            if (args.Length > least && args[0] == name) return run(args);
         // PadForge's web helper, which its web door starts as this program with
         // --web (WebDoor.cs 275, Program.cs of PadForge.App). It says what it
         // cannot do on its error stream.
@@ -217,7 +162,9 @@ static class CoreCheck
         // --send) belong to Windows.
         if (args.Length > 0 && args[0].StartsWith('-'))
         {
-            Console.Error.WriteLine("The box has no " + args[0] + ".");
+            Console.Error.WriteLine(s_checks.FirstOrDefault(c => c.Switch == args[0]) is { Switch: not null } known
+                ? $"CoreCheck {known.Switch} needs {known.Least} more arguments. The head of its file in tools/box/corecheck names them."
+                : $"CoreCheck has no {args[0]}. CoreCheck --help lists what it has.");
             return 2;
         }
         if (args.Length < 1)

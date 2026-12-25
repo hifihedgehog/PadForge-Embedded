@@ -52,6 +52,7 @@ sealed class StreamClient : IScreenOrders, IDisposable
     const int MostMonitors = 16;
 
     readonly IStreamHost _host;
+    readonly PairedList _paired;
     readonly ScreenSettings _settings;
     readonly Action<string> _log;
     readonly Thread _thread;
@@ -114,7 +115,7 @@ sealed class StreamClient : IScreenOrders, IDisposable
     /// <param name="log">Takes each line, on any thread.</param>
     internal StreamClient(IStreamHost host, ScreenSettings settings, Action<string> log)
     {
-        (_host, _settings, _log) = (host, settings, log);
+        (_host, _settings, _log, _paired) = (host, settings, log, new PairedList(host));
         _parts = host.NewParts(settings, Wake);
         PadForge.Resources.Strings.Strings.CultureChanged += Wake;
         _flow = new ScreenFlow(this, _parts);
@@ -375,16 +376,10 @@ sealed class StreamClient : IScreenOrders, IDisposable
     {
         if (now < _lookAt) return;
         _lookAt = now + LookMs;
-        var link = _host.Link;
-        var there = link?.ConnectedFingerprints() ?? [];
-        _pcs = _host.Paired.Select(pc =>
-        {
-            bool connected = there.Contains(pc.Fingerprint, StringComparer.OrdinalIgnoreCase);
-            return new ScreenPc(pc.Fingerprint, pc.Name, connected, connected && link.KnowsRemotePlay(pc.Fingerprint));
-        }).ToArray();
+        _pcs = [.. _paired.Look()];
         // The user can give the PC another name while its picture shows.
         if (_pcs.FirstOrDefault(pc => pc.Fingerprint.Equals(_pc, StringComparison.OrdinalIgnoreCase)) is { Name: { } name }) _name = name;
-        _linkRuns = link != null;
+        _linkRuns = _host.Link != null;
         _engineRuns = _host.EngineRuns;
         _hostPlays = _host.CableTaken || _host.MotionIsRead;
         _browserPlays = _host.BrowserWatches;

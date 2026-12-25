@@ -15,7 +15,7 @@ namespace BoxModel
         {
             _devicesPage ??= new DevicesPage { DataContext = _main.Devices };
             // Force Raw Joystick Mode's Click (DevicesPage.xaml 3014),
-            // HidingToggle_Click (DevicesPage.xaml.cs 685-722, lines.json
+            // HidingToggle_Click (DevicesPage.xaml.cs 705-742, lines.json
             // DevicesPage.DetailsCard.cs). The switch toggles and then raises
             // Click (wpf ToggleButton.cs 245-249, ButtonBase.cs 57-63), and
             // its TwoWay binding writes the row's ForceRawJoystickMode as

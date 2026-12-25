@@ -1,7 +1,7 @@
 // The Devices page's keys and controllers of a MIDI device, for the page to
 // draw. PadForge draws them with two MidiPreviewViews, which read LiveMidi at
 // every frame while the page shows (DevicesPage.xaml 1947-1974,
-// DevicesPage.xaml.cs 426-441, MidiPreviewView.xaml.cs 681-748). LiveMidi
+// DevicesPage.xaml.cs 431-446, MidiPreviewView.xaml.cs 681-748). LiveMidi
 // raises no change, since the views never wait for one. So the box reads it at
 // the same rate, and what the views would paint goes to the page as
 // MidiReadout each time it is not what the page has.

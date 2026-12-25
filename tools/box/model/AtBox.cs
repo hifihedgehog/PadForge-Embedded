@@ -18,6 +18,9 @@
 // it is lit the controllers may move its pages (screen/ScreenPads.cs). So a press
 // counts for nothing here then.
 //
+// The engine reads the controllers, and somebody without the code cannot start it
+// on the page. So an ask starts one that is stopped, and it stays on after that.
+//
 // Nothing runs while nobody asks. The watch reads the states that the input loop
 // publishes, as the display's thread does while others have the controllers
 // (ScreenPads.Glance). The loop itself has no part in this, but it does not idle
@@ -43,7 +46,8 @@ internal enum AtBoxSays
     Others,
     /// <summary>A display is lit, and the code is there.</summary>
     Display,
-    /// <summary>The engine is stopped, so no controller is read.</summary>
+    /// <summary>The engine is stopped, so no controller is read. The ask has not
+    /// started it, or somebody has stopped it since.</summary>
     Engine,
     /// <summary>Its keys were pressed.</summary>
     Code,
@@ -68,6 +72,10 @@ internal sealed class AtBox
     /// milliseconds. A page asks twice a second, and one with a weak signal misses
     /// a few.</summary>
     internal const int AskMs = 120_000, QuietMs = 10_000;
+
+    /// <summary>So long the engine may take to start, in milliseconds. The page
+    /// shows the keys meanwhile.</summary>
+    internal const int StartMs = 10_000;
 
     /// <summary>How often the watch looks at the controllers, so that a tap of 30 ms
     /// does not slip through, and how often it lists them anew. That takes the
@@ -156,6 +164,7 @@ internal sealed class AtBox
     readonly Func<long> _now;
     readonly Func<Task> _pause;
     readonly Func<bool> _runs, _lit;
+    readonly Action _start;
     readonly Action<string> _log;
 
     // Everything below is read and changed under this lock.
@@ -163,7 +172,7 @@ internal sealed class AtBox
     readonly Dictionary<string, Asker> _asks = new(StringComparer.Ordinal);
     Dictionary<Guid, Seat> _seats = new();
     UserDevice[] _list;
-    long _listedAt, _lookedAt;
+    long _listedAt, _lookedAt, _startsUntil;
     bool _watches;
     string _fault;
 
@@ -171,9 +180,10 @@ internal sealed class AtBox
     /// <param name="pause">Waits until the watch looks again. It throws an
     /// OperationCanceledException when the program stops.</param>
     /// <param name="runs">Whether the engine runs.</param>
+    /// <param name="start">Starts it, and does not wait for it.</param>
     /// <param name="lit">Whether a display shows something.</param>
-    internal AtBox(Func<long> now, Func<Task> pause, Func<bool> runs, Func<bool> lit, Action<string> log)
-        => (_now, _pause, _runs, _lit, _log) = (now, pause, runs, lit, log);
+    internal AtBox(Func<long> now, Func<Task> pause, Func<bool> runs, Action start, Func<bool> lit, Action<string> log)
+        => (_now, _pause, _runs, _start, _lit, _log) = (now, pause, runs, start, lit, log);
 
     /// <summary>Whether the watch looks at the controllers.</summary>
     internal bool Watches
@@ -205,6 +215,12 @@ internal sealed class AtBox
                 _asks[name] = asker = new Asker { From = from, Keys = NewKeys(), Began = now };
             }
             (asker.Ends, asker.Heard) = (now + AskMs, now);
+            if (now >= _startsUntil && !_runs())
+            {
+                _startsUntil = now + StartMs;
+                _log("Somebody asks for the access code with a controller, and the engine is stopped. It starts now");
+                _start();
+            }
             if (!_watches)
             {
                 Watching(true);
@@ -247,7 +263,7 @@ internal sealed class AtBox
     AtBoxAnswer Says(Asker asker)
         => asker.Won ? new(AtBoxSays.Code)
             : _lit() ? new(AtBoxSays.Display, asker.Keys)
-            : !_runs() ? new(AtBoxSays.Engine, asker.Keys)
+            : !_runs() && _now() >= _startsUntil ? new(AtBoxSays.Engine, asker.Keys)
             // On the controller where the most were pressed.
             : new(AtBoxSays.Press, asker.Keys, _seats.Values.Select(s => s.Done.GetValueOrDefault(asker)).DefaultIfEmpty().Max());
 

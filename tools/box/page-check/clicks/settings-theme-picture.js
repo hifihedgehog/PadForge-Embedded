@@ -220,6 +220,13 @@
             check(str(look().Picture) === url, "the look's picture is another");
             check(url ? !!b && !b.hidden && b.style.backgroundImage.indexOf(url) >= 0 : !b || b.hidden, "the backdrop draws another");
         }, 10000, what);
+        // While a picture lies behind the page's top the search box stands at
+        // the page's end, and else where the cards end (PlaceSearchBox,
+        // SettingsPage.xaml.cs 72-83).
+        var find = box(q("#page-settings .st-search")), cards = box(q("#page-settings .st-body")), page = q("#page-settings");
+        var side = parseFloat(getComputedStyle(q("#page-settings .st-page")).marginRight);
+        is(find.right, url ? page.getBoundingClientRect().left + page.clientWidth - side : cards.right, "the search box's end " + what);
+        check(cards.width <= 1040, "the cards' column is " + cards.width + " wide " + what);
     }
 
     // -- The dialog --
@@ -748,7 +755,12 @@
                 await closed("the clean-up's Cancel");
             }
             var left = ours();
-            left.forEach(function (t) { M.invoke(gallery(), "RemoveTile_Click", { Id: t.Id }); });
+            for (var gone = 0; gone < left.length; gone++) {
+                M.invoke(gallery(), "RemoveTile_Click", { Id: left[gone].Id });
+                var asked = await B.waitFor(function () { return M.root().Main.Settings.ConfirmDialog; }, 8000, "the question before a theme goes");
+                M.invoke(asked, "ActionButton_Click");
+                await B.waitFor(function () { return !M.root().Main.Settings.ConfirmDialog; }, 8000, "the question gone");
+            }
             await B.waitFor(function () { return ours().length === 0; }, 15000, "the run's file off the list");
             if (configs0 !== null && vm().EnableCommunityConfigLookup !== configs0) {
                 M.set(vm(), "EnableCommunityConfigLookup", configs0);

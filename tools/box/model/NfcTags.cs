@@ -9,7 +9,7 @@
 // smart card service (winshim.c, SCardEstablishContext), and from a Switch
 // controller through NfcTagRegistry. Each tag the dialog registers or removes
 // goes through NfcTagRegistry, whose RegistryChanged runs InputService's
-// handler (InputService.cs 1045), which rebuilds the readers' objects and the
+// handler (InputService.cs 1037), which rebuilds the readers' objects and the
 // pickers and saves the settings.
 using System.Collections;
 using System.ComponentModel;
@@ -27,7 +27,7 @@ namespace PadForge.ViewModels
 
         /// <summary>The NFC Tags dialog the Devices page has open, which the
         /// page shows, or null while none is open. PadForge's Devices page
-        /// shows it with ShowDialog (DevicesPage.xaml.cs 998).</summary>
+        /// shows it with ShowDialog (DevicesPage.xaml.cs 1018).</summary>
         public Views.RegisterNfcTagDialog RegisterNfcTagDialog
         {
             get => _registerNfcTagDialog;

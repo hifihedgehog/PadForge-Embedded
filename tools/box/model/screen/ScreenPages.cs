@@ -344,8 +344,9 @@ internal sealed class ScreenFlow(IScreenOrders orders, IReadOnlyList<IScreenPart
         var page = f.Play is { } play ? Playing(f, play, now) : InPart(f, now) ?? Start(f);
         if (page?.Id != _page) (_page, _pageSince) = (page?.Id, now);
         if (page == null) return null;
-        // A finger taps the hints, so they stay while one is about.
-        if (_part != null && !f.Steered && !f.Fingers) page = page with { Hints = TakeThem };
+        // A finger taps the hints, so they stay while one is about. Without the
+        // engine no controller can be called.
+        if (_part != null && !f.Steered && !f.Fingers) page = page with { Hints = f.EngineRuns ? TakeThem : [] };
         if (f.Keyed) page = page with { Hints = PageKeys.Hints(page) };
         return page with { Picked = Picked(page), Live = f.Steered || f.Touched, Top = _tops.TryGetValue(page.Id, out int top) ? top : null, Labels = f.Labels };
     }
@@ -470,12 +471,19 @@ internal sealed class ScreenFlow(IScreenOrders orders, IReadOnlyList<IScreenPart
     private ScreenPage Start(ScreenFacts f)
     {
         var page = new ScreenPage(StartId, ScreenGround.Full, "PadForge") { Address = f.Address, Code = f.Code, Note = f.Controllers == 0 && f.Waits is { } waits ? ScreenWords.Of("Main_DeviceConnectedUnused_Format", waits) : Controllers(f.Controllers) };
-        // What keeps everything else from working comes first.
-        if (!f.EngineRuns) return page with { Line = ScreenWords.Own("First_EngineStopped"), Note = "" };
-        var hints = new List<ScreenHint>();
         var more = _parts.SelectMany(p => p.Entries(f)).ToArray();
+        var none = _parts.Select(p => p.NoNetwork).FirstOrDefault(n => n != null);
+        if (none != null) page = page with { Address = "", Code = "", Lists = true };
+        // What keeps everything else from working comes first. A keyboard and a
+        // finger work without the engine, and they lead to the access code of the
+        // page that starts it.
+        if (!f.EngineRuns)
+            return page with { Line = ScreenWords.Own("First_EngineStopped"), Note = "", Rows = more, Hints = f.Keyed && more.Length > 0 ? [new(OskInput.South, ScreenWords.Select)] : [] };
+        var hints = new List<ScreenHint>();
         bool pairs = more.Any(e => e.Id == ScreenLink.Entry);
-        if (!f.Decodes) page = page with { Line = ScreenWords.Own("First_NoDecoder") };
+        // Nobody can pair a PC before that.
+        if (none is { Line.Length: > 0 } first && f.Pcs.Count == 0) page = page with { Line = first.Line, Note = first.Note, Picked = ScreenNetwork.Entry };
+        else if (!f.Decodes) page = page with { Line = ScreenWords.Own("First_NoDecoder") };
         else if (!f.LinkRuns) page = page with { Line = ScreenWords.Own(pairs ? "First_LinkOff" : "First_LinkOffBrowser") };
         else if (f.Pcs.Count == 0) page = page with { Line = ScreenWords.Own(pairs ? "First_NoPcs" : "First_NoPcsBrowser") };
         else

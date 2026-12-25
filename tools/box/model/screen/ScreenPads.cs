@@ -383,7 +383,7 @@ namespace BoxModel
         public string Waits()
         {
             foreach (var ud in List(MenuClock.NowMs))
-                if (InputManager.WaitsForScreen(ud) && !_leaveOut(ud.InstanceGuid)) return ud.ResolvedName;
+                if (InputManager.WaitsForScreen(ud) && !_leaveOut(ud.InstanceGuid)) return PadForge.Services.InputService.LocalizedDeviceName(ud);
             return null;
         }
 

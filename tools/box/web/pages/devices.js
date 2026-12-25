@@ -58,6 +58,10 @@
         Common_Refresh: "Refresh",                                   // 70
         Common_Copy: "Copy",                                         // 71
         Common_More: "More",                                         // 79
+        Common_Unassign: "Unassign",                                 // 7352
+        Pad_UnassignConfirmTitle: "Unassign Device",                 // 7349
+        Pad_UnassignConfirm_Format: "{0} will stop driving {1}, and its inputs will be taken out of this controller\u2019s mappings.", // 7350
+        Search_WhereSeparator: ", ",                                 // 176
         Common_None: "None",                                         // 120
         Home_Offer_Use: "Use It",                                    // 366
         Pad_Battery_Low: "Low",                                      // 394
@@ -1902,10 +1906,41 @@
         var b = e.target.closest(".dv-chip");
         if (!b || b.disabled || !m.vm) return;
         var v = b.boxChip;
+        if (v.item.IsAssigned === true) askToUnassign(m, v);
+        else turnChip(m, v);
+    }
+
+    function turnChip(m, v) {
         v.checked = !v.checked;
         drawChip(m, v);
         schedule(m);
         model().invoke(m.vm, v.command, v.item.PadIndex);
+    }
+
+    // A click on a lit chip takes its devices off the controller and their
+    // inputs out of its mappings, so it asks what the X on the controller's
+    // page asks (AskToUnassign, DevicesPage.xaml.cs 611-624, and MayUnassign,
+    // DevicesViewModel.cs 1327-1334). The page asks before it runs the
+    // command, and the chip stays lit meanwhile. The detail on hiding is left
+    // out for the reason that pages/pad.js gives at its askToUnassign.
+    function askToUnassign(m, v) {
+        var vm = m.vm, item = v.item, chips = v.command === "BatchToggleSlotCommand" ? m.batchChips : m.chips;
+        function devices() {
+            var one = selectedRow(m);
+            return v.command === "BatchToggleSlotCommand" ? arr(vm.PickedDevices).slice() : one ? [one] : [];
+        }
+        var picked = devices();
+        window.BoxDialogWindow.ask({
+            title: W.Pad_UnassignConfirmTitle,
+            subtitle: S.format(W.Pad_UnassignConfirm_Format, picked.map(function (r) { return str(r.DeviceName); }).join(W.Search_WhereSeparator), str(item.Label)),
+            cancel: W.Common_Cancel,
+            action: W.Common_Unassign
+        }).then(function (yes) {
+            var same = devices();
+            if (!yes || m.vm !== vm || chips.get(item) !== v || item.IsAssigned !== true
+                || same.length !== picked.length || same.some(function (r, i) { return r !== picked[i]; })) return;
+            turnChip(m, v);
+        });
     }
 
     // Listens to each controller's item, once for each list the box sends:

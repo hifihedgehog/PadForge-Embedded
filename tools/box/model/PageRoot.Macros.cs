@@ -4,7 +4,6 @@
 using System.Linq;
 using System.Text.Json;
 using BoxModel.Channel;
-using PadForge.Engine.Data;
 using PadForge.ViewModels;
 
 namespace BoxModel;
@@ -13,11 +12,6 @@ public sealed partial class PageRoot
 {
     partial void ConfigureMacros(GraphWriter gw)
     {
-        // The Device picker shows a device's ResolvedName and picks its
-        // InstanceGuid (DisplayMemberPath and SelectedValuePath, PadPage.xaml
-        // 14627-14628). The rest of a UserDevice is the device's state and
-        // its live input, which the page does not read.
-        gw.Only[typeof(UserDevice)] = new[] { "ResolvedName", "InstanceGuid" };
         // A step's Device picker, on its Loaded and each DropDownOpened
         // (PadPage.xaml 14630-14631): DeviceAxisPicker_DropDownOpened
         // (PadPage.xaml.cs 6672-6712) on the pad's page, which sets the
@@ -98,6 +92,7 @@ public sealed partial class PageRoot
             var pad = Pads.FirstOrDefault(p => p.Macros.Contains(macro));
             if (pad == null || !pad.SlotMacroTriggerChoices.Contains(choice)) return;
             if (!MacroItem.TryBuildTriggerEntry(choice, out var entry)) return;
+            macro.StopRecordingBeforeTriggerEdit();
             var entries = new List<MacroItem.TriggerInputEntry>(macro.GetTriggerInputEntries());
             foreach (var ex in entries)
                 if (ex != null && ex.DeviceGuid == entry.DeviceGuid

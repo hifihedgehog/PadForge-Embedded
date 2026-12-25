@@ -69,6 +69,7 @@
         line: W.Extras_Tile_Magnifier, switchLabel: W.Extras_Magnifier_Show, on: "MagnifierEnabled",
         statusOf: function (vm) { return vm.Magnifier && vm.Magnifier.Status; },
         statusWatch: { obj: function (vm) { return vm.Magnifier; }, prop: "Status" },
+        runs: function (vm) { return !!vm.Magnifier && vm.Magnifier.IsRunning === true; },
         page: magnifierPage
     });
 
@@ -85,7 +86,7 @@
         own.vm = m.vm.Magnifier;
         page.appendChild(P.pageHead(own, { symbol: x.symbol, title: x.title, switchLabel: x.switchLabel, on: "Enabled" },
             W.Extras_Magnifier_Description));
-        page.appendChild(P.statusCard(own, "Enabled", "IsRunning", "Status"));
+        page.appendChild(P.statusCard(own, "Enabled", "IsRunning", "Status", { overPicture: true }));
         page.appendChild(mainCard(own));
         page.appendChild(lensCard(own));
         page.appendChild(spotlightCard(own));

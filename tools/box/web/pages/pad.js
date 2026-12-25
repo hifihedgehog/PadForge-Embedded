@@ -279,11 +279,32 @@
     // Left out, since the box has no cursor to read: Mouse Position X and
     // Y, which a mouse lists (MappingDisplayResolver.cs 2298-2301) and
     // which read the PC's cursor (IsMouseCursorSource, MappingItem.cs
-    // 1596-1597). A source that holds one keeps it, and its picker shows
+    // 1596-1597). On the rows Mouse X and Mouse Y the touchpad's Pointer
+    // entries are left out too: there PadForge puts the PC's cursor where the
+    // finger is (KeyboardMouseVirtualController.cs, SetCursorPos), and the box
+    // sends a mouse's movements alone. Every other row reads the finger's
+    // place from them. A source that holds one keeps it, and its picker shows
     // no pick, as it does for an input the device filter hides.
-    padforge.pad.leftOutInput = function (c) {
-        return !!c && typeof c.Descriptor === "string" && c.Descriptor.indexOf("Mouse Position ") === 0;
+    // target is the row's TargetSettingName, where the picker has a row.
+    padforge.pad.leftOutInput = function (c, target) {
+        if (!c || typeof c.Descriptor !== "string") return false;
+        return c.Descriptor.indexOf("Mouse Position ") === 0
+            || (target === "KbmMouseX" || target === "KbmMouseY") && /^Touchpad \d+ Pointer /.test(c.Descriptor);
     };
+
+    // The slot's presets without those that the box's port can never hold
+    // (PadViewModel.PresetsLeftOut, model/CableRoom.cs), as its receiver for
+    // wireless Xbox 360 pads. A slot that is set to one, as by a PC's
+    // settings, keeps it in its list. Made again when PadForge's list or the
+    // pick changes, since fill() goes by the list itself.
+    var presets = { from: null, out: null, id: null, list: null };
+    function presetsOf(pad) {
+        var from = pad.PresetChoices, out = pad.PresetsLeftOut, id = pad.ProfileId == null ? null : String(pad.ProfileId);
+        if (!Array.isArray(from) || !Array.isArray(out) || !out.length) return from;
+        if (presets.from !== from || presets.out !== out || presets.id !== id)
+            presets = { from: from, out: out, id: id, list: from.filter(function (c) { return !c || c.Id === id || out.indexOf(c.Id) < 0; }) };
+        return presets.list;
+    }
 
     // The shown section is mounted again whenever the slot's PadViewModel
     // is a different object from the one it was given: when a graph
@@ -1039,7 +1060,7 @@
         els.presetLabel.textContent = isKbm ? PW.ResetLabel_InputSurfaces : PW.Pad_Preset;
         if (!bar) return;
         if (isKbm) fill(els.kbm, pad.KbmConfig && pad.KbmConfig.AvailableKbmSurfaces, "Value", pad.KbmSurfaces);
-        else fill(els.hm, pad.PresetChoices, "Id", pad.ProfileId);
+        else fill(els.hm, presetsOf(pad), "Id", pad.ProfileId);
         var layout = !isKbm ? pad.Xbox360LayoutBar : null;
         var shown = !!layout && layout.Shown === true;
         els.layoutLabel.hidden = !shown;

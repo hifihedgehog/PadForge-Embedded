@@ -83,6 +83,8 @@
     function drawBackdrop() {
         var look = M.root() && M.root().Look;
         var url = look && typeof look.Picture === "string" && look.Picture ? look.Picture : null;
+        // Settings moves its search box off the picture (pages/settings.css).
+        document.documentElement.toggleAttribute("data-picture", !!url);
         if (!backdrop) {
             var content = document.getElementById("content");
             if (!url || !content) return;

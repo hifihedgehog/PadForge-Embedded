@@ -253,7 +253,7 @@
     // the page's handlers do (web/controls/controls.js, the Slider's keys).
     // Gives back whether a handler took the key from the browser
     // (preventDefault on keydown).
-    var PRESSED = ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "PageUp", "PageDown", "Home", "End", "Tab", "Enter", "Escape"];
+    var PRESSED = ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "PageUp", "PageDown", "Home", "End", "Tab", "Enter", "Escape", "Delete"];
     async function press(el, key, what) {
         if (PRESSED.indexOf(key) < 0) throw new Error("the kit presses no key named " + key);
         reachable(el, what);

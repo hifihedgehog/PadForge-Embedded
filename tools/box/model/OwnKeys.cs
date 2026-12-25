@@ -10,7 +10,7 @@
 //
 // PadForge names a key message by its scan key and, where it has none, by its
 // key code on the layout in use (MapKeyLightsDialog.xaml.cs 96-102,
-// KeyLightsView.cs 775-794). The kept state is indexed by key code, so a press
+// KeyLightsView.cs 775-794 at 6eb1a2d43). The kept state is indexed by key code, so a press
 // from here goes the second way. winshim gives a key the code of the layout
 // picked for the computer (winshim.c, key_of), which is the layout the names
 // are read on (KbmHidKeyMap.UiLayout).

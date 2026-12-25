@@ -40,6 +40,7 @@
     var POINTER = "This device does not know where the PC\u2019s pointer is, so Pointer is the display\u2019s center.";
     var FOOTER = "The magnifier shows over a PC\u2019s picture on this device\u2019s own display. A macro can show or hide it, or " +
         "show it only while held.";
+    var WAITS = "Shows once a PC\u2019s picture is on this device\u2019s own display.";
     // MagnifierData's defaults.
     var DEFAULTS = {
         Enabled: false, ModeIndex: 0, FollowIndex: 0, ZoomPercent: 200, LensShapeIndex: 0, LensWidth: 400, LensHeight: 400,
@@ -64,6 +65,9 @@
         return qa(".ex-extra-card", page()).filter(function (c) { return q(".ex-card-title", c).textContent === words; })[0];
     }
     function resetOf(words) { return q('button[data-setting-label="' + words + '"]', rowOf(words)); }
+    // Has the page hear that a PC is on the box's display, or that none is, as
+    // the box says it.
+    function pcOnDisplay(is) { M.receive({ op: "change", id: M.root().RemotePlay.$id, prop: "ShowsPc", value: is }); }
     async function realClick(el, what) {
         B.reachable(el, what);
         var r = el.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
@@ -129,10 +133,13 @@
         var onTile = q('input[aria-label="' + W.show + '"]', t).closest("label");
         await realClick(onTile, "the tile's switch");
         await holds("Enabled", true, "the tile's switch");
-        await B.waitFor(function () { return q(".ex-status", t).textContent === str(mag().Status) && str(mag().Status) === W.running; }, 8000, "the tile to say that the magnifier runs");
+        await B.waitFor(function () { return str(mag().Status) === W.running && q(".ex-status", t).textContent === WAITS; }, 8000, "the tile to say what the magnifier waits for");
+        pcOnDisplay(true);
+        check(q(".ex-status", t).textContent === W.running, "with a PC on the display the tile does not say that the magnifier runs");
+        pcOnDisplay(false);
         await realClick(onTile, "the tile's switch");
         await holds("Enabled", false, "the tile's switch");
-        out.records.push({ line: 508, check: "the tile under On Screen shows PadForge's words, and its switch pressed with the mouse turns the magnifier on, when its foot reads the magnifier's own status, and off, each read on a fresh connection" });
+        out.records.push({ line: 508, check: "the tile under On Screen shows PadForge's words, and its switch pressed with the mouse turns the magnifier on, when its foot says that it shows over a PC's picture, or, with a PC on the display, the magnifier's own status, and off, each read on a fresh connection" });
         await realClick(q(".ex-open", t), "the tile's face");
         await B.waitFor(function () { return shows(page()) && !shows(catalog()); }, 5000, "the Magnifier's page");
         await realClick(q(".ex-crumb-link", page()), "the crumb");
@@ -149,11 +156,14 @@
         check(state.textContent === W.off && status.textContent === W.stopped, "the switch does not say Off, or the status is not Stopped");
         await realClick(q("label", head), "the page's switch");
         await holds("Enabled", true, "the page's switch");
-        await B.waitFor(function () { return state.textContent === W.on && status.textContent === W.running && q(".ex-status-card .flame", page()).classList.contains("lit"); }, 8000, "the status card to say Running with its flame lit");
+        await B.waitFor(function () { return state.textContent === W.on && status.textContent === WAITS && !q(".ex-status-card .flame", page()).classList.contains("lit"); }, 8000, "the status card to say what the magnifier waits for");
+        pcOnDisplay(true);
+        check(status.textContent === W.running && q(".ex-status-card .flame", page()).classList.contains("lit"), "with a PC on the display the status card does not say Running with its flame lit");
+        pcOnDisplay(false);
         await realClick(q(".quiet-reset", head), "the switch's reset");
         await holds("Enabled", false, "the switch's reset");
         await B.waitFor(function () { return state.textContent === W.off && status.textContent === W.stopped; }, 8000, "the status card to say Stopped");
-        out.records.push({ line: 2911, check: "the page's switch shows On or Off and, pressed with the mouse, turns the magnifier on, the status card reads Running with its flame lit, and the switch's reset turns it off" });
+        out.records.push({ line: 2911, check: "the page's switch shows On or Off and, pressed with the mouse, turns the magnifier on, the status card names what it waits for until a PC is on the display and then reads Running with its flame lit, and the switch's reset turns it off" });
 
         // -- What It Shows --
         B.step("What It Shows");
@@ -233,7 +243,10 @@
         M.invoke(M.root(), "CreateController", { Type: "Xbox", Device: String(device.InstanceGuid) });
         made = await B.waitFor(function () { var p = (M.root().Pads || [])[0]; return p && { index: p.PadIndex }; }, 15000, "a controller, which Home's extras and the macro need");
         var homeTile = function () { return qa('#page-home .home-extra-tile[data-key="Magnifier"]').filter(shows)[0]; };
-        await B.waitFor(function () { var h = homeTile(), said = h && q(".home-extra-status", h); return said && said.textContent === W.running; }, 15000, "the Magnifier's tile on Home, which says Running");
+        await B.waitFor(function () { var h = homeTile(), said = h && q(".home-extra-status", h); return said && said.textContent === WAITS; }, 15000, "the Magnifier's tile on Home, which says what it waits for");
+        pcOnDisplay(true);
+        await B.waitFor(function () { return q(".home-extra-status", homeTile()).textContent === W.running; }, 5000, "Running on Home with a PC on the display");
+        pcOnDisplay(false);
         await realClick(q(".home-extra-open", homeTile()), "the Magnifier's tile on Home");
         await B.waitFor(function () { return shows(page()); }, 8000, "the Magnifier's page from Home");
         out.records.push({ file: "Views/HomePage.xaml", line: 1531, check: "while the magnifier is on, Home's Extras in Use has its tile with its status, and a press on it with the mouse opens the Magnifier's page" });

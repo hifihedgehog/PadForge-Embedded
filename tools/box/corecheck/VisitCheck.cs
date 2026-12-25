@@ -316,6 +316,7 @@ static class VisitCheck
         server.DeviceDisconnected += pad => engine.UnregisterExternalDevice(pad.InstanceGuid);
         int port = FreePort(), opened = 0, most = 0, numbers = 0;
         server.Start(port);
+        Words(port);
         string id = new('x', 30_000);
         for (int tries = 0; opened < 200 && tries < 2000; tries++)
         {
@@ -341,6 +342,37 @@ static class VisitCheck
         Is("and each one in use, the Default profile's too", rows.Contains(onCard) && rows.Contains(inProfile) && rows.Contains(inDefault));
         Is("and one that the user named or hid, and a controller of another kind", rows.Contains(named) && rows.Contains(hidden) && rows.Contains(usb));
     }
+
+    /// <summary>What a phone reads takes this device for no PC: PadForge's
+    /// pages for it and the two refusals of its web server.</summary>
+    static void Words(int port)
+    {
+        using var http = new HttpClient();
+        string pc = "";
+        foreach (var page in new[] { "index", "controller", "custom", "display", "gamepad", "menus", "touchpad" })
+        {
+            string text = http.GetStringAsync("http://127.0.0.1:" + port + "/" + page + ".html").Result;
+            foreach (var (from, to) in new[] { ("<!--", "-->"), ("<script", "</script>"), ("<style", "</style>") })
+                for (int at; (at = text.IndexOf(from)) >= 0;) text = text.Remove(at, text.IndexOf(to, at) + to.Length - at);
+            if (page == "gamepad") Is("the page for a phone's own controller says who sees it", text.Contains("then shows here and PadForge sees it as a controller.<"));
+            if (System.Text.RegularExpressions.Regex.IsMatch(text, @"\bPC\b")) pc += " " + page;
+        }
+        Is("no page for a phone speaks of a PC", pc == "", pc);
+        using var refuses = new Listener();
+        int own = FreePort();
+        refuses.Prefixes.Add("http://127.0.0.1:" + own + "/");
+        refuses.Start();
+        foreach (var why in new[] { WebControllerAccess.Decision.DenyNotLocal, WebControllerAccess.Decision.DenyMissingCode })
+        {
+            var asked = http.GetAsync("http://127.0.0.1:" + own + "/");
+            RefusePlain(null, refuses.GetContext(), why);
+            string says = asked.Result.Content.ReadAsStringAsync().Result;
+            Is("nor does the refusal " + why, (int)asked.Result.StatusCode == 403 && says.Contains("PadForge") && !says.Contains(" PC "));
+        }
+    }
+
+    [UnsafeAccessor(UnsafeAccessorKind.StaticMethod, Name = "RefusePlain")]
+    static extern void RefusePlain(WebControllerServer type, Context ctx, WebControllerAccess.Decision decision);
 
     /// <summary>The number of each pad's name that a server has met.</summary>
     [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "_clientPadIds")]

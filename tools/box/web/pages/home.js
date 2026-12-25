@@ -202,7 +202,7 @@
             live: engine.IsEngineOn === true,
             rest: catalog.filter(function (x) { return !x.of && on.indexOf(x) < 0; }).length,
             on: on.map(function (x) {
-                var status = x.statusOf ? x.statusOf(engine) : boundTo(x)[x.status];
+                var status = S.extraStatus(x, engine);
                 return {
                     key: x.key, symbol: x.symbol, title: x.title, line: x.line, action: x.action || "",
                     status: status == null ? "" : String(status)

@@ -76,7 +76,8 @@
         Extras_TouchpadOverlay_LookAndPlace: "Look and Place",
         Pad_ResetSection_Format: "Reset {0}",
         Settings_SecondsZeroNever: "seconds (0 = never)",
-        Box_NoTouchScreen: "This shows on a touch screen connected to this device by HDMI and USB, while Use a Display is on."
+        Box_NoTouchScreen: "This shows on a touch screen connected to this device by HDMI and USB, while Use a Display is on.",
+        Box_WaitsForPicture: "Shows once a PC\u2019s picture is on this device\u2019s own display."
     });
 
     // The tab of a controller's page that holds its macros and menus
@@ -100,16 +101,20 @@
         key: "TouchpadOverlay", group: "Screen", symbol: "TapSingle24", title: W.Dashboard_TouchpadOverlay,
         line: W.Extras_Tile_TouchpadOverlay, switchLabel: W.Dashboard_EnableTouchpadOverlay, on: "EnableTouchpadOverlay",
         status: "HasTouchScreen", statusOf: seen(function (vm) { return vm.TouchpadOverlayStatus; }),
-        statusWatch: { obj: function (vm) { return vm; }, prop: "TouchpadOverlayStatus" }, page: touchpadOverlayPage
+        statusWatch: { obj: function (vm) { return vm; }, prop: "TouchpadOverlayStatus" }, page: touchpadOverlayPage,
+        runs: function (vm) { return vm.HasTouchScreen === true && vm.IsTouchpadOverlayRunning === true; }
     }, {
         key: "TouchController", group: "Screen", symbol: "Games24", title: W.Dashboard_TouchController,
         line: W.Extras_Tile_TouchController, switchLabel: W.Extras_TouchController_Show, on: "EnableTouchController",
         status: "HasTouchScreen", statusOf: seen(function (vm) { return vm.TouchControllerPage && vm.TouchControllerPage.StatusLine; }),
-        statusWatch: { obj: function (vm) { return vm.TouchControllerPage; }, prop: "StatusLine" }, page: touchControllerPage
+        statusWatch: { obj: function (vm) { return vm.TouchControllerPage; }, prop: "StatusLine" }, page: touchControllerPage,
+        runs: function (vm) { return vm.HasTouchScreen === true && !!vm.TouchControllerPage && vm.TouchControllerPage.IsShowing === true; }
     });
 
     // The status card. Its flame burns while the extra is on the screen and
-    // takes touches. live(): whether it is. words(): PadForge's own status.
+    // takes touches. live(): whether its window is open. words(): PadForge's
+    // own status. Both show over a PC's picture alone, and the line says so
+    // while there is none (extras.js, waitsForPicture).
     function statusCard(m, on, watch, live, words) {
         var vm = m.vm, card = S.h("div", "card-border ex-status-card"), flame = S.h("span", "ex-flame");
         flame.setAttribute("aria-hidden", "true");
@@ -118,14 +123,16 @@
         line.setAttribute("aria-live", "polite");
         card.appendChild(line);
         function shown() {
-            var lit = vm[on] === true && vm.HasTouchScreen === true && live();
+            var open = vm.HasTouchScreen === true && live(), waits = open && P.waitsForPicture();
+            var lit = vm[on] === true && open && !waits;
             flame.textContent = "";
             flame.appendChild(Icons.flame(12, lit ? "lit" : vm[on] === true ? "cooling" : "cold", 1.2));
             flame.classList.toggle("wait", vm[on] === true && !lit);
-            line.textContent = vm.HasTouchScreen === true ? str(words()) : W.Box_NoTouchScreen;
+            line.textContent = waits ? W.Box_WaitsForPicture : vm.HasTouchScreen === true ? str(words()) : W.Box_NoTouchScreen;
         }
         m.src.watch(vm, [on, "HasTouchScreen"], shown);
         m.src.watch(watch[0], watch[1], shown);
+        P.onPicture(m, shown);
         shown();
         return card;
     }

@@ -18,7 +18,7 @@ namespace BoxModel
     ///
     /// <para>The order is App.xaml.cs's: the dispatcher and the application
     /// object exist before MainWindow, the startup culture is taken
-    /// (App.xaml.cs 522-528), the crash net is wired (572-580), and
+    /// (App.xaml.cs 522-528 at 7c6027999), the crash net is wired (572-580), and
     /// MainWindow's constructor makes the services before its Loaded handler
     /// initializes the settings and starts the engine.</para></summary>
     public sealed class BoxCore
@@ -181,7 +181,7 @@ namespace BoxModel
         /// (VoiceMacroService.cs 928-935), which would write to the card for
         /// as long as the box listens, so that line stays out too. The lines
         /// about ending a pad's Bluetooth link give its serial, which is its
-        /// address (InputManager.Step2.UpdateInputStates.cs 806-833,
+        /// address (InputManager.Step2.UpdateInputStates.cs 818-845,
         /// AudioPassthroughService.cs 3768), so the box prints them without
         /// it.</summary>
         private static void Diagnostic(string line)
@@ -197,7 +197,7 @@ namespace BoxModel
             }
             // With the web controller on, anybody on the network can open it as
             // often as they like, and each time writes one of these
-            // (WebControllerServer.cs 2066-2078).
+            // (WebControllerServer.cs 2073-2085).
             if (line.StartsWith("WEBGP ", StringComparison.Ordinal) && !PadLineFits()) return;
             s_line("DIAG " + line.TrimEnd());
         }
@@ -289,7 +289,7 @@ namespace BoxModel
             // makes it (Program.cs 53), so it is Application.Current
             // (Application.cs 101-117). After the culture is taken it wires the
             // crash net, as OnStartup does before it makes MainWindow
-            // (App.xaml.cs 522-528 and 572-586).
+            // (App.xaml.cs 526-532 and 576-590).
             var app = System.Windows.Application.Current == null ? new PadForge.App() : null;
             // App.xaml.cs 278-284, where Windows' display language is read
             // through its row of the language table. A saved pick replaces it
@@ -302,8 +302,8 @@ namespace BoxModel
             PadForge.App.CaptureStartupUICulture();
             BoxDates.Follow();
             // The System look goes on before any settings are read, as
-            // OnStartup puts it on (App.xaml.cs 567-570). The settings put
-            // theirs on once a file is read (SettingsService.cs 2668-2675),
+            // OnStartup puts it on (App.xaml.cs 571-574). The settings put
+            // theirs on once a file is read (SettingsService.cs 2728-2735),
             // so on a box with no file yet no theme was on, and New Theme
             // opened on Light (EmberTheme.DarkGround).
             if (app != null)
@@ -416,7 +416,7 @@ namespace BoxModel
             KeyboardLayouts.Load();
             _services.Create();
             // PadForge finds out whether MIDI can be picked from Windows' MIDI
-            // services (MainWindow.xaml.cs 9608-9646). Here the port carries
+            // services (MainWindow.xaml.cs 9625-9663). Here the port carries
             // MIDI, so it can be picked wherever there is a port. The view
             // model is made in the line above.
             if (BoxPorts.Gadget != null)
@@ -457,15 +457,15 @@ namespace BoxModel
         }
 
         /// <summary>Add a Controller's create for <paramref name="device"/>
-        /// (MainWindow.xaml.cs 6305-6322).</summary>
+        /// (MainWindow.xaml.cs 6297-6314).</summary>
         public void CreateController(VirtualControllerType type, Guid device) => _services.CreateController(type, device);
 
         /// <summary>MainWindow's navigation to a page by its tag, its service
-        /// lines (MainWindow.xaml.cs 6982-7036).</summary>
+        /// lines (MainWindow.xaml.cs 6974-7028).</summary>
         public void NavigateToTag(string tag) => _services.NavigateToTag(tag);
 
         /// <summary>The message line's decay, which MainWindow's 5 s status
-        /// lane runs (MainWindow.xaml.cs 3400-3405 and 3466-3483).</summary>
+        /// lane runs (MainWindow.xaml.cs 3373-3378 and 3439-3456).</summary>
         public void SweepStatusMessage() => _services.SweepStatusMessage();
 
         /// <summary>The engine stopped (InputService.Stop), as the core check
@@ -473,21 +473,36 @@ namespace BoxModel
         /// close.</summary>
         public void Stop() => _services._inputService.Stop();
 
+        /// <summary>A controller is about to be deleted. Those behind it close
+        /// up (InputService.CompactSlotsForGaps), so this gives each index the
+        /// one its controller has afterwards, and -1 where none is left. On
+        /// the model's thread.</summary>
+        internal event Action<int[]> SlotsClosingUp;
+
+        internal void SlotsCloseUp(int deleted)
+        {
+            var created = PadForge.Common.Input.SettingsManager.SlotCreated;
+            int next = 0;
+            SlotsClosingUp?.Invoke(created.Select((there, i) => there && i != deleted ? next++ : -1).ToArray());
+        }
+
         /// <summary>MainWindow's close, its service lines (the slice's
-        /// CloseAsync, MainWindow.xaml.cs 3746-3801): the settings saved if
+        /// CloseAsync, MainWindow.xaml.cs 3719-3774): the settings saved if
         /// they changed, the SDL pump stopped, the device service unwired,
         /// and the engine disposed off this thread. The dispatcher runs while
         /// the disposal does, as WPF's runs while OnClosing awaits it. Returns
         /// what the close threw, or null.</summary>
         public Exception Close(TimeSpan wait)
         {
+            // From here on the end of a stop starts no engine.
+            Home.CloseBegins();
             // The hook goes with the window, before the services close.
             _deviceWatch?.Stop();
             _deviceWatch = null;
             System.Threading.Tasks.Task close;
             try
             {
-                // MainWindow.xaml.cs 3706-3709.
+                // MainWindow.xaml.cs 3679-3682.
                 _services.StopPluginsHost();
                 close = _services.CloseAsync();
             }
