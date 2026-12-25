@@ -372,7 +372,6 @@ PadForge.App/Common/Input/InputManager.PollQos.cs
 PadForge.App/Common/Input/InputManager.RatePick.cs
 PadForge.App/Common/Input/InputManager.Recording.cs
 PadForge.App/Common/Input/InputManager.SteeringAngleRumble.cs
-PadForge.App/Common/Input/InputManager.Step1.CycledControllers.cs
 PadForge.App/Common/Input/InputManager.Step6.PublishSteeringAngles.cs
 PadForge.App/Common/Input/InputManager.Tablets.cs
 PadForge.App/Common/Input/InputManager.TouchController.cs

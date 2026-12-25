@@ -1948,8 +1948,8 @@
         "text": "        /// <summary>The UI pass's copy of one slot's settings into the\n        /// engine (SyncViewModelToPadSettings, InputService.cs 7646-7672,\n        /// which the UI timer runs at 3711), for the slot CreateController\n        /// has just made (MainWindow.Services.cs). It runs on the\n        /// dispatcher's thread, as the pass does. Each write is made only\n        /// when the value differs (7651-7652 and 7841-7846), so the next\n        /// pass finds the engine already holding these values.</summary>\n        internal void SyncSlotToEngine(int i)\n        {"
       },
       {
-        "first": 7716,
-        "last": 7742
+        "first": 7715,
+        "last": 7741
       }
     ],
     "check": {
@@ -1959,23 +1959,23 @@
       "15": "{",
       "32": "public partial class InputService : IDisposable",
       "33": "    {",
-      "3739": "SyncViewModelToPadSettings();",
-      "7711": "private void SyncViewModelToPadSettings()",
-      "7714": "for (int i = 0; i < _mainVm.Pads.Count; i++)",
-      "7716": "var padVm = _mainVm.Pads[i];",
-      "7719": "if (_inputManager != null && i < InputManager.MaxPads)",
-      "7721": "// Each slot array is written only when its value",
-      "7724": "_inputManager.SlotControllerTypes[i] = padVm.OutputType;",
-      "7726": "_inputManager.SlotProfileIds[i] = padVm.ProfileId;",
-      "7727": "SyncExtendedConfigToSlot(i, padVm);",
-      "7741": "_inputManager._perDeviceSlotConfigs[i] = padVm.PerDeviceSlotConfigs;",
-      "7742": "                }",
-      "7913": "internal static void SetIfChanged<T>(T[] slots, int index, T value)"
+      "3738": "SyncViewModelToPadSettings();",
+      "7710": "private void SyncViewModelToPadSettings()",
+      "7713": "for (int i = 0; i < _mainVm.Pads.Count; i++)",
+      "7715": "var padVm = _mainVm.Pads[i];",
+      "7718": "if (_inputManager != null && i < InputManager.MaxPads)",
+      "7720": "// Each slot array is written only when its value",
+      "7723": "_inputManager.SlotControllerTypes[i] = padVm.OutputType;",
+      "7725": "_inputManager.SlotProfileIds[i] = padVm.ProfileId;",
+      "7726": "SyncExtendedConfigToSlot(i, padVm);",
+      "7740": "_inputManager._perDeviceSlotConfigs[i] = padVm.PerDeviceSlotConfigs;",
+      "7741": "                }",
+      "7912": "internal static void SetIfChanged<T>(T[] slots, int index, T value)"
     },
     "prefix": "",
     "suffix": "        }\n    }\n}",
     "sha": "d13f813c7ff2a480",
-    "left": "5611fdc93fa337ad"
+    "left": "64ae8ab177f82146"
   },
   {
     "name": "MainWindow.Toggle.cs",
@@ -3889,107 +3889,107 @@
     "parts": [
       {
         "first": 1,
-        "last": 1086
+        "last": 1085
       },
       {
         "text": "            // PadForge's window that watches another PC may give it this PC's\n            // keyboard and mouse. The box has none: its display does that\n            // itself (screen/KeyDesk.cs)."
       },
       {
-        "first": 1091,
-        "last": 1899
+        "first": 1090,
+        "last": 1898
       },
       {
         "text": "                // The box runs FPS Mouse (1) on every path, whatever mode the\n                // setting holds. Mouse and the two border modes place the cursor\n                // on the PC's screen. They are left out, and the box\n                // finds no screen (winshim.c MonitorFromPoint). The speed stays\n                // the setting's.\n                if (pmSettings == null) return (1, 35f);"
       },
       {
-        "first": 1901,
-        "last": 1913
+        "first": 1900,
+        "last": 1912
       },
       {
         "text": "                if (pmPs == null) return (1, 35f);\n                int mode = 1;"
       },
       {
-        "first": 1922,
-        "last": 1925
+        "first": 1921,
+        "last": 1924
       },
       {
         "text": "                if (string.IsNullOrEmpty(deviceGuid) || !Guid.TryParse(deviceGuid, out var pg)) return (1, 35f);\n                if (slotIndex < 0 || slotIndex >= InputManager.MaxPads) return (1, 35f);"
       },
       {
-        "first": 1928,
-        "last": 1930
+        "first": 1927,
+        "last": 1929
       },
       {
         "text": "            // The box sets no pointer mode applier, so a Set Pointer Mode or\n            // Cycle Pointer Modes step brought in a PC's settings changes\n            // nothing. The steps are left out, and the box runs FPS Mouse\n            // whatever a setting holds (the lookup above). PadForge's applier\n            // writes the step's mode into the setting (ApplyPointerMode, 893),\n            // and on the box, whose PointerMode holds FpsMouse alone, its\n            // check at 908 would mark the settings to save at every fire of a\n            // step whose mode is not FPS Mouse."
       },
       {
-        "first": 1945,
-        "last": 2794
+        "first": 1944,
+        "last": 2793
       },
       {
-        "first": 2797,
-        "last": 3891
+        "first": 2796,
+        "last": 3890
       },
       {
         "text": "            // So do the box's screen's pages, and somebody who asks for the\n            // access code at the box. A quick tap would be lost at the idle\n            // rate (screen/ScreenPads.cs, AtBox.cs).\n            bool idle = !s_benchStayAwake && !_inputManager.RatePickHolds && !_inputManager.ScreenHolds && !BoxModel.AtBox.Asked\n                && !anyActive && !remoteSharing && !teardownPending;"
       },
       {
-        "first": 3893,
-        "last": 8070
+        "first": 3892,
+        "last": 8069
       },
       {
         "text": "            // The box writes no pointer mode. Its PointerMode holds\n            // FpsMouse alone (PadViewModel.cs 7010), so a setting brought\n            // from a PC keeps the mode the PC set."
       },
       {
-        "first": 8072,
-        "last": 14440
+        "first": 8071,
+        "last": 14439
       },
       {
         "text": "                            // A controller that came by itself goes to a linked PC once\n                            // it is assigned (screen/ScreenPads.cs, IsTaken).\n                            if (!IsShareableDevice(dev) || !InputManager.IsTaken(ud)) continue;"
       },
       {
-        "first": 14442,
-        "last": 24100
+        "first": 14441,
+        "last": 24099
       }
     ],
     "check": {
       "1": "using System;",
-      "1899": "var pmSettings = SettingsManager.UserSettings;",
-      "1900": "if (pmSettings == null) return (0, 35f);",
-      "1901": "PadSetting pmPs = null;",
-      "1914": "if (pmPs == null) return (0, 35f);",
-      "1915": "int mode = pmPs.PointerMode switch",
-      "1917": "\"FpsMouse\" => 1,",
-      "1920": "_ => 0,",
-      "1921": "};",
-      "1922": "return (mode, TryParseFloatPs(pmPs.PointerFpsSpeed, 35f));",
-      "1924": "PadForge.Engine.Common.Mapping.SourceCoercion.IrPointerModeProvider = (deviceGuid, slotIndex) =>",
-      "1926": "if (string.IsNullOrEmpty(deviceGuid) || !Guid.TryParse(deviceGuid, out var pg)) return (0, 35f);",
-      "1927": "if (slotIndex < 0 || slotIndex >= InputManager.MaxPads) return (0, 35f);",
-      "1928": "return irPointerModeSnapshot.Get((pg, slotIndex));",
-      "1931": "// PointerModeCycle applier (#203): ALL PointerMode writes happen",
-      "1936": "InputManager.PointerModeCycleApply = (slotIdx, targetMode) =>",
-      "1941": "new Action(() => ApplyPointerMode(slotIdx, targetMode)));",
-      "1943": "catch { /* engine shutting down mid-fire */ }",
-      "1944": "};",
-      "1946": "// Guide LED macro applier (#209): the poll thread hands",
-      "3892": "bool idle = !s_benchStayAwake && !_inputManager.RatePickHolds && !anyActive && !remoteSharing && !teardownPending;",
-      "6544": "row.ShowFlydigiScreen = ud.IsOnline",
-      "6545": "&& PadForge.Common.Input.Flydigi.FlydigiApexService.SessionOf(ud.InstanceGuid) is { } flydigi",
-      "6546": "&& flydigi.Identity.HasScreen;",
-      "8070": "ps.IrSmoothing = (padVm.IrSmoothingPercent / 100.0).ToString(System.Globalization.CultureInfo.InvariantCulture);",
-      "8071": "ps.PointerMode = string.IsNullOrEmpty(padVm.PointerMode) ? \"Mouse\" : padVm.PointerMode;",
-      "8072": "ps.PointerFpsSpeed = padVm.PointerFpsSpeed.ToString(ic);",
-      "24100": "}",
-      "1087": "// A window that watches another PC may give it this one's keyboard",
-      "1090": "InputHookManager.Capture.HooksFree += OnHooksFree;",
-      "2795": "PadForge.Services.RemotePlay.Watch.WatchCapture.TakeHooks = null;",
-      "2796": "InputHookManager.Capture.HooksFree -= OnHooksFree;",
-      "14441": "if (!IsShareableDevice(dev)) continue;"
+      "1898": "var pmSettings = SettingsManager.UserSettings;",
+      "1899": "if (pmSettings == null) return (0, 35f);",
+      "1900": "PadSetting pmPs = null;",
+      "1913": "if (pmPs == null) return (0, 35f);",
+      "1914": "int mode = pmPs.PointerMode switch",
+      "1916": "\"FpsMouse\" => 1,",
+      "1919": "_ => 0,",
+      "1920": "};",
+      "1921": "return (mode, TryParseFloatPs(pmPs.PointerFpsSpeed, 35f));",
+      "1923": "PadForge.Engine.Common.Mapping.SourceCoercion.IrPointerModeProvider = (deviceGuid, slotIndex) =>",
+      "1925": "if (string.IsNullOrEmpty(deviceGuid) || !Guid.TryParse(deviceGuid, out var pg)) return (0, 35f);",
+      "1926": "if (slotIndex < 0 || slotIndex >= InputManager.MaxPads) return (0, 35f);",
+      "1927": "return irPointerModeSnapshot.Get((pg, slotIndex));",
+      "1930": "// PointerModeCycle applier (#203): ALL PointerMode writes happen",
+      "1935": "InputManager.PointerModeCycleApply = (slotIdx, targetMode) =>",
+      "1940": "new Action(() => ApplyPointerMode(slotIdx, targetMode)));",
+      "1942": "catch { /* engine shutting down mid-fire */ }",
+      "1943": "};",
+      "1945": "// Guide LED macro applier (#209): the poll thread hands",
+      "3891": "bool idle = !s_benchStayAwake && !_inputManager.RatePickHolds && !anyActive && !remoteSharing && !teardownPending;",
+      "6543": "row.ShowFlydigiScreen = ud.IsOnline",
+      "6544": "&& PadForge.Common.Input.Flydigi.FlydigiApexService.SessionOf(ud.InstanceGuid) is { } flydigi",
+      "6545": "&& flydigi.Identity.HasScreen;",
+      "8069": "ps.IrSmoothing = (padVm.IrSmoothingPercent / 100.0).ToString(System.Globalization.CultureInfo.InvariantCulture);",
+      "8070": "ps.PointerMode = string.IsNullOrEmpty(padVm.PointerMode) ? \"Mouse\" : padVm.PointerMode;",
+      "8071": "ps.PointerFpsSpeed = padVm.PointerFpsSpeed.ToString(ic);",
+      "24099": "}",
+      "1086": "// A window that watches another PC may give it this one's keyboard",
+      "1089": "InputHookManager.Capture.HooksFree += OnHooksFree;",
+      "2794": "PadForge.Services.RemotePlay.Watch.WatchCapture.TakeHooks = null;",
+      "2795": "InputHookManager.Capture.HooksFree -= OnHooksFree;",
+      "14440": "if (!IsShareableDevice(dev)) continue;"
     },
     "prefix": "",
     "suffix": "",
-    "sha": "7c1cf1ba554facc4",
+    "sha": "4e425252cfd0a83c",
     "left": "3d4e389a65d755c8"
   },
   {
@@ -9806,33 +9806,33 @@
     "parts": [
       {
         "first": 1,
-        "last": 416
+        "last": 412
       },
       {
         "text": "                    // The box's device answers whether a DualShock 4 is on Bluetooth\n                    // (shims/BoxSdlDevice.cs).\n                    var wrapper = new BoxSdlDevice();"
       },
       {
-        "first": 418,
-        "last": 477
+        "first": 414,
+        "last": 473
       },
       {
         "text": "                    // 474, without the product for a controller that came by\n                    // itself, which takes no other one's row\n                    // (shims/BoxSdlDevice.cs, RowProduct).\n                    UserDevice ud = FindOrCreateUserDevice(wrapper.InstanceGuid, wrapper.RowProduct,"
       },
       {
-        "first": 479,
-        "last": 5223
+        "first": 475,
+        "last": 5219
       }
     ],
     "check": {
       "13": "namespace PadForge.Common.Input",
-      "417": "var wrapper = new SdlDeviceWrapper();",
-      "5223": "}",
-      "478": "UserDevice ud = FindOrCreateUserDevice(wrapper.InstanceGuid, wrapper.ProductGuid,",
-      "479": "currentInstanceIds, wrapper.SerialNumber, wrapper.PathInstanceGuid);"
+      "413": "var wrapper = new SdlDeviceWrapper();",
+      "5219": "}",
+      "474": "UserDevice ud = FindOrCreateUserDevice(wrapper.InstanceGuid, wrapper.ProductGuid,",
+      "475": "currentInstanceIds, wrapper.SerialNumber, wrapper.PathInstanceGuid);"
     },
     "prefix": "",
     "suffix": "",
-    "sha": "ce2e889ff00fd084",
+    "sha": "86a332e11a797413",
     "left": "0123eb0087d1c76f"
   },
   {
