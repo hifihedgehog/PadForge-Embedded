@@ -348,7 +348,10 @@
         var cv = curve(), cr = cv.getBoundingClientRect();
         if (Math.round(cr.height) !== 190) throw new Error("the curve is " + cr.height + " tall");
         var vlines = all(cv, "line.eq-grid").filter(function (l) { return l.getAttribute("x1") === l.getAttribute("x2"); });
-        var labels = all(cv, "text.eq-label").map(function (t) { return t.textContent; });
+        // The page draws the frequencies from the right, so that on a narrow
+        // page a number stays away where it would touch the next one.
+        var labels = all(cv, "text.eq-label"), byPlace = labels.slice(0, 10).sort(function (a, b) { return a.getAttribute("x") - b.getAttribute("x"); });
+        labels = byPlace.concat(labels.slice(10)).map(function (t) { return t.textContent; });
         if (vlines.length !== 10 || all(cv, "line.eq-zero").length !== 1) throw new Error(vlines.length + " frequency lines and " + all(cv, "line.eq-zero").length + " zero lines");
         if (labels.join(" ") !== "20 50 100 200 500 1k 2k 5k 10k 20k -24 -12 +12 +24") throw new Error("the curve's numbers read " + labels.join(" "));
         var pathD = one(cv, "path.eq-line", "the curve's line").getAttribute("d");

@@ -439,7 +439,7 @@
             // the controller's page does (MayUnassign, DevicesViewModel.cs
             // 1327-1334, and AskToUnassign, DevicesPage.xaml.cs 611-624).
             B.step("the filled chip, and Cancel");
-            var asked = async function (what) {
+            var question = async function (what) {
                 await press(a.el, "the filled chip " + what);
                 var d = await B.waitFor(function () { var n = document.querySelector(".cf-dialog"); return n && shown(n) && n; }, 3000, "the question " + what);
                 var foot = d.querySelectorAll(".pr-dlg-foot > button"), sub = d.querySelector(".pr-dlg-subtitle").textContent;
@@ -448,13 +448,13 @@
                     || sub.indexOf(names + " will stop driving " + a.item.Label + ",") !== 0) throw new Error("the question " + what + " is not the X's: " + JSON.stringify(sub));
                 return foot;
             };
-            B.click((await asked("the first time"))[0], "Cancel");
+            B.click((await question("the first time"))[0], "Cancel");
             await B.waitFor(function () { return !document.querySelector(".cf-dialog"); }, 3000, "the question to go");
             await B.sleep(300);
             a = await chipLooks(slot, true, false, "the chip after Cancel, filled");
             if (calls("BatchToggleSlotCommand").length !== 2 || !uses(slot, mouse) || !uses(slot, pad) || !uses(slot, stick)) throw new Error("Cancel took a device off");
             B.step("the filled chip, and Unassign");
-            B.click((await asked("the second time"))[1], "Unassign");
+            B.click((await question("the second time"))[1], "Unassign");
             await B.waitFor(function () { var x = chipOf(slot); return x && x.item.IsAssigned !== true && x.item.IsPartly !== true; }, 8000, "the chip to empty");
             await B.waitFor(function () { return !uses(slot, mouse) && !uses(slot, pad) && !uses(slot, stick); }, 8000, "no device on the controller");
             a = await chipLooks(slot, false, false, "the chip once all three are off, empty");

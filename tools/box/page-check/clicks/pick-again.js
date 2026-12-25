@@ -62,10 +62,13 @@
         function row() { return list(P().Mappings).filter(function (r) { return r && r.TargetSettingName === "ButtonA"; })[0]; }
         var ed = await B.waitFor(function () { return row() && window.padforge.mappings.openRow(row()); }, 15000, "the row of A");
         var source = await B.waitFor(function () { var p = ed.querySelector(".pm-inputpicker"); return p && p.selectedIndex >= 0 && p.options.length > 5 && p; }, 10000, "A's Source with its entry");
-        var record = ed.querySelector(".sl-ownrecord"), had = source.value, before = row().SourceDescriptor;
+        // The box sends the list anew as a recording begins, so its entries'
+        // numbers change and the shown entry is found by its place.
+        function shows() { var o = source.options[source.selectedIndex]; return o ? o.textContent : ""; }
+        var record = ed.querySelector(".sl-ownrecord"), had = shows(), before = row().SourceDescriptor;
         await ends("a mapping row", function () { B.click(record, "Record"); }, function () { return record.classList.contains("stop"); },
-            function () { return B.comboPick(source, function (o) { return o.value === had; }, "A's Source"); });
-        if (source.value !== had || row().SourceDescriptor !== before) throw new Error("the row changed its input");
+            function () { return B.comboPick(source, function (o) { return o.index === source.selectedIndex; }, "A's Source"); });
+        if (!had || shows() !== had || row().SourceDescriptor !== before) throw new Error("the row changed its input");
         out.records.push({ line: 30, check: "a pick of the input that a mapping row has already ends the row's recording and keeps the input" });
 
         B.step("the Aim Engage Button");
@@ -73,9 +76,10 @@
         pad.SelectedDeviceCaps = Object.assign({}, pad.SelectedDeviceCaps, { hasGyro: true, hasGyroRate: true });
         M.set(pad, "SelectedConfigTab", GYRO);
         var engage = await B.waitFor(function () { return all(".motion-section select.motion-input-picker")[0]; }, 15000, "the Aim Engage list");
-        for (var up = engage.parentElement; up && !shown(engage); up = up.parentElement) {
-            var head = up.querySelector(":scope > .fold-head, :scope > .ui-fold-head");
-            if (head && shown(head)) { B.click(head, "the card's fold"); await B.sleep(500); }
+        var fold = engage.closest(".fold-part");
+        if (!fold.classList.contains("expanded")) {
+            B.click(fold.querySelector(":scope > .fold-line > .fold-head"), "the line that holds the list");
+            await B.sleep(500);
         }
         await B.waitFor(function () { return shown(engage.boxCombo.box) && engage.options.length > 5; }, 5000, "the list to show with the pad's inputs");
         await B.comboPick(engage, function (o) { return o.index === 3; }, "the Aim Engage list");

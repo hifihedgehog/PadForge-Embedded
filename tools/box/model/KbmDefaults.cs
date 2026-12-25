@@ -52,7 +52,7 @@ internal static class KbmDefaults
     internal static string Mouse(string pick) => string.IsNullOrEmpty(pick) ? MouseId : pick;
 
     // PadForge reads its own index of a slot's rows again after as long
-    // (BaseRowCacheRebuildMs, InputManager.Step3.MappingSetEval.cs 3301).
+    // (BaseRowCacheRebuildMs, InputManager.Step3.MappingSetEval.cs 3489).
     private const long LookAgainMs = 250;
 
     private static readonly MappingSet[] s_set = new MappingSet[InputManager.MaxPads];
@@ -86,7 +86,7 @@ internal static class KbmDefaults
         var rows = set?.Rows;
         if (rows == null) return false;
         // A row can be added while the list is read. None is taken out of a
-        // list in use (InputManager.Step3.MappingSetEval.cs 3303-3307).
+        // list in use (InputManager.Step3.MappingSetEval.cs 4897-4901).
         for (int i = 0; i < rows.Count; i++)
         {
             var row = rows[i];

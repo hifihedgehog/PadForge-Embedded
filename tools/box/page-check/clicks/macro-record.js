@@ -129,6 +129,8 @@
         }, 3000, "Record at rest again");
         var stoppedAfter = Date.now() - started;
         if (stoppedAfter >= 5000) throw new Error("the recorder stopped after " + stoppedAfter + " ms, at its own 5 s");
+        // The trigger's list can come a moment after the button's own state.
+        await B.waitFor(function () { return labels(MC()).length > 0; }, 2000, "the input in the trigger after Stop");
         var got = labels(MC());
         if (got.length !== 1 || MC().HasTriggerInputItems !== true || !/\bA\b/.test(got[0])) throw new Error("the trigger holds " + got.length + " inputs");
         var f2 = await B.fresh(), m2 = f2.obj(macroId);
