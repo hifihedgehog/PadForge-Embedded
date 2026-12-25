@@ -67,18 +67,28 @@ namespace BoxModel
         /// controller in the last second.</summary>
         internal static bool Plays(long now) => now - System.Threading.Volatile.Read(ref s_heard) <= 1000;
 
-        /// <summary>The card each pad's sound comes straight from.</summary>
-        private static readonly System.Collections.Concurrent.ConcurrentDictionary<Guid, HMAudioOutput> s_own = new();
+        /// <summary>The card each pad's sound comes straight from, and when it
+        /// last did.</summary>
+        private static readonly System.Collections.Concurrent.ConcurrentDictionary<Guid, Feed> s_own = new();
+
+        private sealed class Feed
+        {
+            internal readonly HMAudioOutput Output;
+            internal long At;
+            internal Feed(HMAudioOutput output) => Output = output;
+        }
 
         /// <summary>A card is quiet once it played nothing louder than this for
         /// QuietMs, the bound below which PadForge takes a sample for silence
         /// (1e-4 of full scale).</summary>
         private const int Quiet = 3, QuietMs = 1000;
 
-        /// <summary>PadForge gives the pad this card's sound straight.</summary>
+        /// <summary>PadForge gives the pad this card's sound straight, a block of
+        /// it.</summary>
         internal static void Straight(Guid pad, HMAudioOutput output)
         {
-            if (!s_own.TryGetValue(pad, out var had) || !ReferenceEquals(had, output)) s_own[pad] = output;
+            if (!s_own.TryGetValue(pad, out var own) || !ReferenceEquals(own.Output, output)) s_own[pad] = own = new Feed(output);
+            System.Threading.Volatile.Write(ref own.At, Environment.TickCount64);
         }
 
         /// <summary>How a pad whose mirror plays the endpoint gets the sound of
@@ -87,8 +97,10 @@ namespace BoxModel
         /// sound, or no card gives the pad its sound straight. True means that
         /// the pad's own card is the one that plays, and it is taken straight
         /// from it, at the computer's volume and without the mirror's delay.
-        /// False means that others play as well, or none does: the mirror has
-        /// them all, each once.</summary>
+        /// False means that others play as well, or none does, or that PadForge
+        /// has stopped giving the pad its card's sound, as it does once the pad
+        /// drives another virtual controller: the mirror has them all, each
+        /// once.</summary>
         internal static bool? OwnAlone(Guid pad, string endpoint)
         {
             if (endpoint != NAudio.CoreAudioApi.AlsaEndpoints.Computer.ID || !s_own.TryGetValue(pad, out var own)) return null;
@@ -99,10 +111,10 @@ namespace BoxModel
                 foreach (var c in s_cards)
                 {
                     bool loud = now - c.LoudAt <= QuietMs;
-                    if (!ReferenceEquals(c.Output, own)) others |= loud;
+                    if (!ReferenceEquals(c.Output, own.Output)) others |= loud;
                     else (shown, plays) = (true, loud);
                 }
-                if (shown) return plays && !others;
+                if (shown) return plays && !others && now - System.Threading.Volatile.Read(ref own.At) <= QuietMs;
             }
             // The card has gone, and its pad hears the mirror alone.
             s_own.TryRemove(pad, out _);

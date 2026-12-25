@@ -2436,8 +2436,10 @@
         target.classList.add("tf-c-target");
         var offset = numberBox(b, "Offset", W.Telemetry_Formats_ColOffset, { min: 0, max: 65506 });
         offset.classList.add("tf-number", "tf-c-offset");
-        var type = tfSelect(v, field, "Type", tfChoices("Types"), W.Telemetry_Formats_ColType);
-        type.classList.add("tf-c-type");
+        // The list hides behind the box that is drawn for it, so the two come
+        // and go in a part of their own.
+        var type = S.h("div", "tf-c-type");
+        type.appendChild(tfSelect(v, field, "Type", tfChoices("Types"), W.Telemetry_Formats_ColType));
         var key = textField(b, "Key", W.Telemetry_Formats_ColKey, {});
         key.classList.add("tf-cell", "tf-c-key");
         var scale = tfDouble(v, field, "Scale", W.Telemetry_Formats_ColScale);

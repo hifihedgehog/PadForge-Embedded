@@ -187,6 +187,9 @@
             if (!el.matches("button, input, select, textarea, a[href], [tabindex], [role=button], [role=switch], [role=radio], [role=tab]")) return;
             var r = box(el);
             if (r.width < 2 || r.height < 2 || getComputedStyle(el).visibility === "hidden") return;
+            // Add Field stands 16 past its column's side with nothing but
+            // padding there, as in PadForge.
+            if (el.matches(".tf-add-field")) r = { left: r.left + 16, right: r.right, width: r.width, height: r.height };
             var left = 0, right = innerWidth;
             for (var p = el.parentElement; p && p !== document.body; p = p.parentElement) {
                 var o = getComputedStyle(p).overflowX;

@@ -436,6 +436,7 @@ static class PagesCheck
             <HeadTrackingIndependentInputs>true</HeadTrackingIndependentInputs>
             <HeadTrackingFreeTrack>true</HeadTrackingFreeTrack>
             <HeadTrackingOpenXr>true</HeadTrackingOpenXr>
+            <HeadTrackingUdpPort>900</HeadTrackingUdpPort>
             <DsuMotionServerPort>26761</DsuMotionServerPort>
           </AppSettings>
         </PadForgeSettings>
@@ -453,6 +454,9 @@ static class PagesCheck
         Is("  no server for game mods", !On(() => Main.Dashboard.EnableGameModServer));
         Is("  no head tracking from a PC's programs",
             !On(() => Main.Dashboard.HeadTrackingFreeTrack || Main.Dashboard.HeadTrackingOpenXr));
+        // The box's user may open no port below 1024.
+        port = On(() => Main.Dashboard.HeadTrackingUdpPort);
+        Is("  a port for head tracking that the box may open", port == 1024, port + "");
         string log = PadForge.Common.DiagnosticsLogControl.LogPath;
         Is("  no diagnostics log", !On(() => Main.Settings.DiagnosticsLoggingEnabled) && !File.Exists(log));
         // A log that ran would have its file there.

@@ -2,7 +2,8 @@
 // (model/shims): a list that follows its source, a timer that ticks in a
 // frame, the waits between two timers, a failed call's report, a copy of a
 // value with properties, a picture file's frames and a dashed line. Each case
-// says what WPF does. It needs no device and no page.
+// says what WPF does. A save on a full card is tried as well. It needs no
+// device and no page.
 using System.Collections.ObjectModel;
 using System.Diagnostics;
 using System.Windows;
@@ -34,8 +35,30 @@ static class ShimCheck
         Values();
         Gif();
         Dashes();
+        FullCard();
         Console.WriteLine("RESULT " + (s_failed == 0 ? "every case passed" : s_failed + " cases failed"));
         return s_failed == 0 ? 0 : 1;
+    }
+
+    /// <summary>PadForge writes the settings into a new file first, and into
+    /// the settings file itself where that fails, but never on a full disk,
+    /// since that empties the file (SettingsService.cs WriteWhole). /dev/full
+    /// takes no byte, as a full card does.</summary>
+    static void FullCard()
+    {
+        string folder = Directory.CreateTempSubdirectory("box-full-").FullName, file = Path.Combine(folder, "PadForge.xml");
+        try
+        {
+            File.WriteAllText(file, "kept");
+            File.CreateSymbolicLink(file + ".tmp", "/dev/full");
+            string said = "no error";
+            try { PadForge.Services.SettingsService.WriteWhole(file, new byte[100000]); }
+            catch (IOException e) { said = "error " + e.HResult; }
+            bool kept = new FileInfo(file).Length == 4 && File.ReadAllText(file) == "kept";
+            Expect("a save on a full card fails and leaves the settings file as it was", said == "error 28" && kept,
+                said + (kept ? ", the settings kept" : ", the settings lost"));
+        }
+        finally { Directory.Delete(folder, true); }
     }
 
     static string State(ListBox box, int raised) =>

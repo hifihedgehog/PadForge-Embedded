@@ -171,6 +171,18 @@
         B.step("json");
         await pick(selects(editor())[0], "JSON");
         await B.waitFor(function () { return f.Kind === "Json" && shows(q("input.tf-c-key", rows()[0])) && !shows(q(".tf-c-offset", rows()[0])); }, 8000, "the key column");
+        // Nothing of Type's column stands on the key's box.
+        function keyFree() {
+            var k = q("input.tf-c-key", rows()[0]), r = k.getBoundingClientRect();
+            return [0.1, 0.5, 0.9].every(function (at) { return document.elementFromPoint(r.left + r.width * at, r.top + r.height / 2) === k; });
+        }
+        if (!keyFree()) throw new Error("another box stands on the key's");
+        await pick(selects(editor())[0], "Binary");
+        await B.waitFor(function () { return f.Kind === "Binary" && shows(q(".tf-c-type .ui-combo", rows()[0])) && !shows(q("input.tf-c-key", rows()[0])); }, 8000, "Type's column again");
+        if (shows(q(".tf-c-type select", rows()[0]))) throw new Error("Type shows its list twice");
+        await pick(selects(editor())[0], "JSON");
+        await B.waitFor(function () { return f.Kind === "Json" && shows(q("input.tf-c-key", rows()[0])); }, 8000, "the key column again");
+        if (!keyFree()) throw new Error("another box stands on the key's after a change and back");
         await type(q("input.tf-c-key", rows()[0]), "car.boost");
         await B.waitFor(function () { return field.Key === "car.boost"; }, 8000, "the field's key");
         var moreRow = q(".tf-more", editor());

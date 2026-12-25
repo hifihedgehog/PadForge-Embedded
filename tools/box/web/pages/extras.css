@@ -983,6 +983,7 @@
 .tf-dialog .tf-c-target { grid-column: 2; }
 .tf-dialog .tf-c-offset { grid-column: 3; }
 .tf-dialog .tf-c-type { grid-column: 4; }
+.tf-dialog .tf-row > .tf-c-type { display: grid; min-width: 0; }
 .tf-dialog .tf-c-key { grid-column: 3 / span 2; }
 .tf-dialog .tf-c-scale { grid-column: 5; }
 .tf-dialog .tf-c-min { grid-column: 6; }

@@ -3,7 +3,9 @@
 // plays on that card reaches the controller straight from it, and the mirror's
 // source is the sum of all presented cards, so this one is in it as well. Each
 // sound has to be heard once: straight from the card while it plays alone, at
-// the computer's volume, and from the mirror while others play or play too.
+// the computer's volume, and from the mirror while others play or play too. A
+// controller that has moved to another virtual controller hears its old card
+// from the mirror.
 //
 // The cards are made up. PadForge's own code takes their sound
 // (AudioPassthroughService.cs RoutePersonaFrames), captures what the computer
@@ -119,6 +121,21 @@ static class MirrorCheck
         Expect("another card alone is heard once, from the mirror", heard is { Straight: 0, Mirrored: 0, Others: 8 }, heard);
         heard = Hear(own: 8, other: 8);
         Expect("two cards that play at once are each heard once", heard.Straight + heard.Mirrored == 8 && heard.Others == 8, heard);
+        Hear(silent: 130);
+
+        // The controller moves to another virtual controller, and the computer
+        // plays on to the first one's card. PadForge takes the card's sound
+        // away from it (AudioPassthroughService.PersonaOwnership.cs
+        // ClearUnusedPersonaRingsNoLock), the card stays.
+        feed.Targets = Array.Empty<Guid>();
+        ((System.Collections.IDictionary)typeof(Service).GetField("_personaSpeakerRings", Any).GetValue(null)).Remove(s_pad);
+        Hear(silent: 115);
+        heard = Hear(own: 8);
+        Expect("a controller that has left the card hears it from the mirror", heard is { Straight: 0, Mirrored: 8 }, heard);
+        feed.Targets = new[] { s_pad };
+        Hear(silent: 130);
+        heard = Hear(own: 8);
+        Expect("and straight again once it is back", heard is { Straight: 8, Mirrored: 0 }, heard);
         Hear(silent: 130);
         BoxModel.HostSound.Remove(s_own.Controller);
         heard = Hear(other: 4);

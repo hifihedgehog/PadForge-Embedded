@@ -4153,6 +4153,13 @@
       },
       {
         "first": 2707,
+        "last": 2961
+      },
+      {
+        "text": "                // The box's user may open no port below 1024, which on Windows\n                // anybody may.\n                ? Math.Max(1024, appSettings.HeadTrackingUdpPort) : PadForge.Common.Input.HeadTrackingRuntime.DefaultUdpPort;"
+      },
+      {
+        "first": 2963,
         "last": 3019
       },
       {
@@ -4160,6 +4167,13 @@
       },
       {
         "first": 3023,
+        "last": 5427
+      },
+      {
+        "text": "            // ENOSPC and EDQUOT as well, which .NET gives an IOException as its\n            // HResult on Linux.\n            => ex.HResult is unchecked((int)0x80070027) or unchecked((int)0x80070070) or unchecked((int)0x8007050F) or 28 or 122;"
+      },
+      {
+        "first": 5429,
         "last": 6459
       },
       {
@@ -4188,8 +4202,8 @@
     },
     "prefix": "",
     "suffix": "",
-    "sha": "c94add87bae78116",
-    "left": "911da6df4d3f177a"
+    "sha": "599987fb698a0d06",
+    "left": "047066c50f198996"
   },
   {
     "name": "RawHidOutput.cs",
