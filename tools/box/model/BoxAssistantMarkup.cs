@@ -186,7 +186,7 @@ internal sealed class BoxMarkupView
 
     /// <summary>The parts of the controller page PadForge shows and hides in
     /// code, by PadPage.SyncTabVisibility's own lines (PadPage.xaml.cs 969-1016
-    /// and 1242-1435). Null for a part it leaves alone.</summary>
+    /// and 1242-1435 at 87cb34a07). Null for a part it leaves alone.</summary>
     internal static bool? SetInCode(PadViewModel pad, string name)
     {
         var c = pad.SelectedDeviceCaps;

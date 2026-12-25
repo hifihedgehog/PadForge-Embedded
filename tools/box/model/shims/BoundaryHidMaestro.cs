@@ -2,7 +2,7 @@ extern alias hmcore;
 
 // HIDMaestro's context, at the box's edge. PadForge's Step 5 makes its
 // virtual controllers through HMContext (InputManager.Step5.VirtualDevices.cs
-// 2766-2843, HMaestroVirtualController.cs 553, KeyboardMouseVirtualController.cs
+// 2768-2845, HMaestroVirtualController.cs 570, KeyboardMouseVirtualController.cs
 // 296). On Windows a USB/IP controller is HIDMaestro's own emulated USB device,
 // served by its USB/IP server and imported by usbip-win2's host controller,
 // which plugs it into Windows (UsbipBackend.CreateDevice). On the box the
@@ -247,7 +247,7 @@ namespace HIDMaestro
         /// <summary>The profile the box puts on its cable for the one PadForge
         /// asks for: the USB model when the two share their main descriptor,
         /// so the frames PadForge builds from its own profile
-        /// (HMaestroVirtualController.cs 340-435) fit the controller's.
+        /// (HMaestroVirtualController.cs 357-452) fit the controller's.
         /// Among HIDMaestro's profiles that holds for the four Xbox pairs
         /// alone. An Xbox pad's Bluetooth model would go out as the HID device
         /// the pad is over Bluetooth (PresentsBluetoothHid,
@@ -262,7 +262,7 @@ namespace HIDMaestro
         /// <summary>True when the box presents the USB model for a profile
         /// whose descriptor it does not share. Both build every input report
         /// from a state block (HMProfile.BuildsItsOwnReports), so PadForge
-        /// submits state alone (HMaestroVirtualController.cs 220-232), and
+        /// submits state alone (HMaestroVirtualController.cs 237-249), and
         /// the two blocks are the same, so a state fills the same bytes in
         /// both: the block is encoded from the state's own button bits and
         /// the six stick and trigger slots (HMController.cs 1198-1204). The
@@ -473,7 +473,7 @@ namespace HIDMaestro
         /// <summary>HMContext.Dispose (HMContext.cs 1423-1456): the live
         /// controllers go, then their ports. PadForge disposes its context
         /// only once the creates running in it have ended
-        /// (InputManager.Step5.VirtualDevices.cs 4376-4383), so no create is
+        /// (InputManager.Step5.VirtualDevices.cs 4393-4400), so no create is
         /// in flight here.</summary>
         public void Dispose()
         {
@@ -1065,7 +1065,7 @@ namespace HIDMaestro
         /// a create after a teardown finds the port free, as it finds the
         /// host controller's port once the teardown has returned. PadForge
         /// starts no create while a teardown runs, and runs its creates one
-        /// at a time (InputManager.Step5.VirtualDevices.cs 1843-1892), so a
+        /// at a time (InputManager.Step5.VirtualDevices.cs 1845-1894), so a
         /// device found disposed here has finished its teardown, and its
         /// sections are gone before the port's next device maps
         /// them.</summary>

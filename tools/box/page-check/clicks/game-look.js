@@ -1,6 +1,6 @@
 // Checks the game's look in the profile dialog (Views/ProfileDialog.xaml
 // 55-78) on a box. A profile file the run makes knows a Steam game by its
-// app id, as one from the Community tab does (SettingsService.cs 9410-9431),
+// app id, as one from the Community tab does (SettingsService.cs 9431-9452),
 // and is dropped on the Profiles page. New Profile shows no look, since it
 // knows no game. Wear the Game's Look asks Steam's public servers for the
 // picture, so the run needs the internet. With Community Configs off the
@@ -35,7 +35,7 @@
     function picture() { var r = M.root(); return r && r.Look ? r.Look.Picture || null : null; }
 
     // A zip of one stored entry, which is what a .pfprofile is
-    // (ProfileTransfer.cs 25 and 86).
+    // (ProfileTransfer.cs 25 and 99).
     function crc(bytes) {
         var c = 0xFFFFFFFF;
         for (var i = 0; i < bytes.length; i++) {

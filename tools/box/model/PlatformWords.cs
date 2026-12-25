@@ -37,12 +37,12 @@ internal static class PlatformWords
         "SdlMappingDialog_Refused_OtherPlatform",
         // The web controller's HTTPS warnings, which name Windows as what
         // bound or refused the certificate (Strings.resx 96-97,
-        // WebControllerServer.cs 393-401): on the box it is Linux that has
+        // WebControllerServer.cs 408-416): on the box it is Linux that has
         // neither netsh nor a machine store a program may write.
         "Server_HttpsBindFailed", "Server_HttpsListenerRejected_Format",
         // The Pair dialog's DualShock 3 and Move step that registers the pad
         // with the system's Bluetooth, and the fault line for a refused
-        // access (Strings.resx 6106 and 6108, Ds3PairingService.cs 71 and
+        // access (Strings.resx 6122 and 6124, Ds3PairingService.cs 71 and
         // 700): on the box it is Linux's Bluetooth, BlueZ, that keeps the
         // record, and Linux that refuses (BoxPairing.cs).
         "Ds3Pair_Step_Register", "Ds3Pair_FaultAccess",
@@ -197,7 +197,7 @@ internal static class PlatformWords
         ["Plugins_Replay_Note"] = "Plays a problem recording back as the devices that made it, with the timing they had. They are " +
             "new devices, mapped as you or a profile map them.",
         ["PickSound_Subtitle"] = "The sound plays through the controller\u2019s speaker, or the device\u2019s when it has none.",
-        // A game look with no picture (Strings.resx 3673).
+        // A game look with no picture (Strings.resx 3676).
         ["Profile_GameLook_NoPicture"] = "The game\u2019s picture is not on this device.",
         // Remote Link's description, tile, pairing button, steps and title
         // (Strings.resx 1052, 449, 515, 517, 1060 at bb59658c8) and its refusal of an
@@ -218,7 +218,7 @@ internal static class PlatformWords
         ["Import_Tr_RemoteTarget"] = "reWASD sent this controller to another device through an adapter. PadForge plays it on " +
             "this device, and Remote Link sends it to another device running PadForge.",
         // Remote Link's other words for the device it pairs with (Strings.resx
-        // 569, 571, 1122-1123, 4536, 5796, 5810, 5813, 5819 and 5822). It is a
+        // 569, 571, 1122-1123, 4540, 5812, 5826, 5829, 5835 and 5838). It is a
         // PC or another box, so all of its words leave open which. The list
         // of paired devices has another title on a PC, so the refusal of an
         // assignment names the Remote Link page alone.
@@ -251,7 +251,7 @@ internal static class PlatformWords
         ["Ds3Pair_Instructions"] = "Connect the DualShock 3 with a USB cable, then click Pair. PadForge writes this device into the controller " +
             "and registers it. When it finishes, unplug the controller and press the PS button to connect over Bluetooth.",
         // The serial family's paragraph, which names Windows (Strings.resx
-        // 4705).
+        // 4709).
         ["SerialPair_Instructions"] = "This device cannot tell which controller is on a COM port. Pick the port and the controller, then add " +
             "it. PadForge opens that port from then on.",
         // The DJI family's, which names this PC (Strings.resx, DjiPair_Instructions).
@@ -300,8 +300,8 @@ internal static class PlatformWords
             "without a PC\u2019s picture. A macro can show or hide a crosshair by its number.",
         ["Box_Display_Own"] = "This device\u2019s own display",
         ["Box_Display_None"] = "No display is connected to this device.",
-        // The Novint Falcon card (Strings.resx 6198-6202, 6206, 6208, 6212,
-        // 6213, 6219, 6228 and 6230). The box loads libdhd.so from Force Dimension's SDK for
+        // The Novint Falcon card (Strings.resx 6214-6218, 6222, 6224, 6228,
+        // 6229, 6235, 6244 and 6246). The box loads libdhd.so from Force Dimension's SDK for
         // Linux on aarch64, which the user downloads and chooses on the card
         // (PageRoot.Falcon.cs), where PadForge finds the dhd64.dll the SDK
         // installed on the PC. A Falcon needs no driver on the box
@@ -670,7 +670,7 @@ internal static class PlatformWords
         ["Box_Bluetooth_ConnectAsk_Format"] = "Let {0} connect to this device?",
         // The line over the editor of a slot's macros and menus while the box's
         // USB port has no room for its own keyboard and mouse (shims/BoxInput.cs).
-        // The first is PadForge's own sentence on motion (Strings.resx 6665)
+        // The first is PadForge's own sentence on motion (Strings.resx 6681)
         // said of keys, text and mouse input.
         ["Box_KeysHeld_Xbox"] = "An Xbox virtual controller keeps keys, text and mouse input from the computer. Pick a PlayStation or " +
             "Nintendo controller type to send them.",
@@ -706,7 +706,7 @@ internal static class PlatformWords
         ["Devices_WiiCalibrateTooltip"] = "Shows four targets on this screen in turn. From where you play, point the Wii Remote at each " +
             "target and press B. The remote has to be connected to this device.",
         // Get Profiles' fault line and the line for a config Steam lists no
-        // file for (Strings.resx 5053 and 5055). The box has no Steam folder
+        // file for (Strings.resx 5061 and 5063). The box has no Steam folder
         // that a subscription could fill.
         ["Workshop_ErrorBody"] = "Couldn\u2019t reach Steam. Check your connection. Profiles you\u2019ve already imported keep " +
             "working: they live on this device.",
@@ -717,7 +717,7 @@ internal static class PlatformWords
         ["Review_SaveAndPost_Line"] = "Save and Post downloads the zip, copies the summary and opens PadForge\u2019s page " +
             "where reports go. Paste the summary there and drop the file on it.",
         // The tooltips of a Keyboard + Mouse slot's two device pickers
-        // (Strings.resx 5726-5731). PadForge's compare a model with Windows
+        // (Strings.resx 5742-5747). PadForge's compare a model with Windows
         // input. On the box nothing picked is a model too, the plain one of
         // KbmDefaults.cs.
         ["Pad_Kbm_Device_Keyboard_Tooltip"] = "PadForge types each key on a virtual keyboard, which the computer sees as the model you " +

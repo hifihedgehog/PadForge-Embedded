@@ -12,7 +12,7 @@ using PadForge.Engine;
 // (model/lines.json: InputManager.Step1.UpdateDevices.cs 413,
 // InputManager.BlissBox.cs 202 and InputManager.ControllerDatabase.cs 250).
 // A game's packets for a DualSense ask the bus as well, each of them
-// (DualSensePassthroughDispatcher.cs 1368), and get the same kept answer.
+// (DualSensePassthroughDispatcher.cs 1368 at b09a9a31c), and get the same kept answer.
 namespace PadForge.Common.Input
 {
     internal sealed class BoxSdlDevice : SdlDeviceWrapper, ISdlInputDevice

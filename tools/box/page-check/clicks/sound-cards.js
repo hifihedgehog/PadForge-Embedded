@@ -10,13 +10,13 @@
 //   endpoint notice (InputManager.Step1.UpdateDevices.cs 2936-3008) and else
 //   once in 10 minutes, so a row that comes in seconds comes by the notice.
 // - Mute LED Mode at Follow Audio Device lists the card's two devices as the
-//   list opens, and one is picked (PadPage.xaml 12162-12194). The device's own
+//   list opens, and one is picked (PadPage.xaml 12227-12259). The device's own
 //   log carries the mute LED at byte 9 of its output report 0x02.
 // - Bass Shakers play to the card: Output Device lists it as the list opens,
 //   and the status line reads Playing to and its name.
 // - With the card gone the line reads PadForge's words for a missing device
 //   in the caution color, and the row goes offline (RumbleAudioService.cs,
-//   ReconcileCore, PadPage.xaml.cs 2865-2871). The pick stays.
+//   ReconcileCore, PadPage.xaml.cs 2873-2879). The pick stays.
 // - With the card back the line reads Playing to its name again and the row
 //   is online.
 // The controller is deleted at the end, whatever happened before, and the
@@ -38,7 +38,7 @@
     // The card's speaker, as the box names it (model/shims/
     // BoundaryAudioEndpoints.cs, Id).
     var ID = "playback:plughw:CARD=" + CARD + ",DEV=0";
-    // Strings.resx 5367 and 5365.
+    // Strings.resx 5375 and 5365.
     var PLAYING = "Playing to " + MIC + ".";
     var MISSING = "The selected output device is unavailable. Audio stays off until it returns.";
 

@@ -2,7 +2,7 @@
 // device row's X (Views/DevicesPage.xaml 472-478, RemoveDevice_Click,
 // DevicesPage.xaml.cs 572-589), Unassign on the X of a device's pill under
 // Driven by (Views/PadPage.xaml 2798-2805, UnassignDevice_Click and
-// AskToUnassign, PadPage.xaml.cs 2658-2679) and Save Current Setup Here in
+// AskToUnassign, PadPage.xaml.cs 2666-2687) and Save Current Setup Here in
 // a profile card's More (Views/ProfilesPage.xaml 376-378, OnSaveSetupHere,
 // MainWindow.xaml.cs 7171-7193). Each handler calls ConfirmDialog.Show,
 // whose action stands in the danger look unless the caller asks for

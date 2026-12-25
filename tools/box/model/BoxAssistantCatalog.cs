@@ -165,7 +165,7 @@ internal sealed class BoxAssistantCatalog : IAssistantCatalog
         {
             if (entry.Page != page || entry.Kind != SearchKind.Setting || entry.At == null) continue;
             if (page == SearchPage.Extras && entry.ExtraKey != null && !s_extras.Contains(entry.ExtraKey)) continue;
-            // IsTabAvailable (PadPage.xaml.cs 1562-1570) for the two parts it
+            // IsTabAvailable (PadPage.xaml.cs 1570-1578) for the two parts it
             // names. The groups' own rules are read with the rest.
             if (entry.Tab == PadViewModel.OutputTabIndex && pad?.OutputTabVisible != true) continue;
             if (entry.Tab == PadViewModel.BassShakersTabIndex && pad?.RumbleAudioTabVisible != true) continue;

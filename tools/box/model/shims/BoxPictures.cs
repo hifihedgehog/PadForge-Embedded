@@ -29,7 +29,7 @@
 //   without alpha. The starter themes' thumbnails have WPF's bytes. With
 //   alpha a few values differ by up to 15.
 // - Drawing covers what PadForge's screen pictures and a theme's picture
-//   draw (KeyboardScreenRenderer.cs 145-160, FlydigiScreenPictures.cs
+//   draw (KeyboardScreenRenderer.cs 145-160 at 87cb34a07, FlydigiScreenPictures.cs
 //   97-112, DreamcastScreenService.cs 568-582, ThemePicture.cs 74-107):
 //   rectangles, ellipses and lines in solid colors, pictures, transforms,
 //   opacity, rectangle or ellipse clips, text in a solid color (BoxText.cs

@@ -47,7 +47,7 @@ namespace BoxModel
     /// change of the port ends the bridge to start it anew, and when the
     /// bridge ends by itself while the port is plugged in. An unplug is
     /// PadForge's own teardown, which sets the slot's motors to zero itself
-    /// (InputManager.Step5.VirtualDevices.cs 1611-1612), so the port it frees
+    /// (InputManager.Step5.VirtualDevices.cs 1611-1612 at b09a9a31c), so the port it frees
     /// reports nothing.</para></summary>
     public sealed class BoxGadget : IBoxGadget, IBoxPortLink
     {

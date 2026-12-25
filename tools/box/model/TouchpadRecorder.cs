@@ -7,7 +7,7 @@
 // page's ways into the dialog's handlers, and the step that opens it.
 //
 // Record opens the dialog only for a slot whose picked device has a touchpad:
-// the card shows only then (PadPage.xaml.cs 1109 and 1353), and the command
+// the card shows only then (PadPage.xaml.cs 1109 and 1353 at 87cb34a07), and the command
 // names that device (PadViewModel.Touchpad.cs 818 and 1609-1662). So the
 // dialog always mirrors the touchpad's fingers, from the engine's ticks
 // (154-212). With no device it draws from the mouse, a pen or a finger on the
@@ -45,7 +45,7 @@ namespace PadForge.ViewModels
 
         /// <summary>The Record a Gesture dialog the pad's page has open,
         /// which the page shows, or null while none is open. PadForge's pad
-        /// page shows it with ShowDialog (PadPage.xaml.cs 5025).</summary>
+        /// page shows it with ShowDialog (PadPage.xaml.cs 5033).</summary>
         public Views.TouchpadGestureRecorderDialog TouchpadRecorder
         {
             get => _touchpadRecorder;

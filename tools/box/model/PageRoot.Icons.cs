@@ -24,8 +24,8 @@ public sealed partial class PageRoot
         gw.Only[typeof(IconPicker.CategoryChoice)] = new[] { "Category", "IsCurrent" };
         gw.Only[typeof(ShiftActivatorDialog.EmojiCategory)] = new[] { "Name", "DisplayName", "Glyph" };
 
-        // A cell's Choose Icon (PadPage.xaml 16983): MenuCellChooseIcon_Click
-        // (PadPage.xaml.cs 3225-3236) on the pad's own page, which opens the
+        // A cell's Choose Icon (PadPage.xaml 17078): MenuCellChooseIcon_Click
+        // (PadPage.xaml.cs 3233-3244) on the pad's own page, which opens the
         // picker for the cell. No arg.
         Add(gw, typeof(MenuCellItem), "MenuCellChooseIcon_Click", (o, _, _) =>
         {

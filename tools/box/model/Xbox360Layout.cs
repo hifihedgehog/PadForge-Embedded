@@ -344,7 +344,7 @@ namespace BoxModel
             pad.PropertyChanged += (_, e) =>
             {
                 // PadForge raises AvailableProfiles when its catalog loads
-                // again (PadViewModel.cs 123-127) and with the type's change
+                // again (PadViewModel.cs 123-127 at 87cb34a07) and with the type's change
                 // (286-288), and an empty name for every property.
                 if (!string.IsNullOrEmpty(e.PropertyName)
                     && e.PropertyName is not (nameof(PadViewModel.ProfileId) or nameof(PadViewModel.OutputType)

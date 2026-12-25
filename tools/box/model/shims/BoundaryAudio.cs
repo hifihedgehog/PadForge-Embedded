@@ -58,7 +58,7 @@ namespace NAudio.Wave
     /// <summary>NAudio's WASAPI player, over ALSA. The constructors are the
     /// two PadForge calls: Windows' default endpoint
     /// (SoundMacroService.cs 462) and an endpoint of NAudio's list
-    /// (RumbleAudioService.cs 523, AudioPassthroughService.cs 3940). The
+    /// (RumbleAudioService.cs 547, AudioPassthroughService.cs 3940). The
     /// latency they give is not used: a shared stream has one buffer
     /// (AlsaOutput.LatencyMs).</summary>
     public class WasapiOut : IWavePlayer
@@ -231,7 +231,7 @@ namespace NAudio.Wave
         internal const int Rate = 48000;
 
         /// <summary>The buffer PadForge's endpoint players ask for
-        /// (RumbleAudioService.cs 523, AudioPassthroughService.cs 3940), the
+        /// (RumbleAudioService.cs 547, AudioPassthroughService.cs 3940), the
         /// shortest any player asks for.</summary>
         internal const int LatencyMs = 30;
 

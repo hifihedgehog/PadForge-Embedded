@@ -1,4 +1,4 @@
-// Checks the menu editor's More fold (Views/PadPage.xaml 17160-17377) on a
+// Checks the menu editor's More fold (Views/PadPage.xaml 17255-17472) on a
 // box. The run makes slot 1 as Add a Controller's Xbox tile does when the
 // box lists no slot (MainWindow.xaml.cs 6302-6319), adds a menu with New
 // Menu, opens the fold, drives each control it shows and reads each write
@@ -8,7 +8,7 @@
 // (RecorderService.cs 301-351). Layer shows only while the slot has shift
 // layers or the menu a scope, and Layer Holds the Menu Open only once a
 // layer is named, so a new slot passes over both. Show on Web Controller
-// shows on a Touch Grid menu (MenuEditorItem.cs 292), so the run sets the
+// shows on a Touch Grid menu (MenuEditorItem.cs 325), so the run sets the
 // style to Touch Grid for it and puts the style back. At the end the run
 // removes the menu, and the slot if it made it, whatever happened before.
 // The notes name no slot or device: they give counts and indexes only.
@@ -309,7 +309,7 @@
             await B.waitFor(function () { return box.value === String(value); }, 3000, g[1] + "'s box to show " + value);
             return box;
         }
-        // Their tooltips (Strings.resx 5314-5316), the label's and the box's.
+        // Their tooltips (Strings.resx 5322-5324), the label's and the box's.
         var APOS = String.fromCharCode(0x2019), POS_TIP = "Where the overlay" + APOS + "s center sits on screen, in percent. 50 and 50 is the middle.";
         var GEO_TIPS = { PosXPercent: POS_TIP, PosYPercent: POS_TIP, ScalePercent: "Overlay size, in percent of its normal size.", OpacityPercent: "Overlay opacity. 100% is fully solid." };
         var geoWas = GEO.map(function (g) { return m()[g[0]]; });

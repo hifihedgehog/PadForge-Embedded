@@ -382,7 +382,7 @@ namespace BoxModel
             KeyboardLayouts.Load();
             _services.Create();
             // PadForge finds out whether MIDI can be picked from Windows' MIDI
-            // services (MainWindow.xaml.cs 9545-9583). Here the port carries
+            // services (MainWindow.xaml.cs 9550-9588). Here the port carries
             // MIDI, so it can be picked wherever there is a port. The view
             // model is made in the line above.
             if (BoxPorts.Gadget != null)

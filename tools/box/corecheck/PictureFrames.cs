@@ -312,7 +312,7 @@ static class PictureFrames
     /// with the face given, as Pixels (202-226) returns it: Bgra32, every
     /// pixel opaque, and on a monochrome screen each pixel black or white by
     /// KeyboardScreenFormats.IsDark (67-71). The VMU draws as the monochrome
-    /// screen does (DreamcastScreenService.cs 606-631).</summary>
+    /// screen does (DreamcastScreenService.cs 606-631 at 87cb34a07).</summary>
     internal static byte[] ScreenText(string text, FontFamily face, int width, int height, bool mono, out FormattedText fitted, out double size)
     {
         text = (text ?? string.Empty).Trim();

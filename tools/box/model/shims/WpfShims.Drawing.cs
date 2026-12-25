@@ -516,7 +516,7 @@ namespace System.Windows.Media.Imaging
     }
 
     /// <summary>Saves a picture as a file. PadForge saves PNG files alone
-    /// (ThemePicture.cs 118 and KeyboardScreenService.cs 1326). With no frame
+    /// (ThemePicture.cs 118 and KeyboardScreenService.cs 1355). With no frame
     /// a save throws, as WPF's does (BitmapEncoder.cs 335-339, dotnet/wpf at
     /// 3cff265).</summary>
     [BoxModel.WpfShim]

@@ -9,7 +9,7 @@
 // smart card service (winshim.c, SCardEstablishContext), and from a Switch
 // controller through NfcTagRegistry. Each tag the dialog registers or removes
 // goes through NfcTagRegistry, whose RegistryChanged runs InputService's
-// handler (InputService.cs 1043), which rebuilds the readers' objects and the
+// handler (InputService.cs 1041), which rebuilds the readers' objects and the
 // pickers and saves the settings.
 using System.Collections;
 using System.ComponentModel;

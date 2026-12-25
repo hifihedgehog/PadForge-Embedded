@@ -3,7 +3,7 @@
 // hands it to this page, and the page saves it through a link with the
 // file's name (shell.js). The link's click is caught
 // here so the browser saves nothing, and the script fetches the file
-// itself: a .pfprofile is a zip (ProfileTransfer.cs 13 and 84), which the
+// itself: a .pfprofile is a zip (ProfileTransfer.cs 13 and 97), which the
 // box hands out once (Transfers.Take). Default's
 // card is used, since its menu always holds Export, and nothing on the
 // box changes. Its notes name no profile.
@@ -13,7 +13,7 @@
     var args = window.__boxClick || {};
     var out = B.result("Views/ProfilesPage.xaml");
     // The menu item reads Profiles_Export, "Export" and an ellipsis
-    // (Strings.resx 4448).
+    // (Strings.resx 4451).
     var EXPORT = "Export" + String.fromCharCode(0x2026);
     var caught = [], plain = HTMLAnchorElement.prototype.click;
     function settings() { var r = M.root(); return r && r.Main && r.Main.Settings; }

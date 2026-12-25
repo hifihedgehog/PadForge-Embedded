@@ -1,5 +1,5 @@
 // Clicks the Bass Shakers group (pages/pad-rumble.js, bassGroup, PadPage.xaml
-// 8534-8714) on a box and reads each write back on a fresh connection. Run
+// 8534-8714 at 87cb34a07) on a box and reads each write back on a fresh connection. Run
 // it with the box's settings copied first and put back after, where the
 // box lists no controller: the run makes an Xbox controller with no device,
 // whose virtual controller takes game feedback (RumbleAudioTabVisible), and

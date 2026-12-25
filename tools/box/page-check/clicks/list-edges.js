@@ -76,7 +76,7 @@
     "use strict";
     var B = window.BoxClick, M = window.padforge && window.padforge.model;
     var out = B.result("Views/PadPage.xaml");
-    // PadForge's word (Strings.resx 2749): Macro_Sensitivity.
+    // PadForge's word (Strings.resx 2752): Macro_Sensitivity.
     var SENSITIVITY = "Sensitivity";
     // Three of PadForge's six presets (CurveLut.cs 136-144): Linear, which
     // each reset writes (TriggerConfigItem.cs 152, StickConfigItem.cs 710),

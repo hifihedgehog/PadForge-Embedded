@@ -2,7 +2,7 @@
 // PadPage.xaml 4427-4525) through its own controls, on the one Extended
 // slot that extended-present.js made, and checks what the card shows and
 // what the slot's config holds after each step against what PadForge's
-// lines do (PadPage.xaml.cs 4893-4996, 5812-5870 and 5990-6026,
+// lines do (PadPage.xaml.cs 4901-5004, 5820-5878 and 5998-6034,
 // PadPage.SettingResets.cs 10-44). The headless page raises no focus
 // events, so the script raises a box's blur by hand. The preset is
 // padforge-custom, whose ids are 0xBEEF and 0xF000 and whose product string

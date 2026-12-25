@@ -1,6 +1,6 @@
 // The pad's SelectedDeviceCaps: what the device picked in the pad's Driven by
 // list can do, by the lines PadForge's pad page shows and hides its groups
-// with (PadPage.SyncTabVisibility, PadPage.xaml.cs 969-1495). Three lines.json
+// with (PadPage.SyncTabVisibility, PadPage.xaml.cs 969-1495 at 87cb34a07). Three lines.json
 // slices carry the page's own code. PadPage.SelectedDeviceCaps.cs copies the
 // device loop (1017-1241), the haptics route line (1247-1249, 1260-1262), the
 // lighting hold offered (1309-1313), the lighting route line (1318-1327), the
@@ -21,7 +21,7 @@ using PadForge.ViewModels;
 namespace PadForge.ViewModels
 {
     /// <summary>
-    /// The locals of PadPage.SyncTabVisibility (PadPage.xaml.cs 1017-1065) for
+    /// The locals of PadPage.SyncTabVisibility (PadPage.xaml.cs 1017-1065 at 87cb34a07) for
     /// the device picked in the pad's Driven by list, as its device loop works
     /// them out (1067-1241), under the names PadPage gives them, the text of
     /// the haptics route line (1258-1264), the lighting hold the device
@@ -158,7 +158,7 @@ namespace PadForge.ViewModels
         /// when they differ. The facts are display state, not a setting, so
         /// the change is raised inside the scope that keeps such writes from
         /// marking the settings dirty (PadViewModel.cs 70-75, 81) and from
-        /// asking for a pass (InputService.cs 3421-3424), as the list's own
+        /// asking for a pass (InputService.cs 3419-3422), as the list's own
         /// display writes are (PadViewModel.List.cs 260-263).</summary>
         internal void TakeSelectedDeviceCaps(SelectedDeviceCaps caps)
         {

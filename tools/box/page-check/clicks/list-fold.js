@@ -25,7 +25,7 @@
     var args = window.__boxClick || {};
     var out = B.result("Views/PadPage.xaml");
     var startHash = location.hash, made = [], focused = false, keep = false, sized = false;
-    var LIST = "List", FOLD = "1 not connected"; // Pad_View_List and Pad_List_NotConnected_Format, Strings.resx 396 and 2460
+    var LIST = "List", FOLD = "1 not connected"; // Pad_View_List and Pad_List_NotConnected_Format, Strings.resx 396 and 2463
 
     function list(v) { return Array.isArray(v) ? v : []; }
     function shown(el) { if (!el) return false; var r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0; }

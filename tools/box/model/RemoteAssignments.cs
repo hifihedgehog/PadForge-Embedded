@@ -1,7 +1,7 @@
 // Remote Link's Assign Shared Devices window on the box. A paired PC's row
 // on the Extras page offers it while that PC is online (ExtrasPage.xaml
 // 1914-1916), and InputService opens a new window for each press
-// (OnPeerAssignmentsRequested, InputService.cs 719-728). PadForge shows it
+// (OnPeerAssignmentsRequested, InputService.cs 717-726). PadForge shows it
 // with Show, beside its main window, which stays live. The window asks the
 // other PC over the link's assignment channel and lists what it answers.
 // It runs by PadForge's own lines (lines.json
@@ -23,7 +23,7 @@ namespace PadForge.ViewModels
     {
         /// <summary>The Assign Shared Devices windows up, oldest first, which
         /// the page shows over every page, the newest on top. PadForge opens
-        /// a new one for each press (InputService.cs 719-728), so several
+        /// a new one for each press (InputService.cs 717-726), so several
         /// can be up at once.</summary>
         public ObservableCollection<Views.RemoteAssignmentsDialog> RemoteAssignmentsDialogs { get; } = new();
     }

@@ -20,8 +20,8 @@
 //   a window whose bottom is near the button.
 // - The device's box (PadPage.xaml 3168-3169) writes its entry's IsShown,
 //   unchecked and then checked again, each read on a fresh connection
-//   (IsShown and OnPickerEntryToggled, PadViewModel.cs 1836-1840 and
-//   1820-1826).
+//   (IsShown and OnPickerEntryToggled, PadViewModel.cs 1837-1841 and
+//   1821-1827).
 // The controller is deleted at the end, whatever happened before. Run it
 // with the settings copied first and put back after, and the
 // test DualSense running. The notes name no device.
@@ -70,7 +70,7 @@
     }
 
     // Escape inside the popup closes it and gives the focus back to the
-    // button (DeviceFilterPopup_KeyDown, PadPage.xaml.cs 2400-2408).
+    // button (DeviceFilterPopup_KeyDown, PadPage.xaml.cs 2408-2416).
     async function shut(what) {
         await B.press(pop().querySelector("input[type=checkbox]"), "Escape", what + "'s first box");
         await B.waitFor(function () { return !shown(pop()); }, 2000, what + " to close");

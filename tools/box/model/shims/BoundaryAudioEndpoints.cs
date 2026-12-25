@@ -17,7 +17,7 @@
 //   channels, as shared mode converts them.
 // - The default endpoint in a direction is the listed one that ALSA's default
 //   device plays on, as Windows' default is one of its list. PadForge compares
-//   the two by ID (RumbleAudioService.cs 326-385). Where that device does not
+//   the two by ID (RumbleAudioService.cs 326-385 at 87cb34a07). Where that device does not
 //   open, the default is the first listed endpoint that does, as PortAudio
 //   takes the first device with channels unless ALSA's own has some
 //   (src/hostapi/alsa/pa_linux_alsa.c 1311-1359 at 628552c). On a Pi with no

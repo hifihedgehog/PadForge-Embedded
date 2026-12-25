@@ -876,7 +876,7 @@ EXPORT DWORD CM_Get_Device_ID_ListW(const WCHAR *filter, WCHAR *buffer, DWORD le
    checks the pointer and zeroes the length before it asks (setupapi/cfgmgr.c
    4671-4689). PadForge's callers read any answer but CR_SUCCESS with a length
    over 1 as no interface (HidHideController.cs 659-660, 2539-2541 and
-   2571-2573). HidHide's lookup at a virtual pad's Disconnect reaches it. */
+   2571-2573 at 87cb34a07). HidHide's lookup at a virtual pad's Disconnect reaches it. */
 EXPORT DWORD CM_Get_Device_Interface_List_SizeW(DWORD *len, const void *cls, const WCHAR *id, DWORD flags)
 {
     (void)cls;
@@ -911,7 +911,7 @@ EXPORT DWORD CM_Get_Device_Interface_ListW(const void *cls, const WCHAR *id, WCH
    left alone. A null path or size is CR_INVALID_POINTER, a flag
    CR_INVALID_FLAG and a null key CR_FAILURE, in that order, as Windows
    checks them. PadForge asks it for a HID collection's instance ID when the
-   collection's release number is 0 (HidCollectionRuntime.cs 185-206), for a
+   collection's release number is 0 (HidCollectionRuntime.cs 196-217), for a
    lamp array's and an audio device's container (LampArrayBackend.cs and
    AudioPassthroughService.cs), and each takes a failure as no answer. */
 EXPORT DWORD CM_Get_Device_Interface_PropertyW(const WCHAR *path, const void *key, uint32_t *type, uint8_t *buffer,
@@ -980,7 +980,7 @@ EXPORT uint32_t timeEndPeriod(uint32_t period_ms)
 /* SetThreadExecutionState keeps a Windows PC awake or lets it sleep again.
    PadForge calls it with ES_CONTINUOUS alone, so the PC may sleep after SDL's
    video start, and ignores what it returns (InputManager.cs 1294-1297 and
-   2659-2663). The box has no Windows power manager and does not sleep, so
+   2658-2662). The box has no Windows power manager and does not sleep, so
    the call keeps the thread's flags and changes nothing else. It returns the
    flags the thread had before, ES_CONTINUOUS until a call sets others. */
 EXPORT DWORD SetThreadExecutionState(DWORD flags)
@@ -992,7 +992,7 @@ EXPORT DWORD SetThreadExecutionState(DWORD flags)
 }
 
 /* Files and devices, for PadForge's HidHideController (HidHideController.cs
-   427, 781, 878, 2589 and 2608), its Raw Input reader, its recording
+   427, 781, 878, 2589 and 2608 at 87cb34a07), its Raw Input reader, its recording
    store and its HID channels. The box has no Windows device namespace. The
    path of a keyboard or mouse that Raw Input lists opens, for the reader's
    HidD_GetAttributes and HidD_GetProductString (open_device_path, below). A
@@ -1797,7 +1797,7 @@ EXPORT BOOL K32GetProcessMemoryInfo(HANDLE process, PROCESS_MEMORY_COUNTERS *cou
 
 /* K32EnumProcesses lists no process. PadForge looks through the list for
    programs of Windows, such as a keyboard maker's own (ProcessPresence.cs
-   154-190), and none of those runs here. The names of the processes there are
+   184-220), and none of those runs here. The names of the processes there are
    would each need OpenProcess, which the box has not. */
 EXPORT BOOL K32EnumProcesses(DWORD *ids, DWORD size, DWORD *returned)
 {
@@ -1975,7 +1975,7 @@ EXPORT BOOL GetMonitorInfoW(void *monitor, void *info)
 /* The primary screen's width and height, which the Workshop and reWASD
    imports ask for to turn a cursor position or region into pixels
    (WorkshopProfileMaterializer.cs 260-261 and 773-774, RewasdTranslator.cs
-   2164). With no monitor both are 0, as in Wine (win32u/sysparams.c
+   2164 at 87cb34a07). With no monitor both are 0, as in Wine (win32u/sysparams.c
    3407-3423 and 7158-7163), and PadForge places nothing on a screen of no
    size (WorkshopProfileMaterializer.cs 904 and 996). The Engine's reader of
    mice asks for more (RawInputListener.cs 764 and 2188): the size of all
@@ -3061,7 +3061,7 @@ static int unhook(struct queue *q, uintptr_t handle)
 /* SetWindowsHookExW, for InputHookManager's thread (InputHookManager.cs
    51-57 and 787-835), which PadForge starts when a mapping holds a key, a
    mouse button, movement or a wheel back from the computer, or a layer or
-   chord needs the hooks (InputService.cs 17099-17116 and 17129-17134). It
+   chord needs the hooks (InputService.cs 17099-17116 and 17129-17134 at 87cb34a07). It
    checks its arguments as Wine's NtUserSetWindowsHookEx does (hook.c 78-116):
    no procedure is ERROR_INVALID_FILTER_PROC, and a low-level hook for one
    thread is ERROR_GLOBAL_ONLY_HOOK. A low-level hook needs no module. Any
@@ -4352,7 +4352,7 @@ EXPORT BOOL ReadFile(HANDLE file, void *buffer, DWORD length, DWORD *read_count,
 
 /* The box's wait for an overlapped read, which PadForge's channels make
    on a .NET event that no call here can set (HidReportChannel.cs 440,
-   VendorHidRuntime.cs 296). The two lines call this through lines.json
+   VendorHidRuntime.cs 298). The two lines call this through lines.json
    (shims/BoxHidWait.cs). True when the request is no longer pending, the
    report taken on this thread, and false when ms ran out. */
 EXPORT BOOL BoxWaitIo(HANDLE file, OVERLAPPED *ov, DWORD ms)
@@ -9005,10 +9005,10 @@ static void pad_ticks(void)
 }
 
 /* The foreground window, for PadForge's foreground probe (InputService.cs
-   3034-3048) and the On-Screen Keyboard's layout (OskWindows.cs 108-113,
+   3032-3046) and the On-Screen Keyboard's layout (OskWindows.cs 108-113,
    KbmHidKeyMap.cs 488-497). The box has no window in front, so
    GetForegroundWindow returns NULL, as Windows does while no window has the
-   activation. PadForge then reads itself as behind (InputService.cs 3042) and
+   activation. PadForge then reads itself as behind (InputService.cs 3040) and
    asks for thread 0's layout. */
 EXPORT HANDLE GetForegroundWindow(void)
 {
@@ -9070,7 +9070,7 @@ EXPORT DWORD GetDoubleClickTime(void)
      (DirectInputKeys.cs 148-155) hand it to MapVirtualKeyExW.
    - The On-Screen Keyboard builds its layout from the foreground window's
      once it reads one (InputService.OnScreenKeyboard.cs 102-114,
-     InputManager.OnScreenKeyboard.cs 838-840). The box has no foreground
+     InputManager.OnScreenKeyboard.cs 838-840 at 87cb34a07). The box has no foreground
      window (GetForegroundWindow, above), so that is this thread's, and the
      keyboard's texts come from ToUnicodeEx (OskWindows.cs 43-86). */
 EXPORT HANDLE GetKeyboardLayout(DWORD thread)
@@ -12703,7 +12703,7 @@ EXPORT BOOL PostThreadMessage(DWORD thread, uint32_t message, intptr_t wparam, i
 
 /* A macro's key step, a menu cell's key and a Text Block's Enter and Tab ask
    it for the key's scan code (InputManager.Step4b.EvaluateMacros.cs
-   8189-8194 and 8284-8289). */
+   8203-8208 and 8298-8303). */
 EXPORT DWORD MapVirtualKey(DWORD code, DWORD type)
 {
     return MapVirtualKeyW(code, type);

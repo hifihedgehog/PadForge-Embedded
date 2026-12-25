@@ -1,6 +1,6 @@
 // The wait of PadForge's two overlapped HID reads. HidReportChannel.Transfer
 // (HidReportChannel.cs 440) and VendorHidReader.ReaderLoop
-// (VendorHidRuntime.cs 296) wait for a read on a .NET event, which Windows
+// (VendorHidRuntime.cs 298) wait for a read on a .NET event, which Windows
 // sets when the read ends. On the box the read is winshim's, which no .NET
 // event can see, so model/lines.json puts a call to Wait in place of each
 // of those two lines, and everything else in both files is PadForge's.

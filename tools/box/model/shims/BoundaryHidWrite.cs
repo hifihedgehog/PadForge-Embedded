@@ -220,7 +220,7 @@ namespace PadForge.Common.Input
         /// uhid's own device (531), so it has no USB device above it, and
         /// hidapi leaves its bus unknown (766 and 802-810). Such a device
         /// makes no claim here, as a device that ROOT or SWD enumerates makes
-        /// none on Windows (DeviceTransport.cs 216-218). Nor does a node that
+        /// none on Windows (DeviceTransport.cs 216-218 at 87cb34a07). Nor does a node that
         /// is gone, nor any other bus.</summary>
         internal static DeviceLink LinkOf(string path)
         {

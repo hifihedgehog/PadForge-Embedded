@@ -1,7 +1,7 @@
 // The Bass Shakers group's meters and status line (PadPage.xaml 8606-8613 and
-// 8687-8690). PadForge's page runs them on a timer while the page is loaded
+// 8720-8723). PadForge's page runs them on a timer while the page is loaded
 // and the group's section is on it (SyncBassShakerMeterTimer and
-// UpdateBassShakerMeters, PadPage.xaml.cs 2807-2879, carried by lines.json's
+// UpdateBassShakerMeters, PadPage.xaml.cs 2815-2887, carried by lines.json's
 // PadPage.BassShakerMeters.cs). The timer writes each voice's MeterLevel,
 // which the page reads from the pad's RumbleAudioVoices, and the status
 // line's words and color into BassShakerStatusText. This file holds the
@@ -79,7 +79,7 @@ namespace PadForge.ViewModels
     public partial class PadViewModel
     {
         /// <summary>The Bass Shakers status line's words, as the meter timer
-        /// last wrote them (PadPage.xaml.cs 2859-2878), or null before its
+        /// last wrote them (PadPage.xaml.cs 2867-2886), or null before its
         /// first write.</summary>
         public string BassShakerStatusText { get; private set; }
 

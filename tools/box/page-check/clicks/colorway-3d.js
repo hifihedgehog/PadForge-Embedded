@@ -27,7 +27,7 @@
     // The box's 2D/3D choice, PadForge's Use2DControllerView, which the
     // 2D/3D button flips (PadPage.xaml.cs 824-830).
     function view2D() { var r = M.root(), s = r && r.Main && r.Main.Settings; return !!(s && s.Use2DControllerView === true); }
-    var RESET = "Reset Colorway"; // Pad_ResetSection_Format and Pad_Colorway, Strings.resx 2143 and 3855
+    var RESET = "Reset Colorway"; // Pad_ResetSection_Format and Pad_Colorway, Strings.resx 2146 and 3858
 
     function arr(v) { return Array.isArray(v) ? v : []; }
     function shown(el) { if (!el) return false; var r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0; }

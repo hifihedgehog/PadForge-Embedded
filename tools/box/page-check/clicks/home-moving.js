@@ -209,7 +209,7 @@
         // The box opens the new controller's page (MainWindow.xaml.cs
         // 6314-6318) and the page follows, as after Add a Controller. The
         // box reads what is held for the cards only while it shows Home
-        // (InputService.cs 3111), so Home comes after that move.
+        // (InputService.cs 3109), so Home comes after that move.
         await B.waitFor(function () { return location.hash === "#/pad/" + (made + 1); }, 10000, "the controller's page");
         location.hash = "#/home";
         await B.waitFor(function () { return M.root().Main.SelectedNavTag === "Home" && card() && summary(); }, 10000, "the controller's card");

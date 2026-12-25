@@ -23,7 +23,7 @@ namespace PadForge.ViewModels
 
         /// <summary>The Release Test window the pad's page has open, which the
         /// page shows, or null while none is open. PadForge's pad page shows
-        /// it with ShowDialog (PadPage.xaml.cs 2798). The window is display
+        /// it with ShowDialog (PadPage.xaml.cs 2806). The window is display
         /// state, not a setting, so its change is raised inside
         /// SuppressSettingsDirty, as TakeCenteringChart raises the chart's
         /// lines (CenteringChart.cs).</summary>

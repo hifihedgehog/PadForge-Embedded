@@ -4,7 +4,7 @@
 //
 // PadForge clears and builds PickerDeviceFilterEntries on each refresh of a
 // slot's inputs (RebuildPickerDeviceFilterEntries, PadViewModel.cs
-// 1779-1798, from InputService.cs 9332-9334), and in PadForge the click and
+// 1779-1798 at 87cb34a07, from InputService.cs 9332-9334), and in PadForge the click and
 // the list share the UI thread, so a click reaches the entry that is live
 // (IsShown and OnPickerEntryToggled, 1836-1840 and 1820-1826). The page's
 // write goes to the entry it holds. The run changes the slot's type, which

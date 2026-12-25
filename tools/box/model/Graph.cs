@@ -162,7 +162,7 @@ public static class Members
     /// Previous, Next and Fire (16784, 16810 and 16836). Each goes out as
     /// the list its control shows (GraphWriter.WriteMemberValue). The
     /// pickers' views are made anew on every read (MenuEditorItem.cs
-    /// 976-983, MenuEditorItem.Hotbar.cs 100-105, MenuEditorItem.Keyboard.cs
+    /// 976-983 at 87cb34a07, MenuEditorItem.Hotbar.cs 100-105, MenuEditorItem.Keyboard.cs
     /// 884), so each goes out as its items in the view's order, group by
     /// group. Every other member of a WPF type stays out.</summary>
     public static readonly HashSet<(Type Class, string Member)> Views = new()
@@ -181,7 +181,7 @@ public static class Members
 
     /// <summary>The pictures the page shows, by class and member: a tile of
     /// the icon picker (IconPicker.xaml 160-161), a menu cell's icon
-    /// (PadPage.xaml 16963-16967), the selected device's 2D art
+    /// (PadPage.xaml 17058-17062), the selected device's 2D art
     /// (DevicesPage.xaml 974), a profile's controller's (ProfilesPage.xaml
     /// 95), a Touch Controller's pad in its list and each control of a pad in
     /// Arrange. Each goes out as the picture's address, or null while it has none

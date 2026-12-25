@@ -29,14 +29,14 @@ public sealed partial class PageRoot
 {
     /// <summary>The packages each card lists, as RefreshSoundPackages and
     /// RefreshIconPackages hand them to the cards' lists (PadPage.xaml.cs
-    /// 3108-3113 and 3171-3176).</summary>
+    /// 3116-3121 and 3179-3184).</summary>
     public IReadOnlyList<SoundPackageManager.PackageRef> SoundPackages => SoundPackageManager.Packages;
     public IReadOnlyList<IconPackageManager.PackageRef> IconPackages => IconPackageManager.Packages;
 
     partial void WirePackages()
     {
         // The page's lists follow each registry, as PadPage's do
-        // (PadPage.xaml.cs 556-561, 3102-3113 and 3165-3176).
+        // (PadPage.xaml.cs 556-561, 3110-3121 and 3173-3184).
         SoundPackageManager.RegistryChanged += (_, _) => Raise(nameof(SoundPackages));
         IconPackageManager.RegistryChanged += (_, _) => Raise(nameof(IconPackages));
     }
@@ -111,14 +111,14 @@ public sealed partial class PageRoot
     /// <summary>A free path beside the program for a file of that name:
     /// the name itself, else the name with " (2)" and up before its
     /// extension, as ProfileTransfer lands a package (ProfileTransfer.cs
-    /// 468-476).</summary>
+    /// 497-505).</summary>
     static string FreePath(string fileName) => Transfers.FreePath(ProgramFolder, fileName);
 
     /// <summary>Keeps an uploaded file in a folder, the program's for a
     /// package or a theme and <see cref="KeptFolder"/> for the rest, under
     /// its own stem and the extension of its kind, as ProfileTransfer lands
     /// only a package-named file beside the program (ProfileTransfer.cs
-    /// 265-276), so no upload takes a program file's name or kind. That is
+    /// 265-276 at b09a9a31c), so no upload takes a program file's name or kind. That is
     /// the file there already when it holds the same bytes, as TryLandEntry
     /// keeps one it finds (459-466), else the upload itself, moved to a free
     /// path. A stem with nothing in it is "file", as a handed file's name is

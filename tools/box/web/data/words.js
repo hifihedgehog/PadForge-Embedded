@@ -10,7 +10,7 @@
 // out stays English, as PadForge shows it (LanguageCatalog.cs 47-51).
 //
 // The page takes the language's tag, so the browser picks each script's font
-// as WPF does from a declared language (UiLanguage.cs 16-30), and its
+// as WPF does from a declared language (UiLanguage.cs 16-30 at 87cb34a07), and its
 // direction, which lays the page out right to left for Arabic, Persian, Urdu
 // and Central Kurdish (UiLanguage.cs 32-35, LanguageCatalog.cs 199-202).
 // Galactic Basic draws the body and display faces in Aurebesh

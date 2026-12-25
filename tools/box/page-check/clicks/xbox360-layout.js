@@ -8,7 +8,7 @@
 // running. It makes four Xbox slots on the joystick, each on the Xbox 360
 // wired profile, since the pick shows only for a profile that presents
 // HIDMaestro's wired XUSB function and PadForge's default Xbox profile is
-// a Bluetooth one (InputManager.Step5.VirtualDevices.cs 2963). Through
+// a Bluetooth one (InputManager.Step5.VirtualDevices.cs 2963 at 87cb34a07). Through
 // the page's picker it puts each of the first three on the interface
 // alone as it is made, so the fourth fits with its four: 7 IN and 6 OUT
 // endpoints of the port's 7 and 7. It holds for holdMs while the board's host is

@@ -29,7 +29,7 @@
 //
 // Direction. ICU gives each character's bidirectional level in a paragraph
 // that runs left to right, the direction PadForge's screens ask for
-// (KeyboardScreenRenderer.cs 71), and a line is put in visual order from
+// (KeyboardScreenRenderer.cs 71 at 87cb34a07), and a line is put in visual order from
 // those levels. WPF starts its pass anew at each line, as if the line began
 // the paragraph (TextStore.cs 885 and 2606-2682), and reads on past the
 // line's end, so the box does too (Rest). WPF's pass (MS/internal/TextFormatting/

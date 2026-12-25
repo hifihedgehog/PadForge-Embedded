@@ -3,7 +3,7 @@
 // SkiaSharp. PadForge draws text on the device screens: the keyboard
 // screens (KeyboardScreenRenderer.FitText and RenderText,
 // KeyboardScreenRenderer.cs 25-103), the VMU (DreamcastScreenService.cs
-// 606-631) and the Flydigi screen (FlydigiScreenPictures.cs 122-139), which
+// 606-631 at 87cb34a07) and the Flydigi screen (FlydigiScreenPictures.cs 122-139), which
 // fit their text with FitText, and the keyboards' boot screen word
 // (KeyboardScreenService.cs 1350-1365).
 //

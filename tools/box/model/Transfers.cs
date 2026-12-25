@@ -119,7 +119,7 @@ public static class Transfers
 
     /// <summary>A free path in a folder for a file of that name: the name
     /// itself, else the name with " (2)" and up before its extension, as
-    /// ProfileTransfer lands a package (ProfileTransfer.cs 468-476). A name
+    /// ProfileTransfer lands a package (ProfileTransfer.cs 497-505). A name
     /// that would pass the 255 bytes Linux takes loses the last letters
     /// before the number.</summary>
     internal static string FreePath(string folder, string fileName)
@@ -250,7 +250,7 @@ public static class Transfers
     }
 
     /// <summary>The most one upload may hold: ProfileTransfer's cap on one
-    /// bundled package (ProfileTransfer.cs 484), the most PadForge writes
+    /// bundled package (ProfileTransfer.cs 513), the most PadForge writes
     /// from one import. The number is the box's own, since PadForge reads a
     /// file already on its disk. Another tool's config passes it, so
     /// PadForge's own 16 MiB refusal (ForeignConfigReader.cs 31) reaches the
@@ -277,7 +277,7 @@ public static class Transfers
     /// <summary>Writes a page's file into a folder of its own, under the
     /// file's own name, since PadForge names an import from it
     /// (Ds4WindowsTranslator.cs 67, DsxTranslator.cs 85, RewasdTranslator.cs
-    /// 248-253, ImportConfigDialog.xaml.cs 61). The name keeps its last
+    /// 254-259, ImportConfigDialog.xaml.cs 61). The name keeps its last
     /// segment over either separator, without control characters, and must
     /// pass <paramref name="takes"/> and fit one Linux file name. The file
     /// may hold <paramref name="cap"/> bytes. An upload that falls silent
