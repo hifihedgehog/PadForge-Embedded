@@ -11,14 +11,15 @@
 // of the game's PC (model/PageRoot.cs, GameColorHoldRoot). A pick writes the
 // seconds and the reset puts 15 back, each read on a fresh connection. A
 // device that holds Until the Game Closes, as one in settings brought from a
-// PC does, shows it, and loses it with a pick. The controller is deleted at
-// the end, whatever happened before. The notes name no device.
+// PC does, shows it without listing it, and loses it with the reset. The
+// controller is deleted at the end, whatever happened before. The notes name
+// no device.
 (async function () {
     "use strict";
     var B = window.BoxClick, M = window.padforge && window.padforge.model, S = window.BoxShell;
     var args = window.__boxClick || {};
     var out = B.result("Views/PadPage.xaml");
-    var startHash = location.hash, slot = null, cfgId = null;
+    var startHash = location.hash, asked = false, slot = null, cfgId = null;
     // The names SDL gives the test DualSense: its PS5 driver's own, or the
     // persona's strings.
     var NAMES = ["DualSense Wireless Controller", "PadForge Test pad"];
@@ -51,7 +52,7 @@
     // The list's items, in its order, are the box's words for these times.
     function lists(want, when) {
         var all = list(M.root().GameColorHold.AllChoices);
-        var got = Array.prototype.map.call(picker().options, function (o) {
+        var got = Array.prototype.filter.call(picker().options, function (o) { return !o.hidden; }).map(function (o) {
             var c = all.filter(function (x) { return x.Label === o.textContent; })[0];
             return c ? c.Seconds : null;
         });
@@ -73,6 +74,7 @@
 
         B.step("an Xbox controller");
         M.invoke(M.root(), "CreateController", { Type: "Xbox", Device: String(rows[0].InstanceGuid) });
+        asked = true;
         await B.waitFor(function () { return S.navItems().length === 1; }, 10000, "the controller in the sidebar");
         slot = S.navItems()[0].PadIndex;
         await B.waitFor(function () { return caps() && caps().hasLightbar === true; }, 15000, "the controller's device with a lightbar");
@@ -126,10 +128,10 @@
         await rowShows(true, "once the card is made again");
         var closes = list(M.root().GameColorHold.AllChoices).filter(function (c) { return c.Seconds === CLOSES; })[0].Label;
         await B.waitFor(function () { return B.comboShows(picker()) === closes; }, 5000, "the row to show the time the device holds");
-        lists(STEPS.concat([CLOSES]), "for a device from a PC's settings");
+        lists(STEPS, "for a device from a PC's settings");
         B.click(row().querySelector(".quiet-reset"), "the row's reset");
         await holds("GameColorHoldSeconds", 15, "after the reset of a PC's time");
-        out.notes.push("a device that holds Until the Game Closes lists it as the fourteenth, and the reset puts 15 back");
+        out.notes.push("a device that holds Until the Game Closes shows it as its choice and does not list it, and the reset puts 15 back");
         out.ok = true;
     } catch (e) {
         out.ok = false;
@@ -137,6 +139,7 @@
     } finally {
         try {
             if (document.querySelector(".ui-combo-popup")) document.body.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+            if (asked && slot === null) slot = (await B.waitFor(function () { return S.navItems()[0]; }, 30000, "the run's controller")).PadIndex;
             if (slot !== null && S.navItemOf(slot)) {
                 M.invoke(M.root(), "DeleteSlotDeferred", { PadIndex: slot });
                 await B.waitFor(function () { return !S.navItemOf(slot); }, 10000, "the slot's delete");

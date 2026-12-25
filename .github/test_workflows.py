@@ -690,7 +690,8 @@ class Release(unittest.TestCase):
         # The files of an earlier run go first, and the draft is for this commit.
         self.assertEqual(["71", "72"], [c["line"].rsplit("/", 1)[1] for c in run.asked("DELETE .*releases/assets")])
         self.assertLess(run.place("DELETE .*releases/assets/72"), run.place(self.FILL))
-        self.assertTrue(run.asked("PATCH .*releases/2 .*target_commitish=" + "c" * 40))
+        # A change that does not name the tag takes it off a draft.
+        self.assertTrue(run.asked(r"PATCH .*releases/2 .*tag_name=v7\.0\.0 .*target_commitish=" + "c" * 40))
 
     def test_a_draft_that_is_not_there_is_made(self):
         run = self.draft(self.files(), there=False)

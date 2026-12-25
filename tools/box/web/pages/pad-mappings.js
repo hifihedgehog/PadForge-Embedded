@@ -5667,6 +5667,9 @@
         el.setAttribute("aria-label", label);
         if (bx.tip) el.title = wordsOf(bx.tip);
         el.setAttribute("data-ek", ek);
+        // A comma typed into a decimal number is its point (DecimalComma.cs).
+        // Words and whole numbers keep theirs.
+        if (!bx.text && !bx.whole) Kit.commaIsPoint(el);
         var edited = false;
         function fit() { if (!FIELD_SIZING) el.size = Math.max(1, el.value.length); }
         function show(v) {

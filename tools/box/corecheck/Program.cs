@@ -412,7 +412,7 @@ static class CoreCheck
     /// kept. A second Xbox
     /// slot is then added and the two swapped, which moves the port's
     /// controller to the second slot's pad (RerouteVirtualControllersForReorder,
-    /// RetargetToPad): the stop must set that pad's values to zero and leave
+    /// RetargetToPads): the stop must set that pad's values to zero and leave
     /// the first pad's. The swap is then undone. Returns 0 when all of it
     /// holds, else 6.</summary>
     static int MotorStop(BoxModel.BoxCore core, MainViewModel vm, CheckGadget gadget, int slot, Guid guid)

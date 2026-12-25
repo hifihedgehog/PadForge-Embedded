@@ -1,5 +1,5 @@
 // Reads Import Profile's note for a reWASD file whose virtual pad goes to
-// an external device (RewasdTranslator.cs 346-349), which PadForge words
+// an external device (RewasdTranslator.cs 345-348), which PadForge words
 // as Import_Tr_RemoteTarget (Strings.resx 6591), on a box whose page is in
 // English. The run drops one such file on the Profiles page's cards, as
 // profile-import.js drops its DS4Windows file, reads the reasons under

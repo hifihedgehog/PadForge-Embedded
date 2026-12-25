@@ -117,8 +117,8 @@
             if (slot !== 1 || list(root.Pads).length) throw new Error("slot " + slot + " is not listed");
             B.step("slot 1");
             M.invoke(root, "CreateController", { Type: "Xbox", Device: null });
-            pad = await B.waitFor(function () { return padOf(M.root()); }, 10000, "slot 1 on the graph");
             made = true;
+            pad = await B.waitFor(function () { return padOf(M.root()); }, 10000, "slot 1 on the graph");
         }
         location.hash = "#/pad/" + slot;
         var there = menuIds();
@@ -221,6 +221,7 @@
                 out.notes.push("clean-up: the run's macro and menus are gone");
             }
             if (made) {
+                await B.waitFor(function () { return padOf(M.root()); }, 30000, "the run's slot");
                 M.invoke(M.root(), "DeleteSlotDeferred", { PadIndex: slot - 1 });
                 await B.waitFor(function () { return !padOf(M.root()); }, 10000, "the slot's delete");
                 out.notes.push("clean-up: the run's slot is gone");

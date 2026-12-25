@@ -1,11 +1,14 @@
 // CoreCheck --wifi, beside WifiCheck.cs: what a new box needs on its own
 // display before anybody has opened its page. All networks, passwords and codes
 // here are made up.
+using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text.Json;
 using BoxModel;
 using PadForge.Common.Input.OnScreenKeyboard;
+using PadForge.Engine;
+using PadForge.Engine.Common;
 using PadForge.Engine.Menus;
 
 static class SetUpCheck
@@ -45,7 +48,7 @@ static class SetUpCheck
     {
         if (s_layouts) return;
         s_layouts = true;
-        NativeLibrary.SetDllImportResolver(typeof(OskEngine).Assembly, (library, _, _) => library == "user32.dll" ? NativeLibrary.Load("libwinshim.so") : IntPtr.Zero);
+        NativeLibrary.SetDllImportResolver(typeof(OskEngine).Assembly, (library, _, _) => library is "user32.dll" or "kernel32.dll" ? NativeLibrary.Load("libwinshim.so") : IntPtr.Zero);
     }
 
     internal static int Run()
@@ -58,8 +61,34 @@ static class SetUpCheck
         TheNetworks();
         TheKeyboard();
         TheFinger();
+        TheWindowsCalls();
         Console.WriteLine(s_failed == 0 ? "all hold" : s_failed + " failed");
         return s_failed == 0 ? 0 : 1;
+    }
+
+    delegate uint Clock();
+
+    /// <summary>The threads that read keyboards and mice call Windows, and the
+    /// box's own library answers. A call it lacks throws on such a thread, and
+    /// that ends the program. So each call that the two classes declare is
+    /// there by its exact name. The two that are left out set a timer after
+    /// another PC had the keyboard in PadForge's own window for a picture
+    /// (RawInputListener.CaptureTailMs), which a box does not have.</summary>
+    static void TheWindowsCalls()
+    {
+        IntPtr library = NativeLibrary.Load("libwinshim.so");
+        foreach (var type in new[] { typeof(InputHookManager), typeof(RawInputListener) })
+        {
+            var calls = type.GetMethods(BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public | BindingFlags.DeclaredOnly)
+                .Select(m => m.GetCustomAttribute<DllImportAttribute>()?.EntryPoint).OfType<string>().ToList();
+            Is("there are Windows calls in " + type.Name, calls.Count > 10);
+            Is("each of them is answered", string.Join(", ", calls.Where(name => name is not ("SetTimer" or "KillTimer")
+                && !NativeLibrary.TryGetExport(library, name, out _))), "");
+        }
+        var clock = Marshal.GetDelegateForFunctionPointer<Clock>(NativeLibrary.GetExport(library, "GetTickCount"));
+        uint before = clock();
+        Thread.Sleep(50);
+        Is("the clock of a held key runs in milliseconds", clock() - before is >= 50 and < 5000);
     }
 
     /// <summary>The key a new box makes for the secrets in its settings

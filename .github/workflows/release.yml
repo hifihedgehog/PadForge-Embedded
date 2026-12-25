@@ -157,7 +157,8 @@ jobs:
           [[ $id =~ ^[0-9]+$ ]] || { echo "One draft of $tag was expected, and there is '$id'." >&2; exit 1; }
           earlier=$(gh api "repos/$REPO/releases/$id" --jq '.assets[].id')
           for a in $earlier; do gh api -X DELETE "repos/$REPO/releases/assets/$a"; done
-          gh api -X PATCH "repos/$REPO/releases/$id" -f target_commitish="$SHA" > /dev/null
+          # A draft that is changed without its tag loses it, and gh finds it no more.
+          gh api -X PATCH "repos/$REPO/releases/$id" -f tag_name="$tag" -f target_commitish="$SHA" > /dev/null
           gh release upload "$tag" --repo "$REPO" release/*
 
           want=$(cd release && sha256sum -- * | sed 's/  / /' | LC_ALL=C sort)

@@ -498,7 +498,7 @@ one=$(printf '1%.0s' $(seq 1 32))
 two=$(printf '2%.0s' $(seq 1 32))
 three=$(printf '3%.0s' $(seq 1 32))
 s=$(get "$local_host" /)
-echo "the button for somebody at the box: hidden without a script $(has '<div id="at-box" hidden>' "$t/body"), its words $(has '<button type="button">Show the Access Code</button>' "$t/body"), hidden lines under it: $(grep -o '<p data-state="[a-z]*" hidden>' "$t/body" | wc -l), a hidden row for the keys $(has '<ol data-state="press" dir="ltr" hidden></ol>' "$t/body")"
+echo "the button for somebody at the box: hidden without a script $(has '<div id="at-box" hidden>' "$t/body"), its words $(has '<button type="button">Show the Access Code</button>' "$t/body"), hidden lines under it: $(grep -o '<p data-state="[a-z ]*" hidden>' "$t/body" | wc -l), a hidden row for the keys $(has '<ol data-state="press" dir="ltr" hidden></ol>' "$t/body")"
 s=$(get "$local_host" /at-box.js)
 echo "  its script with no cookie: $s, $(header Content-Type)"
 before=$(stat -c %s "$t/serve.log")

@@ -97,6 +97,12 @@ static class ImportCheck
         }
         byte[] Pack(params (string Entry, Action<Stream> Write)[] texts) => PackAfter("", texts);
         Action<Stream> Zeros(int length) => text => { for (int i = 0; i < length; i++) text.Write(new byte[1 << 20]); };
+        Action<Stream> Letters(int length) => text =>
+        {
+            var piece = new byte[1 << 20];
+            piece.AsSpan().Fill((byte)'a');
+            for (int i = 0; i < length; i++) text.Write(piece);
+        };
         Action<Stream> Elements(string within, params (string Name, int Count)[] some) => text =>
         {
             text.Write(Encoding.ASCII.GetBytes("<ProfileData>" + within));
@@ -109,8 +115,9 @@ static class ImportCheck
         Is("one with a text of 17 MB", Post("a.txt", 17), "Size");
         Is("one with a sound of 17 MB", Post("sounds/a.wav", 17), "None");
         Is("one with two texts of 10 MB", Send(Pack(("a.json", Zeros(10)), ("a.txt", Zeros(10)))), "Size");
-        Is("one with a profile's text of 64 MB and another text of 16", Send(Pack(("profile.xml", Zeros(64)), ("a.txt", Zeros(16)))), "None");
-        Is("one with a profile's text of 65 MB", Post("profile.xml", 65), "Size");
+        Is("one with a profile's text of 64 MB and another text of 16", Send(Pack(("profile.xml", Letters(64)), ("a.txt", Zeros(16)))), "None");
+        Is("one whose profile's text is in UTF-16", Send(Pack(("profile.xml", text => text.Write(Encoding.Unicode.GetBytes("<ProfileData/>"))))), "Size");
+        Is("one with a profile's text of 65 MB", Send(Pack(("profile.xml", Letters(65)))), "Size");
         // PadForge writes the sound and icon packages of a profile into its
         // folder.
         Is("a profile that brings packages of 20 MB", Send(Pack(("packages/a.pfsounds", Zeros(20)), ("icons/b.pficons", Zeros(20)))), "None");
@@ -118,11 +125,11 @@ static class ImportCheck
         Is("one that brings 200 empty ones", Send(Pack(Enumerable.Range(0, 200).Select(i => ("packages/" + i + ".pfsounds", Zeros(0))).ToArray())), "None");
         Is("one that brings 201", Send(Pack(Enumerable.Range(0, 201).Select(i => ("packages/" + i + ".pfsounds", Zeros(0))).ToArray())), "Size");
         // The first text names a way of packing that does not exist.
-        byte[] damaged = Pack(("a.txt", Zeros(1)), ("profile.xml", Zeros(65)));
+        byte[] damaged = Pack(("a.txt", Zeros(1)), ("profile.xml", Letters(65)));
         foreach (byte[] sign in new[] { new byte[] { 0x50, 0x4b, 3, 4 }, new byte[] { 0x50, 0x4b, 1, 2 } })
             damaged[damaged.AsSpan().IndexOf(sign) + (sign[2] == 3 ? 8 : 10)] = 0x63;
         Is("one with a damaged text before that of 65 MB", Send(damaged), "Size");
-        Is("one of 65 MB with other bytes before it", Send(PackAfter("junk", ("profile.xml", Zeros(65)))), "Size");
+        Is("one of 65 MB with other bytes before it", Send(PackAfter("junk", ("profile.xml", Letters(65)))), "Size");
         const string Pads = "<ProfilePadSettings>", Steps = "<ProfileMacros><Macro><Actions>";
         Is("a profile with 3,000 settings", Send(Pack(("profile.xml", Elements(Pads, ("PadSetting", 3000))))), "None");
         Is("one with 3,001", Send(Pack(("profile.xml", Elements(Pads, ("PadSetting", 3001))))), "Size");
@@ -172,6 +179,14 @@ static class ImportCheck
         Is("17 MB of blanks that comments divide", Holds(Blanks(4500)), "Size");
         Is("two of 9 with an element between them", Holds(Value("><Name>", "<Other/>", "</Name>", 9, 9)), "None");
         Is("an attribute of 17 MB", Holds(Value("Id='", "", "'>", 17)), "Size");
+        Action<Stream> Attributes(int count) => text =>
+        {
+            text.Write(Encoding.ASCII.GetBytes("<ProfileData"));
+            for (int i = 0; i < count; i++) text.Write(Encoding.ASCII.GetBytes(" a" + i + "=\"\""));
+            text.Write(Encoding.ASCII.GetBytes("/>"));
+        };
+        Is("an element with 1,000 attributes", Holds(Attributes(1000)), "None");
+        Is("one with 100,001", Holds(Attributes(100_001)), "Size");
         Is("a file that only begins as a package", Transfers.Receive("a.pfprofile", _ => true, new MemoryStream(Encoding.ASCII.GetBytes("PK and no more")), 14, default)
             .GetAwaiter().GetResult().Why.ToString(), "None");
         // The box keeps a second file of a name beside the first, under a
@@ -324,7 +339,10 @@ static class ImportCheck
         string Shows(string path) => PadForge.Common.Crosshairs.CrosshairPictures.Load(path) == null ? "no picture" : "a picture";
         Is("a crosshair's picture", Shows(file), "a picture");
         File.Delete(file);
+        long before = GC.GetTotalAllocatedBytes(true);
         Is("a device in place of one", Shows("/dev/zero"), "no picture");
+        long took = GC.GetTotalAllocatedBytes(true) - before >> 20;
+        Is("  of which nothing is read", took < 64 ? "so" : took + " MB", "so");
 
         // Opening a pipe waits until somebody writes to it.
         string pipe = file + ".pipe";

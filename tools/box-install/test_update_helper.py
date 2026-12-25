@@ -1,7 +1,10 @@
 """Checks the update helper's vouch, prepare, install and discard
 (update_helper.py) in a scratch folder, with a feed served on 127.0.0.1 and a
 stub in place of systemd-run, so nothing is installed and no root is needed.
-It needs Linux, for the helper's O_NOFOLLOW and dir_fd opens.
+It needs Linux, for the helper's O_NOFOLLOW and dir_fd opens. It also runs the
+step of install.sh that updates the parts for Wi-Fi, Bluetooth and SSH, and
+looks for the limits of the box's user in the files that set them. Those are
+read from this file's own folder.
 
 Usage: python3 -I test_update_helper.py HELPER_DIR WORK_DIR
 
@@ -15,6 +18,7 @@ import json
 import os
 import shutil
 import socket
+import subprocess
 import sys
 import tarfile
 import threading
@@ -427,6 +431,59 @@ if os.geteuid() == 0:
     check("the helper answers after them", ask(sock, b'{"op": "discard"}'), {"ok": True})
     check("they leave nothing behind", {"n": len([d for d in os.listdir(state) if uh.ID.match(d)])}, {"n": 0})
 srv.shutdown()
+
+# install.sh's step that updates the parts for Wi-Fi, Bluetooth and SSH, cut
+# out by its text and run with stand-ins for what it calls.
+tree = os.path.dirname(os.path.abspath(__file__))
+with open(os.path.join(tree, "install.sh"), encoding="utf-8") as f:
+    script = f.read()
+start = script.index('near=""\n')
+STEP = """set -eu
+has() { case " $HERE " in *" $1 "*) ;; *) return 1 ;; esac; }
+apt() { echo "apt $*"; return "$STATUS"; }
+say() { echo "say $*"; }
+%s
+echo went on
+""" % script[start:script.index("\n# 2. ", start)]
+APT = "apt install -y --no-install-recommends --no-remove --only-upgrade "
+SAID = "say the parts for Wi-Fi, Bluetooth and SSH could not be brought up to date"
+
+
+def near(here, status=0):
+    """What the step does on a box with those packages when apt ends so."""
+    r = subprocess.run(["sh", "-c", STEP], capture_output=True, text=True,
+                       env={"PATH": os.environ["PATH"], "HERE": here, "STATUS": str(status)})
+    return {"did": r.stdout.splitlines(), "exit": r.returncode}
+
+
+ALL = "wpasupplicant network-manager firmware-brcm80211 bluez-firmware openssh-server"
+SOME = "network-manager openssh-server"
+check("an update names every part that is installed", near(ALL),
+      {"did": [APT + ALL, "went on"], "exit": 0})
+check("and none that is not", near("bash " + SOME), {"did": [APT + SOME, "went on"], "exit": 0})
+check("with none of them apt is not called", near("bash"), {"did": ["went on"], "exit": 0})
+check("the update goes on when apt fails", near(SOME, 100),
+      {"did": [APT + SOME, SAID, "went on"], "exit": 0})
+
+
+def rules(file):
+    """What a file sets, without its comments, as one line."""
+    with open(os.path.join(tree, file), encoding="utf-8") as f:
+        lines = [line.strip() for line in f]
+    return " ".join(line for line in lines if not line.startswith(("#", "//")))
+
+
+# The limits of the box's user. Each stands once, so no later line undoes it.
+for file, word, rule in (
+        ("padforge-embedded.service", "NoNewPrivileges", "NoNewPrivileges=yes "),
+        ("padforge-embedded.service", "RestrictNamespaces", "RestrictNamespaces=yes "),
+        ("padforge-embedded-polkit.rules", "set-self-linger",
+         'if (subject.user === "_padforge" && '
+         'action.id === "org.freedesktop.login1.set-self-linger") return polkit.Result.NO;'),
+        ("70-padforge-embedded.rules", "vcio", 'KERNEL=="vcio", GROUP="root", MODE="0600"')):
+    has = rules(file)
+    check("%s sets %s" % (file, word), {"set": rule in has, "times": has.count(word)},
+          {"set": True, "times": 1})
 print("RESULT %d of %d passed" % (sum(results), len(results)))
 shutil.rmtree(work, ignore_errors=True)
 sys.exit(0 if all(results) else 1)

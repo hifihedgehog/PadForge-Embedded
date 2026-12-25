@@ -68,6 +68,19 @@ if printf '%s\n' "$current" | grep -q '^FREEZE_VERSION=1'; then
     echo "bootloader-settings: the bootloader's version is frozen (FREEZE_VERSION=1), nothing changed"
     exit 0
 fi
+# Where the package rpi-eeprom has not been updated for a while, its newest
+# image can be from before September 23, 2026 too. Writing it would not help
+# the port, and padforge-embedded-bootloader.service never runs this again once
+# it has succeeded. So it fails here, and the next start tries again.
+# rpi-eeprom-update reads an image's build time with strings too.
+if too_old_for_usb_c; then
+    has=$(strings "$latest" | sed -n 's/^.*BUILD_TIMESTAMP=//p' | head -n 1)
+    if [ "${has:-0}" -lt 1790165383 ]; then
+        echo "bootloader-settings: the package rpi-eeprom is too old for the USB-C port of a" \
+            "Raspberry Pi 5. Run sudo apt install rpi-eeprom and start the Pi again"
+        exit 1
+    fi
+fi
 # Unset, NET_INSTALL_ENABLED is 1 and NET_INSTALL_AT_POWER_ON is 0.
 enabled=$(printf '%s\n' "$current" | sed -n 's/^NET_INSTALL_ENABLED=//p' | sort -u)
 atpower=$(printf '%s\n' "$current" | sed -n 's/^NET_INSTALL_AT_POWER_ON=//p' | sort -u)

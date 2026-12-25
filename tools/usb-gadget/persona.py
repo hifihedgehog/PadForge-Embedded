@@ -306,7 +306,7 @@ def derive(profile, report_desc, rel):
     apart. Answers the device, the configuration and the longest input
     report's length."""
     longest_in, longest_out, declares_output = report_lengths(report_desc)
-    # DeviceOrchestrator.DriverInputReport (4244-4261): inputReportSize
+    # DeviceOrchestrator.DriverInputReport (4252-4269): inputReportSize
     # where it is set, and an extended report's size.
     longest_in = max(longest_in, profile.get("inputReportSize") or 0)
     ext = profile.get("extendedReport") or {}

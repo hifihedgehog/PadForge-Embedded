@@ -83,6 +83,7 @@
     }
     try {
         if (focused) await B.focusPage(false);
+        if (had && index < 0) index = (await B.waitFor(function () { return pads().filter(function (p) { return had.indexOf(p.PadIndex) < 0; })[0]; }, 30000, "the run's controller")).PadIndex;
         if (index >= 0) {
             M.invoke(M.root(), "DeleteSlotDeferred", { PadIndex: index });
             await B.waitFor(function () { return !pad(); }, 10000, "the run's controller to go");

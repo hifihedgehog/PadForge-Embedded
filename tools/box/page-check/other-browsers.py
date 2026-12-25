@@ -27,6 +27,7 @@ What differs from cdp.py:
 - On Linux and on macOS both raise a right press's contextmenu with the press,
   as Edge does here with --context-menu-on-press.
 """
+import atexit
 import base64
 import json
 import os
@@ -68,8 +69,8 @@ def own_display():
     for name in ("DISPLAY", "WAYLAND_DISPLAY"):
         os.environ.pop(name, None)
     r, w = os.pipe()
-    process = subprocess.Popen(["Xvfb", "-displayfd", str(w), "-screen", "0", "2560x1600x24", "-nolisten", "tcp"],
-                               pass_fds=[w], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    process = started(["Xvfb", "-displayfd", str(w), "-screen", "0", "2560x1600x24", "-nolisten", "tcp"],
+                      pass_fds=[w], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     os.close(w)
     with os.fdopen(r) as f:
         number = f.readline().strip()
@@ -233,7 +234,7 @@ class Firefox(Browser):
                     'user_pref("browser.aboutwelcome.enabled", false);\n'
                     'user_pref("webgl.force-enabled", true);\n')
         self.log = open(prefix + "-firefox.log", "w", encoding="utf-8", errors="replace")
-        self.process = subprocess.Popen(
+        self.process = started(
             [FIREFOX, "--no-remote", "--profile", profile, "--remote-debugging-port", "0",
              "--width", str(WIDTH), "--height", str(HEIGHT + 200), "about:blank"],
             stdout=self.log, stderr=subprocess.PIPE, text=True, errors="replace")
@@ -513,6 +514,13 @@ def end(process):
         process.wait(10)
     except subprocess.TimeoutExpired:
         process.kill()
+
+
+def started(*args, **options):
+    """A process that ends with this script, also when a browser fails to start."""
+    process = subprocess.Popen(*args, **options)
+    atexit.register(end, process)
+    return process
 
 
 def main():

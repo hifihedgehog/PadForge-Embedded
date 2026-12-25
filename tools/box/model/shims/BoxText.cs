@@ -411,20 +411,28 @@ namespace BoxModel
         {
             var paragraphs = new List<Paragraph>();
             string text = r.Text ?? "";
-            if (text.Length > MostOfText) text = text[..MostOfText];
+            text = text[..Whole(text, 0, MostOfText)];
             int from = 0;
             for (int i = 0; i < text.Length && paragraphs.Count <= most; i++)
             {
                 if (!IsLineEnd(text[i])) continue;
-                paragraphs.Add(ParagraphOf(text.Substring(from, Math.Min(i - from, MostOfParagraph)), r, faces));
+                paragraphs.Add(ParagraphOf(text.Substring(from, Math.Min(i - from, Whole(text, from, MostOfParagraph))), r, faces));
                 if (text[i] == '\r' && i + 1 < text.Length && text[i + 1] == '\n') i++;
                 from = i + 1;
             }
             // A text that ends in a line end has no line after it: the end
             // belongs to the line before (FormattedText.cs 1009).
             if (from < text.Length || paragraphs.Count == 0)
-                paragraphs.Add(ParagraphOf(text.Substring(from, Math.Min(text.Length - from, MostOfParagraph)), r, faces));
+                paragraphs.Add(ParagraphOf(text.Substring(from, Whole(text, from, MostOfParagraph)), r, faces));
             return paragraphs;
+        }
+
+        /// <summary>How much of a text to take from a place on, with no pair of
+        /// characters cut in two.</summary>
+        internal static int Whole(string text, int from, int most)
+        {
+            int length = Math.Min(text.Length - from, most);
+            return length > 0 && from + length < text.Length && char.IsSurrogatePair(text, from + length - 1) ? length - 1 : length;
         }
 
         static Paragraph ParagraphOf(string source, in Request r, List<Face> faces, bool arabic = false)
@@ -714,7 +722,7 @@ namespace BoxModel
             using var paint = new SKPaint { IsAntialias = true, Style = SKPaintStyle.Fill, Color = BoxPictures.ColorOf(solid) };
             double grown = layout.EmSize / 50;
             using var edge = new SKPaint { Style = SKPaintStyle.Stroke, StrokeWidth = (float)grown, StrokeJoin = SKStrokeJoin.Miter };
-            var around = layout.Lines.Sum(line => line.Runs.Sum(run => run.Glyphs?.Count ?? 0)) <= MostBold ? edge : null;
+            var around = layout.Lines.Sum(line => line.Runs.Sum(run => run.Glyphs?.Count ?? (run.Face.Embolden ? run.Text.Length : 0))) <= MostBold ? edge : null;
             double y = at.Y;
             foreach (var line in layout.Lines)
             {
@@ -738,6 +746,7 @@ namespace BoxModel
                             using var glyph = font.GetTextPath(rune.ToString(), new SKPoint((float)left, (float)(baseline - grown / 2)));
                             left += run.Face.Advance(rune.Value) * layout.EmSize;
                             if (glyph == null || glyph.IsEmpty) continue;
+                            if (around == null) { canvas.DrawPath(glyph, paint); continue; }
                             using var outline = edge.GetFillPath(glyph);
                             using var bold = outline?.Op(glyph, SKPathOp.Union);
                             canvas.DrawPath(bold ?? glyph, paint);

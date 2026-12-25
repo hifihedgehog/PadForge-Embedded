@@ -53,6 +53,7 @@ static uint32_t s_list;                         // the slices that the kernel ha
 static struct v4l2_ctrl_hevc_sps s_sps;         // the set that the driver has outside of the requests
 static int s_ended, s_fresh;                    // a sequence is over, and the last key picture began a new one
 static int s_hurry;                             // every picture is done at once
+static int s_stuck;                             // no picture comes back any more
 static int s_scarce, s_short;                   // the kernel may give fewer buffers than it is asked for, and it did
 static int s_fails, s_deaf;                     // a call fails now and then, or each one does
 static int s_sick, s_failed;                    // every picture fails now, and how many in a row did
@@ -293,7 +294,7 @@ static int send_request(Request *r)
 
 static int take_picture(struct v4l2_buffer *q)
 {
-    if (!s_sent || (!s_hurry && chance(3))) return -EAGAIN;
+    if (s_stuck || !s_sent || (!s_hurry && chance(3))) return -EAGAIN;
     // The driver does this when two threads set pictures up at the same time
     // (hevc_d_h265_trigger).
     if (s_fails && s_sent > 1 && !chance(500)) {
@@ -402,7 +403,7 @@ void dec_drop_outputs(BoxDecoder *d)
 
 int dec_stream(BoxDecoder *d, uint32_t type, int on)
 {
-    RULE(!s_sent);
+    RULE(!s_sent || s_stuck);
     if (type != V4L2_BUF_TYPE_VIDEO_OUTPUT_MPLANE) return 0;
     if (on && refuses()) return -EIO;
     // What it was given is the caller's again, and no call hands it back.
@@ -583,6 +584,23 @@ static void try_ends(const Stream *s)
     close_one();
 }
 
+// A driver that never gives a picture back. The decoder stops waiting three
+// seconds after the last one, and not before.
+static void try_stuck(const Stream *s)
+{
+    open_one(s->largest);
+    if (give_unit(s, 0) > 0 && s_sent) {
+        s_stuck = 1;
+        int64_t from = now();
+        hevc_finish(s_decoder);
+        int64_t took = now() - from;
+        RULE(took >= 3000000 && took < 4000000 && !s_decoder->outOn);
+        s_stuck = s_hurry = 0;
+        printf("  a picture that never comes back holds the end up for %d ms\n", (int)(took / 1000));
+    }
+    close_one();
+}
+
 static void pass(const Stream *s, int damage)
 {
     long before = s_pictures;
@@ -691,6 +709,7 @@ int main(int argc, char **argv)
         s_chance = seed * 0x9e3779b97f4a7c15ull | 1;
         pass(&s, 0);
         try_ends(&s);
+        if (!ran) try_stuck(&s);
         s_pictures = s_damaged = s_refused = 0;
         for (int n = 0; n < rounds; n++) pass(&s, 1);
         if (rounds) printf("  %d rounds: %ld units damaged, %ld refused, %ld pictures\n", rounds, s_damaged, s_refused, s_pictures);

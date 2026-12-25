@@ -97,6 +97,7 @@ sealed class StreamClient : IScreenOrders, IDisposable
     ScreenPc[] _pcs = [];
     bool _linkRuns, _engineRuns, _decodes, _hostPlays, _browserPlays;
     int _controllers;
+    string _waits;
     string _code = "";
 
     // The picture that was asked for.
@@ -373,6 +374,7 @@ sealed class StreamClient : IScreenOrders, IDisposable
         _hostPlays = _host.CableTaken || _host.MotionIsRead;
         _browserPlays = _host.BrowserWatches;
         _controllers = _pads.Count();
+        _waits = _controllers == 0 ? _pads.Waits() : null;
         _code = _host.Access is { Used: false } unused ? unused.Code : "";
         _host.Keys?.Pages?.Look();
     }
@@ -568,7 +570,7 @@ sealed class StreamClient : IScreenOrders, IDisposable
 
     ScreenFacts Facts() => new()
     {
-        Pcs = _pcs, LastPc = _settings.Kept.LastPc ?? "", LinkRuns = _linkRuns, EngineRuns = _engineRuns, Decodes = _decodes, Controllers = _controllers,
+        Pcs = _pcs, LastPc = _settings.Kept.LastPc ?? "", LinkRuns = _linkRuns, EngineRuns = _engineRuns, Decodes = _decodes, Controllers = _controllers, Waits = _waits,
         Address = _host.Address, Code = _code, Holds = _holds, Touched = _touch.OnRow, Fingers = MenuClock.NowMs - _feltAt < UsedMs, Keyed = IsKeyed, Keyboard = _host.Keys?.Pages?.HasKeyboard == true, Others = _owner.HasOthers(Place()), Labels = _pads.Labels, Display = _on, Offer = _screen.Offer,
         Play = _play == null ? null : new ScreenPlay(_pc, _name.Length > 0 ? _name : ScreenWords.Own("ThePc"))
         {

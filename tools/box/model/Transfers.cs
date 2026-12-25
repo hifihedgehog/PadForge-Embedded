@@ -354,6 +354,11 @@ public static class Transfers
     /// each, one name after the other (TryLandEntry).</summary>
     const int MaxPackages = 200;
 
+    /// <summary>How many attributes one element may have. .NET's reader makes
+    /// an object of 128 bytes of each before anybody can count them. PadForge
+    /// writes some tens at most.</summary>
+    const int MaxAttributes = 100_000;
+
     /// <summary>Whether a package holds more text than
     /// <see cref="MaxProfileText"/> and <see cref="MaxPackedText"/>, a profile
     /// with too much in it, or more packages than <see cref="MaxPackages"/> or
@@ -388,8 +393,21 @@ public static class Transfers
                 try
                 {
                     using var unpacked = entry.Open();
+                    int signs = 0;
                     for (int n; (n = unpacked.Read(piece)) > 0;)
+                    {
                         if (package ? (landed += n) > MaxUpload : own ? (profile += n) > MaxProfileText : (length += n) > MaxPackedText) return true;
+                        if (!own) continue;
+                        // Between two of these signs stand all attributes of an
+                        // element, each with its own equals sign. PadForge writes
+                        // UTF-8, which has no zero in it. In UTF-16 the byte of
+                        // a '<' can be half of another character and would start
+                        // the count again.
+                        foreach (byte b in piece.AsSpan(0, n))
+                            if (b == 0) return true;
+                            else if (b == '<') signs = 0;
+                            else if (b == '=' && ++signs > MaxAttributes) return true;
+                    }
                 }
                 catch (Exception e) when (e is InvalidDataException or IOException or NotSupportedException) { }
                 if (own && HoldsTooMuch(entry)) return true;

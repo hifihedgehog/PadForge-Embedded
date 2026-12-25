@@ -98,7 +98,7 @@ def main():
          and first["lines"] == [] and first["keys"] == 0),
         ("the page as it is served hides that button", first["served"]),
         ("a press on it brings one line, %s, with %d keys, and the field stays" % (", ".join(asked["lines"]), asked["keys"]),
-         len(asked["lines"]) == 1 and asked["lines"][0] in ("press", "display", "engine") and asked["asking"]
+         asked["lines"] in (["press"], ["display engine"], ["engine", "display engine"]) and asked["asking"]
          and asked["keys"] == (6 if asked["lines"][0] == "press" else 0) and asked["shown"] and asked["empty"]),
         ("a wrong code brings the page back with an empty field",
          after_wrong["shown"] and after_wrong["empty"] and not after_wrong["app"]),

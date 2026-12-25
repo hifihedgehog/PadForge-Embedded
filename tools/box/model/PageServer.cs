@@ -991,8 +991,8 @@ public sealed class PageServer
 
     static readonly (string State, string Key)[] s_atBoxLines =
     [
-        ("press", "Box_AtBox_Press"), ("others", "Box_SetUp_Busy"), ("display", "Box_SetUp_CodeElsewhere"),
-        ("engine", "Box_Screen_First_EngineStopped"), ("lost", "Box_SetUp_NoAnswer"),
+        ("press", "Box_AtBox_Press"), ("others", "Box_SetUp_Busy"), ("engine", "Box_Screen_First_EngineStopped"),
+        ("display engine", "Box_SetUp_CodeElsewhere"), ("lost", "Box_SetUp_NoAnswer"),
     ];
 
     // The field's text is 16 px, the size at which Safari on a phone does
@@ -1260,7 +1260,12 @@ public sealed class PageServer
         }
         var (says, keys, done) = asks ? _atBox.Ask(name, req.RemoteEndPoint?.Address.ToString()) : _atBox.Wait(name);
         var language = Language(req);
-        string code = says == AtBoxSays.Code ? Now.Code : null;
+        Pass pass = Now;
+        string code = says == AtBoxSays.Code ? pass.Code : null;
+        // The browser is in with this answer. Somebody else on the network can
+        // use up the tries at the code, and MayTry then refuses the right one
+        // as well.
+        if (code != null) SetCookie(res, pass);
         await Text(res, 200, "application/json", JsonSerializer.Serialize(new
         {
             state = says.ToString().ToLowerInvariant(),

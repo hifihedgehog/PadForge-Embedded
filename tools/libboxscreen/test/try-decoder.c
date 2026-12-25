@@ -118,9 +118,11 @@ int main(int argc, char **argv)
     BoxPicture p = { 0 };
     while (came < due) {
         if (given == without) { given++; continue; }
+        // The unit that was left out brings no picture.
+        int lost = without >= 0 && given > without;
         int64_t t = now();
         int64_t at = rate > 0 ? start + (int64_t)(given * 1e6 / rate) : 0;
-        if (given < units && t >= at && (!one || came == given)) {
+        if (given < units && t >= at && (!one || came == given - lost)) {
             const uint8_t *unit = s.data + s.at[given];
             size_t n = s.at[given + 1] - s.at[given];
             size_t code = unit[2] == 1 ? 3 : 4;
@@ -134,7 +136,7 @@ int main(int argc, char **argv)
         int32_t fd = boxdec_fd(d);
         // An HEVC decoder that has every picture back and takes no unit makes its
         // buffers anew in boxdec_next. Nothing ends a wait for that.
-        if (wait < 0 || (one && fd < 0 && came == given)) wait = 1000;
+        if (wait < 0 || (one && fd < 0 && came == given - lost)) wait = 1000;
         int r = boxscreen_wait(&fd, 1, wait);
         if (r < 0) { printf("wait: %s\n", strerror(-r)); break; }
         for (;;) {
@@ -158,7 +160,7 @@ int main(int argc, char **argv)
         }
         if (!r && given && (one || given == units) && now() - fed[given - 1] >= PATIENCE) {
             waits++;
-            if (one && came < given) { printf("picture %d did not come alone\n", came); break; }
+            if (one && came < given - lost) { printf("picture %d did not come alone\n", came); break; }
             if (!one) break;
         }
     }

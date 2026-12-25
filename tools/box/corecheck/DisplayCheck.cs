@@ -263,6 +263,7 @@ static class DisplayCheck
         Is("the engine is stopped", Shows(stopped), "Full: PadForge / The engine is stopped, so no controller works. Open PadForge in a browser and start it there.");
         Is("and no button is promised to work", stopped.Hints.Count == 0 && stopped.Note == "" && stopped.Address != "");
         Is("no controller", New(Facts() with { Controllers = 0 }, 0).Note, "No controller connected. Connect one with a cable or over Bluetooth.");
+        Is("one that nobody has assigned", New(Facts() with { Controllers = 0, Waits = "Switch 2 Pro Controller" }, 0).Note, "Switch 2 Pro Controller connected. No virtual controller uses it.");
         Is("one", New(Facts(), 0).Note, "1 controller connected");
         Is("three", New(Facts() with { Controllers = 3 }, 0).Note, "3 controllers connected");
     }

@@ -172,6 +172,9 @@ internal sealed record ScreenFacts
     /// <summary>The board has a decoder for the picture.</summary>
     internal bool Decodes { get; init; }
     internal int Controllers { get; init; }
+    /// <summary>While there is none of them, the name of one that has to be
+    /// given to a virtual controller first, or null.</summary>
+    internal string Waits { get; init; }
     internal string Address { get; init; } = "";
     /// <summary>The access code of the box's page while nobody has used it yet,
     /// or nothing.</summary>
@@ -466,7 +469,7 @@ internal sealed class ScreenFlow(IScreenOrders orders, IReadOnlyList<IScreenPart
 
     private ScreenPage Start(ScreenFacts f)
     {
-        var page = new ScreenPage(StartId, ScreenGround.Full, "PadForge") { Address = f.Address, Code = f.Code, Note = Controllers(f.Controllers) };
+        var page = new ScreenPage(StartId, ScreenGround.Full, "PadForge") { Address = f.Address, Code = f.Code, Note = f.Controllers == 0 && f.Waits is { } waits ? ScreenWords.Of("Main_DeviceConnectedUnused_Format", waits) : Controllers(f.Controllers) };
         // What keeps everything else from working comes first.
         if (!f.EngineRuns) return page with { Line = ScreenWords.Own("First_EngineStopped"), Note = "" };
         var hints = new List<ScreenHint>();

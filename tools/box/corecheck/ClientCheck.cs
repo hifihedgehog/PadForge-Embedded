@@ -849,11 +849,12 @@ static partial class ClientCheck
         }
         // A computer that is busy can be late with a tone, so the quickest of
         // three counts.
-        double Quickest()
+        double Quickest(int pause = 0)
         {
             double least = -1;
             for (int n = 0; n < 3 && least is not (>= 0 and < 100); n++)
             {
+                Thread.Sleep(pause);
                 double took = Tone();
                 if (took >= 0 && (least < 0 || took < least)) least = took;
             }
@@ -861,8 +862,8 @@ static partial class ClientCheck
         }
         double first = Quickest();
         Is($"the PC's tone is heard ({first:0} ms later)", first is >= 0 and < 100);
-        Thread.Sleep(2500);
-        double later = Quickest();
+        // The card closes in each pause.
+        double later = Quickest(2500);
         Is($"and as soon from a card that was opened anew ({later:0} ms)", later is >= 0 and < 100);
     }
 

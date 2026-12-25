@@ -156,6 +156,7 @@ HANDLE SetWindowsHookExW(int, intptr_t (*)(int, intptr_t, intptr_t), HANDLE, uin
 int UnhookWindowsHookEx(HANDLE);
 intptr_t CallNextHookEx(HANDLE, int, intptr_t, intptr_t);
 uint32_t GetCurrentThreadId(void);
+uint32_t GetTickCount(void);
 uint32_t GetWindowThreadProcessId(HANDLE, uint32_t *);
 HANDLE GetModuleHandleW(const char16_t *);
 int RegisterRawInputDevices(const RAWINPUTDEVICE *, uint32_t, uint32_t);
@@ -882,9 +883,15 @@ static void note_call(int code, intptr_t wparam, uint32_t a, uint32_t b, uint32_
 /* PadForge's callbacks hold an event back by answering 1 and pass the rest
    through CallNextHookEx (InputHookManager.cs 691-705 and 780-794 at bb59658c8). These
    hold back S and the right button. */
+/* The age of the oldest key by GetTickCount, whose clock the events have. */
+static uint32_t oldest_key;
+
 static intptr_t live_keyboard_proc(int code, intptr_t wparam, intptr_t lparam)
 {
     const KBDLLHOOKSTRUCT *k = (const KBDLLHOOKSTRUCT *)lparam;
+    uint32_t age = GetTickCount() - k->time;
+    if (age > oldest_key)
+        oldest_key = age;
     note_call(code, wparam, k->vkCode, k->scanCode, k->flags);
     if (late_ms) {
         int ms = late_ms;
@@ -1947,6 +1954,7 @@ int main(void)
         clock_gettime(CLOCK_REALTIME, &until);
         until.tv_sec += 2;
         check(pthread_timedjoin_np(lh.thread, NULL, &until) == 0, "the hook thread ends", 0, 1);
+        check(oldest_key < 5000, "a key's event has the time that GetTickCount says", oldest_key, 0);
         EQ("the keyboard hook is removed", lh.unhooked_keyboard, 1);
         EQ("the mouse hook is removed", lh.unhooked_mouse, 1);
         EQ("a removed hook is not removed again", lh.again, 0);

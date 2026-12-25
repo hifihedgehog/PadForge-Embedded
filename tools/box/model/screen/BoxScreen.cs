@@ -295,7 +295,7 @@ namespace BoxModel
         private long _stamp, _firstStamp, _decoderFrom, _size;
         private readonly long[] _arrived = new long[Stamps], _decoded = new long[Stamps], _sent = new long[Stamps];
         private ScreenLib.Picture _last;
-        private bool _hasLast, _lastFree, _putWaits;
+        private bool _hasLast, _lastFree, _putWaits, _wasDamaged;
         private bool _unsent; // something was asked of the display and has not gone out
         private long _putAt;
 
@@ -691,7 +691,11 @@ namespace BoxModel
             }
             if (found < 0)
             {
+                // A display at the ribbon connector of a Raspberry Pi 5 is there
+                // all the time and shows no pictures of the decoder's, so
+                // AnyDisplay lets this come up again and again.
                 CloseDisplay();
+                _nextLook = now + NoneMicros;
                 Tell(ScreenState.NoDisplay, null);
                 return;
             }
@@ -970,7 +974,7 @@ namespace BoxModel
             if (_display != IntPtr.Zero) ScreenLib.boxdisp_forget(_display);
             ScreenLib.boxdec_close(_decoder);
             _decoder = IntPtr.Zero;
-            _hasLast = _lastFree = false;
+            _hasLast = _lastFree = _wasDamaged = false;
         }
 
         private void Feed()
@@ -1007,6 +1011,13 @@ namespace BoxModel
                     _decoder = ScreenLib.boxdec_open(DeviceOf(_codec), (int)_codec, MostWidth, MostHeight, ScreenLib.Linear, 4, out int error);
                     if (_decoder == IntPtr.Zero)
                     {
+                        // CloseStream takes a picture off the display only while a
+                        // decoder is open, and the one it came from is closed.
+                        if (another && _on != null)
+                        {
+                            ScreenLib.boxdisp_picture(_display, null, null);
+                            _unsent = true;
+                        }
                         Failed("the decoder did not open: " + ScreenLib.Why(error));
                         continue;
                     }
@@ -1093,7 +1104,13 @@ namespace BoxModel
                 }
                 // A driver that fails for good gives back some pictures as
                 // damaged, before the decoder ends (hevc_next).
-                if ((picture.Flags & ScreenLib.Damaged) == 0) _failures = 0;
+                bool damaged = (picture.Flags & ScreenLib.Damaged) != 0;
+                if (!damaged) _failures = 0;
+                // The ones after it are built on it, and a PC sends a key frame
+                // only when it is asked. The first of a row asks, since the
+                // source leaves out everything until the key frame comes.
+                else if (!_wasDamaged) _source.NeedKeyFrame();
+                _wasDamaged = damaged;
             }
             if (got < 0) Failed(got == -ScreenLib.EFileTooBig ? "the pictures are larger than it takes" : "the decoder failed: " + ScreenLib.Why(got));
         }

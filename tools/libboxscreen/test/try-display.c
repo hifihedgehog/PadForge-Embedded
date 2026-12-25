@@ -34,6 +34,7 @@
 #include <glob.h>
 #include <math.h>
 #include <signal.h>
+#include <sys/prctl.h>
 #include <sys/wait.h>
 #include <unistd.h>
 
@@ -511,7 +512,11 @@ static int play(int argc, char **argv)
 
     pid_t others[16];
     for (int i = 0; i < load && i < 16; i++)
-        if (!(others[i] = fork())) for (volatile unsigned n = 0;; n++) { }
+        if (!(others[i] = fork())) {
+            // A run that stops early leaves none of them behind.
+            prctl(PR_SET_PDEATHSIG, SIGKILL);
+            for (volatile unsigned n = 0;; n++) { }
+        }
 
     static int64_t fed[MOST], decoded[MOST], took[MOST], waited[MOST], gap[MOST];
     int units = (int)(seconds * rate);

@@ -2467,6 +2467,14 @@ static uint32_t tick_ms(void)
     return (uint32_t)(mono_ns() / 1000000);
 }
 
+/* GetTickCount, the clock of the messages and of the hooks' events. PadForge's
+   keyboard hook reads it when it starts, and tells a held key's repeat from a
+   new press by it (InputHookManager.cs 296, 868 and 954). */
+EXPORT DWORD GetTickCount(void)
+{
+    return tick_ms();
+}
+
 /* Caller holds ui. A class by name, or by an atom below 0x10000. */
 static struct wclass *find_class(const WCHAR *name)
 {

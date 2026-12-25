@@ -73,7 +73,7 @@ internal static class ScreenWords
     /// own.</summary>
     private static readonly string[] s_borrowed =
     [
-        "Common_Cancel", "Common_Close", "Common_Stop", "Common_Save", "Settings_Title", "Dashboard_WebAccessCode", "Home_Device_NotConnected", "Pad_Lighting_ScreenDisplay",
+        "Main_DeviceConnectedUnused_Format", "Common_Cancel", "Common_Close", "Common_Stop", "Common_Save", "Settings_Title", "Dashboard_WebAccessCode", "Home_Device_NotConnected", "Pad_Lighting_ScreenDisplay",
         "Pad_Lighting_ScreenDisplayPrimary", "Pad_Lighting_ScreenDisplayItem", "TouchController_Arrange_Done", "Watch_Unsupported_Title_Format", "RemoteLink_DefaultPeerName", "RemoteLink_PasswordLabel", "RemoteLink_Connected", "RemoteLink_Offline",
         "Extras_RemoteLink_PairAnother", "Extras_RemoteLink_NoPaired", "Extras_RemoteLink_NoNearby", "Extras_RemoteLink_PairHowTo", "RemoteLink_PairedPeers",
         "RemoteLink_PairedPeersDescription", "RemoteLink_Revoke", "RemoteLink_PairTitle", "RemoteLink_PairPrompt", "RemoteLink_Identity", "RemoteLink_ConsentWarning",

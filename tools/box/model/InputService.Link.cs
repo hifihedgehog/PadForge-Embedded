@@ -24,8 +24,8 @@ namespace PadForge.Services
         internal ScreenLinkFacts LinkForScreen()
         {
             var near = new List<ScreenPeer>();
-            // The list the page shows (Settings.NearbyUnpaired) keeps a device
-            // that has fallen silent until another one comes. This one does not.
+            // The PCs that can be heard now, as the page lists them
+            // (Settings.NearbyUnpaired).
             if (_linkDiscovery is { } found && PairedPcs is { } trust)
             {
                 var paired = trust.Peers.Select(p => p.FingerprintHex).ToHashSet(StringComparer.OrdinalIgnoreCase);

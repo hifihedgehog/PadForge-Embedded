@@ -23,7 +23,7 @@
     "use strict";
     var B = window.BoxClick, M = window.padforge && window.padforge.model, args = window.__boxClick || {};
     var out = B.result("Views/SearchPanel.xaml"), PROFILE = "Run Search Profile", MACRO = "Run Search Macro", TRIED = "padforge-language-load";
-    var start = location.hash, frame = null, madePad = false, madeMacro = false, optionPad = -1, lang0 = null, pad0 = -1, tab0 = null, plugins0 = null;
+    var start = location.hash, frame = null, madePad = false, madeMacro = false, optionPad = -1, optionGone = false, lang0 = null, pad0 = -1, tab0 = null, plugins0 = null;
 
     function list(v) { return Array.isArray(v) ? v : []; }
     function settings() { var r = M.root(); return r && r.Main && r.Main.Settings; }
@@ -33,6 +33,20 @@
     function q(w, sel) { return w.document.querySelector(sel); }
     function text(el) { return el ? el.textContent.replace(/[\u2066-\u2069]/g, "").trim() : ""; }
     function must(ok, what) { if (!ok) throw new Error(what); }
+
+    // Goes to a page and waits until it shows, and then for its parts to come to
+    // rest. The page's change closes Search, and a browser can tell the page of
+    // its new address more than a second late.
+    async function to(hash, ms) {
+        var there = location.hash === hash;
+        function on(e) { if (e.newURL.slice(-hash.length) === hash) there = true; }
+        window.addEventListener("hashchange", on);
+        try {
+            location.hash = hash;
+            await B.waitFor(function () { return there; }, 15000, "the page to change to " + hash);
+        } finally { window.removeEventListener("hashchange", on); }
+        await B.sleep(ms);
+    }
 
     // The words of the lines Search shows, each with its group.
     function lines(w) {
@@ -126,8 +140,8 @@
         must(/^en/.test(lang0), "the box is not in English");
         if (!pads().length) {
             M.invoke(M.root(), "CreateController", { Type: "Xbox", Device: null });
-            await B.waitFor(function () { return pads().length; }, 10000, "a controller");
             madePad = true;
+            await B.waitFor(function () { return pads().length; }, 10000, "a controller");
         }
         pad0 = pads()[0].PadIndex;
         tab0 = pad().SelectedConfigTab;
@@ -143,8 +157,7 @@
         await B.sleep(600);
 
         B.step("a setting on Settings, by Enter");
-        location.hash = "#/home";
-        await B.sleep(800);
+        await to("#/home", 800);
         var rate = (settings().SelectedPollingRateChoice || {}).Name;
         must(rate, "Settings names no polling rate");
         await type("polling rate");
@@ -227,10 +240,8 @@
         await B.waitFor(function () { var x = BoxShell.landed; return location.hash === "#/profiles" && x && x.target && text(x.target).indexOf(PROFILE) >= 0; }, 6000, "the profile's card");
 
         B.step("a macro");
-        location.hash = "#/home";
         M.set(pad(), "SelectedConfigTab", 2);
-        // The page's change closes Search, so it comes first.
-        await B.sleep(800);
+        await to("#/home", 800);
         await type("run search macro");
         l = line(window, "the run's macro", { title: MACRO });
         await go(l, "Enter");
@@ -246,8 +257,7 @@
         M.set(E, "EnablePlugins", true);
         M.set(E, "TestControllerOn", true);
         var row = await B.waitFor(function () { return list(D.Devices).filter(function (r) { return r && r.Name === TEST; })[0] || list(D.Devices).filter(function (r) { return r && r.ProductName === TEST; })[0]; }, 15000, "the Test Controller's row");
-        location.hash = "#/devices";
-        await B.sleep(1200);
+        await to("#/devices", 1200);
         M.set(D, "SearchText", "zzqqxx");
         M.set(D, "SelectedDevice", null);
         await B.sleep(1000);
@@ -267,9 +277,8 @@
         M.invoke(M.root(), "CreateController", { Type: "Xbox", Device: String(row.InstanceGuid) });
         var own = await B.waitFor(function () { return pads().filter(function (p) { return had.indexOf(p.PadIndex) < 0; })[0]; }, 10000, "the option's controller");
         optionPad = own.PadIndex;
-        location.hash = "#/pad/" + (optionPad + 1);
         await B.waitFor(function () { return list(own.MappedDevices).length === 1; }, 10000, "the controller to hold the device");
-        await B.sleep(1500);
+        await to("#/pad/" + (optionPad + 1), 1500);
         async function option() {
             await type("invert");
             await go(line(window, "a row's Invert", { title: "Invert", where: /options$/ }), "Enter");
@@ -289,8 +298,8 @@
         M.invoke(M.root(), "DeleteSlotDeferred", { PadIndex: optionPad });
         await B.waitFor(function () { return !pads().some(function (p) { return p.PadIndex === optionPad; }); }, 10000, "the option's controller to go");
         optionPad = -1;
-        location.hash = "#/pad/" + (pad0 + 1);
-        await B.sleep(1000);
+        optionGone = true;
+        await to("#/pad/" + (pad0 + 1), 1000);
         out.records.push({ line: 190, check: "\"invert\" gives an option of a mapping row, and Enter goes to it in the row's details, also when the group of that open row is folded" });
 
         B.step("a controller, a section, a part, a page and Add Controller");
@@ -359,7 +368,7 @@
         out.records.push({ line: 60, check: "two pages search at once and each shows its own results. In German, \"sprache\" and the English \"language\" both find the language setting, and Enter goes to it" });
         out.ok = true;
     } catch (e) {
-        out.error = String(e && e.stack || e);
+        out.error = String(e && e.message || e);
     }
     // Everything the run made goes, and the language goes back.
     try {
@@ -370,7 +379,9 @@
             M.invoke(settings(), "DeleteProfileCommand", profile());
             await B.waitFor(function () { return !profile(); }, 20000, "the run's profile to go");
         }
+        if (had && optionPad === -1 && !optionGone) optionPad = (await B.waitFor(function () { return pads().filter(function (p) { return had.indexOf(p.PadIndex) < 0; })[0]; }, 30000, "the option's controller")).PadIndex;
         if (optionPad >= 0) M.invoke(M.root(), "DeleteSlotDeferred", { PadIndex: optionPad });
+        if (madePad && pad0 < 0) pad0 = (await B.waitFor(function () { return pads()[0]; }, 30000, "the run's controller")).PadIndex;
         if (plugins0) ["TestControllerOn", "EnablePlugins"].forEach(function (p) { M.set(M.root().Live.Engine, p, plugins0[p]); });
         if (madePad) M.invoke(M.root(), "DeleteSlotDeferred", { PadIndex: pad0 });
         else if (madeMacro && pad()) {

@@ -56,6 +56,10 @@ namespace PadForge.Common.Input
         /// has assigned it to a virtual controller, in any profile.</summary>
         internal static bool MovesScreen(UserDevice ud) => CanMoveScreen(ud) && IsTaken(ud);
 
+        /// <summary>Whether it could, and nobody has assigned it
+        /// yet.</summary>
+        internal static bool WaitsForScreen(UserDevice ud) => CanMoveScreen(ud) && !IsTaken(ud);
+
         /// <summary>The same on the input loop's thread, which asks at every
         /// pass. It has the slots at hand, and looks at the other profiles four
         /// times a second.</summary>
@@ -286,6 +290,9 @@ namespace BoxModel
     {
         OskFamily Labels { get; }
         int Count();
+        /// <summary>The name of a controller that came by itself and that nobody
+        /// has assigned yet, or null.</summary>
+        string Waits() => null;
         void Hold();
         void LetGo();
         void Settle();
@@ -371,6 +378,13 @@ namespace BoxModel
             foreach (var ud in List(MenuClock.NowMs))
                 if (InputManager.MovesScreen(ud) && !_leaveOut(ud.InstanceGuid)) count++;
             return count;
+        }
+
+        public string Waits()
+        {
+            foreach (var ud in List(MenuClock.NowMs))
+                if (InputManager.WaitsForScreen(ud) && !_leaveOut(ud.InstanceGuid)) return ud.ResolvedName;
+            return null;
         }
 
         private UserDevice[] List(long now)

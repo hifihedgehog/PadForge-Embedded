@@ -14,6 +14,9 @@
 //   point or a second comma stay as they are.
 // - The same trigger's raw Anti-Deadzone, a whole number, keeps its comma
 //   and reads "1,600" as 1600.
+// - A mapping's own box (pages/pad-mappings.js valueBox), the Attack Time of
+//   the left stick's X axis in the mode Ramped, reads "0,5" as 0.5. A first
+//   source takes a mode without an input, so the row needs no device.
 // The slot is deleted at the end, whatever happened before. The notes name
 // no slot or device.
 (async function () {
@@ -32,9 +35,10 @@
         if (!c) throw new Error("no trigger card");
         return c;
     }
-    async function holds(prop, want, what) {
-        await B.waitFor(function () { var i = M.byId(itemId); return i && i[prop] === want; }, 6000, what);
-        var o = (await B.fresh()).obj(itemId);
+    async function holds(prop, want, what, id) {
+        id = id || itemId;
+        await B.waitFor(function () { var i = M.byId(id); return i && i[prop] === want; }, 6000, what);
+        var o = (await B.fresh()).obj(id);
         if (!o || o[prop] !== want) throw new Error(what + ": a fresh connection reads " + (o && o[prop]));
     }
     // The browser gives a pasted text to a box in the event of its own that
@@ -46,6 +50,23 @@
         if (input.dispatchEvent(e)) document.execCommand("insertText", false, text);
         return input.value;
     }
+    // Opens the row of the left stick's X axis in the List, sets its first
+    // source to Ramped and gives back that source's own object, which holds
+    // the Attack Time.
+    async function ramped(padId) {
+        function all(sel) { return Array.prototype.filter.call(document.querySelectorAll(sel), shown); }
+        var row = list(M.byId(padId).Mappings).map(deref).filter(function (r) { return r && r.TargetSettingName === "LeftThumbAxisX"; })[0];
+        if (!row) throw new Error("the controller has no mapping for the left stick's X axis");
+        B.click(all(".pm-headrow .segment").filter(function (b) { return b.textContent === "List"; })[0], "the Mappings card's List");
+        var band = await B.waitFor(function () { return all('.pm-band[data-cat="LeftStick"]')[0]; }, 8000, "the left stick's group");
+        if (band.getAttribute("aria-expanded") !== "true") B.click(band, "the left stick's group");
+        function line() { return all(".pm-row").filter(function (r) { return r.querySelector(".pm-name").textContent === row.TargetLabel; })[0]; }
+        await B.waitFor(line, 5000, "the row of the left stick's X axis");
+        if (!line().classList.contains("open")) B.click(line().querySelector(".pm-chevron"), "the row's options");
+        var mode = await B.waitFor(function () { return document.querySelector('.pm-row.open .pm-details select[data-ek="mode"]'); }, 5000, "the source's mode");
+        await B.comboPick(mode, function (o) { return o.value === "Ramped"; }, "the source's mode");
+        return B.waitFor(function () { var h = deref(row.ModeHolder); return h && h.Kind === "Ramped" && h; }, 6000, "the mode Ramped");
+    }
 
     try {
         if (!B || !M) throw new Error("the kit or the page's model is missing");
@@ -54,8 +75,8 @@
         if (list(root.Pads).length) throw new Error("the box lists a slot: the run runs only on a slot it makes");
         B.step("slot 1");
         M.invoke(root, "CreateController", { Type: "Xbox", Device: null });
-        var pad = await B.waitFor(function () { return padOf(M.root()); }, 10000, "slot 1 on the graph");
         made = true;
+        var pad = await B.waitFor(function () { return padOf(M.root()); }, 10000, "slot 1 on the graph");
         await B.focusPage(true);
         focused = true;
         location.hash = "#/pad/1";
@@ -112,6 +133,25 @@
         await B.leave(raw);
         await holds("AntiDeadZoneDigit", 1600, "the typed 1,600");
         rec(88, "a whole number's box keeps its comma (ReadsADecimal), so 1,600 is 1600");
+
+        B.step("a mapping's box");
+        B.click(document.querySelectorAll(".section-strip-button")[0], "Mappings");
+        await B.waitFor(function () { return shown(document.querySelector(".pm-headrow")); }, 15000, "the slot's Mappings");
+        await B.sleep(1000);
+        var source = await ramped(pad.$id);
+        if (source.ParamAttackTime === 0.5) throw new Error("the Attack Time is 0.5 before anything is typed");
+        var attack = await B.waitFor(function () {
+            var i = document.querySelector('.pm-row.open .pm-details input.dz-value-edit[data-ek="Reset_MappingSourceItem_ParamAttackTime_4288-box"]');
+            return shown(i) && i;
+        }, 5000, "the mapping's Attack Time box");
+        B.reachable(attack, "the mapping's Attack Time box");
+        attack.focus();
+        await B.sleep(100);
+        attack.select();
+        await B.typeKeys(attack, "0,5", "0.5", "the mapping's Attack Time box");
+        await B.leave(attack);
+        await holds("ParamAttackTime", 0.5, "the typed 0,5", source.$id);
+        rec(55, "a mapping's own decimal box takes a comma as the point too, and 0,5 is 0.5 on the box");
         out.ok = true;
     } catch (e) {
         out.error = String(e && e.message || e);
@@ -119,6 +159,7 @@
         try {
             if (focused) await B.focusPage(false);
             if (made) {
+                await B.waitFor(function () { return padOf(M.root()); }, 30000, "the run's slot");
                 M.invoke(M.root(), "DeleteSlotDeferred", { PadIndex: 0 });
                 await B.waitFor(function () { return !padOf(M.root()); }, 10000, "the slot's delete");
             }

@@ -88,11 +88,10 @@ typedef struct Plan {
     struct v4l2_ctrl_hevc_decode_params decode;
 } Plan;
 
-static int set_control(BoxDecoder *d, int request, uint32_t id, void *value, uint32_t size)
+static int set_control(BoxDecoder *d, uint32_t id, void *value, uint32_t size)
 {
     struct v4l2_ext_control one = { .id = id, .size = size, .ptr = value };
-    struct v4l2_ext_controls c = { .which = request < 0 ? V4L2_CTRL_WHICH_CUR_VAL : V4L2_CTRL_WHICH_REQUEST_VAL,
-                                   .request_fd = request, .count = 1, .controls = &one };
+    struct v4l2_ext_controls c = { .which = V4L2_CTRL_WHICH_CUR_VAL, .count = 1, .controls = &one };
     int e = dec_call(d->fd, VIDIOC_S_EXT_CTRLS, &c);
     return e < 0 ? e : 0;
 }
@@ -240,7 +239,7 @@ static int make_places(BoxDecoder *d)
     dec_drop_outputs(d);
     memset(h->places, 0, sizeof h->places);
     // The driver offers the forms that fit the parameter set it has.
-    e = set_control(d, -1, V4L2_CID_STATELESS_HEVC_SPS, &h->newSps, sizeof h->newSps);
+    e = set_control(d, V4L2_CID_STATELESS_HEVC_SPS, &h->newSps, sizeof h->newSps);
     if (e < 0) return e;
     // When a request has more slices than any before it, the kernel makes a new
     // list and frees the old one (user_to_new in v4l2-ctrls-api.c). A driver
@@ -249,7 +248,7 @@ static int make_places(BoxDecoder *d)
     // drivers refuse a slice of no bits.
     memset(h->slices, 0, sizeof h->slices);
     for (uint32_t i = 0; i < h->mostSlices; i++) h->slices[i].bit_size = 8;
-    e = set_control(d, -1, V4L2_CID_STATELESS_HEVC_SLICE_PARAMS, h->slices, (uint32_t)(sizeof h->slices[0] * h->mostSlices));
+    e = set_control(d, V4L2_CID_STATELESS_HEVC_SLICE_PARAMS, h->slices, (uint32_t)(sizeof h->slices[0] * h->mostSlices));
     if (e < 0) return e;
     struct v4l2_format f = { .type = V4L2_BUF_TYPE_VIDEO_CAPTURE_MPLANE };
     f.fmt.pix_mp.pixelformat = V4L2_PIX_FMT_NV12_COL128;

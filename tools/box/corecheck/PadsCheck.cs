@@ -458,6 +458,7 @@ static class PadsCheck
         pro.Down(A);
         Held(5);
         Is("nor do they move a page", Heard() + " " + s_pads.Count(), "nothing 1");
+        Is("and the first page can name one that waits", s_pads.Waits() == first.ResolvedName);
         Is("what plays with them goes on", Others(first) + " " + Others(second), "0 0");
         cable.Down(B);
         Held(5);
@@ -476,6 +477,7 @@ static class PadsCheck
         pro.Down(B);
         Held(5);
         Is("once they are assigned they do too", string.Join(" ", Heard().Split(' ').Order()) + " " + s_pads.Count(), "Accept Back 3");
+        Is("and none waits", s_pads.Waits() ?? "none", "none");
         Is("and play nothing meanwhile", Others(first) + " " + Others(second), "rest rest");
         guitar.Up(A);
         pro.Up(B);
@@ -856,6 +858,40 @@ static class PadsCheck
         SpinWait.SpinUntil(() => Readers() > 4, 500);
         Is("forty more ask: four read it", Readers().ToString(), "4");
         foreach (var asker in askers) asker.Dispose();
+
+        // Two requests with made-up senders, whose addresses nobody has. The
+        // kernel keeps what goes there for three seconds, and a send that waits
+        // for the room would hold up every controller (SendNow.cs).
+        using var held = new DsuMotionServer();
+        held.Start(Port + 1);
+        var takes = typeof(DsuMotionServer).GetMethod("ProcessPacket", BindingFlags.NonPublic | BindingFlags.Instance);
+        foreach (var nobody in Nobody(2)) takes.Invoke(held, [ask, ask.Length, new IPEndPoint(nobody, 9)]);
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        for (int i = 0; i < 3000; i++) held.BroadcastMotion(2, new MotionSnapshot { HasMotion = true }, true);
+        Is("two readers that are not there hold nobody up", clock.ElapsedMilliseconds < 1000 ? "so" : clock.ElapsedMilliseconds + " ms", "so");
+    }
+
+    /// <summary>So many addresses of this computer's own network, from its upper
+    /// end, that nobody has as far as anybody knows. None without a
+    /// network.</summary>
+    static IEnumerable<IPAddress> Nobody(int count)
+    {
+        foreach (var card in System.Net.NetworkInformation.NetworkInterface.GetAllNetworkInterfaces())
+        {
+            if (card.OperationalStatus != System.Net.NetworkInformation.OperationalStatus.Up || card.NetworkInterfaceType == System.Net.NetworkInformation.NetworkInterfaceType.Loopback) continue;
+            foreach (var own in card.GetIPProperties().UnicastAddresses)
+            {
+                if (own.Address.AddressFamily != AddressFamily.InterNetwork || own.PrefixLength is < 8 or > 28) continue;
+                uint mine = BinaryPrimitives.ReadUInt32BigEndian(own.Address.GetAddressBytes()), last = mine | uint.MaxValue >> own.PrefixLength;
+                return Enumerable.Range(3, count + 1).Select(i => last - (uint)i).Where(a => a != mine).Take(count).Select(a =>
+                {
+                    var bytes = new byte[4];
+                    BinaryPrimitives.WriteUInt32BigEndian(bytes, a);
+                    return new IPAddress(bytes);
+                });
+            }
+        }
+        return [];
     }
 
     static void WhoHasThem()

@@ -10,7 +10,9 @@
 //
 // Each browser has a row of its own, since any program in the network can ask, and
 // all day long. What somebody holds or presses in a game brings such a program
-// nothing, and it keeps nobody else from the code.
+// nothing, and from one address it keeps nobody else from the code. More rows at
+// once would help against several addresses, but a slip of the user's would then
+// meet a stranger's row more often.
 //
 // The display has a page of its own for the code (screen/ScreenCode.cs), and while
 // it is lit the controllers may move its pages (screen/ScreenPads.cs). So a press

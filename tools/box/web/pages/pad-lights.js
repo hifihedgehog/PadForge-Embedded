@@ -841,20 +841,20 @@
         return group;
     }
 
-    // Keep the Game's Color (GameColorHoldHost, 11916-11946), where a game's
-    // color reaches the picked device (the fact gameColorHold), under the
-    // foot line's own condition: how long the device keeps it. The picker
-    // stands as the mode's does and lists the times by their Label
+    // Keep the Game's Color, the first row of GameColorHoldHost, which shows
+    // where a game's color reaches the picked device (the fact gameColorHold):
+    // how long the device keeps it, in Player Number with the overlay off. The
+    // picker looks like the mode's and lists the times by their Label
     // (GameColorHoldChoice, DeviceSlotConfig.cs 2389-2423). The box leaves
-    // Until the Game Closes out of them, and a device that holds it has it in
-    // its own list (model/PageRoot.cs, GameColorHoldRoot).
+    // Until the Game Closes out of them (model/PageRoot.cs, GameColorHoldRoot).
+    // A device that holds it, from a PC's settings, shows it as its choice.
     function holdRow(src, cfg) {
         var md = src.model(), times = md && md.root() && md.root().GameColorHold;
         if (!sentAll(cfg, ["GameColorHoldSeconds", "IsInputReactiveActive"]) || !times || !sent(times, "Choices")) return null;
         var offered = list(times.Choices).map(function (c) { return c.Seconds; });
         var all = sent(times, "AllChoices") ? list(times.AllChoices) : list(times.Choices);
         var picker = comboBox(src, cfg, "GameColorHoldSeconds", all.map(function (c) {
-            return { text: c.Label, value: c.Seconds, leftOut: offered.indexOf(c.Seconds) < 0 && c.Seconds !== cfg.GameColorHoldSeconds };
+            return { text: c.Label, value: c.Seconds, collapsed: offered.indexOf(c.Seconds) < 0 };
         }), { minWidth: 120, label: SW.Pad_Lighting_GameColorHold, numbers: true });
         picker.style.maxWidth = "444px";
         picker.setAttribute("data-tip", SW.Pad_Lighting_GameColorHold_Tooltip);

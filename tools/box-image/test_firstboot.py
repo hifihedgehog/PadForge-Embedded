@@ -139,13 +139,15 @@ class UsbPort(Card):
         self.put("proc/device-tree/chosen/bootloader/build-timestamp", "")
         (self.root / "proc/device-tree/chosen/bootloader/build-timestamp").write_bytes(built.to_bytes(4, "big"))
         self.put("settings", settings)
-        self.put("newest.bin", "")
+        self.newest(self.FIXED)
         self.script("usr/lib/padforge-embedded/bootloader-settings", SETTINGS)
         for left in "run/rpi-eeprom-update-pending", "var/lib/padforge-embedded-bootloader/done":
             (self.root / left).unlink(missing_ok=True)
         (self.root / "run").mkdir(exist_ok=True)
         (self.root / "var/lib/padforge-embedded-bootloader").mkdir(parents=True, exist_ok=True)
         self.tool("rpi-eeprom-update", "echo ROOT/newest.bin".replace("ROOT", str(self.root)))
+        # The real one is in binutils, which not every computer has.
+        self.tool("strings", 'cat "$1"')
         self.config()
         # The unit runs bootloader-settings once for each card.
         self.tool("systemctl", """case "$*" in
@@ -156,6 +158,10 @@ class UsbPort(Card):
         *is-enabled*) grep -qxF "${3%.service}" ROOT/at-work; exit ;;
         esac""".replace("ROOT", str(self.root)))
         self.put("at-work", "")
+
+    def newest(self, built):
+        """The build time of the newest image in the package rpi-eeprom."""
+        self.put("newest.bin", "BUILD_TIMESTAMP=%d\n" % built)
 
     def config(self, status=0):
         """rpi-eeprom-config, which lays an image out for the next start."""
@@ -209,6 +215,31 @@ class UsbPort(Card):
         self.config(status=1)
         self.assertEqual(self.WAIT + [self.DISABLE], self.calls())
         self.assertEqual(0, self.code)
+
+    def test_an_image_that_does_not_help_the_port_is_not_laid_out(self):
+        for newest in self.MAY_2025, self.LAST_OLD:
+            for settings in self.OWN, self.OWN + self.OFF:
+                with self.subTest(newest=newest, settings=settings):
+                    self.board("bcm2712", self.FIRST, settings)
+                    self.newest(newest)
+                    got = self.start(SETTINGS)
+                    self.assertNotEqual(0, self.code)
+                    self.assertFalse(any(c.startswith("rpi-eeprom-config --apply") for c in got))
+                    self.assertEqual(self.WAIT + [self.DISABLE], self.calls())
+                    self.assertEqual((0, settings), (self.code, self.text("settings")))
+                    self.assertFalse((self.root / "run/rpi-eeprom-update-pending").exists())
+                    # The unit asks again at the next start, with a newer package.
+                    self.newest(self.FIXED)
+                    self.assertEqual(self.WAIT + [self.DISABLE] + self.RESTART, self.calls())
+
+    def test_an_older_image_does_for_a_board_whose_port_works(self):
+        for chip, built in ("bcm2711", self.FIRST), ("bcm2712", self.FIXED):
+            with self.subTest(chip=chip):
+                self.board(chip, built)
+                self.newest(self.MAY_2025)
+                self.start(SETTINGS)
+                self.assertEqual(0, self.code)
+                self.assertIn(self.OFF, self.text("settings"))
 
     def test_a_frozen_bootloader_stays_as_it_is(self):
         frozen = self.OWN + "FREEZE_VERSION=1\n"
