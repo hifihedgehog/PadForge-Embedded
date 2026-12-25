@@ -376,9 +376,16 @@ static class OverCheck
             string wrong = "";
             IReadOnlyList<MenuPart> before = null;
             byte[] last = null;
+            // Nothing is built for a display that has not asked for a second,
+            // and the comparison below can take longer than that.
+            void Show(int pick)
+            {
+                Overlays.Menu.Look(null, Now);
+                window.UpdateFromSnapshot(State(menu, pick));
+            }
             foreach (int pick in picks)
             {
-                window.UpdateFromSnapshot(State(menu, pick));
+                Show(pick);
                 s_model.RunPending();
                 bool changed = layer.Look(stage, Now);
                 if (changed) built++;
@@ -401,7 +408,7 @@ static class OverCheck
                 if (last != null) wrong += Outside(last, a, W, c);
                 last = a;
                 // Once more, and nothing is new.
-                window.UpdateFromSnapshot(State(menu, pick));
+                Show(pick);
                 s_model.RunPending();
                 if (layer.Look(stage, Now)) wrong += $" pick {pick} is drawn twice";
             }
@@ -409,7 +416,7 @@ static class OverCheck
             Is($"{name} lies on the display", layer.Place == layer.Place.Within(W, H), layer.Place.ToString());
             menu.Items[0].Label = "Renamed";
             Thread.Sleep(260);
-            window.UpdateFromSnapshot(State(menu, 0));
+            Show(0);
             s_model.RunPending();
             Is($"{name} follows a change of its cells", layer.Look(stage, Now));
             window.UpdateFromSnapshot(null);

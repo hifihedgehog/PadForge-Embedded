@@ -229,6 +229,10 @@
         // -- The theme gallery and a ComboBox --
         B.step("the theme gallery");
         location.hash = "#/settings";
+        // The box keeps the group that Settings showed last, and the gallery
+        // stands in General.
+        var general = await B.waitFor(function () { return qa("#page-settings .st-group-list .st-group-button").filter(shows)[0]; }, 8000, "the groups of Settings");
+        if (!general.classList.contains("checked")) B.click(general, "General");
         var gallery = await B.waitFor(function () { return qa('#page-settings [role="listbox"]').filter(shows)[0]; }, 8000, "the theme gallery");
         gallery.scrollIntoView({ block: "center" });
         var tiles = qa('[role="option"]', gallery), theme = JSON.stringify(tiles.map(function (x) { return x.getAttribute("aria-selected"); }));

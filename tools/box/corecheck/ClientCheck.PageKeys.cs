@@ -283,9 +283,10 @@ static partial class ClientCheck
         box.Pads.There = 2;
         Thread.Sleep(700);
 
-        // Black.
+        // Black. The key has to be let go of before the clock moves on.
         Tap(DownKey);
         Until(() => At() == "start shelf");
+        Thread.Sleep(300);
         Ahead(ScreenLight.OthersMs + 100);
         Comes("nobody does anything, and the display goes black", () => !light() && box.Client.Page == null);
         Tap(UpKey);

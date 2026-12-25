@@ -146,18 +146,22 @@
         B.step("the styles");
         check(q(".ex-os-shows", rowOf(W.display, c1)).textContent === OWN, "the display's row reads something else");
         var select = q("select", rowOf(W.style, c1));
+        // The box sends a style's rows one after the other.
+        function rowsNow() { return rows(c1).map(function (x) { return q(".ex-label", x).textContent; }).join("|"); }
+        async function styled(s) {
+            try { await B.waitFor(function () { return one.StyleIndex === s && rowsNow() === ROWS[s].join("|"); }, 8000, "the rows"); }
+            catch (e) { throw new Error("the style is " + one.StyleIndex + " and not " + s + ", or its rows are wrong: " + rowsNow()); }
+        }
         for (var s = 0; s < 4; s++) {
             if (s > 0) {
                 select.value = String(s);
                 select.dispatchEvent(new Event("change", { bubbles: true }));
-                await B.waitFor(function () { return one.StyleIndex === s; }, 8000, "the style " + s);
             }
-            var got = rows(c1).map(function (x) { return q(".ex-label", x).textContent; }).join("|");
-            check(got === ROWS[s].join("|"), "the rows of style " + s + " are " + got);
+            await styled(s);
         }
         check(q(".ex-os-file", c1).textContent === W.none && str(one.Status) !== "", "the picture's row reads something else");
         await realClick(resetOf(W.style, c1), "the style's reset");
-        await B.waitFor(function () { return one.StyleIndex === 0; }, 8000, "the style's reset");
+        await styled(0);
         out.records.push({ line: 2612, check: "Style picks a cross, a circle, a dot or a picture, and the card shows the rows PadForge has for it, in its order" });
 
         B.step("the cross");

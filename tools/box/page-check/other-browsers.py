@@ -93,9 +93,9 @@ class Browser:
         self.at = None         # where the mouse stands
         self.size = (WIDTH, HEIGHT)
         self.display = own_display()
-        from Xlib import X, display
+        from Xlib import X, XK, display
         from Xlib.ext import xtest
-        self.X, self.xtest, self.x = X, xtest, display.Display()
+        self.X, self.XK, self.xtest, self.x = X, XK, xtest, display.Display()
 
     # The page's calls. Each takes the JSON text cdp.py's binding takes.
     def called(self, name, payload):
@@ -114,13 +114,13 @@ class Browser:
         if kind not in ("mousePressed", "mouseMoved", "mouseReleased"):
             print("cdpMouse: unknown type", kind)
             return
-        self.hold(int(ev.get("modifiers", 0)))
+        self.hold(int(ev.get("modifiers", 0)), True)
         steps = self.to(ev, kind == "mouseMoved")
         if kind != "mouseMoved":
             steps.append(("down" if kind == "mousePressed" else "up", BUTTONS.get(ev.get("button"), 0)))
         self.pointer(steps)
         if kind == "mouseReleased":
-            self.hold(0)
+            self.hold(0, True)
 
     # The steps that take the mouse to an event's place. A mouse that stands
     # there already gives no event, and the page counts on hearing one of a
@@ -146,11 +146,19 @@ class Browser:
         self.x.sync()
 
     # Presses and lets go of the modifier keys that differ from those held.
-    def hold(self, bits):
+    # The mouse is the display's own and carries the ones held there, so for
+    # the mouse they are the display's keys.
+    def hold(self, bits, mouse=False):
         steps = [("down" if bits & bit else "up", name) for name, bit in MODIFIERS.items() if (bits ^ self.held) & bit]
         self.held = bits
         if steps:
-            self.keys(steps)
+            (self.display_keys if mouse else self.keys)(steps)
+
+    def display_keys(self, steps):
+        for s in steps:
+            code = self.x.keysym_to_keycode(self.XK.string_to_keysym(KEYS[s[1]][1]))
+            self.xtest.fake_input(self.x, self.X.KeyPress if s[0] == "down" else self.X.KeyRelease, code)
+        self.x.sync()
 
     def key(self, name, bits):
         self.hold(bits)
@@ -159,15 +167,17 @@ class Browser:
 
     # A drag runs on the browser's own, so its steps are the mouse's. Firefox
     # takes the first of the mouse's moves for the drag's start and tells the
-    # page of the next, so each place is reached in two.
+    # page of the next, so each place is reached in two. WebKitGTK tells of a
+    # move alone, and takes two that come together for one, so each has a
+    # moment of its own.
     def call_cdpDrag(self, ev):
         kind = ev.get("type")
         if kind == "intercept":
             return
         if kind in ("dragEnter", "dragOver"):
-            self.pointer(self.to(ev, True))
-            time.sleep(0.05)
-            self.pointer(self.to(ev, True))
+            for step in self.to(ev, True) + self.to(ev, True):
+                self.pointer([step])
+                time.sleep(0.05)
         elif kind == "drop":
             self.pointer(self.to(ev, False) + [("up", 0)])
         elif kind == "dragCancel":
@@ -378,8 +388,7 @@ class WebKit(Browser):
         gi.require_version("Gtk", "3.0")
         gi.require_version("WebKit2", "4.1")
         from gi.repository import Gdk, GLib, Gtk, WebKit2
-        from Xlib import XK
-        self.Gdk, self.GLib, self.Gtk, self.WebKit2, self.XK = Gdk, GLib, Gtk, WebKit2, XK
+        self.Gdk, self.GLib, self.Gtk, self.WebKit2 = Gdk, GLib, Gtk, WebKit2
         context = WebKit2.WebContext.new_ephemeral()
         if certs:
             context.get_website_data_manager().set_tls_errors_policy(WebKit2.TLSErrorsPolicy.IGNORE)
@@ -441,10 +450,7 @@ class WebKit(Browser):
         return False
 
     def keys(self, steps):
-        for s in steps:
-            code = self.x.keysym_to_keycode(self.XK.string_to_keysym(KEYS[s[1]][1]))
-            self.xtest.fake_input(self.x, self.X.KeyPress if s[0] == "down" else self.X.KeyRelease, code)
-        self.x.sync()
+        self.display_keys(steps)
 
     def letter(self, letter):
         code = self.x.keysym_to_keycode(self.XK.string_to_keysym(CHARACTERS.get(letter, letter)))

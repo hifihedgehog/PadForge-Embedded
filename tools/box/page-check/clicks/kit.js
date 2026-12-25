@@ -385,22 +385,31 @@
     }
 
     // Sends one drag event and resolves to the name of the first of names
-    // the page gets from the browser within HEARD_MS, or null.
+    // the page gets from the browser within HEARD_MS, or null. One that tells
+    // of another place is not the answer: Firefox repeats the last one while
+    // a drag rests. A place is sent again until it is answered, since WebKit
+    // begins the drag a moment after its dragstart and tells of no move
+    // before.
     function dragSend(type, x, y, names) {
-        var sent = performance.now();
+        var sent = performance.now(), text = JSON.stringify({ type: type, x: x, y: y });
         var seen = new Promise(function (resolve) {
             var timer = setTimeout(function () { stop(); resolve(null); }, HEARD_MS);
+            var again = type === "dragEnter" || type === "dragOver" ? setInterval(function () { global.cdpDrag(text); }, 700) : 0;
             function on(e) {
                 if (!e.isTrusted) return;
+                if (/enter$|over$/.test(e.type) && (Math.abs(e.clientX - x) > 1.5 || Math.abs(e.clientY - y) > 1.5)) return;
                 clearTimeout(timer);
                 stop();
                 late(e.type, sent);
                 resolve(e.type);
             }
-            function stop() { names.forEach(function (n) { global.removeEventListener(n, on, true); }); }
+            function stop() {
+                clearInterval(again);
+                names.forEach(function (n) { global.removeEventListener(n, on, true); });
+            }
             names.forEach(function (n) { global.addEventListener(n, on, true); });
         });
-        global.cdpDrag(JSON.stringify({ type: type, x: x, y: y }));
+        global.cdpDrag(text);
         return seen;
     }
 

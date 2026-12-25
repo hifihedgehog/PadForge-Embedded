@@ -16,7 +16,9 @@
     function check(ok, why) { if (!ok) throw new Error(why); }
     function paneOpen() { return q("#tb-pane").getAttribute("aria-expanded") === "true"; }
     async function start() {
-        var row = await B.waitFor(function () { return q("#page-devices .dv-row"); }, 8000, "a device's row");
+        var row = await B.waitFor(function () {
+            return Array.prototype.filter.call(document.querySelectorAll("#page-devices .dv-row"), function (r) { return /\(Merged\)/.test(r.textContent); })[0];
+        }, 8000, "the row of the merged keyboards");
         var r = row.getBoundingClientRect(), x = r.left + 60, y = r.top + r.height / 2;
         var at = { bubbles: true, cancelable: true, clientX: x, clientY: y, button: 0, buttons: 1 };
         row.dispatchEvent(new MouseEvent("mousedown", at));
