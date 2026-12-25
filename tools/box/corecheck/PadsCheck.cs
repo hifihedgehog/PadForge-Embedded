@@ -397,7 +397,8 @@ static class PadsCheck
 
     /// <summary>The box connects to every Bluetooth controller of some kinds
     /// that advertises near it, so anybody near can bring one. Such a controller
-    /// moves the pages once it is assigned to a virtual controller.</summary>
+    /// moves the pages once it is assigned to a virtual controller, in any
+    /// profile.</summary>
     static void CameByThemselves()
     {
         Pad guitar = new(), pro = new(), cable = new();
@@ -439,7 +440,10 @@ static class PadsCheck
         guitar.Up(A);
         pro.Up(A);
         cable.Up(B);
-        var there = new[] { Assign(first), Assign(second) };
+        // The second one has its virtual controller in another profile.
+        var there = Assign(first);
+        var other = new ProfileData { Entries = [new ProfileEntry { InstanceGuid = second.InstanceGuid, MapTo = 1 }] };
+        SettingsManager.Profiles.Add(other);
         // The engine looks four times a second who has a slot.
         Thread.Sleep(300);
         Held(5);
@@ -459,6 +463,7 @@ static class PadsCheck
         // next check counts its own.
         Pass(1000);
         Free(there);
+        SettingsManager.Profiles.Remove(other);
         Unplug(first, second, wired);
         Thread.Sleep(300);
     }

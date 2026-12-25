@@ -39,25 +39,6 @@ namespace PadForge.Services
             };
         }
 
-        /// <summary>The most often that news of the devices near by goes on, in
-        /// milliseconds.</summary>
-        private const int NewsMs = 250;
-        private int _newsWaits;
-
-        /// <summary>The devices near by have changed (LinkDiscovery). Anybody can
-        /// send beacons, thousands in a second, each of them with a change, and
-        /// PadForge has the model's thread build the list anew for every one. So
-        /// all that comes within a quarter second goes on as one.</summary>
-        private void HearPeers()
-        {
-            if (Interlocked.Exchange(ref _newsWaits, 1) != 0) return;
-            _ = Task.Delay(NewsMs).ContinueWith(_ =>
-            {
-                Volatile.Write(ref _newsWaits, 0);
-                OnLinkPeersChanged();
-            }, TaskScheduler.Default);
-        }
-
         /// <summary>A name out of the network on one line. What breaks a line or
         /// turns its direction is left out, so that no name can look like more
         /// than a name.</summary>
@@ -73,20 +54,14 @@ namespace PadForge.Services
 
         internal void TurnLinkOn() => _dispatcher.BeginInvoke(() => _mainVm.Dashboard.EnableRemoteLink = true);
 
-        private readonly PairingDoor _pairingDoor = new(() => PadForge.Engine.Menus.MenuClock.NowMs);
-
-        /// <summary>PadForge's question whether to pair, unless devices that call
-        /// the box have asked too often.</summary>
-        private PairingApproval AskToPair(PendingPairing device) => _pairingDoor.Ask(device, ApprovePairing);
-
-        /// <summary>Calls a device as OnConnectToPeerRequested does, and says how
-        /// it went. The call starts on a pool thread. On the model's thread
-        /// ApprovePairing would wait for its dialog without an end.</summary>
+        /// <summary>Calls a device as OnUserCallsPeer does, and says how it went.
+        /// The call starts on a pool thread. On the model's thread AskToPair would
+        /// wait for its dialog without an end.</summary>
         /// <returns>Whether the two are linked now.</returns>
         internal Task<bool> PairWith(ScreenPeer peer, CancellationToken stop)
         {
             var call = Task.FromResult(false);
-            if (_linkServer is { } server) PairingDoor.Ours(() => call = Task.Run(() => server.ConnectAsync(peer.Host, peer.Port, BuildExposedDevices(), stop)));
+            if (_linkServer is { } server) PairingQuestions.FromHere(() => call = Task.Run(() => server.ConnectAsync(peer.Host, peer.Port, BuildExposedDevices(), stop)));
             return call;
         }
 

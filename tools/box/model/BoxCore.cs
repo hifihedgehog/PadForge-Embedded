@@ -194,14 +194,10 @@ namespace BoxModel
                 int end = at < 0 ? -1 : line.IndexOf(' ', at);
                 if (at >= 0) line = line.Substring(0, at) + Mark + "(left out)" + (end < 0 ? "" : line.Substring(end));
             }
-            // With the web controller on, anybody on the network sends as many
-            // of these as they like, with 16 KB of their own text in each
-            // (WebControllerServer.cs 2045-2053).
-            if (line.StartsWith("WEBGP ", StringComparison.Ordinal))
-            {
-                if (!PadLineFits()) return;
-                line = new string(line.Take(300).Select(c => char.IsControl(c) ? ' ' : c).ToArray());
-            }
+            // With the web controller on, anybody on the network can open it as
+            // often as they like, and each time writes one of these
+            // (WebControllerServer.cs 2061-2073).
+            if (line.StartsWith("WEBGP ", StringComparison.Ordinal) && !PadLineFits()) return;
             s_line("DIAG " + line.TrimEnd());
         }
 
@@ -398,9 +394,6 @@ namespace BoxModel
             // PadForge looks where its Screen Overlays stand when one changes.
             // The box's display comes and goes as well.
             OverlayDesktop.Changed += () => Dispatcher.BeginInvoke(Input.ScheduleScreenOverlaySync);
-            // What the web controller's pads leave behind is held to a number
-            // (WebPads.cs).
-            Input.WebServerFactory = () => WebPads.Watch(new WebControllerServer(), work => Dispatcher.BeginInvoke(work));
             _deviceWatch = DeviceWatch.Start(kind => Post(() => _services.DeviceChange(kind)), s_line);
         }
 

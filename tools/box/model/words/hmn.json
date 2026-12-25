@@ -351,6 +351,7 @@
   "Review_SaveAndPost_Line": "Khaws thiab tshaj tawm rub tawm lub zip, theej cov ntsiab lus luv thiab qhib PadForge lub nplooj uas cov ntawv qhia mus. Muab cov ntsiab lus luv tso rau ntawd thiab tso cov ntaub ntawv rau saum nws.",
   "Pad_Kbm_Device_Keyboard_Tooltip": "PadForge ntaus txhua tus yuam sij rau ntawm ib lub virtual keyboard, uas lub computer pom zoo li tus qauv uas koj xaiv ntawm no. Neej ntawd yog ib lub keyboard ib txwm. Lub rooj mapping zais cov yuam sij uas tus qauv xa tsis tau.",
   "Pad_Kbm_Device_Mouse_Tooltip": "PadForge txav tus pointer nrog ib lub virtual mouse, uas lub computer pom zoo li tus qauv uas koj xaiv ntawm no. Neej ntawd yog ib lub mouse ib txwm. Lub rooj mapping zais cov khawm thiab cov log uas tus qauv tsis muaj.",
+  "Pad_Lighting_GameColorHold_Tooltip": "Lub khoom siv no khaws cov teeb uas game teeb tsa ntev npaum li cas, suav txij qhov output kawg ntawm game, txawm yog hom twg los xij, suav nrog kev co. Tom qab ntawd cov xim ntawm tus ua si rov qab los.",
   "Update_NoBuildForThisPc": "Version tshiab tshaj tseem tsis tau muaj build rau lub processor ntawm lub khoom siv no.",
   "Dashboard_HeadTrackingDesc": "Nyeem qhov chaw ntawm taub hau los ntawm OpenTrack qhov UDP output, thiab muab nws ua rau tug axis nyob ntawm ib lub khoom siv Head tracker: yaw, pitch, roll, thiab peb qhov kev txav chaw. Map yaw ntawm taub hau rau ib tug axis ntawm stick kom saib ncig thaum ob tus ntiv tes xoo tseem nyob ntawm cov khawm.",
   "Dashboard_HeadTrackingEnable_Tooltip": "Txais kev taug qab taub hau hla UDP.",

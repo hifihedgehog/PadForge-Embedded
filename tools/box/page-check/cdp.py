@@ -25,7 +25,8 @@ act as the focused window, through the cdpFocus binding (focuscall
 below), take another window size, through the cdpView binding
 (viewcall below), and have the window's picture saved while it runs,
 through the cdpShot binding (shotcall below). It can put a finger on the
-page through the cdpTouch binding (touchcall below).
+page through the cdpTouch binding (touchcall below) and type letters through
+the cdpType binding (typecall below).
 
 An eval that returns a promise is waited for, 30 s at most unless
 --eval-timeout gives longer. --context-menu-on-press has Edge raise a
@@ -196,6 +197,8 @@ def main():
                     shotcall(msg["params"].get("payload", ""))
                 elif m == "Runtime.bindingCalled" and msg["params"].get("name") == "cdpTouch":
                     touchcall(msg["params"].get("payload", ""))
+                elif m == "Runtime.bindingCalled" and msg["params"].get("name") == "cdpType":
+                    typecall(msg["params"].get("payload", ""))
                 elif m == "Input.dragIntercepted":
                     held["data"] = msg["params"].get("data")
                 elif "error" in msg and msg.get("id") != until_id:
@@ -290,6 +293,19 @@ def main():
                 "width": int(ev.get("width", 1600)), "height": int(ev.get("height", 1000)),
                 "deviceScaleFactor": 1, "mobile": False})
 
+        # The page calls cdpType with {"text": T} to have each character of T
+        # typed as a key does, into the element with the focus. The reply is
+        # not waited for, as for the mouse.
+        def typecall(payload):
+            try:
+                ev = json.loads(payload)
+            except ValueError:
+                print("cdpType: not JSON")
+                return
+            for letter in str(ev.get("text", "")):
+                send("Input.dispatchKeyEvent", {"type": "keyDown", "key": letter, "text": letter, "unmodifiedText": letter})
+                send("Input.dispatchKeyEvent", {"type": "keyUp", "key": letter})
+
         # The page calls cdpTouch with {"type": "emulate", "enabled"} to have
         # the browser behave as one on a touch screen or to end that
         # (Emulation.setTouchEmulationEnabled), and with {"type":
@@ -336,6 +352,7 @@ def main():
         pump(send("Runtime.addBinding", {"name": "cdpView"}))
         pump(send("Runtime.addBinding", {"name": "cdpShot"}))
         pump(send("Runtime.addBinding", {"name": "cdpTouch"}))
+        pump(send("Runtime.addBinding", {"name": "cdpType"}))
         pump(send("Emulation.setDeviceMetricsOverride",
                   {"width": 1600, "height": 1000, "deviceScaleFactor": 1, "mobile": False}))
         for step in steps:

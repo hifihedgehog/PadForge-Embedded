@@ -188,6 +188,8 @@
         Macro_AxisDirection_Negative: "Negative", // 3796
         Menu_Binding_Macro: "Macro", // 4407
         Menu_MacroPicker_Tip: "The macro this cell triggers. The macro’s own trigger mode applies while the cell is fired.", // 4408
+        Menu_OpenMenuPicker_Tip: "The menu this cell opens. This menu closes, and the chosen menu opens as if its Opens With had been pressed. The chosen menu closes by its own settings. While its layer is not active, the cell does nothing.", // 4468
+        Macro_OpenMenuName: "Menu", // 4909
         Menu_ChooseIcon_Tip: "Choose this cell’s icon: an emoji, an entry from an icon package, or an image file.", // 4409
         Menu_Icon_None: "No Icon", // 4410
         Menu_Icon_PickTitle: "Pick an Icon", // 4411
@@ -232,10 +234,10 @@
         Menu_Style_Tip: "Radial Ring picks a cell by direction, like a weapon wheel. Touch Grid picks a cell by position: where the finger sits on the pad, or where the stick points. Hotbar shows a row of cells, steps along it and fires the selected cell, each with its own control.", // 5242
         Menu_HostHalf_Tip: "Limit this menu to one half of the trackpad, so two menus can share the pad.", // 5244
         Menu_CellLabel_Tip: "Text shown on this cell in the overlay.", // 5258
-        Menu_BindingKind_Tip: "What this cell does when it fires: “Keyboard Key” presses a keyboard key, “Controller Button” presses a button on this slot’s virtual controller. A cell set to “None” still fires as a menu-item source for mappings and macro triggers.", // 5259
+        Menu_BindingKind_Tip: "What this cell does when it fires: \u201cKeyboard Key\u201d presses a keyboard key, \u201cController Button\u201d presses a button on this slot\u2019s virtual controller, \u201cMacro\u201d triggers one of this slot\u2019s macros, and \u201cOpen Menu\u201d closes this menu and opens another one. A cell set to \u201cNone\u201d still fires as a menu-item source for mappings and macro triggers.", // 5259
         Menu_CustomX: "Steer X", // 5262
         Menu_CustomY: "Steer Y", // 5263
-        Menu_CustomAxis_Tip: "Record any two axes to steer the menu, each pushed past the Engage Deadzone. While Opens With is empty, that push opens the menu too. This is how joysticks, wheels, and other non-gamepad devices host menus.", // 5264
+        Menu_CustomAxis_Tip: "Record any two axes to steer the menu, each pushed past the Engage Deadzone. When the line under Opens With says so, that push opens the menu too. This is how joysticks, wheels, and other non-gamepad devices host menus.", // 5264
         Pad_Section_Macros: "Macros & Menus", // 5295
         ResetLabel_OutputChannel: "Output Channel", // 5798
         Macro_GameTelemetry: "Game Telemetry", // 6339
@@ -278,7 +280,7 @@
         Menu_HasCenter: "Center Cell", // 5226
         Menu_HasCenter_Tip: "Adds a center cell, selected while the stick or finger rests inside the Engage Deadzone.", // 5250
         Menu_Deadzone: "Engage Deadzone", // 5230
-        Menu_Deadzone_Tip: "For sticks, how far to push before ring cells highlight, and before the menu opens while Opens With is empty. On radial menus it is also the center region for both sticks and touchpads: inside it, the center cell is selected when one exists.", // 5251
+        Menu_Deadzone_Tip: "For sticks, how far to push before ring cells highlight, and before the menu opens when the push opens it. On radial menus it is also the center region for both sticks and touchpads: inside it, the center cell is selected when one exists.", // 5251
         Menu_Reset_Deadzone: "Reset Engage Deadzone", // 2352
         Dashboard_MenuOverlay: "Menu Overlay", // 5272
         Menu_ShowLabels: "Show Labels", // 5227
@@ -1725,16 +1727,19 @@
         name.appendChild(K.textEdit(fsrc, cell, "Label", { cls: "menus-cell-label", tip: SW.Menu_CellLabel_Tip, label: SW.Menu_Cell_Name }));
         name.appendChild(settingResetPart(fsrc, cell, "Label", SW.Menu_Cell_Name));
 
-        // Action (16918-16952): its label tipped Menu_BindingKind_Tip, the
+        // Action (17008-17051): its label tipped Menu_BindingKind_Tip, the
         // kind's picker over BindingKindOptions writing BindingKind, tipped
-        // the same, then, 8 after it, the key's, the button's or the
-        // macro's picker as ShowKeyPicker, ShowButtonPicker and
-        // ShowMacroPicker show them, writing SelectedKeyVk by Vk,
-        // SelectedButtonFlag by Value and SelectedMacroName by Descriptor,
-        // and the reset of BindingKind. The kind's picker has no name of its
-        // own and reads as the reset names the setting, Action. The other
-        // three carry their names, and the macro's is tipped
-        // Menu_MacroPicker_Tip.
+        // the same, then, 8 after it, the key's, the button's, the macro's
+        // or the menu's picker as ShowKeyPicker, ShowButtonPicker,
+        // ShowMacroPicker and ShowMenuPicker show them, writing
+        // SelectedKeyVk by Vk, SelectedButtonFlag by Value,
+        // SelectedMacroName by Descriptor and SelectedMenuId by Value, and
+        // the reset of BindingKind. The kind's picker has no name of its own
+        // and reads as the reset names the setting, Action. The other four
+        // carry their names, the macro's tipped Menu_MacroPicker_Tip and the
+        // menu's Menu_OpenMenuPicker_Tip. The menu's lists the slot's other
+        // menus, and one that was removed, marked (MenuEditorItem.cs
+        // 2108-2136).
         var act = rowLine(node);
         act.appendChild(rowLabel(SW.Menu_Cell_Action, SW.Menu_BindingKind_Tip));
         act.appendChild(cellPicker(fsrc, cell, "BindingKind", "BindingKindOptions", "Value", "MenuCellKindCombos", {
@@ -1745,6 +1750,9 @@
             ["ShowButtonPicker", "SelectedButtonFlag", "ButtonOptions", "Value", "MenuCellButtonCombos", { label: SW.Menu_Binding_Button }],
             ["ShowMacroPicker", "SelectedMacroName", "MacroOptions", "Descriptor", "MenuCellMacroCombos", {
                 label: SW.Menu_Binding_Macro, boxTip: SW.Menu_MacroPicker_Tip
+            }],
+            ["ShowMenuPicker", "SelectedMenuId", "MenuOptions", "Value", "MenuCellMenuCombos", {
+                label: SW.Macro_OpenMenuName, boxTip: SW.Menu_OpenMenuPicker_Tip
             }]
         ].forEach(function (p) {
             var part = el("span", "menus-cell-pick", null, act);

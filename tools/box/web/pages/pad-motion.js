@@ -518,7 +518,7 @@
     // was. o: { name (the AutomationProperties.Name, where the markup sets
     // one), tip }.
     function percentEdit(src, obj, prop, o) {
-        var input = h("input", "field-value-edit");
+        var input = K.commaIsPoint(h("input", "field-value-edit"));
         input.type = "text";
         input.spellcheck = false;
         input.autocomplete = "off";

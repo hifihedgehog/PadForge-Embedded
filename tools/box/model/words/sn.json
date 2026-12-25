@@ -335,6 +335,7 @@
   "Workshop_ErrorBody": "Hatina kukwanisa kusvika kuSteam. Tarisa kubatana kwako. Mapurofaira awakatopinza anoramba achishanda: ari pamudziyo uyu.",
   "Pad_Kbm_Device_Keyboard_Tooltip": "PadForge inotaipa kiyi imwe neimwe pakibhodhi yenhema, inoonekwa nekombiyuta semodel yaunosarudza pano. Zvakajairwa ikibhodhi yakajairika. Tafura yemapping inovanza makiyi asingagone kutumirwa nemodel.",
   "Pad_Kbm_Device_Mouse_Tooltip": "PadForge inofambisa pointer nembeva yenhema, inoonekwa nekombiyuta semodel yaunosarudza pano. Zvakajairwa imbeva yakajairika. Tafura yemapping inovanza mabhatani nemavhiri asina model.",
+  "Pad_Lighting_GameColorHold_Tooltip": "Nguva iyo mudziyo uyu unochengeta mwenje wakaiswa nemutambo, inoverengwa kubva pane zvekupedzisira zvatumirwa nemutambo zverudzi rupi zvarwo, kusanganisira kudedera. Kana yapera, ruvara rwemutambi runodzoka.",
   "Dashboard_HeadTrackingDesc": "Inoverenga chimiro chemusoro kubva ku-output ye-UDP ye-OpenTrack, yoiratidza seaxes nhanhatu pamudziyo weHead Tracker: yaw, pitch, roll, nekufamba kutatu. Isa yaw yemusoro pa-axis yestick kuti utarise kwese kwese zvigumwe zvose zvichiri pamabhatani.",
   "Dashboard_HeadTrackingEnable_Tooltip": "Gamuchira kutevera musoro ne-UDP.",
   "Extras_PageLine_HeadTracking": "Tarisa kumativi ese ne-head tracker zvigunwe zvese zviri zviviri zvichiramba zviri pamabhatani.",

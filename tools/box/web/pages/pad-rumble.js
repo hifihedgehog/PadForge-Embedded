@@ -167,7 +167,7 @@
         Pad_ImpulseTriggers_TestRightTrigger: "Test Right Trigger", // 1918
         Pad_LeftMotorLabel: "Left Motor", // 3692
         Pad_LeftTrigger: "Left Trigger", // 1994
-        Pad_More_BassShakers: "Output device, channels, gain, a tone for each motor", // 5298
+        Pad_More_BassShakers: "Output device, channels, gain, minimum output, response curve, a tone for each motor", // 5298
         Pad_More_Falcon: "Kick, shake, brace, preload, gravity", // 6180
         Pad_More_ForceFeedback: "Per-motor gain, trigger rumble, Steering Angle Rumble, Constant Force", // 3690
         Pad_More_ImpulseTriggers: "Per-trigger gain, motor swap, adaptive trigger vibrations, Constant Trigger Force", // 1906
@@ -227,6 +227,8 @@
         Pad_RumbleAudio_Header: "Bass Shakers", // 5296
         Pad_RumbleAudio_MasterGain: "Master Gain", // 5316
         Pad_RumbleAudio_MasterGain_Tooltip: "Overall loudness applied after each voice\u2019s own gain. Keep headroom so the four voices do not clip when they play together.", // 5317
+        Pad_RumbleAudio_MinimumOutput: "Minimum Output", // 5386
+        Pad_RumbleAudio_MinimumOutput_Tooltip: "Each tone starts at this strength as soon as its motor gets any rumble. Raise it until weak rumble moves the shaker. No tone plays louder than the gains you set, so full rumble stays as it is. 0% is off.", // 5387
         Pad_RumbleAudio_Mode_Mono: "Mono (All Channels)", // 5313
         Pad_RumbleAudio_Mode_Stereo: "Controller Stereo", // 5314
         Pad_RumbleAudio_OutputDevice: "Output Device", // 5304
@@ -235,13 +237,18 @@
         Pad_RumbleAudio_ResetChannelMode: "Reset Channel Mode", // 5315
         Pad_RumbleAudio_ResetEnable: "Reset Rumble Routing", // 5303
         Pad_RumbleAudio_ResetMasterGain: "Reset Master Gain", // 5318
+        Pad_RumbleAudio_ResetMinimumOutput: "Reset Minimum Output", // 5389
         Pad_RumbleAudio_ResetOutputDevice: "Reset Output Device", // 5306
+        Pad_RumbleAudio_ResetResponseCurve: "Reset Response Curve", // 5392
+        Pad_RumbleAudio_ResponseCurve: "Response Curve", // 5390
+        Pad_RumbleAudio_ResponseCurve_Tooltip: "How each tone grows from the weakest rumble to the strongest. 1 is a straight line. Lower values make weak and medium rumble stronger and leave full rumble as it is.", // 5391
         Pad_RumbleAudio_StopTest: "Stop", // 5337
         Pad_RumbleAudio_StopTest_Tooltip: "Stops the test tone or sweep.", // 5338
         Pad_RumbleAudio_Subtitle: "Plays game rumble as low tones through bass shakers or a subwoofer.", // 5297
         Pad_RumbleAudio_Sweep: "Frequency Sweep", // 5335
         Pad_RumbleAudio_Sweep_Tooltip: "Sweeps a tone from 20 to 120 Hz over eight seconds on the low motor routing. Note where your shaker responds strongest and set the voice frequencies there.", // 5336
         Pad_RumbleAudio_Test: "Test", // 5328
+        Pad_RumbleAudio_TestMinimumOutput_Tooltip: "Plays the weakest rumble on the low motor\u2019s tone for 1.5 seconds.", // 5388
         Pad_RumbleAudio_Test_Tooltip: "Plays this channel\u2019s tone for 1.5 seconds at its set gain.", // 5329
         Pad_RumbleAudio_VoiceEnable_Tooltip: "Plays this feedback channel as a tone. Gain and frequency stay set while it is off.", // 5323
         Pad_RumbleAudio_VoiceGain: "Gain", // 5326
@@ -2254,7 +2261,7 @@
 
     // What the card binds on the entry (8552-8702).
     var BASS = ["RumbleAudioEnabled", "RumbleAudioEndpointId", "RumbleAudioEndpointOptions", "RumbleAudioChannelMode",
-        "RumbleAudioMasterGain", "RumbleAudioVoices"];
+        "RumbleAudioMasterGain", "RumbleAudioMinimumOutput", "RumbleAudioResponseCurve", "RumbleAudioVoices"];
 
     // The card's controls bind IsEnabled to the entry's RumbleAudioEnabled
     // (8598-8702): they rest while rumble goes to no audio output. The
@@ -2414,7 +2421,11 @@
     // PadViewModel.cs 7883-7896). The switch's row says what routing does
     // under its words (8559-8572). The rest is under More (8575-8706): the
     // Output Device row, the status line and the Bluetooth hint, Channel
-    // Mode, Master Gain, the four voices 4 down, and Check the Shakers with
+    // Mode, Master Gain, Minimum Output, what the weakest rumble plays at,
+    // with a Test of its own that plays that rumble
+    // (RumbleAudioTestMinimumCommand), Response Curve, the exponent of a
+    // tone's rise with 1 for a straight line, the four voices 4 down, and
+    // Check the Shakers with
     // Frequency Sweep, which sweeps the low voice's routing from 20 to
     // 120 Hz over 8 s, and Stop (RumbleAudioSweepCommand and
     // RumbleAudioStopTestCommand, 7898-7908).
@@ -2453,6 +2464,23 @@
         body.appendChild(settingRow({ minHeight: 44 }).add(label(RW.Pad_RumbleAudio_MasterGain,
             RW.Pad_RumbleAudio_MasterGain_Tooltip), master, masterEdit, unit("%"),
             resetButton(src, pad, "ResetRumbleAudioMasterGainCommand", RW.Pad_RumbleAudio_ResetMasterGain)));
+        var least = dzSlider(src, pad, "RumbleAudioMinimumOutput", RW.Pad_RumbleAudio_MinimumOutput,
+            { min: 0, max: 50, tick: 1, int: true });
+        var leastEdit = valueEdit(src, pad, "RumbleAudioMinimumOutput", { int: true, label: RW.Pad_RumbleAudio_MinimumOutput });
+        var weakest = h("button", "ui-button quiet-plain bass-test", RW.Pad_RumbleAudio_Test);
+        weakest.type = "button";
+        weakest.title = RW.Pad_RumbleAudio_TestMinimumOutput_Tooltip;
+        commandButton(src, weakest, pad, "RumbleAudioTestMinimumCommand");
+        body.appendChild(settingRow({ minHeight: 44 }).add(label(RW.Pad_RumbleAudio_MinimumOutput,
+            RW.Pad_RumbleAudio_MinimumOutput_Tooltip), least, leastEdit, unit("%"), weakest,
+            resetButton(src, pad, "ResetRumbleAudioMinimumOutputCommand", RW.Pad_RumbleAudio_ResetMinimumOutput)));
+        var curve = dzSlider(src, pad, "RumbleAudioResponseCurve", RW.Pad_RumbleAudio_ResponseCurve,
+            { min: 0.2, max: 1, tick: 0.05, small: 0.05, large: 0.2 });
+        var curveEdit = valueEdit(src, pad, "RumbleAudioResponseCurve", { label: RW.Pad_RumbleAudio_ResponseCurve,
+            format: function (v) { return fixedF(v, 2); } });
+        body.appendChild(settingRow({ minHeight: 44 }).add(label(RW.Pad_RumbleAudio_ResponseCurve,
+            RW.Pad_RumbleAudio_ResponseCurve_Tooltip), curve, curveEdit,
+            resetButton(src, pad, "ResetRumbleAudioResponseCurveCommand", RW.Pad_RumbleAudio_ResetResponseCurve)));
         var voices = el("div", "stack-panel bass-voices", null, body);
         list(pad.RumbleAudioVoices).forEach(function (voice) {
             if (voice && typeof voice === "object") voices.appendChild(voiceRows(src, pad, voice));
@@ -2466,7 +2494,7 @@
         stop.title = RW.Pad_RumbleAudio_StopTest_Tooltip;
         commandButton(src, stop, pad, "RumbleAudioStopTestCommand");
         body.appendChild(settingRow({ minHeight: 44 }).add(label(RW.Pad_RumbleAudio_CheckShakers), sweep, stop));
-        whileRouted(src, pad, [endpoint, mode, master, masterEdit, sweep, stop]);
+        whileRouted(src, pad, [endpoint, mode, master, masterEdit, least, leastEdit, weakest, curve, curveEdit, sweep, stop]);
         card.appendChild(more);
         return card;
     }

@@ -327,6 +327,7 @@
   "Review_SaveAndPost_Line": "E download na Maroroya ka vakauta na zip, kopitaka na ivakamacala lekaleka ka dolava na tabana ni PadForge e lako kina na ripote. Vakacuruma e kea na ivakamacala lekaleka ka biuta na faile ena dela ni tabana.",
   "Pad_Kbm_Device_Keyboard_Tooltip": "E taipitaka na PadForge na key yadua ena dua na keyboard vakaivakarau, ka raica na kompiuta me vaka na mataqali o digitaka eke. Na Default e dua na keyboard wale ga. E vunitaka na teveli ni mapping na key e sega ni rawa ni vakauta na mataqali oya.",
   "Pad_Kbm_Device_Mouse_Tooltip": "E vakatosoya na PadForge na pointer ena dua na mouse vakaivakarau, ka raica na kompiuta me vaka na mataqali o digitaka eke. Na Default e dua na mouse wale ga. E vunitaka na teveli ni mapping na button kei na wheel e sega ni tu ena mataqali oya.",
+  "Pad_Lighting_GameColorHold_Tooltip": "Na balavu ni gauna e maroroya kina na iyaya qo na rarama e digitaka e dua na qito, e wiliki mai na iotioti ni output ni qito, se mataqali output cava ga, wili kina na yavavala. Ni oti oya e lesu mai na roka ni dauqito.",
   "Extras_PageLine_HeadTracking": "Rai wavoki ena dua na head tracker ni rau tiko ga ena bulukau na nomu qaqalo levu.",
   "Extras_Tile_HeadTracking": "Rai wavoki ena dua na head tracker."
 }

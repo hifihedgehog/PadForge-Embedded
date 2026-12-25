@@ -71,6 +71,10 @@ namespace PadForge.ViewModels
         public string peripheralLightingRoute { get; private set; }
         public bool keyColorsCard { get; private set; }
         public bool ledStripsCard { get; private set; }
+        /// <summary>Whether a game's color reaches the device through this
+        /// pad's virtual controller (GameColorHold.Reaches), which shows the
+        /// row for how long it stays (GameColorHoldHost).</summary>
+        public bool gameColorHold { get; private set; }
 
         /// <summary>The record of the loop's locals, the route lines'
         /// routes, the hold offered and the Key Colors and LED Strips cards'
@@ -81,7 +85,7 @@ namespace PadForge.ViewModels
             bool hasS2Mag, bool simulatesGyro, bool hasRumble, bool hasTouchpad, bool hasWheel,
             bool hasGenericWheel, bool hasAudio, bool hasPeripheralHaptics, bool hasPeripheralLighting,
             bool vendorLightingRow, bool outputOnlyRow, UserDevice falconRow, string hapticsRoute,
-            int offeredHold, string lightingRoute, bool keyColorsCard, bool ledStripsCard)
+            int offeredHold, string lightingRoute, bool keyColorsCard, bool ledStripsCard, bool gameColorHold)
             => new SelectedDeviceCaps
             {
                 hasAdaptiveTriggers = hasAdaptiveTriggers,
@@ -114,6 +118,7 @@ namespace PadForge.ViewModels
                 peripheralLightingRoute = lightingRoute ?? string.Empty,
                 keyColorsCard = keyColorsCard,
                 ledStripsCard = ledStripsCard,
+                gameColorHold = gameColorHold,
             };
     }
 
@@ -238,14 +243,15 @@ namespace PadForge.Views
         /// <summary>The branches of OnPadVmPropertyChanged for a change of
         /// the picked device (4527-4537) and of the device config it anchors
         /// (4538-4552), whose Control This Device's Lighting switch the
-        /// lighting route line reads. Its other branches that run
-        /// SyncTabVisibility do it for what the device facts do not read: the
-        /// slot's type (4521-4526, through ApplyViewMode at 941) and its
-        /// profile (4553-4584).</summary>
+        /// lighting route line reads. A change of profile decides whether a
+        /// game's color reaches the device (4553-4584). Its other branch that
+        /// runs SyncTabVisibility does it for the slot's type, which the device
+        /// facts do not read (4521-4526, through ApplyViewMode at 941).</summary>
         private void OnPadVmPropertyChangedForDeviceFacts(object sender, PropertyChangedEventArgs e)
         {
             if (e.PropertyName == nameof(PadViewModel.SelectedMappedDevice)
-                || e.PropertyName == nameof(PadViewModel.DeviceConfig))
+                || e.PropertyName == nameof(PadViewModel.DeviceConfig)
+                || e.PropertyName == nameof(PadViewModel.ProfileId))
                 SyncTabVisibility();
         }
 
@@ -260,6 +266,11 @@ namespace PadForge.Views
         /// SyncKeyColorsCard shows or hides this one, as it does PadForge's
         /// (5454-5461). The facts carry its visibility.</summary>
         internal System.Windows.Controls.Border KeyColorsCard = new() { Visibility = System.Windows.Visibility.Collapsed };
+
+        /// <summary>The host of the row for how long a game's color stays
+        /// (PadPage.xaml, GameColorHoldHost), collapsed as the markup starts it.
+        /// The page draws the row, and the facts carry its visibility.</summary>
+        internal System.Windows.Controls.Border GameColorHoldHost = new() { Visibility = System.Windows.Visibility.Collapsed };
 
         /// <summary>Works the facts out now.</summary>
         internal void SyncDeviceFacts() => SyncTabVisibility();

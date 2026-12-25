@@ -9,16 +9,20 @@
 //   page (PadPage.xaml.cs 2807-2879): Audio output is not running. With the
 //   switch on, the box's reconcile opens its renderer on the default device
 //   (RumbleAudioService.cs 334-380 and 509-539), and the line reads Playing
-//   to and that device's name.
+//   to and that device's name. A box that lists no playback device says that
+//   the device is unavailable, in the caution color, and the rest of the card
+//   works the same.
 // - The switch writes RumbleAudioEnabled, the card's controls rest while it
 //   is off, and its reset turns it off.
 // - Opening Output Device sends RefreshRumbleAudioEndpoints, and the list
 //   holds System Default and then the box's playback devices, which ALSA's
 //   cards give it (model/shims/BoundaryAudioEndpoints.cs). The run picks
 //   System Default.
-// - Channel Mode, Master Gain, the Low Motor voice's switch, frequency and
-//   gain, each written and put back by its reset, and Reset All.
-// - Test, Frequency Sweep and Stop send their commands. Test runs once the
+// - Channel Mode, Master Gain, Minimum Output, Response Curve, the Low Motor
+//   voice's switch, frequency and gain, each written and put back by its
+//   reset, and Reset All. A number past an end is held to it.
+// - Minimum Output's Test, which plays the weakest rumble, the voice's Test,
+//   Frequency Sweep and Stop send their commands. The voice's runs once the
 //   voice is back at 40 Hz, and the sweep runs for 2.5 s. The notes give
 //   each command's time, for reading a recording of the box's output made
 //   during the run.
@@ -35,6 +39,7 @@
         resetAll: "Reset All", // 2400
         inactive: "Audio output is not running.", // 5307
         active: "Playing to {0}.", // 5308
+        missing: "The selected output device is unavailable. Audio stays off until it returns.", // 5376
         systemDefault: "System Default", // 4333
         stereo: "Controller Stereo", // 5314
         mono: "Mono (All Channels)", // 5313
@@ -144,13 +149,16 @@
         await holds(P(), "RumbleAudioEnabled", true, "RumbleAudioEnabled");
         await B.waitFor(function () { return !master.disabled; }, 3000, "Master Gain to take input");
         var head0 = W.active.slice(0, W.active.indexOf("{0}")), tail0 = W.active.slice(W.active.indexOf("{0}") + 3);
+        var missing = false;
         await B.waitFor(function () {
             var t = words(c.querySelector(".bass-status")) || "";
-            return t.length > head0.length + tail0.length && t.indexOf(head0) === 0 && t.slice(-tail0.length) === tail0;
+            missing = t === W.missing;
+            return missing || t.length > head0.length + tail0.length && t.indexOf(head0) === 0 && t.slice(-tail0.length) === tail0;
         }, 12000, "the status line to read Playing to a device");
-        if (c.querySelector(".bass-status").classList.contains("caution")) throw new Error("the playing status takes the caution color");
-        stamp("Playing");
-        rec(8604, "with the switch on, the status line reads Playing to and the box's default device's name, in the secondary color, once the box's reconcile has opened its renderer");
+        if (c.querySelector(".bass-status").classList.contains("caution") !== missing) throw new Error("the status line " + (missing ? "names no device without" : "plays in") + " the caution color");
+        stamp(missing ? "No device" : "Playing");
+        rec(8604, missing ? "with the switch on and no playback device, the status line says that the device is unavailable, in the caution color"
+            : "with the switch on, the status line reads Playing to and the box's default device's name, in the secondary color, once the box's reconcile has opened its renderer");
 
         // -- Output Device --
         B.step("Output Device");
@@ -161,8 +169,9 @@
         heard.stop();
         if (heard.got.length !== 1 || heard.got[0].id !== padId) throw new Error("opening the list sent " + heard.got.length + " refreshes");
         var options = list(P().RumbleAudioEndpointOptions);
-        if (options.length < 2 || options[0].Id !== "" || options[0].Name !== W.systemDefault || endpoint.options.length !== options.length)
+        if (options.length < 1 || options[0].Id !== "" || options[0].Name !== W.systemDefault || endpoint.options.length !== options.length)
             throw new Error("the list holds " + options.length + " options, the page " + endpoint.options.length);
+        if (missing !== (options.length === 1)) throw new Error("the list holds " + (options.length - 1) + " playback devices, and the status line says " + (missing ? "that there is none" : "that one plays"));
         var devices = options.slice(1).filter(function (o) { return typeof o.Id === "string" && o.Id.indexOf("playback:") === 0 && o.Name; });
         if (devices.length !== options.length - 1) throw new Error((options.length - 1 - devices.length) + " options are not the box's playback devices");
         await holds(P(), "RumbleAudioEndpointId", "", "RumbleAudioEndpointId");
@@ -186,6 +195,41 @@
         B.click(one(rowBy("Master Gain"), ".quiet-reset", "Master Gain's reset"), "Master Gain's reset");
         await holds(P(), "RumbleAudioMasterGain", 50, "RumbleAudioMasterGain");
         rec(8628, "Master Gain writes a typed 30, and its reset puts 50 back. Read on a fresh connection");
+
+        // -- Minimum Output --
+        B.step("Minimum Output");
+        var leastRow = rowBy("Minimum Output"), leastBox = one(leastRow, "input.field-value-edit", "Minimum Output's box");
+        await holds(P(), "RumbleAudioMinimumOutput", 0, "RumbleAudioMinimumOutput");
+        await typeInto(leastBox, "12", "Minimum Output's box");
+        await holds(P(), "RumbleAudioMinimumOutput", 12, "RumbleAudioMinimumOutput");
+        if (leastRow.querySelector("input.ui-slider").value !== "12") throw new Error("the slider stands at " + leastRow.querySelector("input.ui-slider").value);
+        await typeInto(leastBox, "80", "Minimum Output's box");
+        await holds(P(), "RumbleAudioMinimumOutput", 50, "RumbleAudioMinimumOutput");
+        await B.waitFor(function () { return leastBox.value === "50"; }, 3000, "the box to read 50 after a typed 80");
+        var weakest = B.asks(["TestCommand", "RumbleAudioTestMinimumCommand"]);
+        stamp("Minimum Output's Test");
+        B.click(one(leastRow, ".bass-test", "Minimum Output's Test"), "Minimum Output's Test");
+        await B.sleep(1800);
+        weakest.stop();
+        if (weakest.got.length !== 1 || weakest.got[0].command !== "RumbleAudioTestMinimumCommand" || weakest.got[0].id !== padId)
+            throw new Error("Minimum Output's Test sent " + weakest.got.map(function (g) { return g.command; }).join(","));
+        B.click(one(leastRow, ".quiet-reset", "Minimum Output's reset"), "Minimum Output's reset");
+        await holds(P(), "RumbleAudioMinimumOutput", 0, "RumbleAudioMinimumOutput");
+        rec(8648, "Minimum Output writes a typed 12, holds a typed 80 to 50, sends RumbleAudioTestMinimumCommand with its Test, and its reset puts 0 back. Read on a fresh connection");
+
+        // -- Response Curve --
+        B.step("Response Curve");
+        var curveRow = rowBy("Response Curve"), curveBox = one(curveRow, "input.field-value-edit", "Response Curve's box");
+        await holds(P(), "RumbleAudioResponseCurve", 1, "RumbleAudioResponseCurve");
+        if (curveBox.value !== "1.00") throw new Error("Response Curve's box reads " + curveBox.value);
+        await typeInto(curveBox, "0.55", "Response Curve's box");
+        await holds(P(), "RumbleAudioResponseCurve", 0.55, "RumbleAudioResponseCurve");
+        await typeInto(curveBox, "0.1", "Response Curve's box");
+        await holds(P(), "RumbleAudioResponseCurve", 0.2, "RumbleAudioResponseCurve");
+        await B.waitFor(function () { return curveBox.value === "0.20"; }, 3000, "the box to read 0.20 after a typed 0.1");
+        B.click(one(curveRow, ".quiet-reset", "Response Curve's reset"), "Response Curve's reset");
+        await holds(P(), "RumbleAudioResponseCurve", 1, "RumbleAudioResponseCurve");
+        rec(8665, "Response Curve writes a typed 0.55, holds a typed 0.1 to 0.20, and its reset puts 1.00 back. Read on a fresh connection");
 
         // -- The Low Motor voice --
         B.step("the Low Motor voice");
@@ -236,11 +280,17 @@
         await holds(P(), "RumbleAudioMasterGain", 30, "RumbleAudioMasterGain");
         await B.comboPick(one(modeRow, "select", "the Channel Mode list"), function (o) { return o.textContent === W.stereo; }, "Channel Mode");
         await holds(P(), "RumbleAudioChannelMode", "Stereo", "RumbleAudioChannelMode");
+        await typeInto(leastBox, "12", "Minimum Output's box");
+        await typeInto(curveBox, "0.55", "Response Curve's box");
+        await holds(P(), "RumbleAudioMinimumOutput", 12, "RumbleAudioMinimumOutput");
+        await holds(P(), "RumbleAudioResponseCurve", 0.55, "RumbleAudioResponseCurve");
         B.click(resetAll, "Reset All");
         await holds(P(), "RumbleAudioMasterGain", 50, "RumbleAudioMasterGain");
         await holds(P(), "RumbleAudioChannelMode", "", "RumbleAudioChannelMode");
+        await holds(P(), "RumbleAudioMinimumOutput", 0, "RumbleAudioMinimumOutput");
+        await holds(P(), "RumbleAudioResponseCurve", 1, "RumbleAudioResponseCurve");
         if (P().RumbleAudioEnabled !== true) throw new Error("Reset All turned the switch off");
-        rec(8552, "Reset All puts Master Gain 30 back to 50 and Channel Mode back to Mono, and leaves the switch on. Read on a fresh connection");
+        rec(8552, "Reset All puts Master Gain 30 back to 50, Channel Mode back to Mono, Minimum Output back to 0 and Response Curve back to 1, and leaves the switch on. Read on a fresh connection");
 
         // -- The switch's reset --
         B.step("the switch's reset");

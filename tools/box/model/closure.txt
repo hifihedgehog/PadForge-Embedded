@@ -32,6 +32,8 @@ PadForge.App/Common/Input/EveryPassFrameGate.cs
 PadForge.App/Common/Input/KbmHidKeyMap.cs
 PadForge.App/Common/Input/SocdCleaner.cs
 PadForge.App/Common/Input/Peripherals/GameLightbarCapture.cs
+PadForge.App/Common/Input/GameColorHold.cs
+PadForge.App/Common/Input/GameProgramWatch.cs
 PadForge.App/Resources/Strings/Strings.Designer.cs
 PadForge.App/Common/Input/ControllerDatabaseAddress.cs
 PadForge.App/Common/Input/ControllerDatabaseDownload.cs
@@ -130,6 +132,7 @@ PadForge.App/Common/Input/InputManager.ReadGate.cs
 PadForge.App/Common/Input/InputManager.SlotQuiet.cs
 PadForge.App/Common/Input/InputManager.Step4b.EvaluateMacros.cs
 PadForge.App/Common/Input/InputManager.MenuRuntime.cs
+PadForge.App/Common/Input/InputManager.OpenMenu.cs
 PadForge.App/Common/Input/KeyboardScreens/KeyboardScreenFormats.cs
 PadForge.App/Common/Input/KeyboardScreens/KeyboardScreenKeys.cs
 PadForge.App/ViewModels/MacroItem.cs
@@ -230,6 +233,7 @@ PadForge.App/Common/Input/PersonaHapticRumble.cs
 PadForge.App/Common/StillMark.cs
 PadForge.App/Models2D/LiveArt.cs
 PadForge.App/Services/ForegroundMonitorService.cs
+PadForge.App/Services/DreamcastScreenService.cs
 PadForge.App/Services/GyroCalibratorService.cs
 PadForge.App/Services/LayerFlyoutDirector.cs
 PadForge.App/Services/RtssOverlay.cs
@@ -238,6 +242,8 @@ PadForge.App/Services/WebControllerServer.cs
 PadForge.App/Services/PcAddresses.cs
 PadForge.App/Services/RemotePlay/RemotePlayWeb.cs
 PadForge.App/Services/RemotePlay/RemotePlaySessions.cs
+PadForge.App/Services/PairingQuestions.cs
+PadForge.App/Services/ReconnectPause.cs
 PadForge.App/Services/RemotePlay/RemotePlayData.cs
 PadForge.App/Services/RemotePlay/RemotePlayStore.cs
 PadForge.App/Services/RemotePlay/RemotePlayTalk.cs
@@ -311,8 +317,10 @@ PadForge.App/Common/Input/ScreenColor/ScreenColorMath.cs
 PadForge.App/Common/AmbientMotionProbe.cs
 PadForge.App/Common/BidiText.cs
 PadForge.App/Common/BoundedBitmap.cs
+PadForge.App/Common/Crosshairs/CrosshairPictures.cs
 PadForge.App/Common/CardFoldState.cs
 PadForge.App/Common/ConfigImport/ImportBuilder.cs
+PadForge.App/Common/ConfigImport/ForeignConfigReader.cs
 PadForge.App/Common/DiagnosticsLogControl.cs
 PadForge.App/Common/DriverInstaller.cs
 PadForge.App/Common/EmberTheme.cs

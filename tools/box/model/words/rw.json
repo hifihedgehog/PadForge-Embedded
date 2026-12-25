@@ -343,6 +343,7 @@
   "Review_SaveAndPost_Line": "Bika kandi wohereze imanura zip, ikandukura incamake kandi igafungura urupapuro rwa PadForge raporo zoherezwamo. Omeka incamake aho kandi ushyireho dosiye.",
   "Pad_Kbm_Device_Keyboard_Tooltip": "PadForge ikanda buri rufunguzo kuri mwandikisho ya virtual, mudasobwa ibona nk'ubwoko uhisemo hano. Mburabuzi ni mwandikisho isanzwe. Imbonerahamwe y'amahuza ihisha imfunguzo ubwo bwoko budashobora kohereza.",
   "Pad_Kbm_Device_Mouse_Tooltip": "PadForge yimura akamenyetso ikoresheje imbeba ya virtual, mudasobwa ibona nk'ubwoko uhisemo hano. Mburabuzi ni imbeba isanzwe. Imbonerahamwe y'amahuza ihisha buto n'inziga ubwo bwoko budafite.",
+  "Pad_Lighting_GameColorHold_Tooltip": "Igihe iki gikoresho kigumana amatara yashyizweho n'umukino, kibarwa uhereye ku gisohoka cya nyuma cy'umukino cy'ubwoko ubwo ari bwo bwose, harimo no kunyeganyega. Nyuma yaho ibara ry'umukinnyi riragaruka.",
   "About_Tagline": "Fork nshya ya x360ce, yubatswe bundi bushya na SDL3 na .NET 10",
   "Update_NoBuildForThisPc": "Verisiyo nshya nta build iragira ya processor y'iki gikoresho.",
   "Extras_PageLine_HeadTracking": "Reba hirya no hino ukoresheje head tracker mu gihe ibikumwe byombi bigumye kuri buto.",

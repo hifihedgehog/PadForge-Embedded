@@ -249,16 +249,16 @@ static partial class PlayCheck
         })
         {
             var (page, pc) = await Ask(from);
-            await page.Say("""{"type":"offer","turn":2,"sdp":"v=0","width":800,"height":600,"fps":60,"from":"x","more":1}""");
-            Is("an offer from " + what, pc.Next(),
-                """{"type":"offer","turn":2,"sdp":"v=0","width":800,"height":600,"fps":60""" + (wanted == null ? "}" : $",\"from\":\"{wanted}\"}}"));
+            string more = wanted == null ? "" : $",\"from\":\"{wanted}\"";
+            await page.Say("""{"type":"offer","turn":2,"sdp":"v=0","width":800,"from":"x","more":1}""");
+            Is("an offer from " + what, pc.Next(), $$"""{"type":"offer","turn":2,"sdp":"v=0"{{more}}}""");
             page.Dispose();
         }
         {
             var (page, pc) = await Ask(null);
-            string wish = """{"width":1600,"height":900,"rate":60,"codecs":["hevc","h264"]}""";
+            string wish = """{"width":1600,"height":900,"rate":60,"codecs":[{"codec":"hevc","width":1600,"height":900},{"codec":"h264","width":1600,"height":900}]}""";
             await page.Say($$"""{"type":"offer","turn":3,"sdp":"v=0","stream":{{wish}}}""");
-            Is("an offer that says its wish for the picture in one piece", pc.Next(), $$"""{"type":"offer","turn":3,"sdp":"v=0","stream":{{wish}}}""");
+            Is("an offer with what the browser can show", pc.Next(), $$"""{"type":"offer","turn":3,"sdp":"v=0","stream":{{wish}}}""");
             page.Dispose();
         }
     }
@@ -352,6 +352,21 @@ static partial class PlayCheck
             Is("the PC hears of its end", await pc.End(), "Lost");
             Is("the line drops", other.Next(), "dropped");
             Is("and the box is done with it", await other.Done());
+        }
+
+        using (var signedOut = new CancellationTokenSource())
+        using (var other = await Page.Open(signedOut: signedOut.Token))
+        {
+            // What hangs on a token hears of its end newest first, so this one
+            // holds up what the box has made of it.
+            using var held = new ManualResetEventSlim();
+            using var first = signedOut.Token.Register(held.Wait);
+            var ends = signedOut.CancelAsync();
+            await other.Say("""{"type":"ask","name":"Phone","pad":"p1"}""");
+            Is("a browser that asks in the moment in which it is signed out: the line drops", other.Next(), "dropped");
+            Is("and the PC hears nothing of it", s_opened.Count == 0);
+            held.Set();
+            await ends;
         }
 
         // A phone that sleeps takes nothing out of its socket. The PC's

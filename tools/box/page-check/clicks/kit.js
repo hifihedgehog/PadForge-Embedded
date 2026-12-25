@@ -456,6 +456,17 @@
         await sleep(300);
     }
 
+    // Types a text into the element with the focus as a keyboard does,
+    // through cdp.py's cdpType binding, so the browser puts each character
+    // in and raises its own events, and waits until the box reads want.
+    async function typeKeys(input, text, want, what) {
+        if (typeof global.cdpType !== "function") throw new Error("cdp.py's typing binding is not on the page");
+        if (document.activeElement !== input) throw new Error(what + " does not have the focus");
+        global.cdpType(JSON.stringify({ text: text }));
+        try { await waitFor(function () { return input.value === want; }, HEARD_MS); }
+        catch (e) { throw new Error(what + " reads " + JSON.stringify(input.value) + " after " + JSON.stringify(text) + " was typed, not " + JSON.stringify(want)); }
+    }
+
     // The words a shared ComboBox's box shows.
     function comboShows(select) {
         var t = select && select.boxCombo && select.boxCombo.box.querySelector(".ui-combo-text");
@@ -703,6 +714,6 @@
         sleep: sleep, deadline: deadline, step: step, waitFor: waitFor, reachable: reachable, click: click,
         leave: leave, typeThenLeave: typeThenLeave, typeLive: typeLive, slide: slide, press: press, drag: drag, mouse: mouse, mouseDrag: mouseDrag,
         dragHold: dragHold, dragEvent: dragEvent, focusPage: focusPage, comboPick: comboPick,
-        openList: openList, listAtRest: listAtRest, pressChevron: pressChevron, editComboType: editComboType, editComboPick: editComboPick, comboShows: comboShows, toViewBottom: toViewBottom, viewSize: viewSize, touchScreen: touchScreen, touchDrag: touchDrag, fresh: fresh, listen: listen, tap: tap, holdKey: holdKey, asks: asks, result: result, section: section, ownOffer: ownOffer, dropRecording: dropRecording
+        openList: openList, listAtRest: listAtRest, pressChevron: pressChevron, editComboType: editComboType, editComboPick: editComboPick, comboShows: comboShows, toViewBottom: toViewBottom, viewSize: viewSize, touchScreen: touchScreen, touchDrag: touchDrag, typeKeys: typeKeys, fresh: fresh, listen: listen, tap: tap, holdKey: holdKey, asks: asks, result: result, section: section, ownOffer: ownOffer, dropRecording: dropRecording
     };
 })(window);

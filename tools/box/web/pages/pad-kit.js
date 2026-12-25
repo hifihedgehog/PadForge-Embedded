@@ -1181,6 +1181,35 @@
         };
     }
 
+    // A comma typed into a decimal number's box is its point (DecimalComma,
+    // DecimalComma.cs). The boxes read numbers the en-US way in every
+    // language, where a comma groups thousands, so "0,5" was read as 5, and
+    // the number keys of a phone set to German have no point at all. Pasted
+    // or dropped text gets the point too when it has one comma and no point,
+    // unless the comma groups thousands, as in "1,000". Boxes for text and
+    // whole numbers keep their commas.
+    var THOUSANDS = /^\s*[+-]?[1-9][0-9]{0,2},[0-9]{3}\s*$/;
+    function withPoint(text) {
+        return text.split(",").length !== 2 || text.indexOf(".") >= 0 || THOUSANDS.test(text) ? text : text.replace(",", ".");
+    }
+    // The point goes in the way the comma did, so the selection and undo
+    // work as for any other character. What an input method composed cannot
+    // be stopped on its way in, so its comma is replaced where it stands.
+    function commaIsPoint(input) {
+        input.addEventListener("beforeinput", function (e) {
+            if (typeof e.data !== "string" || !e.cancelable) return;
+            var read = withPoint(e.data);
+            if (read === e.data) return;
+            e.preventDefault();
+            document.execCommand("insertText", false, read);
+        });
+        input.addEventListener("compositionend", function (e) {
+            var typed = e.data || "", read = withPoint(typed), end = input.selectionStart, start = end - typed.length;
+            if (read !== typed && input.value.slice(start, end) === typed) input.setRangeText(read, start, end, "end");
+        });
+        return input;
+    }
+
     // DzValueEdit (PadPage.xaml 5029, FieldValueEdit 468-508)
     // A value typed in place: it writes when it loses focus, and only text
     // the person changed (UpdateSourceTrigger=LostFocus), read as WPF's
@@ -1207,6 +1236,8 @@
         input.spellcheck = false;
         input.autocomplete = "off";
         input.setAttribute("inputmode", o.int ? "numeric" : "decimal");
+        // The one box with a convertBack holds a byte (pad-rumble.js).
+        if (!o.int && !o.convertBack) commaIsPoint(input);
         if (o.tip) input.title = o.tip;
         if (o.label) input.setAttribute("aria-label", o.label);
         // answer: a value written from here waits for the box's answer.
@@ -1512,7 +1543,7 @@
     // and disabled ComboBoxItem: the open list leaves it out and the keys
     // step over it, and a value at it still shows its words in the closed
     // box (the ComboBox's hidden option, controls/controls.js). o: { width,
-    // label, byIndex }.
+    // label, byIndex, numbers }, numbers where the items' values are numbers.
     function comboBox(src, obj, prop, items, o) {
         var select = h("select");
         select.setAttribute("data-ui", "ComboBox");
@@ -1533,7 +1564,7 @@
         pick(obj[prop]);
         select.addEventListener("change", function () {
             var v = select.value;
-            src.set(obj, prop, o.byIndex ? Number(v) : v);
+            src.set(obj, prop, o.byIndex || o.numbers ? Number(v) : v);
             src.settle(obj, prop, pick);
         });
         src.watch(obj, prop, pick);
@@ -2040,7 +2071,7 @@
         resetAllButton: resetAllButton,
         // Values typed, slid, switched and picked
         valueEdit: valueEdit, textEdit: textEdit, editCombo: editCombo, keyboardRing: keyboardRing,
-        textSelection: textSelection, uiSlider: uiSlider, rangeSlider: rangeSlider,
+        textSelection: textSelection, commaIsPoint: commaIsPoint, uiSlider: uiSlider, rangeSlider: rangeSlider,
         switchCheck: switchCheck, comboBox: comboBox, colorPicker: colorPicker,
         // The Polling Rate list
         RATE_LEAST: RATE_LEAST, RATE_MOST: RATE_MOST, rateInterval: rateInterval, rateView: rateView,

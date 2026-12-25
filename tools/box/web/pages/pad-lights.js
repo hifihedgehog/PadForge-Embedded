@@ -125,6 +125,14 @@
         Pad_ResetLightbarInputDecay: "Reset Pulse Decay", // 3755
         Pad_Lighting_InputReactive_FixedColor: "Per-Press Flash Color", // 2138
         Pad_Lighting_GamesWin_Hint: "Games take over whenever they write lighting.", // 2071
+        Pad_Lighting_GameColorHold: "Keep the Game" + String.fromCharCode(0x2019) + "s Color", // 2128
+        // The box sends its own words for this one, without the two sentences
+        // on Until the Game Closes (model/PlatformWords.cs).
+        Pad_Lighting_GameColorHold_Tooltip: "How long this device keeps the lighting a game set, counted from the game" +
+            String.fromCharCode(0x2019) + "s last output of any kind, rumble included. Then the player color returns. " +
+            String.fromCharCode(0x201C) + "Until the Game Closes" + String.fromCharCode(0x201D) + " keeps it until the game" +
+            String.fromCharCode(0x2019) + "s program ends. If PadForge cannot tell which program that is, it keeps it for " +
+            "15 seconds.", // 2129
         Pad_Lighting_IndicatorLeds: "Indicator LEDs", // 2080
         Pad_IndicatorLeds_FoldHint: "LED Brightness, Player Pattern, Mute LED Mode", // 2081
         Pad_Lighting_IndicatorLeds_Subtitle: "Player number row (5 LEDs below the touchpad) and the mute LED " +
@@ -832,6 +840,33 @@
         return group;
     }
 
+    // Keep the Game's Color (GameColorHoldHost, 11916-11946), where a game's
+    // color reaches the picked device (the fact gameColorHold), under the
+    // foot line's own condition: how long the device keeps it. The picker
+    // stands as the mode's does and lists the times by their Label
+    // (GameColorHoldChoice, DeviceSlotConfig.cs 2389-2423). The box leaves
+    // Until the Game Closes out of them, and a device that holds it has it in
+    // its own list (model/PageRoot.cs, GameColorHoldRoot).
+    function holdRow(src, cfg) {
+        var md = src.model(), times = md && md.root() && md.root().GameColorHold;
+        if (!sentAll(cfg, ["GameColorHoldSeconds", "IsInputReactiveActive"]) || !times || !sent(times, "Choices")) return null;
+        var offered = list(times.Choices).map(function (c) { return c.Seconds; });
+        var all = sent(times, "AllChoices") ? list(times.AllChoices) : list(times.Choices);
+        var picker = comboBox(src, cfg, "GameColorHoldSeconds", all.map(function (c) {
+            return { text: c.Label, value: c.Seconds, leftOut: offered.indexOf(c.Seconds) < 0 && c.Seconds !== cfg.GameColorHoldSeconds };
+        }), { minWidth: 120, label: SW.Pad_Lighting_GameColorHold, numbers: true });
+        picker.style.maxWidth = "444px";
+        picker.setAttribute("data-tip", SW.Pad_Lighting_GameColorHold_Tooltip);
+        var row = settingRow({ grow: true, valueWidth: 80, minHeight: 44 }).add(
+            rowLabel("dz-label", SW.Pad_Lighting_GameColorHold, SW.Pad_Lighting_GameColorHold_Tooltip),
+            fillsSlot(picker, 444),
+            settingReset(src, cfg, "ResetGameColorHoldCommand", SW.Pad_Lighting_GameColorHold));
+        function shown() { show(row, cfg.LightbarMode === "PlayerNumber" && cfg.IsInputReactiveActive === false); }
+        shown();
+        src.watch(cfg, ["LightbarMode", "IsInputReactiveActive"], shown);
+        return row;
+    }
+
     // LightbarGamesLine (11888-11905): 13 in the tertiary color, wrapping,
     // 4 over and under and 8 short of the right, shown while the mode is
     // Player Number and the overlay is off.
@@ -1087,6 +1122,7 @@
         add(pulseRows(src, cfg));
         add(palette(src, cfg, OVERLAY_PALETTE));
         add(flashColor(src, cfg));
+        if (fact("gameColorHold")) add(holdRow(src, cfg));
         add(gamesLine(src, cfg));
 
         function shown(v) { byMode.forEach(function (m) { show(m[0], modeIs(v, m[1])); }); }

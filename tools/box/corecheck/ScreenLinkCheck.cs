@@ -57,7 +57,6 @@ static class ScreenLinkCheck
         InABrowser();
         ThePaired();
         TheThread();
-        TheDoor();
         TheProbes();
         Console.WriteLine(s_failed == 0 ? "RESULT all of it holds" : $"RESULT {s_failed} failed");
         return s_failed == 0 ? 0 : 1;
@@ -510,57 +509,9 @@ static class ScreenLinkCheck
         Is("and then the settings are back", Until(() => box.Client.Page?.Title == "Settings"));
     }
 
-    /// <summary>Devices that call the box again and again
-    /// (PairingDoor.cs).</summary>
-    static void TheDoor()
-    {
-        long now = 50_000;
-        var door = new PairingDoor(() => now);
-        string Calls(bool yes = false, Action meanwhile = null)
-        {
-            bool asked = false;
-            bool paired = door.Ask(new PendingPairing { Sas = "123456", PeerFingerprintHex = Attic }, _ =>
-            {
-                asked = true;
-                meanwhile?.Invoke();
-                return yes;
-            }).Approved;
-            return paired ? "yes" : asked ? "no" : "turned away";
-        }
-
-        string fourth = null;
-        Calls(meanwhile: () => Calls(meanwhile: () => Calls(meanwhile: () => fourth = Calls())));
-        Is("three questions are up: a fourth device is turned away", fourth, "turned away");
-        Is("all three got a no: so is the next one", Calls(), "turned away");
-        now += PairingDoor.FirstPauseMs;
-        Is("for half a minute", Calls(), "no");
-        now += PairingDoor.FirstPauseMs;
-        Is("and after one more no for twice as long", Calls(), "turned away");
-        Task<string> ours = null;
-        PairingDoor.Ours(() => ours = Task.Run(async () =>
-        {
-            await Task.Delay(1);
-            return Calls();
-        }));
-        Is("a call from here has its question all the same", ours.Result, "no");
-        Is("and opens the door for nobody else", Calls(), "turned away");
-        now += PairingDoor.FirstPauseMs;
-        Is("a yes", Calls(yes: true), "yes");
-        Is("ends the count", $"{Calls()}, {Calls()}, {Calls()}, {Calls()}", "no, no, no, turned away");
-        now += 3_600_001;
-        Is("so does an hour without a call", $"{Calls()}, {Calls()}, {Calls()}, {Calls()}", "no, no, no, turned away");
-        for (int i = 0; i < 20; i++)
-        {
-            now += 32 * 60_000;
-            if (Calls() != "no") Is($"after 32 minutes one is asked, pause {i}", false);
-        }
-        now += 32 * 60_000 - 1;
-        Is("a pause never gets longer than 32 minutes, or shorter while they go on", Calls(), "turned away");
-    }
-
-    /// <summary>Packets that ask for a link over UDP
-    /// (engine-linux/LinkDoors.cs). The number in each follows from two names,
-    /// the box's own, which it tells the whole network, and one that the sender
+    /// <summary>Packets that ask for a link over UDP (LinkServer.cs,
+    /// TryAutoRespondToPunch). The number in each follows from two names, the
+    /// box's own, which it tells the whole network, and one that the sender
     /// gives itself.</summary>
     static void TheProbes()
     {

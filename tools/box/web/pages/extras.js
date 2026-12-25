@@ -2347,7 +2347,7 @@
     // the focus holding another value, and the box's value shows again once
     // it has answered. A text that is no number stays and sends nothing.
     function tfDouble(v, obj, prop, label) {
-        var input = window.BoxPadKit.keyboardRing(v.ed, S.h("input", "text-box tf-cell"));
+        var kit = window.BoxPadKit, input = kit.commaIsPoint(kit.keyboardRing(v.ed, S.h("input", "text-box tf-cell")));
         input.type = "text";
         input.spellcheck = false;
         input.autocomplete = "off";

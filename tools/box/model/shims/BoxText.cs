@@ -2,7 +2,7 @@
 // shims/WpfShims.cs): FormattedText's lines, measured and drawn over
 // SkiaSharp. PadForge draws text on the device screens: the keyboard
 // screens (KeyboardScreenRenderer.FitText and RenderText,
-// KeyboardScreenRenderer.cs 26-92), the VMU (DreamcastScreenService.cs
+// KeyboardScreenRenderer.cs 25-103), the VMU (DreamcastScreenService.cs
 // 606-631) and the Flydigi screen (FlydigiScreenPictures.cs 122-139), which
 // fit their text with FitText, and the keyboards' boot screen word
 // (KeyboardScreenService.cs 1350-1365).
@@ -381,11 +381,10 @@ namespace BoxModel
         const int MostReadAnew = 300;
 
         /// <summary>The paragraphs of a text and what else they depend on.
-        /// PadForge asks for a text's lengths at every size from a screen's
-        /// height down until it fits (KeyboardScreenRenderer.cs 69-80), which can
-        /// be more than 200 sizes, and the paragraphs are the same at each. So
-        /// every thread keeps those of its last text, when that is no longer
-        /// than MostKept.</summary>
+        /// PadForge asks for a text's lengths at one size after another to find
+        /// the largest that fits a screen (KeyboardScreenRenderer.cs 66-103), and
+        /// the paragraphs are the same at each. So every thread keeps those of its
+        /// last text, when that is no longer than MostKept.</summary>
         sealed record LastText(string Text, string Culture, List<Face> Faces, bool Shaping, bool KeepDigits, bool FindWords, bool ByLetters, List<Paragraph> Paragraphs);
 
         const int MostKept = 1_000;

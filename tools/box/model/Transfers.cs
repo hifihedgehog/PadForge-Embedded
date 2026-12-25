@@ -350,8 +350,8 @@ public static class Transfers
     const int MaxElements = 2_000_000, MaxOfOneName = 20_000, MaxItems = 3000;
 
     /// <summary>How many sound and icon packages a profile may bring. PadForge
-    /// looks for a free name for each, one name after the other
-    /// (TryLandEntry).</summary>
+    /// takes as many as the profile refers to, and looks for a free name for
+    /// each, one name after the other (TryLandEntry).</summary>
     const int MaxPackages = 200;
 
     /// <summary>Whether a package holds more text than
@@ -363,10 +363,10 @@ public static class Transfers
     /// 31 KB took four and a half with empty elements
     /// (<see cref="HoldsTooMuch"/>). The size a package states is not
     /// trusted. PadForge also writes each package that a profile brings into
-    /// its folder, up to 512 MiB each with no bound on all of them together
-    /// (ProfileTransfer.cs, TryLandEntry), and zeros pack to a thousandth.
-    /// The sounds and pictures inside a package have bounds of their
-    /// own.</summary>
+    /// its folder, and takes at least 2 GB for all of them together
+    /// (ProfileTransfer.cs, RoomFor), more than some cards have left, and zeros
+    /// pack to a thousandth. The sounds and pictures inside a package have
+    /// bounds of their own.</summary>
     static bool Swells(string path)
     {
         try

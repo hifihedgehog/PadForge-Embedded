@@ -4,12 +4,14 @@
 // does. Whatever a visitor does, somebody else gets an answer at once, and the
 // program lives. Linux takes every address that begins with 127 for its own, so
 // each visitor has one of those. And what PadForge's web controller keeps of a
-// program that opens pad after pad (model/WebPads.cs).
+// program that opens pad after pad.
 extern alias box;
+using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Net;
 using System.Net.Sockets;
 using System.Reflection;
+using System.Runtime.CompilerServices;
 using System.Text;
 using BoxModel;
 using PadForge.Common.Input;
@@ -283,8 +285,10 @@ static class VisitCheck
     }
 
     /// <summary>A program that opens pad after pad at PadForge's web
-    /// controller, whose main address asks for no code, each under a name that
-    /// it made up (model/WebPads.cs).</summary>
+    /// controller, whose main address asks for no code, each with an ID and a
+    /// layout that it made up. PadForge keeps the last 64 that nobody uses
+    /// (SettingsManager.DropUnusedNetworkRows). It looks at each change of the
+    /// devices, and here at each pad.</summary>
     static void Pads()
     {
         SettingsManager.UserSettings = new SettingsCollection();
@@ -297,41 +301,49 @@ static class VisitCheck
             return row;
         }
         UserDevice onCard = Gone("web://xbox360:a"), inProfile = Gone("web://xbox360:b"), inDefault = Gone("web://xbox360:c"),
-            named = Gone("web://xbox360:d"), usb = Gone("/dev/hidraw0");
+            named = Gone("web://xbox360:d"), hidden = Gone("web://xbox360:e"), usb = Gone("/dev/hidraw0");
         SettingsManager.UserSettings.Items.Add(new UserSetting { InstanceGuid = onCard.InstanceGuid });
         SettingsManager.Profiles.Add(new ProfileData { Entries = [new ProfileEntry { InstanceGuid = inProfile.InstanceGuid }] });
         SettingsManager.PendingDefaultSnapshot = new ProfileData { Entries = [new ProfileEntry { InstanceGuid = inDefault.InstanceGuid }] };
         named.DisplayName = "Living Room";
+        hidden.HiddenFromList = true;
 
         var engine = new InputManager();
-        using var server = WebPads.Watch(new WebControllerServer(_ => null, null) { Addresses = () => ("127.0.0.1", null) }, work => work());
+        using var server = new WebControllerServer(_ => null, null) { Addresses = () => ("127.0.0.1", null) };
         server.DeviceConnected += engine.RegisterExternalDevice;
+        server.DeviceConnected += _ => SettingsManager.DropUnusedNetworkRows();
         server.DeviceDisconnected += pad => engine.UnregisterExternalDevice(pad.InstanceGuid);
-        int port = FreePort(), opened = 0, most = 0;
+        int port = FreePort(), opened = 0, most = 0, numbers = 0;
         server.Start(port);
-        string name = new('x', 30_000);
+        string id = new('x', 30_000);
         for (int tries = 0; opened < 200 && tries < 2000; tries++)
         {
-            // Every other name is longer than a page's.
+            // Every other one has a layout that no page offers, and an ID that
+            // is longer than a page's.
             using var v = new Visitor(port);
-            v.Send("GET /ws?id=1&layout=" + (opened % 2 == 0 ? "" : name) + opened + " HTTP/1.1\r\n" + Host
+            v.Send("GET /ws?id=" + opened + (opened % 2 == 0 ? "&layout=custom:a" : id + "&layout=b") + opened + " HTTP/1.1\r\n" + Host
                 + "Upgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Version: 13\r\nSec-WebSocket-Key: AAAAAAAAAAAAAAAAAAAAAA==\r\n" + End);
             // Sixteen are connected at most, and one that left counts until the
             // server sees it.
             if (v.Head().StartsWith("HTTP/1.1 101")) opened++;
             else Thread.Sleep(20);
             most = Math.Max(most, rows.Count);
+            numbers = Math.Max(numbers, Numbers(server).Count);
         }
         // The last one is let in a moment before the server counts it.
         for (int i = 0; i < 50 && (i < 3 || server.ClientCount > 0); i++) Thread.Sleep(100);
-        Is("200 pads under made-up names are let in", opened == 200, opened.ToString());
-        Is("they leave a bounded number of rows", most <= WebPads.Most + 5 + 2 * 16, most + " at most");
-        Is("and of names", WebPads.Numbers(server).Count <= WebPads.Most + 1, WebPads.Numbers(server).Count.ToString());
-        WebPads.Sweep();
-        Is("the last ones stay, but none with a name that no page gives", rows.Count == WebPads.Most + 5 && rows.All(r => r.DevicePath.Length < 100), rows.Count.ToString());
+        Is("200 pads that a program made up are let in", opened == 200, opened.ToString());
+        Is("they leave a bounded number of rows", most is > SettingsManager.MostUnusedRows and <= SettingsManager.MostUnusedRows + 6 + 2 * 16, most + " at most");
+        Is("and of names", numbers is > 32 and <= WebControllerServer.MostNumberedPads, numbers + " at most");
+        SettingsManager.DropUnusedNetworkRows();
+        Is("the last ones stay, and none has a long name", rows.Count == SettingsManager.MostUnusedRows + 6 && rows.All(r => r.DevicePath.Length < 100), rows.Count.ToString());
         Is("and each one in use, the Default profile's too", rows.Contains(onCard) && rows.Contains(inProfile) && rows.Contains(inDefault));
-        Is("and one that the user named, and a controller of another kind", rows.Contains(named) && rows.Contains(usb));
+        Is("and one that the user named or hid, and a controller of another kind", rows.Contains(named) && rows.Contains(hidden) && rows.Contains(usb));
     }
+
+    /// <summary>The number of each pad's name that a server has met.</summary>
+    [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "_clientPadIds")]
+    static extern ref ConcurrentDictionary<string, int> Numbers(WebControllerServer server);
 
     static int FreePort()
     {

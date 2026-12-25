@@ -91,9 +91,11 @@ namespace PadForge.Views
             // (LinkAdmissionCoordinator), whose code is void then.
             foreach (var older in s_up.FindAll(d => d.IdentityTextText == IdentityTextText)) older.PressReject();
             var frame = new System.Windows.Threading.DispatcherFrame();
-            // ApprovePairing gives up after two minutes and leaves the dialog
-            // open. No answer reaches anybody then, and while a dialog is open
-            // the pages can change nothing, so it closes.
+            // PadForge closes the dialog two minutes after another PC has
+            // called. A question that a call from here brings can come on the
+            // model's own thread, where PadForge sets no time. The other PC has
+            // given up by then, and while a dialog is open the pages can change
+            // nothing, so it closes after the same time.
             var late = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(BoxModel.ScreenLink.LimitMs) };
             late.Tick += (_, _) => PressReject();
             Closed += (_, _) =>

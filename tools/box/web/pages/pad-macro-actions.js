@@ -188,6 +188,8 @@
         Macro_GuideLedBrightnessName: "Guide LED Brightness", // 4846
         MacroAction_SetChromaColor_Hint: "For the duration above, paints this color on the Razer devices assigned to this virtual controller and on every other Razer device of their kinds, or on every Razer device when the Razer Chroma row is assigned. It overrides the lighting any virtual controller sets under Lights & Sound, then hands the lighting back. To hold the color for as long as the trigger is held, use While Held with Until Release. When two macros paint at once, the one lower in the list wins, so put a full-press macro below its soft-press twin. When macros on two virtual controllers paint the same kind of Razer device, the smaller player number wins. Needs Razer Synapse running.", // 4850
         Macro_SwitchLayer_Hint: "Jumps this slot to the chosen shift layer. The layer stays engaged until another switch, a Latch or Cycle activator, or a profile switch. Base returns to the base layer. Scope this macro to a layer above to make the same button jump differently per layer.", // 4862
+        Macro_OpenMenuName: "Menu", // 4909
+        Macro_OpenMenu_Hint: "Opens one of this slot’s menus as if its Opens With had been pressed. The menu that was open on this slot closes, and the new one closes by its own settings. While its layer is not active, nothing happens.", // 4929
         MacroAction_Type_GuideLedBrightness: "Set Guide LED Brightness", // 4875
         Macro_GuideLedBrightness_Hint: "Applies to Xbox controllers over USB, the 2015 Steam Controller, and Switch controllers with a Home button LED. Pair two of these actions to flash the LED when a macro starts and restore it when it ends.", // 4878
         Macro_TriggerHoldMs_Label: "Hold Time", // 5140
@@ -2121,6 +2123,33 @@
                     watch: [pad, "SwitchLayerChoices"]
                 }), 15378));
                 row.appendChild(settingReset(src, a, "SwitchLayerMask", SW.Macro_SwitchLayerName, 15383));
+                return part;
+            }
+        },
+        // StepFieldsOpenMenu (15460-15475), for the OpenMenu type
+        // (IsOpenMenuType, MacroItem.cs 3496): the hint 6 over the row, then
+        // Menu, at least 240 wide and as wide as its widest item, with its
+        // reset. The step holds its items, OpenMenuChoices (5043-5051): None,
+        // the slot's menus by name in their order, and a number no menu of
+        // the slot has, marked. The slot hands each step its menus
+        // (PadViewModel.cs 7328-7334) and has it raise the list when a menu
+        // comes, goes or takes another name (6524-6540). It shows an item's
+        // Label and writes its Value to OpenMenuId: 0, no menu, in a new step
+        // and after the reset (SettingResetCommands.cs 2061-2065).
+        {
+            flag: "IsOpenMenuType",
+            members: ["OpenMenuId", "OpenMenuChoices"],
+            build: function (src, a) {
+                var part = K.stack();
+                part.appendChild(note(SW.Macro_OpenMenu_Hint, "macro-actions-row-hint"));
+                var row = part.appendChild(line());
+                row.appendChild(label(SW.Macro_OpenMenuName));
+                row.appendChild(tag(picker(src, a, "OpenMenuId", {
+                    items: function () { return a.OpenMenuChoices; },
+                    display: "Label", minWidth: 240, sizeToItems: true, label: SW.Macro_OpenMenuName,
+                    watch: [a, "OpenMenuChoices"]
+                }), 15467));
+                row.appendChild(settingReset(src, a, "OpenMenuId", SW.Macro_OpenMenuName, 15472));
                 return part;
             }
         },

@@ -7,8 +7,8 @@ Usage: python3 other-browsers.py firefox|webkit [--eval-timeout SECONDS]
                      [--ignore-certificate-errors] URL OUTPREFIX STEPS...
 
 The steps are cdp.py's (its header), and so is what is printed. A script finds
-cdpMouse, cdpFocus, cdpView, cdpShot, cdpTouch and cdpDrag on the page as it
-does there.
+cdpMouse, cdpFocus, cdpView, cdpShot, cdpTouch, cdpType and cdpDrag on the page
+as it does there.
 
 Firefox (Debian's firefox-esr) is driven over WebDriver BiDi, which it serves
 itself with --remote-debugging-port (python3-websocket). It does not run
@@ -49,7 +49,9 @@ KEYS = {
 }
 MODIFIERS = {"Alt": 1, "Ctrl": 2, "Meta": 4, "Shift": 8}
 BUTTONS = {"left": 0, "middle": 1, "right": 2}
-NAMES = ("cdpMouse", "cdpDrag", "cdpFocus", "cdpView", "cdpShot", "cdpTouch")
+NAMES = ("cdpMouse", "cdpDrag", "cdpFocus", "cdpView", "cdpShot", "cdpTouch", "cdpType")
+# The names in X of the characters a script types that are not their own.
+CHARACTERS = {",": "comma", ".": "period", "-": "minus"}
 WIDTH, HEIGHT = 1600, 1000
 
 
@@ -202,6 +204,10 @@ class Browser:
             return
         self.finger(kind, round(float(ev.get("x", 0))), round(float(ev.get("y", 0))))
 
+    def call_cdpType(self, ev):
+        for letter in str(ev.get("text", "")):
+            self.letter(letter)
+
 
 class Firefox(Browser):
     def __init__(self, prefix, certs):
@@ -321,6 +327,10 @@ class Firefox(Browser):
         self.perform([{"type": "key", "id": "keyboard", "actions": [
             {"type": "keyDown" if s[0] == "down" else "keyUp", "value": chr(KEYS[s[1]][0])} for s in steps]}])
 
+    def letter(self, letter):
+        self.perform([{"type": "key", "id": "keyboard", "actions": [
+            {"type": "keyDown", "value": letter}, {"type": "keyUp", "value": letter}]}])
+
     def focus(self):
         self.send("browsingContext.activate", {"context": self.context})
 
@@ -434,6 +444,12 @@ class WebKit(Browser):
         for s in steps:
             code = self.x.keysym_to_keycode(self.XK.string_to_keysym(KEYS[s[1]][1]))
             self.xtest.fake_input(self.x, self.X.KeyPress if s[0] == "down" else self.X.KeyRelease, code)
+        self.x.sync()
+
+    def letter(self, letter):
+        code = self.x.keysym_to_keycode(self.XK.string_to_keysym(CHARACTERS.get(letter, letter)))
+        self.xtest.fake_input(self.x, self.X.KeyPress, code)
+        self.xtest.fake_input(self.x, self.X.KeyRelease, code)
         self.x.sync()
 
     def finger(self, kind, x, y):

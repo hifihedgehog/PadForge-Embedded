@@ -375,6 +375,7 @@
   "Review_SaveAndPost_Line": "An Save and Post nagda-download han zip, nagkokopya han summary ngan nagbubukas han pahina han PadForge diin nakadto an mga report. I-paste didto an summary ngan ihulog an file dida.",
   "Pad_Kbm_Device_Keyboard_Tooltip": "An PadForge nagtatype han kada key ha virtual nga keyboard, nga nakikita han computer komo an modelo nga imo ginpipili dinhi. An Default usa nga ordinaryo nga keyboard. Gintatago han mapping table an mga key nga diri mapadara han modelo.",
   "Pad_Kbm_Device_Mouse_Tooltip": "An PadForge nagpapalihok han pointer gamit an virtual nga mouse, nga nakikita han computer komo an modelo nga imo ginpipili dinhi. An Default usa nga ordinaryo nga mouse. Gintatago han mapping table an mga button ngan wheel nga waray ha modelo.",
+  "Pad_Lighting_GameColorHold_Tooltip": "Kon gaano kaiha ginpapabilin hini nga device an suga nga gin-set han dula, gin-iihap tikang ha kataposan nga output han dula ha bisan ano nga klase, upod an rumble. Katapos nabalik an kolor han player.",
   "About_Tagline": "Moderno nga fork han x360ce, ginhimo liwat gamit an SDL3 ngan .NET 10",
   "Update_NoBuildForThisPc": "Waray pa build an pinakabag-o nga bersyon para ha processor hini nga device.",
   "RemoteLink_StatusWrongMachine": "An identidad han Remote Link naka-secure ha iba nga device. Gamita an portable nga mode ha orihinal nga device para mabalhin ini.",

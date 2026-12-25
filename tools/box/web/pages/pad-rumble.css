@@ -618,10 +618,10 @@
     color: var(--TextFillColorTertiaryBrush);
     overflow-wrap: break-word;
 }
-/* The voices (8648): 4 under Master Gain. A voice's check box is 170 wide
+/* The voices (8648): 4 under Response Curve. A voice's check box is 170 wide
    with 12 after it, its words in the secondary text (8653-8657). Test
-   stands 12 after the unit (8667-8670), the meter 80 wide and 12 after
-   its unit (8683-8686). */
+   stands 12 after the unit (8667-8670), as Minimum Output's does, the
+   meter 80 wide and 12 after its unit (8683-8686). */
 .rumble-section .bass-voices { margin-top: 4px; }
 .rumble-section .ui-check.bass-voice-check { flex: none; box-sizing: border-box; width: 170px; margin-inline-end: 12px; }
 .rumble-section .bass-voice-check .ui-check-text { color: var(--TextFillColorSecondaryBrush); }
@@ -648,7 +648,7 @@
     .rumble-section .card-description.constant-force-words { margin-inline-start: 0; }
     .rumble-section .ui-check.bass-voice-check { flex: 1 1 auto; width: auto; }
     .rumble-section .activity-bar.bass-meter { flex: 1 1 100%; margin-inline-start: 16px; }
-    .rumble-section .ui-button.quiet-plain.bass-test { order: 1; }
+    .rumble-section .ui-check.bass-voice-check ~ .ui-button.quiet-plain.bass-test { order: 1; }
     .rumble-section .ui-check.bass-voice-check ~ .quiet-reset { order: 1; margin-inline-start: 0; }
     .rumble-section .ui-check.bass-voice-check ~ .ui-slider { order: 2; flex-basis: calc(100% - 90px); }
     .rumble-section .ui-check.bass-voice-check ~ :is(.field-value-edit, .dz-percent) { order: 2; }

@@ -1744,20 +1744,13 @@ namespace System.Windows.Media
     [BoxModel.WpfShim]
     public sealed class FormattedText
     {
-        /// <summary>The most characters that are laid out. PadForge lays a
-        /// profile's name out at one size after another until it fits a screen,
-        /// on the thread that every page waits for, and a name from somebody
-        /// else's file can have any length.</summary>
-        const int MostOfText = 1_000;
-
         public FormattedText(string textToFormat, CultureInfo culture, FlowDirection flowDirection, Typeface typeface,
             double emSize, Brush foreground, double pixelsPerDip)
         {
             ArgumentNullException.ThrowIfNull(textToFormat);
             ArgumentNullException.ThrowIfNull(typeface);
             ArgumentOutOfRangeException.ThrowIfNegativeOrZero(emSize);
-            Text = textToFormat.Length <= MostOfText ? textToFormat : textToFormat[..MostOfText];
-            Typeface = typeface; EmSize = emSize; Foreground = foreground;
+            Text = textToFormat; Typeface = typeface; EmSize = emSize; Foreground = foreground;
             _weight = typeface.Weight;
             _culture = culture;
         }

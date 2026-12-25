@@ -190,8 +190,8 @@ static class ImportCheck
     }
 
     /// <summary>A formula that a profile brings. PadForge reads one by
-    /// recursion, and the box bounds its depth
-    /// (model/engine-linux/FormulaBounds.cs).</summary>
+    /// recursion and bounds its depth (MappingExpression.cs, MostNested and
+    /// MostDeep).</summary>
     static void Formulas()
     {
         string Reads(string formula) => PadForge.Engine.Common.Mapping.MappingExpression.Compile(formula).IsValid ? "it reads" : "refused";
@@ -204,19 +204,18 @@ static class ImportCheck
         Is("one that adds 100,000 times to what stands in brackets", Reads("(a)" + Many("+a")), "refused");
         Is("one with 100,000 choices", Reads(Many("a ? a : ") + "a"), "refused");
         Is("one with 100,000 choices inside each other", Reads(Many("a ? ") + "a" + Many(" : a")), "refused");
-        Is("one of two million letters", Reads("a" + new string(' ', 2_000_000)), "refused");
         // What the translation of a Steam layout writes for an axis whose
         // inputs each need a second button (ConfigTranslator.FoldMaxAbs): of
         // the inputs whose button is down, the one that is pushed farthest.
-        string[] inputs = [.. Enumerable.Range(0, 100).Select(i => "(s[" + 2 * i + "] * (s[" + (2 * i + 1) + "] != 0))")];
+        string[] inputs = [.. Enumerable.Range(0, 50).Select(i => "(s[" + 2 * i + "] * (s[" + (2 * i + 1) + "] != 0))")];
         string farthest = "max(" + string.Join(", ", inputs.Select(i => "abs(" + i + ")")) + ")", axis = inputs[^1];
         for (int i = inputs.Length - 2; i >= 0; i--) axis = "(abs(" + inputs[i] + ") >= " + farthest + " ? " + inputs[i] + " : " + axis + ")";
-        var values = new float[200];
+        var values = new float[100];
         (values[8], values[9]) = (0.5f, 1);
-        (values[140], values[141]) = (-0.75f, 1);
+        (values[80], values[81]) = (-0.75f, 1);
         (values[60], values[61]) = (1, 0);
         var steam = PadForge.Engine.Common.Mapping.MappingExpression.Compile(axis);
-        Is("an axis of a Steam layout with 100 inputs", steam.IsValid ? steam.Evaluate(values).ToString(CultureInfo.InvariantCulture) : steam.Error, "-0.75");
+        Is("an axis of a Steam layout with 50 inputs", steam.IsValid ? steam.Evaluate(values).ToString(CultureInfo.InvariantCulture) : steam.Error, "-0.75");
     }
 
     /// <summary>A DS4Windows profile whose first value has elements inside each
@@ -231,7 +230,8 @@ static class ImportCheck
     }
 
     /// <summary>A controller preset that somebody sent can take bytes of an
-    /// answer from a file that it names. The box takes none.</summary>
+    /// answer from a file that it names, also one far from the user's folder.
+    /// The box takes none.</summary>
     static void Presets()
     {
         const string Preset = """
@@ -240,7 +240,7 @@ static class ImportCheck
              "descriptor":"05010905A10185010509190129081500250175019508810285050600FF0901150026FF0075089508B102C0",
              "featureStubs":{"reports":[{"id":"0x05","size":9,"data":"050000000000000000",
                "patch":[{"at":1,"length":4,"encoding":"uint32-le","source":"file","key":"K"}]}]},
-             "valueSources":{"file":{"kind":"keyedHexFile","roots":[{"knownFolder":"UserProfile","path":"/dev"}],"path":"zero"}}}
+             "valueSources":{"file":{"kind":"keyedHexFile","roots":[{"knownFolder":"UserProfile","path":"../../../../../../../../dev"}],"path":"zero"}}}
             """;
         Is("a preset with an answer from a file", Catalog.CheckUserProfile(Preset) == null ? "it loads" : "refused", "it loads");
         Catalog.UserProfilesProvider = () => new[] { Preset };

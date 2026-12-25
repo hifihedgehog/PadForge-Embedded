@@ -53,23 +53,49 @@ namespace PadForge.Common.Input
         /// which any device in the network may open without a code: it could
         /// answer the question whether to pair with a device. A controller that
         /// came by itself could do the same, so it moves the pages once somebody
-        /// has assigned it to a virtual controller.</summary>
+        /// has assigned it to a virtual controller, in any profile.</summary>
         internal static bool MovesScreen(UserDevice ud) => CanMoveScreen(ud) && IsTaken(ud);
 
-        /// <summary>The same on the input loop's thread, which has the slots at
-        /// hand.</summary>
+        /// <summary>The same on the input loop's thread, which asks at every
+        /// pass. It has the slots at hand, and looks at the other profiles four
+        /// times a second.</summary>
         internal bool MovesScreenNow(UserDevice ud)
-            => CanMoveScreen(ud) && (!CameByItself(ud.DevicePath, ud.VendorId, ud.ProdId)
-                || GetAssignedSlotsSnapshot(ud.InstanceGuid).Length > 0);
+        {
+            if (!CanMoveScreen(ud)) return false;
+            if (!CameByItself(ud.DevicePath, ud.VendorId, ud.ProdId) || GetAssignedSlotsSnapshot(ud.InstanceGuid).Length > 0) return true;
+            long now = Environment.TickCount64;
+            if (now - _takenAt >= 250)
+            {
+                _taken.Clear();
+                _takenAt = now;
+            }
+            if (!_taken.TryGetValue(ud.InstanceGuid, out bool taken)) _taken[ud.InstanceGuid] = taken = IsAssigned(ud.InstanceGuid);
+            return taken;
+        }
+
+        private readonly Dictionary<Guid, bool> _taken = new();
+        private long _takenAt = -250;
 
         /// <summary>Whether a controller has a place here. One that came by
-        /// itself has none until somebody assigns it to a virtual controller.
-        /// Until then no linked PC gets it either. A PC that is watched gives
-        /// each controller of the watcher's a virtual controller of its own
-        /// (InputService.RemotePlay.cs, GiveWatchersControllers), so a stranger's
-        /// would play along.</summary>
+        /// itself has none until somebody assigns it to a virtual controller, in
+        /// any profile, which is PadForge's rule for a linked PC's controllers
+        /// too. Until then no linked PC gets it either. A PC that is watched
+        /// gives each controller of the watcher's a virtual controller of its
+        /// own (InputService.RemotePlay.cs, GiveWatchersControllers), so a
+        /// stranger's would play along.</summary>
         internal static bool IsTaken(UserDevice ud)
-            => !CameByItself(ud.DevicePath, ud.VendorId, ud.ProdId) || SettingsManager.GetAssignedSlots(ud.InstanceGuid).Count > 0;
+            => !CameByItself(ud.DevicePath, ud.VendorId, ud.ProdId) || IsAssigned(ud.InstanceGuid);
+
+        /// <summary>PadForge's look at every profile is for the model's thread,
+        /// where the list of them changes. Any thread asks here. When the list
+        /// changes under the look, it begins again.</summary>
+        private static bool IsAssigned(Guid device)
+        {
+            for (int tries = 0; tries < 10; tries++)
+                try { return SettingsManager.IsAssignedInAnyProfile(device); }
+                catch (InvalidOperationException) { }
+            return false;
+        }
 
         private static bool CanMoveScreen(UserDevice ud)
             => ud.IsOnline && ud.Device is not (RemotePeerDevice or WebControllerDevice) && ReadsAsGamepad(ud);

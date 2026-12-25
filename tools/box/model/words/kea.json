@@ -372,6 +372,7 @@
   "Review_SaveAndPost_Line": "Guarda i publika ta baxa zip, ta kopia rezumu i ta abri p\u00e1jina di PadForge undi relat\u00f3rius ta bai. Kola rezumu la i larga fixeru riba di el.",
   "Pad_Kbm_Device_Keyboard_Tooltip": "PadForge ta digita kada tekla na un tekladu virtual, ki konputador ta odja suma modelu ki bu ta skodje li. Padron \u00e9 un tekladu simples. Tabela di mapeamentu ta skondi t\u00e9klas ki modelu ka pode manda.",
   "Pad_Kbm_Device_Mouse_Tooltip": "PadForge ta muvi ponteru ku un mouse virtual, ki konputador ta odja suma modelu ki bu ta skodje li. Padron \u00e9 un mouse simples. Tabela di mapeamentu ta skondi bot\u00e3us i rodas ki modelu ka ten.",
+  "Pad_Lighting_GameColorHold_Tooltip": "Kantu tenpu es dispozitivu ta manti iluminason ki un jogu difini, kontadu di \u00faltimu sa\u00edda di jogu di kualker tipu, vibrason inklu\u00eddu. Dip\u00f4s, kor di jugador ta volta.",
   "About_Tagline": "Fork modernu di x360ce, rifetu ku SDL3 i .NET 10",
   "Update_NoBuildForThisPc": "V\u00e9rson m\u00e1s novu inda ka ten build pa prosesador di es dispozitivu.",
   "Dashboard_HeadTrackingEnable_Tooltip": "Resebe rastreamentu di kabesa pa UDP.",

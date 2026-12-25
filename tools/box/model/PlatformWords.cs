@@ -722,6 +722,11 @@ internal static class PlatformWords
             "pick here. Default is a plain keyboard. The mapping table hides the keys the model cannot send.",
         ["Pad_Kbm_Device_Mouse_Tooltip"] = "PadForge moves the pointer with a virtual mouse, which the computer sees as the model you " +
             "pick here. Default is a plain mouse. The mapping table hides the buttons and wheels the model does not have.",
+        // The Lighting card's Keep the Game's Color (Strings.resx 2129), without
+        // the two sentences on Until the Game Closes, which the box leaves out
+        // of the list (PageRoot.cs, GameColorHoldRoot).
+        ["Pad_Lighting_GameColorHold_Tooltip"] = "How long this device keeps the lighting a game set, counted from the game\u2019s " +
+            "last output of any kind, rumble included. Then the player color returns.",
         // About's Overview and License. The box makes no VR controller, since
         // PadForge's VR output needs SteamVR on the PC it runs on. Linux, by
         // way of evdev and ALSA, has the place of Raw Input and Windows MIDI

@@ -10,6 +10,7 @@
 using System;
 using System.Collections.Generic;
 using System.Net;
+using PadForge.Engine.RemotePlay.Link;
 
 namespace PadForge.Services.RemotePlay
 {
@@ -27,7 +28,7 @@ namespace PadForge.Services.RemotePlay
 
         internal IReadOnlyList<RemotePlayDisplay> Displays() => [];
 
-        internal string Answer(RemotePlayLine line, IPEndPoint local, string offer, int width, int height, int fps)
+        internal string Answer(RemotePlayLine line, IPEndPoint local, string offer, LinkStreamWish room)
         {
             if (_sessions.MayWatch(line)) _sessions.Fail(line);
             return null;

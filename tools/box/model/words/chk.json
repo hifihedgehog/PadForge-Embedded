@@ -302,5 +302,6 @@
   "Box_Layout_Alone": "Gamepad interface ch\u00e9k",
   "Box_Layout_Four": "R\u00fa\u00e1n\u00fa interface, usun eu controller seni ewe store",
   "Pad_Kbm_Device_Keyboard_Tooltip": "PadForge a taipa iteiten key won eu virtual keyboard, nge ewe computer a k\u00fana usun ewe model ka filata ikei. Default eu keyboard ch\u00e9k. Ewe mapping table ese pw\u00e1ri ekkewe key ewe model ese tongeni tiinn\u00f3\u00f3.",
-  "Pad_Kbm_Device_Mouse_Tooltip": "PadForge a mw\u00e9k\u00fat\u00fak\u00fa ewe pointer ren eu virtual mouse, nge ewe computer a k\u00fana usun ewe model ka filata ikei. Default eu mouse ch\u00e9k. Ewe mapping table ese pw\u00e1ri ekkewe button me wheel esor won ewe model."
+  "Pad_Kbm_Device_Mouse_Tooltip": "PadForge a mw\u00e9k\u00fat\u00fak\u00fa ewe pointer ren eu virtual mouse, nge ewe computer a k\u00fana usun ewe model ka filata ikei. Default eu mouse ch\u00e9k. Ewe mapping table ese pw\u00e1ri ekkewe button me wheel esor won ewe model.",
+  "Pad_Lighting_GameColorHold_Tooltip": "Ifa langattamen an ei device amw\u00e9ch\u00fa ewe saram ewe urumwot a akkota, a poput\u00e1 seni ewe output mi le s\u00f3pw\u00f3l\u00f3\u00f3n an ewe urumwot, s\u00f3kkun output meinisin, fiti chechchech. Mwirin, ewe color an ewe ch\u00f3n urumwot a liwinsef\u00e1l."
 }

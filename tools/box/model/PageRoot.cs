@@ -17,6 +17,8 @@
 // - TriggerEffectCatalog: the static catalog the Adaptive Trigger Effect
 //   step's effect picker lists (TriggerEffectCatalog.cs 113, PadPage.xaml
 //   15496).
+// - GameColorHold: the times the Lighting card's Keep the Game's Color lists
+//   (DeviceSlotConfig.cs 2389).
 // - TelemetryChoices: the choices of the custom telemetry formats dialog's
 //   pickers (PageRoot.TelemetryFormats.cs).
 // - Colorways2D: the 2D view's colorway sets (Controller2DColorways.cs),
@@ -268,6 +270,7 @@ public sealed partial class PageRoot : INotifyPropertyChanged
     public ObservableCollection<PadViewModel> Pads { get; } = new();
     public CatalogRoot MacroTypeCatalog { get; } = new();
     public TriggerEffectCatalogRoot TriggerEffectCatalog { get; } = new();
+    public GameColorHoldRoot GameColorHold { get; } = new();
     public PageLook Look => _look;
 
     /// <summary>Whether the box has an update address, so PadForge's update
@@ -651,4 +654,19 @@ public sealed class CatalogRoot
 public sealed class TriggerEffectCatalogRoot
 {
     public IReadOnlyList<TriggerEffectKind> Kinds => PadForge.ViewModels.TriggerEffectCatalog.Kinds;
+}
+
+/// <summary>The times of the Lighting card's Keep the Game's Color
+/// (GameColorHoldChoice, DeviceSlotConfig.cs 2389-2423), which PadForge's
+/// markup reads as a static (PadPage.xaml 11939). Until the Game Closes is not
+/// among them, since the box sees no program of the game's PC, and PadForge
+/// counts it as fifteen seconds there (GameColorHold.cs, Over).</summary>
+public sealed class GameColorHoldRoot
+{
+    public IReadOnlyList<GameColorHoldChoice> Choices => GameColorHoldChoice.All.Where(c => c.Seconds > 0).ToList();
+
+    /// <summary>PadForge's whole list. A device can hold the time the list
+    /// above leaves out, as one in settings brought from a PC does, and the
+    /// page lists it for that device alone.</summary>
+    public IReadOnlyList<GameColorHoldChoice> AllChoices => GameColorHoldChoice.All;
 }

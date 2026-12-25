@@ -96,6 +96,9 @@ static class PlayTalk
             using (var first = await HearAsync(page, buffer, over.Token).ConfigureAwait(false))
             {
                 if (first == null || Text(first.RootElement, "type") != "ask") return;
+                // A new code cancels its own token at once, and the one that
+                // is linked with it when the thread pool comes to that.
+                signedOut.ThrowIfCancellationRequested();
                 over.CancelAfter(Timeout.InfiniteTimeSpan);
                 var ask = first.RootElement;
                 string pad = side.Pad(Text(ask, "pad"), Text(ask, "name"));
@@ -244,13 +247,12 @@ static class PlayTalk
         return ask.ToJsonString();
     }
 
-    /// <summary>What the browser offers. The size of the picture it wants
-    /// stands in width, height and fps, and a newer page puts it into stream,
-    /// beside the ways of coding it that the browser can show.</summary>
+    /// <summary>What the browser offers. In stream it says how large a picture
+    /// it wants, how many a second, and which codecs it decodes.</summary>
     static string Offer(JsonElement page, IPAddress browser)
     {
         var offer = new JsonObject { ["type"] = "offer" };
-        foreach (string name in new[] { "turn", "sdp", "width", "height", "fps", "stream" }) Copy(page, offer, name);
+        foreach (string name in new[] { "turn", "sdp", "stream" }) Copy(page, offer, name);
         if (Written(browser) is { } from) offer["from"] = from;
         return offer.ToJsonString();
     }

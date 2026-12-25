@@ -343,6 +343,28 @@ namespace System.Windows.Media.Imaging
         }
     }
 
+    /// <summary>A picture that another one's pixels are kept in
+    /// (CachedBitmap.cs 23-36, dotnet/wpf at 3cff265, MIT). With OnLoad they
+    /// are read here, so that a damaged file fails for the caller who loads it
+    /// and not for whoever draws it.</summary>
+    [BoxModel.WpfShim]
+    public sealed class CachedBitmap : BitmapSource
+    {
+        public CachedBitmap(BitmapSource source, BitmapCreateOptions createOptions, BitmapCacheOption cacheOption)
+        {
+            ArgumentNullException.ThrowIfNull(source);
+            PixelWidth = source.PixelWidth; PixelHeight = source.PixelHeight; DpiX = source.DpiX; DpiY = source.DpiY;
+            Format = source.Format;
+            Pending = self =>
+            {
+                byte[] pixels = source.PixelsNow;
+                self.Stride = source.Stride;
+                self.Pixels = pixels;
+            };
+            if (cacheOption == BitmapCacheOption.OnLoad) _ = PixelsNow;
+        }
+    }
+
     /// <summary>A frame: of a file a decoder read (BitmapDecoder), its
     /// pixels decoded when first read, or of a picture in memory.</summary>
     [BoxModel.WpfShim]

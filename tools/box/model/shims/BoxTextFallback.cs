@@ -476,8 +476,8 @@ namespace BoxModel
 
         /// <summary>A paragraph's cells with their widths in ems, or null
         /// when HarfBuzz's library does not load. The last few are kept,
-        /// since PadForge lays a text out at each size until one fits
-        /// (KeyboardScreenRenderer.cs 69-80).</summary>
+        /// since PadForge lays a text out at one size after another to find the
+        /// largest that fits (KeyboardScreenRenderer.cs 66-103).</summary>
         static Cell[] ShapedCells(string source, string text, List<Face> faces, CultureInfo culture, bool rightToLeft)
         {
             if (!_shaping) return null;

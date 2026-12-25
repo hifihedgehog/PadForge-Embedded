@@ -330,5 +330,6 @@
   "Workshop_ErrorBody": "Tetusobodde kutuuka ku Steam. Kebera okuyunga kwo. Profile z'omaze okuyingiza zikyakola: ziri ku kyuma kino.",
   "Pad_Kbm_Device_Keyboard_Tooltip": "PadForge enyiga buli kiizi ku kiibodi ya virtual, kompyuta gy'eraba nga model gy'olonze wano. Default ye kiibodi eya bulijjo. Table ya mappings ekweka kiizi model eyo z'etasobola kusindika.",
   "Pad_Kbm_Device_Mouse_Tooltip": "PadForge etambuza akasonga ne maawusi ya virtual, kompyuta gy'eraba nga model gy'olonze wano. Default ye maawusi eya bulijjo. Table ya mappings ekweka amapeesa ne nnamuziga model eyo by'etalina.",
+  "Pad_Lighting_GameColorHold_Tooltip": "Ebbanga ekyuma kino lye kikuuma ettaala nga bwe zaateekebwawo omuzannyo, nga libalibwa okuva ku kintu ekisembyeyo omuzannyo kye gwasindika, okukankana nakwo nga mw'okutwalidde. Oluvannyuma langi y'omuzannyi ekomawo.",
   "Extras_Tile_HeadTracking": "Tunula wonna ng'okozesa head tracker."
 }
