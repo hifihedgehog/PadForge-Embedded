@@ -296,9 +296,12 @@ static class VisitCheck
             rows.Add(row);
             return row;
         }
-        UserDevice onCard = Gone("web://xbox360:a"), inProfile = Gone("web://xbox360:b"), usb = Gone("/dev/hidraw0");
+        UserDevice onCard = Gone("web://xbox360:a"), inProfile = Gone("web://xbox360:b"), inDefault = Gone("web://xbox360:c"),
+            named = Gone("web://xbox360:d"), usb = Gone("/dev/hidraw0");
         SettingsManager.UserSettings.Items.Add(new UserSetting { InstanceGuid = onCard.InstanceGuid });
         SettingsManager.Profiles.Add(new ProfileData { Entries = [new ProfileEntry { InstanceGuid = inProfile.InstanceGuid }] });
+        SettingsManager.PendingDefaultSnapshot = new ProfileData { Entries = [new ProfileEntry { InstanceGuid = inDefault.InstanceGuid }] };
+        named.DisplayName = "Living Room";
 
         var engine = new InputManager();
         using var server = WebPads.Watch(new WebControllerServer(_ => null, null) { Addresses = () => ("127.0.0.1", null) }, work => work());
@@ -322,11 +325,12 @@ static class VisitCheck
         // The last one is let in a moment before the server counts it.
         for (int i = 0; i < 50 && (i < 3 || server.ClientCount > 0); i++) Thread.Sleep(100);
         Is("200 pads under made-up names are let in", opened == 200, opened.ToString());
-        Is("they leave a bounded number of rows", most <= WebPads.Most + 3 + 2 * 16, most + " at most");
+        Is("they leave a bounded number of rows", most <= WebPads.Most + 5 + 2 * 16, most + " at most");
         Is("and of names", WebPads.Numbers(server).Count <= WebPads.Most + 1, WebPads.Numbers(server).Count.ToString());
         WebPads.Sweep();
-        Is("the last ones stay, but none with a name that no page gives", rows.Count == WebPads.Most + 3 && rows.All(r => r.DevicePath.Length < 100), rows.Count.ToString());
-        Is("and each one in use", rows.Contains(onCard) && rows.Contains(inProfile) && rows.Contains(usb));
+        Is("the last ones stay, but none with a name that no page gives", rows.Count == WebPads.Most + 5 && rows.All(r => r.DevicePath.Length < 100), rows.Count.ToString());
+        Is("and each one in use, the Default profile's too", rows.Contains(onCard) && rows.Contains(inProfile) && rows.Contains(inDefault));
+        Is("and one that the user named, and a controller of another kind", rows.Contains(named) && rows.Contains(usb));
     }
 
     static int FreePort()

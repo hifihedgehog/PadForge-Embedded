@@ -8,6 +8,7 @@
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
+using System.Linq;
 using System.Runtime.CompilerServices;
 using System.Threading;
 using PadForge.Common.Input;
@@ -53,8 +54,8 @@ internal static class WebPads
 
     /// <summary>Takes away the rows of pads that are gone, but for the last
     /// <see cref="Most"/>, and at once each whose path no page gives. A row that
-    /// a virtual controller or a profile uses stays and is not
-    /// counted.</summary>
+    /// a virtual controller or a profile uses stays and is not counted, and so
+    /// does one that the user gave a name.</summary>
     internal static void Sweep()
     {
         if (SettingsManager.UserDevices is not { } devices) return;
@@ -69,6 +70,7 @@ internal static class WebPads
             {
                 var row = devices.Items[i];
                 if (row == null || row.IsOnline || row.DevicePath?.StartsWith("web://", StringComparison.Ordinal) != true) continue;
+                if (!string.IsNullOrEmpty(row.DisplayName)) continue;
                 if ((used ??= Used()).Contains(row.InstanceGuid)) continue;
                 if (row.DevicePath.Length > LongestPath || ++kept > Most) devices.Items.RemoveAt(i);
             }
@@ -81,7 +83,8 @@ internal static class WebPads
         if (SettingsManager.UserSettings is { } settings)
             lock (settings.SyncRoot)
                 foreach (var setting in settings.Items) used.Add(setting.InstanceGuid);
-        foreach (var profile in SettingsManager.Profiles)
+        // While another profile is active, the Default profile lies here.
+        foreach (var profile in SettingsManager.Profiles.Append(SettingsManager.PendingDefaultSnapshot))
             foreach (var entry in profile?.Entries ?? []) used.Add(entry.InstanceGuid);
         return used;
     }
