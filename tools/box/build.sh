@@ -93,12 +93,8 @@ if [ "$(cat "$C/dll/engine.made" 2> /dev/null)" != "$want" ]; then
     ry="$C/engine/PadForge.Engine/Common/AnalogKeyboard/Routes/RongYuanRoutes.cs"
     [ "$(grep -o '\bSafeWaitHandle\b' "$ry" | wc -l)" = 5 ] || { echo "$ry does not name SafeWaitHandle five times"; exit 1; }
     sed -i 's/\bSafeWaitHandle\b/BoxTimerHandle/' "$ry"
-    # A formula comes in with a profile that somebody sent. PadForge reads and computes it by
-    # recursion with no bound on the depth, and a stack that runs out ends the program. So a
-    # formula of more than 1,000 words and signs is refused as one with a fault.
-    mx="$C/engine/PadForge.Engine/Common/Mapping/MappingExpression.cs"
-    [ "$(grep -c 'var tokens = Tokenize(expression);' "$mx")" = 1 ] || { echo "$mx does not read a formula's words in one place"; exit 1; }
-    sed -i 's/var tokens = Tokenize(expression);/&\n                if (tokens.Count > 1000)\n                {\n                    result.Error = FormatError(ParseError.UnexpectedTokenAtEnd, tokens[1000].Position, tokens[1000].Text);\n                    return result;\n                }/' "$mx"
+    # FormulaBounds.cs says why.
+    hook "$C/engine/PadForge.Engine/Common/Mapping/MappingExpression.cs" 's/var tokens = Tokenize(expression);/if (FormulaBounds.Past(expression) is { } past)\n                {\n                    result.Error = FormatError(ParseError.UnexpectedTokenAtEnd, past, expression[past]);\n                    return result;\n                }\n                &/' 'if (FormulaBounds.Past(expression) is { } past)'
     compile "$C/engine/PadForge.Engine/PadForge.Engine.Linux.csproj" "$C/engine"
     cp "$C/engine/PadForge.Engine/bin/Release/net10.0/PadForge.Engine.dll" "$C/dll/"
     echo "$want" > "$C/dll/engine.made"

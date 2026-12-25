@@ -330,18 +330,24 @@ public static class Transfers
     }
 
     /// <summary>The most the texts of a package may hold together once they
-    /// are unpacked: PadForge's own bound on a config it reads whole
-    /// (ForeignConfigReader.cs 31).</summary>
+    /// are unpacked, all but the profile's own: PadForge's own bound on a
+    /// config it reads whole (ForeignConfigReader.cs 31).</summary>
     const long MaxPackedText = 16L * 1024 * 1024;
+
+    /// <summary>The most a profile's own text may hold, and one value in it.
+    /// PadForge writes some 4 KB for each step of a macro. It reads a value
+    /// whole and takes up to 13 bytes of memory for each of its letters while
+    /// it does. The longest real values are the pictures of a keyboard's
+    /// screen.</summary>
+    const long MaxProfileText = 64L * 1024 * 1024, MaxValue = 16L * 1024 * 1024;
 
     /// <summary>How many elements a profile's text may have in all and of one
     /// name, and how many items its own lists have together. PadForge makes an
-    /// object of each. An empty item of a list has 13 bytes and took 35
-    /// kilobytes once it was imported, and an empty step of a macro 17. A
-    /// profile lists the settings of its devices, with some 250 elements each,
-    /// its slots and its macros, and a macro's step has some 40
-    /// elements.</summary>
-    const int MaxElements = 250_000, MaxOfOneName = 20_000, MaxItems = 3000;
+    /// object of each item of a list. An empty one has 13 bytes and took 35
+    /// kilobytes once it was imported, and an empty step of a macro 17.
+    /// PadForge writes up to 100 elements for each step, one of each name, and
+    /// some 250 for each device.</summary>
+    const int MaxElements = 2_000_000, MaxOfOneName = 20_000, MaxItems = 3000;
 
     /// <summary>How many sound and icon packages a profile may bring. PadForge
     /// looks for a free name for each, one name after the other
@@ -349,12 +355,13 @@ public static class Transfers
     const int MaxPackages = 200;
 
     /// <summary>Whether a package holds more text than
-    /// <see cref="MaxPackedText"/>, a profile of too many elements, or more
-    /// packages than <see cref="MaxPackages"/> or <see cref="MaxUpload"/>. PadForge
-    /// reads a profile's text from its package with no bound
-    /// (ProfileTransfer.cs, ImportFrom), and a profile of 200 KB took two and a
-    /// half gigabytes, more than some boxes have. One of 31 KB took four and a
-    /// half with empty elements (HasTooMany). The size a package states is not
+    /// <see cref="MaxProfileText"/> and <see cref="MaxPackedText"/>, a profile
+    /// with too much in it, or more packages than <see cref="MaxPackages"/> or
+    /// <see cref="MaxUpload"/>. PadForge reads a profile's text from its
+    /// package with no bound (ProfileTransfer.cs, ImportFrom), and a profile of
+    /// 200 KB took two and a half gigabytes, more than some boxes have. One of
+    /// 31 KB took four and a half with empty elements
+    /// (<see cref="HoldsTooMuch"/>). The size a package states is not
     /// trusted. PadForge also writes each package that a profile brings into
     /// its folder, up to 512 MiB each with no bound on all of them together
     /// (ProfileTransfer.cs, TryLandEntry), and zeros pack to a thousandth.
@@ -368,7 +375,7 @@ public static class Transfers
             // other bytes before it.
             using var zip = ZipFile.OpenRead(path);
             var piece = new byte[81920];
-            long length = 0, landed = 0;
+            long length = 0, profile = 0, landed = 0;
             int packages = 0;
             foreach (var entry in zip.Entries)
             {
@@ -376,15 +383,16 @@ public static class Transfers
                     || entry.Name.EndsWith(PadForge.Common.IconPackageManager.FileExtension, StringComparison.OrdinalIgnoreCase);
                 if (!package && System.IO.Path.GetExtension(entry.Name).ToLowerInvariant() is not (".xml" or ".json" or ".txt")) continue;
                 if (package && ++packages > MaxPackages) return true;
+                bool own = entry.FullName == "profile.xml";
                 // A damaged one says nothing of the ones after it.
                 try
                 {
                     using var unpacked = entry.Open();
                     for (int n; (n = unpacked.Read(piece)) > 0;)
-                        if (package ? (landed += n) > MaxUpload : (length += n) > MaxPackedText) return true;
+                        if (package ? (landed += n) > MaxUpload : own ? (profile += n) > MaxProfileText : (length += n) > MaxPackedText) return true;
                 }
                 catch (Exception e) when (e is InvalidDataException or IOException or NotSupportedException) { }
-                if (entry.FullName == "profile.xml" && HasTooMany(entry)) return true;
+                if (own && HoldsTooMuch(entry)) return true;
             }
             return false;
         }
@@ -394,20 +402,42 @@ public static class Transfers
 
     /// <summary>Whether a text has more elements than
     /// <see cref="MaxElements"/>, than <see cref="MaxOfOneName"/> of one name,
-    /// or than <see cref="MaxItems"/> in the profile's own lists.</summary>
-    static bool HasTooMany(ZipArchiveEntry entry)
+    /// or than <see cref="MaxItems"/> in the profile's own lists, or a value
+    /// longer than <see cref="MaxValue"/>. The pieces of a value that a comment
+    /// or a CDATA section divides count together, as PadForge reads
+    /// them.</summary>
+    static bool HoldsTooMuch(ZipArchiveEntry entry)
     {
         try
         {
             using var text = entry.Open();
             using var xml = System.Xml.XmlReader.Create(text);
             var names = new Dictionary<string, int>(StringComparer.Ordinal);
+            var letters = new char[16 * 1024];
             int all = 0, items = 0;
+            long value = 0;
             while (xml.Read())
             {
-                if (xml.NodeType != System.Xml.XmlNodeType.Element) continue;
-                names[xml.LocalName] = names.GetValueOrDefault(xml.LocalName) + 1;
-                if (++all > MaxElements || names[xml.LocalName] > MaxOfOneName || (xml.Depth == 2 && ++items > MaxItems)) return true;
+                switch (xml.NodeType)
+                {
+                    case System.Xml.XmlNodeType.Element:
+                        value = 0;
+                        names[xml.LocalName] = names.GetValueOrDefault(xml.LocalName) + 1;
+                        if (++all > MaxElements || names[xml.LocalName] > MaxOfOneName || (xml.Depth == 2 && ++items > MaxItems)) return true;
+                        while (xml.MoveToNextAttribute())
+                            if (xml.Value.Length > MaxValue) return true;
+                        break;
+                    case System.Xml.XmlNodeType.EndElement:
+                        value = 0;
+                        break;
+                    case System.Xml.XmlNodeType.Text:
+                    case System.Xml.XmlNodeType.CDATA:
+                    case System.Xml.XmlNodeType.Whitespace:
+                    case System.Xml.XmlNodeType.SignificantWhitespace:
+                        for (int n; (n = xml.ReadValueChunk(letters, 0, letters.Length)) > 0;)
+                            if ((value += n) > MaxValue) return true;
+                        break;
+                }
             }
         }
         // What came before the fault is counted, and PadForge reads no

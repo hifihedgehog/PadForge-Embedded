@@ -9,6 +9,7 @@
 // (DsxImportTests.cs). A profile's Run Program step, which starts a program on a
 // PC, starts none on the box (model/shims/BoundaryShellLaunch.cs). Returns 0
 // when all of it holds, else 1.
+using System.Globalization;
 using System.Text;
 using System.Windows.Input;
 using BoxModel;
@@ -104,10 +105,12 @@ static class ImportCheck
             // A text that ends in the middle is read up to there.
         };
         string Post(string entry, int length) => Send(Pack((entry, Zeros(length))));
-        Is("a package with a text of 10 MB", Post("profile.xml", 10), "None");
-        Is("one with a text of 17 MB", Post("profile.xml", 17), "Size");
+        Is("a package with a text of 10 MB", Post("a.txt", 10), "None");
+        Is("one with a text of 17 MB", Post("a.txt", 17), "Size");
         Is("one with a sound of 17 MB", Post("sounds/a.wav", 17), "None");
-        Is("one with two texts of 10 MB", Send(Pack(("profile.xml", Zeros(10)), ("a.txt", Zeros(10)))), "Size");
+        Is("one with two texts of 10 MB", Send(Pack(("a.json", Zeros(10)), ("a.txt", Zeros(10)))), "Size");
+        Is("one with a profile's text of 64 MB and another text of 16", Send(Pack(("profile.xml", Zeros(64)), ("a.txt", Zeros(16)))), "None");
+        Is("one with a profile's text of 65 MB", Post("profile.xml", 65), "Size");
         // PadForge writes the sound and icon packages of a profile into its
         // folder.
         Is("a profile that brings packages of 20 MB", Send(Pack(("packages/a.pfsounds", Zeros(20)), ("icons/b.pficons", Zeros(20)))), "None");
@@ -115,17 +118,60 @@ static class ImportCheck
         Is("one that brings 200 empty ones", Send(Pack(Enumerable.Range(0, 200).Select(i => ("packages/" + i + ".pfsounds", Zeros(0))).ToArray())), "None");
         Is("one that brings 201", Send(Pack(Enumerable.Range(0, 201).Select(i => ("packages/" + i + ".pfsounds", Zeros(0))).ToArray())), "Size");
         // The first text names a way of packing that does not exist.
-        byte[] damaged = Pack(("a.txt", Zeros(1)), ("profile.xml", Zeros(17)));
+        byte[] damaged = Pack(("a.txt", Zeros(1)), ("profile.xml", Zeros(65)));
         foreach (byte[] sign in new[] { new byte[] { 0x50, 0x4b, 3, 4 }, new byte[] { 0x50, 0x4b, 1, 2 } })
             damaged[damaged.AsSpan().IndexOf(sign) + (sign[2] == 3 ? 8 : 10)] = 0x63;
-        Is("one with a damaged text before that of 17 MB", Send(damaged), "Size");
-        Is("one of 17 MB with other bytes before it", Send(PackAfter("junk", ("profile.xml", Zeros(17)))), "Size");
+        Is("one with a damaged text before that of 65 MB", Send(damaged), "Size");
+        Is("one of 65 MB with other bytes before it", Send(PackAfter("junk", ("profile.xml", Zeros(65)))), "Size");
         const string Pads = "<ProfilePadSettings>", Steps = "<ProfileMacros><Macro><Actions>";
         Is("a profile with 3,000 settings", Send(Pack(("profile.xml", Elements(Pads, ("PadSetting", 3000))))), "None");
         Is("one with 3,001", Send(Pack(("profile.xml", Elements(Pads, ("PadSetting", 3001))))), "Size");
         Is("one with 20,000 steps", Send(Pack(("profile.xml", Elements(Steps, ("Action", 20_000))))), "None");
         Is("one with 20,001", Send(Pack(("profile.xml", Elements(Steps, ("Action", 20_001))))), "Size");
-        Is("one with 260,000 elements of 13 names", Send(Pack(("profile.xml", Elements(Steps, Enumerable.Range(0, 13).Select(i => ("E" + i, 20_000)).ToArray())))), "Size");
+        Is("one with 2,020,000 elements of 101 names", Send(Pack(("profile.xml", Elements(Steps, Enumerable.Range(0, 101).Select(i => ("E" + i, 20_000)).ToArray())))), "Size");
+        // As PadForge writes it.
+        string Steps5000()
+        {
+            var profile = new PadForge.Services.ProfileData
+            {
+                Macros = [.. Enumerable.Range(0, 100).Select(m => new PadForge.Services.MacroData { Name = "Macro " + m, Actions = [.. Enumerable.Range(0, 50).Select(_ => new PadForge.Services.ActionData { KeyString = "{A}{B}" })] })],
+            };
+            using var file = new MemoryStream();
+            PadForge.Common.ProfileTransfer.Export(profile, file);
+            return Send(file.ToArray());
+        }
+        Is("a real one with 5,000 steps", Steps5000(), "None");
+        // One value may hold 16 MB, in however many pieces.
+        Action<Stream> Value(string before, string between, string after, params int[] pieces) => text =>
+        {
+            byte[] letters = Encoding.ASCII.GetBytes(new string('a', 1 << 20));
+            text.Write(Encoding.ASCII.GetBytes("<ProfileData " + before));
+            for (int i = 0; i < pieces.Length; i++)
+            {
+                if (i > 0) text.Write(Encoding.ASCII.GetBytes(between));
+                for (int m = 0; m < pieces[i]; m++) text.Write(letters);
+            }
+            text.Write(Encoding.ASCII.GetBytes(after + "</ProfileData>"));
+        };
+        // .NET calls 4,096 blanks in a row a text (XmlTextReaderImpl.cs 5495-5510), so
+        // these rows are shorter.
+        Action<Stream> Blanks(int rows) => text =>
+        {
+            byte[] row = Encoding.ASCII.GetBytes(new string(' ', 4000) + "<!---->");
+            text.Write(Encoding.ASCII.GetBytes("<ProfileData><Name>"));
+            for (int i = 0; i < rows; i++) text.Write(row);
+            text.Write(Encoding.ASCII.GetBytes("</Name></ProfileData>"));
+        };
+        string Holds(Action<Stream> text) => Send(Pack(("profile.xml", text)));
+        Is("a value of 16 MB", Holds(Value("><Name>", "", "</Name>", 16)), "None");
+        Is("one of 17", Holds(Value("><Name>", "", "</Name>", 17)), "Size");
+        Is("two of 9", Holds(Value("><Name>", "</Name><Name>", "</Name>", 9, 9)), "None");
+        Is("one of 18 that a comment divides", Holds(Value("><Name>", "<!---->", "</Name>", 9, 9)), "Size");
+        Is("one of 18 that CDATA divides", Holds(Value("><Name>", "<![CDATA[<]]>", "</Name>", 9, 9)), "Size");
+        Is("one of 17 in CDATA", Holds(Value("><Name><![CDATA[", "", "]]></Name>", 17)), "Size");
+        Is("17 MB of blanks that comments divide", Holds(Blanks(4500)), "Size");
+        Is("two of 9 with an element between them", Holds(Value("><Name>", "<Other/>", "</Name>", 9, 9)), "None");
+        Is("an attribute of 17 MB", Holds(Value("Id='", "", "'>", 17)), "Size");
         Is("a file that only begins as a package", Transfers.Receive("a.pfprofile", _ => true, new MemoryStream(Encoding.ASCII.GetBytes("PK and no more")), 14, default)
             .GetAwaiter().GetResult().Why.ToString(), "None");
         // The box keeps a second file of a name beside the first, under a
@@ -144,15 +190,33 @@ static class ImportCheck
     }
 
     /// <summary>A formula that a profile brings. PadForge reads one by
-    /// recursion, and build.sh bounds its length.</summary>
+    /// recursion, and the box bounds its depth
+    /// (model/engine-linux/FormulaBounds.cs).</summary>
     static void Formulas()
     {
         string Reads(string formula) => PadForge.Engine.Common.Mapping.MappingExpression.Compile(formula).IsValid ? "it reads" : "refused";
         string Many(string text) => string.Concat(Enumerable.Repeat(text, 100_000));
         Is("a formula of 100 sources", Reads("max(" + string.Join(", ", Enumerable.Range(0, 100).Select(i => "s[" + i + "]")) + ")"), "it reads");
         Is("one with 100,000 brackets", Reads(Many("(") + "a" + Many(")")), "refused");
+        Is("one with 100,000 brackets that nothing closes", Reads(Many("abs(")), "refused");
         Is("one with 100,000 signs", Reads(Many("-") + "a"), "refused");
         Is("one that adds 100,000 times", Reads("a" + Many("+a")), "refused");
+        Is("one that adds 100,000 times to what stands in brackets", Reads("(a)" + Many("+a")), "refused");
+        Is("one with 100,000 choices", Reads(Many("a ? a : ") + "a"), "refused");
+        Is("one with 100,000 choices inside each other", Reads(Many("a ? ") + "a" + Many(" : a")), "refused");
+        Is("one of two million letters", Reads("a" + new string(' ', 2_000_000)), "refused");
+        // What the translation of a Steam layout writes for an axis whose
+        // inputs each need a second button (ConfigTranslator.FoldMaxAbs): of
+        // the inputs whose button is down, the one that is pushed farthest.
+        string[] inputs = [.. Enumerable.Range(0, 100).Select(i => "(s[" + 2 * i + "] * (s[" + (2 * i + 1) + "] != 0))")];
+        string farthest = "max(" + string.Join(", ", inputs.Select(i => "abs(" + i + ")")) + ")", axis = inputs[^1];
+        for (int i = inputs.Length - 2; i >= 0; i--) axis = "(abs(" + inputs[i] + ") >= " + farthest + " ? " + inputs[i] + " : " + axis + ")";
+        var values = new float[200];
+        (values[8], values[9]) = (0.5f, 1);
+        (values[140], values[141]) = (-0.75f, 1);
+        (values[60], values[61]) = (1, 0);
+        var steam = PadForge.Engine.Common.Mapping.MappingExpression.Compile(axis);
+        Is("an axis of a Steam layout with 100 inputs", steam.IsValid ? steam.Evaluate(values).ToString(CultureInfo.InvariantCulture) : steam.Error, "-0.75");
     }
 
     /// <summary>A DS4Windows profile whose first value has elements inside each
