@@ -228,6 +228,9 @@
             if (!ctrl || shown !== v || !v.live || !listening(v)) {
                 if (pendingCtrl) global.clearTimeout(pendingCtrl.timer);
                 pendingCtrl = null;
+                // Alt+Tab leaves the page, which hears no key let go then. The
+                // box forgets the ones it holds (model/MapKeyLights.cs, Left).
+                if (shown === v && v.live) call(v, "Deactivated");
                 return;
             }
             flushCtrl();

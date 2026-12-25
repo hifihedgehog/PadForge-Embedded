@@ -5,8 +5,11 @@
 // The run makes an Xbox controller holding that device, opens its Lights &
 // Sound section and picks each mode. It reads the picture as the browser
 // draws it: the strips' color, their fill, the group's opacity, and the
-// loop with its period. The controller is deleted at the end, whatever
-// happened before. What the run saw goes in the notes.
+// loop with its period. A config that came from a PC with Screen Color
+// keeps that mode, and the list and the picture show Off for it, which is
+// how dark the lights are with no display to read. The controller is
+// deleted at the end, whatever happened before. What the run saw goes in
+// the notes.
 (async function () {
     "use strict";
     var B = window.BoxClick, M = window.padforge && window.padforge.model, S = window.BoxShell;
@@ -107,6 +110,12 @@
         still("Static", rgb(200, 40, 90), 1);
         await put("LightbarGreen", 140);
         still("Static with another green", rgb(200, 140, 90), 1);
+        function picked() { return card().querySelector('.ui-combo[aria-label="Mode"]').textContent; }
+        if (picked() !== "Static Color") throw new Error("the list shows " + JSON.stringify(picked()) + " for Static");
+        await put("LightbarMode", "ScreenColor");
+        still("Screen Color", rgb(42, 46, 51), 0.25);
+        if (picked() !== "Off" || cfg().LightbarMode !== "ScreenColor") throw new Error("the list shows " + JSON.stringify(picked()) + " for " + cfg().LightbarMode);
+        out.notes.push("Screen Color, the PC's own, shows as Off and stays in the config");
         await put("LightbarMode", "Battery");
         var d = pad.SelectedMappedDevice, text = d && d.BatteryText || "", m = /^\s*(\d+)\s*%/.exec(text), t = m ? Math.min(100, +m[1]) / 100 : 1, c = cfg();
         function mix(ch) { return Math.round(c["LightbarBatteryLow" + ch] + (c["LightbarBatteryHigh" + ch] - c["LightbarBatteryLow" + ch]) * t); }

@@ -175,6 +175,7 @@
         SdlMapping_ReadAs: "Read as",                                // 6918
         SdlMapping_From: "From",                                     // 6919
         SdlMapping_Id: "ID",                                         // 6920
+        SdlMapping_Gamepad_Format: "A gamepad, \u201C{0}\u201D",     // 6921
         SdlMapping_Copy: "Copy SDL Mapping",                         // 6934
         SdlMapping_CopyTip: "Puts the device\u2019s mapping on the clipboard as a row of the community database, under the device\u2019s ID with its checksum and version zeroed.", // 6935
         SdlMapping_Paste: "Paste SDL Mapping\u2026",                 // 6936
@@ -2173,7 +2174,7 @@
         made.add(p.id);
         var room = m.ident.room;
         if (fade && room.isConnected && room.animate && !window.matchMedia("(prefers-reduced-motion: reduce)").matches)
-            room.animate([{ opacity: 0 }], { duration: 200, easing: "cubic-bezier(0.3333, 0.6667, 0.6667, 1)" });
+            room.animate([{ opacity: 0, offset: 0 }], { duration: 200, easing: "cubic-bezier(0.3333, 0.6667, 0.6667, 1)" });
     }
 
     function dropPicture(p) {
@@ -3203,11 +3204,20 @@
         b.disabled = !offered;
     }
 
+    // What Read as says. A row SDL makes for a device one of its own drivers
+    // reads is named "*", which stands for the device's own name
+    // (SDL_GetGamepadName), so the page says that name in its place.
+    function sdlReadAs(m, card) {
+        var said = str(card.ReadAsText), row = m.vm.SelectedDevice;
+        var name = row && typeof row === "object" ? str(row.DeviceName) : "";
+        return name && said === S.format(W.SdlMapping_Gamepad_Format, "*") ? S.format(W.SdlMapping_Gamepad_Format, name) : said;
+    }
+
     function drawSdl(m) {
         var c = m.sdl, card = sdlOf(m);
         c.el.hidden = !(card && card.ShowCard === true);
         if (c.el.hidden) return;
-        setText(c.readAs.value, str(card.ReadAsText));
+        setText(c.readAs.value, sdlReadAs(m, card));
         c.from.row.hidden = card.ShowFrom !== true;
         setText(c.from.value, str(card.FromText));
         c.from.value.classList.toggle("yours", card.FromIsYours === true);
@@ -4249,7 +4259,15 @@
                 // The box's pick is newer than the one the page asked for.
                 if (prop === "PickedDevices") m.picked = null;
                 if (LIST_PROPS[prop]) m.dirty.lists = true;
-                else if (prop === "PickedDevices" || prop === "SelectedDevice") m.dirty.pick = true;
+                else if (prop === "PickedDevices" || prop === "SelectedDevice") {
+                    m.dirty.pick = true;
+                    // The panel's binding to a picked row's ShowMapKeyLights
+                    // reads it anew (DevicesPage.xaml 2792). A keyboard's
+                    // lights can come after its row, and the box tells of
+                    // them for the picked row alone (DevicesViewModel.cs
+                    // 31-37), so this page would keep what it read before.
+                    if (prop === "SelectedDevice" && value && value.$id !== undefined) model().reread(value, "ShowMapKeyLights");
+                }
                 else if (prop === "Devices") hearRows(m);
                 else if (prop === "CanAddController") m.dirty.useIt = true;
                 else if (prop === "ActiveSlotItems") hearSlots(m);

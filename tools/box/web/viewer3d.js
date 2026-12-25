@@ -76,6 +76,8 @@
 
     // Pixels before a left press becomes a drag (98).
     var DRAG_THRESHOLD = 5;
+    // How far a finger may slip and still tap.
+    var TAP_SLIP = 10;
 
     // The Map All flash's beat (2006).
     var FLASH_MS = 400;
@@ -2533,6 +2535,8 @@
         // rows (OnAnnotationRowPropertyChanged 231-257, QueueAnnotationRebuild
         // 259-269).
         function rebuildAnnotations() {
+            // The keyboard stays on the chip of the control it was on.
+            var held = legend && legend.chips.filter(function (c) { return c.el === document.activeElement; })[0];
             clearAnnotationVisuals();
             if (!annotationsOn || !vm || !currentModel || !legend) return;
             var m = window.padforge && window.padforge.model, lg = legend;
@@ -2556,10 +2560,13 @@
                 lg.chips.push(createAnnotationChip(row, anchor));
             });
             reprojectAnnotations();
+            if (held) lg.chips.forEach(function (c) { if (c.row.TargetSettingName === held.row.TargetSettingName) c.el.focus({ preventScroll: true }); });
         }
 
         // CreateAnnotationChip (657-708) and AnnotationChip_MouseLeftButtonUp
-        // (710-717). The chip's words are its output's name (586-589).
+        // (710-717). The chip's words are its output's name (586-589). The
+        // keyboard reaches a chip too, presses it with Enter or Space and
+        // shows its readout as the pointer does.
         function createAnnotationChip(row, anchor) {
             var lg = legend;
             var el = document.createElement("div");
@@ -2581,6 +2588,15 @@
             });
             el.addEventListener("mouseenter", function () { showAnnotationDetail(row); });
             el.addEventListener("mouseleave", hideAnnotationDetail);
+            el.tabIndex = 0;
+            el.setAttribute("role", "button");
+            el.addEventListener("keydown", function (e) {
+                if (e.key !== "Enter" && e.key !== " ") return;
+                e.preventDefault();
+                if (!e.repeat) el.click();
+            });
+            el.addEventListener("focus", function () { showAnnotationDetail(row); });
+            el.addEventListener("blur", hideAnnotationDetail);
             var chip = { row: row, anchor: anchor, el: el, words: words, leader: leader, step: -1, at: null };
             lightChip(chip, chipStep(row.TargetSettingName));
             return chip;
@@ -3396,13 +3412,10 @@
         // The click's hit test (1021-1047): the nearest hit that resolves
         // to a direction or a control asks for a recording, and the click
         // stops there. A drag is no click. A click on no control goes on
-        // to the host. A touch takes no click: the view handles touches for
-        // turning and zooming (1164-1287), so none becomes a mouse click.
+        // to the host. PadForge's view keeps touches for turning and
+        // zooming (1164-1287), since a PC has a mouse beside them. A phone
+        // has none, so here a finger that lifts where it came down clicks.
         canvas.addEventListener("click", function (e) {
-            if (e.pointerType === "touch") {
-                e.stopPropagation();
-                return;
-            }
             if (lastClickWasDrag) {
                 lastClickWasDrag = false;
                 e.stopPropagation();
@@ -3466,11 +3479,14 @@
             if (touchDragId === null) {
                 touchDragId = e.pointerId;
                 rightDragLast = p;
+                leftDragStart = p;
+                lastClickWasDrag = false;
                 try { canvas.setPointerCapture(e.pointerId); } catch (err) { }
                 setAnnotationsDragHidden(true);
             } else if (touchSecondId === null && e.pointerId !== touchDragId) {
                 touchSecondId = e.pointerId;
                 touchSecondLast = p;
+                lastClickWasDrag = true;
                 pinchStartDist = distance(rightDragLast, touchSecondLast);
                 pinchMidpoint = midpoint(rightDragLast, touchSecondLast);
                 try { canvas.setPointerCapture(e.pointerId); } catch (err) { }
@@ -3492,6 +3508,7 @@
                 pinchStartDist = dist;
                 pinchMidpoint = mid;
             } else if (e.pointerId === touchDragId) {
+                if (distance(p, leftDragStart) > TAP_SLIP) lastClickWasDrag = true;
                 turnBy(p.x - rightDragLast.x, p.y - rightDragLast.y);
                 rightDragLast = p;
             }

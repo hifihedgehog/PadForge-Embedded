@@ -299,7 +299,7 @@ class Helper:
             return {"error": "bad request"}
         feed = read_feed(self.address_file)
         if not feed:
-            return {"error": "this box has no update address"}
+            return {"error": "there is no update address"}
         no = refusal(feed, asked)
         if no:
             return no
@@ -331,7 +331,7 @@ class Helper:
             return {"error": "bad request"}
         feed = read_feed(self.address_file)
         if not feed:
-            return {"error": "this box has no update address"}
+            return {"error": "there is no update address"}
         uid = secrets.token_hex(8)
         work = os.path.join(self.state_dir, uid)
         os.mkdir(work, 0o700)
@@ -432,7 +432,7 @@ class Helper:
         except OSError:
             return {"error": "the payload has no installer"}
         if arch != self.arch():
-            return {"error": "the payload is for %s, this box is %s" % (arch, self.arch())}
+            return {"error": "the update is for %s, and this device is %s" % (arch, self.arch())}
         return None
 
     def install(self, uid):

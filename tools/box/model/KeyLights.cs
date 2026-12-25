@@ -129,7 +129,29 @@ namespace PadForge.Views
         {
             if (e.PropertyName != nameof(IKeyLightsSource.PickByPressing)) return;
             _held.Clear();
+            HearOwn();
         }
+
+        /// <summary>How long the picture counts as having the focus after the
+        /// page last said so. The page says it again every two seconds, so a
+        /// page that is gone without a word takes no keys.</summary>
+        internal static int FocusMs = 5000;
+
+        long _focusedUntil;
+        OwnKeys _own;
+
+        /// <summary>The page's picture has the focus. While it does, a key
+        /// pressed at the box picks as one of the page's computer does: the
+        /// lights are a keyboard's at the box (OwnKeys.cs).</summary>
+        internal void Focused()
+        {
+            _focusedUntil = Environment.TickCount64 + FocusMs;
+            HearOwn();
+        }
+
+        bool HearsOwn => _card?.PickByPressing == true && Environment.TickCount64 < _focusedUntil;
+
+        void HearOwn() => (_own ??= new OwnKeys(() => HearsOwn, key => Pick(0, key))).Listen();
 
         // KeyLightsView.cs 234.
         void OnCultureChanged() => Rebuild();
@@ -264,7 +286,11 @@ namespace PadForge.Views
         }
 
         /// <summary>The focus left the picture (KeyLightsView.cs 141-145).</summary>
-        internal void FocusLost() => _held.Clear();
+        internal void FocusLost()
+        {
+            _held.Clear();
+            _focusedUntil = 0;
+        }
     }
 }
 

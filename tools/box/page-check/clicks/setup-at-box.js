@@ -53,7 +53,7 @@
         window.setupAnswer = answer;
         frame.srcdoc = html.replace("<head>", "<head><script>window.fetch = function (path, options) { return parent.setupAnswer(path, options); };</scr" + "ipt>");
         document.body.appendChild(frame);
-        await B.waitFor(function () { return frame.contentDocument && frame.contentDocument.querySelectorAll("#networks button").length === 1; }, 8000, "the networks");
+        await B.waitFor(function () { return frame.contentDocument && frame.contentDocument.querySelectorAll("#networks button").length === 2; }, 8000, "the networks");
         await B.waitFor(function () { return !el("at-box").hidden; }, 5000, "the button's script");
     }
     async function join() {

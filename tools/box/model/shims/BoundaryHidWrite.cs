@@ -221,20 +221,32 @@ namespace PadForge.Common.Input
         /// hidapi leaves its bus unknown (766 and 802-810). Such a device
         /// makes no claim here, as a device that ROOT or SWD enumerates makes
         /// none on Windows (DeviceTransport.cs 216-218 at 87cb34a07). Nor does a node that
-        /// is gone, nor any other bus.</summary>
+        /// is gone, nor any other bus. An event node is asked the same way: a
+        /// wired Xbox controller has no other, and neither have some keyboards
+        /// and mice.</summary>
         internal static DeviceLink LinkOf(string path)
         {
-            switch (BusOf(path))
+            string node = DeviceNodeOf(path);
+            switch (BusOf(node))
             {
                 case BUS_BLUETOOTH: return DeviceLink.Bluetooth;
                 case BUS_I2C: return DeviceLink.I2c;
-                case BUS_USB: return HasUsbDeviceAbove(NumberOf(path)) ? DeviceLink.Usb : DeviceLink.None;
+                case BUS_USB: return HasUsbDeviceAbove(node) ? DeviceLink.Usb : DeviceLink.None;
                 default: return DeviceLink.None;
             }
         }
 
-        /// <summary>Whether a USB device is above hidraw node
-        /// <paramref name="number"/> in sysfs, found as udev finds the parent
+        /// <summary>The node in /dev that a path names: a hidraw or an event
+        /// node itself, and for the Windows path of one of the box's keyboards
+        /// and mice the node behind it. Null for any other path.</summary>
+        internal static string DeviceNodeOf(string path)
+        {
+            if (path != null && path.StartsWith(@"\\?\HID#", StringComparison.OrdinalIgnoreCase)) path = BoxHidDevices.RawInputNodeOf(path);
+            return IsHidrawPath(path) || BoxHidDevices.EventName(path) != null ? path : null;
+        }
+
+        /// <summary>Whether a USB device is above a hidraw or an event node
+        /// in sysfs, found as udev finds the parent
         /// hidapi asks for (systemd v252, src/libsystemd/sd-device/sd-device.c
         /// 1198-1229). The walk starts at the folder above the node's own,
         /// which its class link names, and climbs to /sys (1025-1053). A
@@ -244,12 +256,14 @@ namespace PadForge.Common.Input
         /// DEVTYPE line of its uevent (686-687 and 1180-1196). The first
         /// device in the usb subsystem whose type is usb_device
         /// answers.</summary>
-        static bool HasUsbDeviceAbove(string number)
+        static bool HasUsbDeviceAbove(string path)
         {
-            if (number == null) return false;
+            string link = NodeNameOf(path) is { } hidraw ? BoxHidDevices.HidrawClass + "/" + hidraw
+                : BoxHidDevices.EventName(path) is { } input ? BoxHidDevices.InputClass + "/" + input : null;
+            if (link == null) return false;
             try
             {
-                string node = Directory.ResolveLinkTarget(BoxHidDevices.HidrawClass + "/hidraw" + number, true)?.FullName;
+                string node = Directory.ResolveLinkTarget(link, true)?.FullName;
                 if (node == null) return false;
                 for (string dir = Path.GetDirectoryName(node); dir != null && dir != "/sys"; dir = Path.GetDirectoryName(dir))
                 {

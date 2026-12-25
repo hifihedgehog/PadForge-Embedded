@@ -176,6 +176,15 @@ namespace PadForge.Views
             {
                 _boxFamily = false;
                 FamilyCombo.SelectedIndex = index;
+                // The DualShock 3 and Move families, where nothing would come
+                // of a pairing (BoxDs3Pairing.RadioTakesThem). The dialog
+                // says so, and writes nothing into a controller that is
+                // paired with something else.
+                if (index is 1 or 2 && !BoxModel.BoxDs3Pairing.RadioTakesThem)
+                {
+                    InstructionsText.Text = BoxModel.PlatformWords.Of(index == 1 ? "Box_Pair_Ds3_Cable" : "Box_Pair_Move_Cable");
+                    PairButton.IsEnabled = false;
+                }
             }
             Changed();
         }

@@ -484,6 +484,7 @@ static class ScreenSetupCheck
         internal Follower(ScreenWish wish) => _wish = wish;
 
         public ScreenDisplay Display => _on;
+        public bool IsTaken => false;
         public ScreenOffer Offer { get; } = s_offer;
         public ScreenRect Picture => default;
         public event Action Changed;

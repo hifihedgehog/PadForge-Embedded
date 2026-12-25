@@ -50,6 +50,9 @@ public sealed partial class PageRoot
             if (scanKey < 0 || scanKey > 0x1FF || vk < 0 || vk > 0xFF) return;
             ((KeyLightsView)o).KeyUp(scanKey, vk);
         });
+        // The picture has the focus, said again while it lasts, for the keys
+        // of the keyboards at the box. No arg.
+        Add(gw, typeof(KeyLightsView), "Focused", (o, _, _) => ((KeyLightsView)o).Focused());
         // The focus left the picture (141-145). No arg.
         Add(gw, typeof(KeyLightsView), "FocusLost", (o, _, _) => ((KeyLightsView)o).FocusLost());
     }

@@ -743,7 +743,9 @@
         rows.DelayRow = sliderRow(v, Kit, {
             prop: "DelaySliderValue", words: SW.Pad_Shift_Delay, labelTip: SW.Pad_Shift_Delay_Tooltip,
             sliderTip: SW.Pad_Shift_Delay_Tooltip, min: 0, max: 2000, tick: 50,
-            format: function (x) { return Kit.fixedF(x, 0); }, boxMinWidth: 34, unit: SW.Common_Ms,
+            // As wide as Auto-Cancel's under it (354), so the two values and
+            // their units stand under each other. PadForge's is 34 (332).
+            format: function (x) { return Kit.fixedF(x, 0); }, boxMinWidth: 42, unit: SW.Common_Ms,
             reset: Kit.resetButton(src, d, "ResetDelay_Click", SW.Pad_ResetShiftDelay)
         });
         rows.AutoCancelRow = sliderRow(v, Kit, {

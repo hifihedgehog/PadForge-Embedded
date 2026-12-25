@@ -272,6 +272,11 @@
         <div class="net-list" id="networks" role="list"></div>
         <p class="lead" id="none" data-word="Box_SetUp_None" hidden>No Wi-Fi networks found. Move the device PadForge runs on closer to your router and restart it.</p>
         <form class="join" id="join" hidden autocomplete="off">
+            <div class="ui-field" id="name-field" hidden>
+                <input type="text" id="name" maxlength="32" dir="auto" placeholder="Name of the network" aria-label="Name of the network"
+                       autocomplete="off" autocapitalize="off" spellcheck="false">
+            </div>
+            <div class="ui-card-desc" id="password-hint" data-word="Box_Screen_Wifi_PasswordLine" hidden>Password. Leave it empty for a network without one.</div>
             <div class="join-row">
                 <div class="ui-field" id="password-field">
                     <input type="password" id="password" placeholder="Password" aria-label="Password"
@@ -369,6 +374,8 @@
     var form = document.getElementById("join");
     var field = document.getElementById("password-field");
     var password = document.getElementById("password");
+    var nameField = document.getElementById("name-field"), netName = document.getElementById("name");
+    var passwordHint = document.getElementById("password-hint");
     var reveal = document.getElementById("reveal");
     var connect = document.getElementById("connect");
     var problem = document.getElementById("problem");
@@ -389,6 +396,8 @@
     reveal.appendChild(symbol("Eye24", 14));
     reveal.setAttribute("aria-label", word("Box_SetUp_ShowPassword", "Show password"));
     password.placeholder = word("RemoteLink_PasswordLabel", "Password");
+    netName.placeholder = word("Box_Screen_Wifi_NameLine", "Name of the network");
+    netName.setAttribute("aria-label", netName.placeholder);
     password.setAttribute("aria-label", password.placeholder);
     // Copy Address, in the hand-over and beside the sentence that names the
     // address before the join.
@@ -432,10 +441,11 @@
     // The box's own display says the same (screen/ScreenNetwork.cs, Fail), but
     // for a wrong password: its sentence speaks of "this device", the box, and
     // here that would be the phone.
-    function why(error, reason, locked) {
+    function why(error, reason, locked, typed) {
         switch (reason || error) {
             case "password": return word("Box_SetUp_JoinFailed_Format", "PadForge could not join {0}. Check the password and try again.");
-            case "gone": return word("Box_Screen_Wifi_NotFound_Line_Format", "PadForge no longer sees {0}.");
+            case "gone": return typed ? word("Box_Screen_Wifi_NotFound_Name_Format", "PadForge does not see {0}. Check the name and try again.")
+                : word("Box_Screen_Wifi_NotFound_Line_Format", "PadForge no longer sees {0}.");
             case "address": return word("Box_Screen_Wifi_NoAddress_Line_Format", "PadForge reached {0} and got no address from it. Restart the router, or choose another network.");
             case "could not join": return locked
                 ? word("Box_SetUp_JoinFailed_Format", "PadForge could not join {0}. Check the password and try again.")
@@ -459,6 +469,10 @@
         return net.security === "wpa-psk" || net.security === "sae";
     }
 
+    // A network that hides its name is in no list, so its name is typed. The
+    // helper takes it with a password or without one.
+    var OTHER = { id: null, ssid: "", security: "" };
+
     function choose(net, row) {
         picked = net;
         Array.prototype.forEach.call(list.children, function (r) {
@@ -466,11 +480,35 @@
             r.setAttribute("aria-pressed", r === row ? "true" : "false");
         });
         say("");
+        var other = net === OTHER;
         form.hidden = false;
-        field.hidden = !needsPassword(net);
+        nameField.hidden = passwordHint.hidden = !other;
+        field.hidden = !other && !needsPassword(net);
         password.value = "";
-        if (needsPassword(net)) password.focus();
+        if (other) netName.focus();
+        else if (needsPassword(net)) password.focus();
         else connect.focus();
+    }
+
+    function otherRow() {
+        var row = document.createElement("button");
+        row.type = "button";
+        row.id = "other-network";
+        row.className = "ui-card";
+        row.setAttribute("role", "listitem");
+        var icon = document.createElement("div");
+        icon.className = "ui-card-icon";
+        icon.appendChild(symbol("Wifi124", 20));
+        var head = document.createElement("div");
+        head.className = "ui-card-head";
+        var name = document.createElement("div");
+        name.className = "ui-card-header";
+        name.textContent = word("Box_Screen_Wifi_Other", "Other Network");
+        head.appendChild(name);
+        row.appendChild(icon);
+        row.appendChild(head);
+        row.addEventListener("click", function () { choose(OTHER, row); });
+        list.appendChild(row);
     }
 
     function render(networks) {
@@ -507,6 +545,7 @@
             row.addEventListener("click", function () { choose(net, row); });
             list.appendChild(row);
         });
+        otherRow();
     }
 
     // The state says whether this view hands the access code over
@@ -578,9 +617,16 @@
     form.addEventListener("submit", function (e) {
         e.preventDefault();
         if (!picked || connect.disabled) return;
-        var net = picked;
-        var body = { id: net.id };
-        if (needsPassword(net)) body.password = password.value;
+        var net = picked, body = { id: net.id };
+        if (net === OTHER) {
+            var typed = netName.value.trim();
+            if (!typed) {
+                netName.focus();
+                return;
+            }
+            net = { id: null, ssid: typed, security: password.value ? "wpa-psk" : "none" };
+            body = { name: typed, password: password.value };
+        } else if (needsPassword(net)) body.password = password.value;
         connect.disabled = true;
         say("");
         fetch("/setup/join", {
@@ -642,7 +688,7 @@
             form.hidden = true;
             picked = null;
             load(true);
-            say(why(s.error || "could not join", s.reason, needsPassword(net)), net.ssid);
+            say(why(s.error || "could not join", s.reason, needsPassword(net), net.id === null), net.ssid);
         }, function () { });
     }
 

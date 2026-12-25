@@ -422,6 +422,11 @@
     // (PadForge.Tests/CurveEditorPointEditTests.cs).
 
     var PointRadius = 5, HitRadius = 8, MinGap = 0.01, KeyStep = 0.01, PageStep = 0.10;
+    // A finger covers more than a pointer does, so it takes the nearest point
+    // within a wider ring. HOLD_MS is how long it rests on a point until the
+    // point goes, and HOLD_SLIP how far it may slip meanwhile, as on a layer's
+    // tab (pages/pad-mappings.js).
+    var FingerRadius = 22, HOLD_MS = 600, HOLD_SLIP = 10;
     var KEY = { Ignored: 0, Selected: 1, Changed: 2 };
     var SHIFT = 1, OTHER = 2;
 
@@ -708,12 +713,17 @@
             return [e.clientX - r.left, e.clientY - r.top];
         }
 
-        function hitTest(pos) {
+        function hitTest(pos, finger) {
+            var near = -1, far = FingerRadius * FingerRadius;
             for (var i = points.length - 1; i >= 0; i--) {
-                var px = curveToPixel(points[i][0], points[i][1]), dx = pos[0] - px[0], dy = pos[1] - px[1];
-                if (dx * dx + dy * dy <= HitRadius * HitRadius) return i;
+                var px = curveToPixel(points[i][0], points[i][1]), dx = pos[0] - px[0], dy = pos[1] - px[1], d = dx * dx + dy * dy;
+                if (d <= HitRadius * HitRadius && !finger) return i;
+                if (d <= far && finger) {
+                    near = i;
+                    far = d;
+                }
             }
-            return -1;
+            return near;
         }
 
         function endDrag(capture) {
@@ -737,6 +747,27 @@
             if (addPoint(points, c[0], c[1], signed) >= 0) commit();
         });
 
+        // Takes an inner point out, with the drag that holds it.
+        function takeOut(hit) {
+            if (hit <= 0 || hit >= points.length - 1) return;
+            if (dragging) {
+                dragging = false;
+                dragIndex = -1;
+                hideReadout();
+            }
+            points.splice(hit, 1);
+            commit();
+        }
+
+        // A finger has no right button. One that rests on a point takes it
+        // out, as Windows takes a finger's press and hold for a right click.
+        // Safari on an iPhone raises no contextmenu for a hold.
+        var hold = 0, from = null;
+        function letGo() {
+            clearTimeout(hold);
+            hold = 0;
+        }
+
         // Whether the last press on the page came to the canvas. One that
         // closed a menu, a popup or a list went to that instead, and its
         // release can still raise contextmenu here.
@@ -745,16 +776,24 @@
         canvas.addEventListener("pointerdown", function (e) {
             pressedHere = true;
             if (e.button !== 0) return;
-            var hit = hitTest(pointerAt(e));
+            var hit = hitTest(pointerAt(e), e.pointerType === "touch");
             if (hit < 0) return;
             dragIndex = hit;
             dragging = true;
             canvas.setPointerCapture(e.pointerId);
             drawControlPoints();
             updateReadout();
+            letGo();
+            if (e.pointerType !== "touch") return;
+            from = { x: e.clientX, y: e.clientY };
+            hold = setTimeout(function () {
+                hold = 0;
+                takeOut(hit);
+            }, HOLD_MS);
         });
 
         canvas.addEventListener("pointermove", function (e) {
+            if (hold && Math.hypot(e.clientX - from.x, e.clientY - from.y) > HOLD_SLIP) letGo();
             if (!dragging || dragIndex < 0 || dragIndex >= points.length) return;
             var pos = pointerAt(e), c = pixelToCurve(pos[0], pos[1]);
             dragPoint(points, dragIndex, c[0], c[1]);
@@ -765,28 +804,23 @@
         });
 
         canvas.addEventListener("pointerup", function (e) {
+            letGo();
             if (e.button === 0 && dragging) endDrag(e.pointerId);
         });
 
         // Canvas_LostMouseCapture (550-557).
-        canvas.addEventListener("lostpointercapture", function () { endDrag(false); });
+        canvas.addEventListener("lostpointercapture", function () {
+            letGo();
+            endDrag(false);
+        });
 
         // Canvas_MouseRightButtonDown (590-615): an inner point goes. It
         // takes the press, so a release whose press never came here takes no
         // point.
         canvas.addEventListener("contextmenu", function (e) {
             e.preventDefault();
-            if (!pressedHere) return;
-            var hit = hitTest(pointerAt(e));
-            if (hit > 0 && hit < points.length - 1) {
-                if (dragging) {
-                    dragging = false;
-                    dragIndex = -1;
-                    hideReadout();
-                }
-                points.splice(hit, 1);
-                commit();
-            }
+            letGo();
+            if (pressedHere) takeOut(hitTest(pointerAt(e), e.pointerType === "touch"));
         });
 
         // OnKeyDown (805-825).
@@ -1546,16 +1580,18 @@
         col.appendChild(showWhile(src, item, "SupportsBoundaryCalibration", settingRow({ grow: true, minHeight: 44 }).add(
             calibrate, resetButton(src, item, "ResetBoundaryCommand", SW.Pad_ResetStickBoundary), round)));
 
-        // The four caps (5666-5713), each 1 to 100, as the markup pairs
-        // each label with its member.
+        // The four caps (5669-5717), each 1 to 100. The vertical ones are
+        // named by their direction, since the engine's vertical axis is
+        // positive upward on some controllers and downward on the others
+        // (StickConfigItem.cs, MaxRangeDown and MaxRangeUp).
         col.appendChild(percentRow(src, item, { label: SW.Pad_MinRangeXLeft, prop: "MaxRangeXNeg", min: 1,
             digit: "MaxRangeXNegDigit", command: "ResetMaxRangeXNegCommand", tip: SW.Pad_ResetMinRangeX }));
         col.appendChild(percentRow(src, item, { label: SW.Pad_MaxRangeXRight, prop: "MaxRangeX", min: 1,
             digit: "MaxRangeXDigit", command: "ResetMaxRangeXCommand", tip: SW.Pad_ResetMaxRangeX }));
-        col.appendChild(percentRow(src, item, { label: SW.Pad_MinRangeYDown, prop: "MaxRangeY", min: 1,
-            digit: "MaxRangeYDigit", command: "ResetMaxRangeYCommand", tip: SW.Pad_ResetMinRangeY }));
-        col.appendChild(percentRow(src, item, { label: SW.Pad_MaxRangeYUp, prop: "MaxRangeYNeg", min: 1,
-            digit: "MaxRangeYNegDigit", command: "ResetMaxRangeYNegCommand", tip: SW.Pad_ResetMaxRangeY }));
+        col.appendChild(percentRow(src, item, { label: SW.Pad_MinRangeYDown, prop: "MaxRangeDown", min: 1,
+            digit: "MaxRangeDownDigit", command: "ResetMaxRangeDownCommand", tip: SW.Pad_ResetMinRangeY }));
+        col.appendChild(percentRow(src, item, { label: SW.Pad_MaxRangeYUp, prop: "MaxRangeUp", min: 1,
+            digit: "MaxRangeUpDigit", command: "ResetMaxRangeUpCommand", tip: SW.Pad_ResetMaxRangeY }));
 
         // Steering (5714-5787).
         var steer = el("div", "stack-panel", null, col);
@@ -1620,8 +1656,8 @@
         body.appendChild(subTitle(SW.Pad_SensitivityCurves));
         body.appendChild(description(SW.Pad_SensitivityCurveHint));
         // A curve for each axis where each has 320 (5798). The Y chart
-        // takes MaxRangeYNeg as its positive cap and MaxRangeY as its
-        // negative one, as the markup binds them (5842-5843).
+        // takes the push up's range as its positive cap and the push down's
+        // as its negative one, as the markup binds them (5846-5847).
         var curves = tileGrid(src, el("div", "more-curves", null, body), { min: 320, gap: 24, maxColumns: 2 });
         curves.appendChild(stickAxisCurve(src, item, {
             label: SW.Pad_SensitivityX, preset: "PresetNameX", curve: "SensitivityCurveX",
@@ -1633,7 +1669,7 @@
             label: SW.Pad_SensitivityY, preset: "PresetNameY", curve: "SensitivityCurveY",
             command: "ResetSensitivityYCommand", tip: SW.Pad_ResetSensitivityY,
             caption: SW.Pad_YAxis, captionCls: "y", editorCls: "y",
-            props: { curve: "SensitivityCurveY", deadZone: "DeadZoneY", maxRange: "MaxRangeYNeg", maxRangeNeg: "MaxRangeY", live: "LiveInputY" }
+            props: { curve: "SensitivityCurveY", deadZone: "DeadZoneY", maxRange: "MaxRangeUp", maxRangeNeg: "MaxRangeDown", live: "LiveInputY" }
         }));
         curves.relayout();
         return body;

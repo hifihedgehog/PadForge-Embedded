@@ -193,10 +193,10 @@ static class DisplayCheck
         }
         Is("an end", Over("refused"), "Full: Not Allowed / The answer on desk was Don" + (char)0x2019 + "t Allow. (>Ask Again, Back)");
         Is("an end after a picture", Over("lost", shown: true), "Veil: Connection Lost / Desk did not come back. (>Try Again, Back)");
-        Is("one of a later PadForge", Over("moonrise"), "Full: No Picture / Desk could not make the picture. If it has an N edition of Windows, install the Media Feature Pack there. (>Try Again, Back)");
-        Is("one without a word", Over(null), "Full: No Picture / Desk could not make the picture. If it has an N edition of Windows, install the Media Feature Pack there. (>Try Again, Back)");
+        Is("one of a later PadForge", Over("moonrise"), "Full: No Picture / Desk could not encode the picture. If it has an N edition of Windows, install the Media Feature Pack there. (>Try Again, Back)");
+        Is("one without a word", Over(null), "Full: No Picture / Desk could not encode the picture. If it has an N edition of Windows, install the Media Feature Pack there. (>Try Again, Back)");
         Is("one of the box itself", Over("noDecoder", shown: true), "Veil: No Picture / The video decoder of this device failed again and again. Restarting the device can help. (>Try Again, Back)");
-        Is("a PC without HEVC for a board that takes nothing else", Over("noHevc"), "Full: No Picture / This device takes only HEVC video, and desk could not make it. Older graphics cards cannot. On an N edition of Windows, install the Media Feature Pack. (>Try Again, Back)");
+        Is("a PC without HEVC for a board that takes nothing else", Over("noHevc"), "Full: No Picture / This device takes only HEVC video, and desk could not encode it. Older graphics cards cannot. On an N edition of Windows, install the Media Feature Pack. (>Try Again, Back)");
         Is("a PC that sends what it was not asked for", Over("oldPadForge"), "Full: Desk Needs a Newer PadForge / Desk has an older PadForge, which cannot show its screen. Update it there. (>Try Again, Back)");
         Is("whose word is none of the PC's", !ScreenWords.OwnEnds.Keys.Any(ScreenWords.Ends.ContainsKey));
         Is("the PC does not want to be asked yet", Over("tooSoon", 91_000), "Full: Not Yet / Desk takes no new request from this device yet. (>Ask Again in 1:30 off, Back)");

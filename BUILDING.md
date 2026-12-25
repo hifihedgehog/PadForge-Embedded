@@ -61,7 +61,7 @@ On Debian or Ubuntu, with this repository on a Linux file system, as an ordinary
         bash tools/box-image/release.sh ../out/padforge-embedded-COMMIT-arm64.tar.gz \
         ../sources ../work-image ../release
 
-`release.sh` builds the image, compresses it, writes its manifest for Raspberry Pi Imager, and puts the program and `SHA256SUMS` beside it. It also gathers the source that licenses ask for: FFmpeg's, SteamKit2's, and that of every package in the image, which is 2.3 GB from Debian's and Raspberry Pi's archives. The image takes the update address from the package. `REPO` names the repository that holds the release, hifihedgehog/PadForge-Embedded unless you give another, and `release.sh` refuses a package with another address.
+`release.sh` builds the image, compresses it, writes its manifest for Raspberry Pi Imager, and puts the program and `SHA256SUMS` beside it. It also gathers the source that licenses ask for: FFmpeg's, SteamKit2's, and that of every package in the image, which is more than 2 GB from Debian's and Raspberry Pi's archives. The image takes the update address from the package. `REPO` names the repository that holds the release, hifihedgehog/PadForge-Embedded unless you give another, and `release.sh` refuses a package with another address.
 
 `tools/box-image/build.sh` makes the image alone. It takes the update address from the package too, and an image from a package without one looks for no updates.
 
@@ -71,4 +71,4 @@ The version is in `tools/box/model/SharedVersion.cs`. A build's number is the co
 
 A release has the tag `v7.0.0` and is made from a development build. `main` takes the commit of that build, and the workflow Release (`.github/workflows/release.yml`), started by hand on `main`, fills a draft with the build's files and the source of the image's packages. So the image of a release is byte for byte the one that was tried before. Publishing the draft sets the tag.
 
-A development build goes under the tag `latest-v7-dev` with the title `PadForge rN@COMMIT`, which is how the program's update check reads it. Every build also stays in the release [archive-v7-dev](https://github.com/hifihedgehog/PadForge-Embedded/releases/tag/archive-v7-dev). Its notes name the release with the source of the packages in its image, which builds with the same packages share.
+A development build goes under the tag `latest-v7-dev` with the title `PadForge rN@COMMIT`, which is how the program's update check reads it. Every build also stays in the release [archive-v7-dev](https://github.com/hifihedgehog/PadForge-Embedded/releases/tag/archive-v7-dev). Its file `padforge-embedded-rN-COMMIT-sources.txt` names the release with the source of the packages in its image, which builds with the same packages share.

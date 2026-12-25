@@ -46,6 +46,13 @@
         var switches = card.querySelectorAll(".switch-check-box input");
         var resets = card.querySelectorAll('[data-ui="SettingResetButton"]');
         var resetAll = card.querySelector('[data-ui="ResetAllButton"]');
+        // The card stands 16 under what is over it (its Margin, 4427).
+        function over() {
+            for (var o = card.previousElementSibling; o; o = o.previousElementSibling) if (o.getBoundingClientRect().height > 0) return o;
+            return null;
+        }
+        check("the card stands 16 under the card over it", over() && Math.abs(card.getBoundingClientRect().top - over().getBoundingClientRect().bottom - 16) < 0.6,
+            over() && card.getBoundingClientRect().top - over().getBoundingClientRect().bottom);
         check("parts: 7 boxes, 2 switches, 9 resets and Reset All",
             boxes.length === 7 && switches.length === 2 && resets.length === 9 && !!resetAll,
             [boxes.length, switches.length, resets.length, !!resetAll]);

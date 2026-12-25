@@ -3,9 +3,10 @@
 // line that comes out of hiding with it (shell.js, watchLive), the message
 // line's among them, and takes nothing as a page opens. On Home with a
 // controller, the engine's button and the card's power pill carry
-// PadForge's names (HomePage.xaml 656, 1014-1015), and the card's state
-// word stays one element while its text changes. With no controller the run
-// makes one with no device and deletes it at the end.
+// PadForge's names (HomePage.xaml 656, 1014-1015), the card's picture is
+// named for its controller, and the card's state word stays one element
+// while its text changes. With no controller the run makes one with no
+// device and deletes it at the end.
 (async function () {
     "use strict";
     var B = window.BoxClick, M = window.padforge && window.padforge.model, S = window.BoxShell;
@@ -44,6 +45,13 @@
         check(q("#page-home .home-engine-status").getAttribute("aria-live") === "polite", "the engine's state is not announced");
         var pill = q("#page-home .home-power"), word = q("#page-home .home-power-word");
         check(pill.getAttribute("aria-label") === "Enabled" && pill.getAttribute("aria-description") === word.textContent, "the power pill is not Enabled with its state");
+        document.querySelectorAll("#page-home .home-card").forEach(function (c) {
+            var stage = c.querySelector(".home-stage"), name = c.querySelector(".home-type-name");
+            if (!stage || !name) return;
+            var want = "Configure this controller: " + name.textContent + " " + c.querySelector(".home-type-num").textContent;
+            check(stage.getAttribute("aria-label") === want, "a card's picture is named " + stage.getAttribute("aria-label"));
+        });
+        out.notes.push("the picture is named " + q("#page-home .home-stage").getAttribute("aria-label"));
         await B.sleep(700);
         check(!heard.some(function (t) { return t.indexOf(word.textContent) >= 0; }), "Home's opening was spoken: " + JSON.stringify(heard));
 

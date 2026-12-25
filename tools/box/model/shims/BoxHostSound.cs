@@ -150,8 +150,8 @@ namespace BoxModel
                 Controller = controller;
                 Output = output;
                 _frameBytes = output.Channels * 2;
-                _left = Math.Max(0, Role(output, "speakerLeft")) * 2;
-                int right = Role(output, "speakerRight");
+                _left = Math.Max(0, Role(output, "speakerLeft", "headsetLeft")) * 2;
+                int right = Role(output, "speakerRight", "headsetRight");
                 _right = right < 0 ? _left : right * 2;
                 _step = (double)output.SampleRateHz / Rate;
             }
@@ -165,10 +165,12 @@ namespace BoxModel
 
             internal bool Plays(long now) => now - _last <= IdleMs;
 
-            private static int Role(HMAudioOutput output, string role)
+            /// <summary>The channel of a side: a DualSense's speaker has one,
+            /// and a DualShock 4 calls its two a headset's.</summary>
+            private static int Role(HMAudioOutput output, string speaker, string headset)
             {
                 for (int i = 0; i < output.ChannelRoles.Count && i < output.Channels; i++)
-                    if (output.ChannelRoles[i] == role) return i;
+                    if (output.ChannelRoles[i] == speaker || output.ChannelRoles[i] == headset) return i;
                 return -1;
             }
 

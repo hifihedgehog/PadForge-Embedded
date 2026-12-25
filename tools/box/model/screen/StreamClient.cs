@@ -182,6 +182,13 @@ sealed class StreamClient : IScreenOrders, IDisposable
         }
     }
 
+    /// <summary>Another program has the display, a desktop for example. Any
+    /// thread may ask.</summary>
+    internal bool IsTaken
+    {
+        get { lock (_gate) return _screen?.IsTaken == true; }
+    }
+
     /// <summary>Stops watching a PC, as the display's own menu does. By the time
     /// the thread gets to it, another PC may be up. That one stays.</summary>
     internal void Stop(string fingerprint)
@@ -273,6 +280,14 @@ sealed class StreamClient : IScreenOrders, IDisposable
         }
 
         var page = _light.Lit ? _flow.Page(Facts(), now) : null;
+        if (Pairs && page is not { PairCode.Length: > 0 })
+        {
+            // The two may be linked by now, and the list of PCs is up to half a
+            // second old. The first page would show the new one as offline.
+            _lookAt = now;
+            Look(now);
+            page = _light.Lit ? _flow.Page(Facts(), now) : null;
+        }
         // What is down was meant for the page before.
         if (page?.Id != _page?.Id) _pads.Settle();
         _pads.Type(page?.Keys?.Keys);

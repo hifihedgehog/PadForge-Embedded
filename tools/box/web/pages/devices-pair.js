@@ -29,6 +29,7 @@
         WiiPair_Family: "Controller Family",                         // 4621
         WiiPair_FamilyWii: "Nintendo Wii",                           // 4622
         WiiPair_Pair: "Pair",                                        // 4624
+        WiiPair_Done: "Done",                                        // 4632
         SerialPair_Family: "Serial Controller (COM Port)",           // 4646
         SerialPair_Port: "Port",                                     // 4648
         SerialPair_Controller: "Controller",                         // 4649
@@ -524,8 +525,10 @@
         // was removed, and its verdict goes with it. One that never paired
         // keeps its line when BlueZ drops it.
         function showStatus() {
-            cancel.textContent = pd ? str(pd.DismissContent) || W.Common_Cancel : W.Common_Cancel;
-            if (own()) return showOwn();
+            if (own()) {
+                cancel.textContent = str(pd.DismissContent) || W.Common_Cancel;
+                return showOwn();
+            }
             pair.textContent = W.WiiPair_Pair;
             var b = busy();
             if (asked && asked.d.State !== "") asked.seenBusy = true;
@@ -543,6 +546,9 @@
             var working = !!b;
             pair.hidden = working;
             pair.disabled = !picked || bt.IsAvailable !== true;
+            // Done once something paired, as the dialog's own families have it
+            // (PairDeviceDialog.xaml.cs 165 and 275).
+            cancel.textContent = asked && asked.good ? W.WiiPair_Done : W.Common_Cancel;
             refresh(pair);
         }
 

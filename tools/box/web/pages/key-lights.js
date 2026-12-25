@@ -23,8 +23,15 @@
     var S = global.BoxShell, K = global.BoxPadKit;
     var h = S.h, el = K.el;
 
-    // WM_KEYDOWN's key code the picture tests (KeyLightsView.cs 68).
-    var VK_TAB = 0x09;
+    // PadForge's word for the key (Resources/Strings/Strings.resx, line by
+    // key).
+    var W = BoxWords({
+        Key_Enter: "Enter" // 3904
+    });
+
+    // WM_KEYDOWN's key code the picture tests (KeyLightsView.cs 68), and the
+    // code of the page's own key beside it (wayOut).
+    var VK_TAB = 0x09, VK_RETURN = 0x0D;
     // SystemParameters.MinimumHorizontalDragDistance and
     // MinimumVerticalDragDistance, SM_CXDRAG and SM_CYDRAG, 4 on Windows by
     // default, which a drag must pass before it starts (KeyLightsView.cs
@@ -52,6 +59,13 @@
         measure.font = cs.fontStyle + " 400 " + size + "px " + cs.fontFamily;
         return measure.measureText(text).width;
     }
+
+    // While picking, the keys leave the picture by Ctrl+Tab in PadForge. A
+    // browser keeps that for its own tabs outside full screen and gives the
+    // page none of it, so Ctrl+Enter leaves the picture too, and the page's
+    // words name it. Escape is a light like any other key. Every language
+    // writes Ctrl+Tab the same.
+    function wayOut(words) { return words.replace("Ctrl+Tab", "Ctrl+" + W.Key_Enter); }
 
     function picture(src, holder, picker, name) {
         // The KeyLightsView, left-aligned and 4 over what follows it
@@ -397,7 +411,8 @@
         }
 
         // OnPreviewKeyDown (707-728): while picking, every key is the
-        // picture's. Ctrl+Tab and Ctrl+Shift+Tab leave the picture, and the
+        // picture's. Ctrl+Tab and Ctrl+Shift+Tab leave the picture, as do
+        // Ctrl+Enter and Ctrl+Shift+Enter on the page (wayOut), and the
         // Ctrl and Shift held for them are not picks. A repeat picks
         // nothing. Any other key goes to the box. Print Screen picks on its
         // release, since Windows sends its release alone (755-757), so its
@@ -414,7 +429,7 @@
                     flushCtrl();
                 }
                 if (!e.repeat) held[e.code] = true;
-                if (arg.vk === VK_TAB && e.ctrlKey) {
+                if ((arg.vk === VK_TAB || arg.vk === VK_RETURN) && e.ctrlKey) {
                     send("LeaveByTab");
                     held = {};
                     leave(e.shiftKey);
@@ -463,7 +478,7 @@
         // light stays the page's focused element then. A press, which clears
         // the window's keyboard first (shell/shell.js, clearKeyboard),
         // leaves none, and takes no pick back (120-124).
-        src.listen(wrap, "focusin", function () { syncFrame(); });
+        src.listen(wrap, "focusin", function () { syncFrame(); sayFocus(); });
         src.listen(wrap, "focusout", function (e) {
             if (e.relatedTarget && wrap.contains(e.relatedTarget)) return;
             flushCtrl();
@@ -478,8 +493,23 @@
         function onPicking() {
             held = {};
             syncFrame();
+            sayFocus();
             if (picking() && !focusWithin()) global.setTimeout(function () { if (picking() && !focusWithin()) focusPicture(); }, 0);
         }
+
+        // The lit keyboard is at the box, whose keys the box hears itself
+        // (model/OwnKeys.cs). They pick while the picture has the focus, as
+        // this computer's do, so the page says that it has it, and again
+        // while that lasts: a page that is gone takes no keys.
+        var saying = 0;
+        function sayFocus() {
+            global.clearTimeout(saying);
+            saying = 0;
+            if (src.closed || !picking() || !focusWithin()) return;
+            send("Focused");
+            saying = global.setTimeout(sayFocus, 2000);
+        }
+        src.offs.push(function () { global.clearTimeout(saying); });
 
         function watchPicture() {
             var p = pic();
@@ -515,12 +545,13 @@
     // (ToggleButton.OnClick and OnToggle, ToggleButton.cs 245-249 and
     // 323-335), which shows the line under the picture and sends the keys
     // to the picture (KeyLightsView.cs 219-227). It is disabled where the
-    // box sent no picker. words and tip are its words and its tooltip, and
-    // cls places it in its panel.
+    // box sent no picker. words and tip are its words and its tooltip, which
+    // names the way out of the picture (wayOut), and cls places it in its
+    // panel.
     function pickToggle(src, picker, words, tip, cls) {
         var b = h("button", "ui-toggle-button " + cls, words);
         b.type = "button";
-        b.title = tip;
+        b.title = wayOut(tip);
         function shown(v) { b.setAttribute("aria-pressed", v === true ? "true" : "false"); }
         if (!picker) {
             shown(false);
@@ -540,9 +571,10 @@
 
     // The line under the picture (12519-12521 on the card, 14767 and 14875
     // on the steps): its words in the ember text color, wrapping, 4 over
-    // what follows, shown while the picker's PickByPressing is true.
+    // what follows, shown while the picker's PickByPressing is true. They
+    // end on the way out of the picture (wayOut).
     function pickHint(src, picker, words, cls) {
-        var hint = h("div", cls, words);
+        var hint = h("div", cls, wayOut(words));
         function shown() { K.show(hint, !!picker && picker.PickByPressing === true); }
         shown();
         if (picker) src.watch(picker, "PickByPressing", shown);

@@ -353,7 +353,7 @@
                 S.go("#/extras");
                 return;
             case "Docs":
-                global.open("https://padforge.org/docs/?q=" + encodeURIComponent((go.query || "").trim()), "_blank", "noopener");
+                global.open("https://padforge.org/docs/embedded/?q=" + encodeURIComponent((go.query || "").trim()), "_blank", "noopener");
                 return;
         }
         switch (go.page) {

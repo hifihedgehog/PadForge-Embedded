@@ -30,12 +30,15 @@ static class NodeCheck
         AssemblyLoadContext.Default.ResolvingUnmanagedDll += (_, name) => name is "kernel32.dll" or "cfgmgr32.dll" ? windows : IntPtr.Zero;
         s_root = Directory.CreateTempSubdirectory("nodes-").FullName;
         BoxHidDevices.HidrawClass = s_root + "/class/hidraw";
+        BoxHidDevices.TtyClass = s_root + "/class/tty";
         Directory.CreateDirectory(BoxHidDevices.HidrawClass);
+        Directory.CreateDirectory(BoxHidDevices.TtyClass);
         try
         {
             Walkers();
             Collections();
             Lights();
+            Rows();
             Keyboards();
             Timers();
             Pads();
@@ -54,10 +57,11 @@ static class NodeCheck
     /// does: the USB device, its interface, the HID device named with
     /// <paramref name="count"/>, and the class link. A node laid out before is
     /// replaced, as a device plugged in again takes the number that is
-    /// free.</summary>
-    static string Node(int number, int vendor, int product, int count, string descriptor = Vendor, int face = 0, int faces = 1, int bus = 3)
+    /// free. Each number has a port of its own, or the one of
+    /// <paramref name="place"/>.</summary>
+    static string Node(int number, int vendor, int product, int count, string descriptor = Vendor, int face = 0, int faces = 1, int bus = 3, int? place = null, string unique = "")
     {
-        string port = $"{s_root}/devices/{(bus == 3 ? "usb1/1-" : "bluetooth/hci0:")}{number + 1}";
+        string port = $"{s_root}/devices/{(bus == 3 ? "usb1/1-" : "bluetooth/hci0:")}{(place ?? number) + 1}";
         string above = port;
         Directory.CreateDirectory(port);
         Link(port + "/subsystem", s_root + (bus == 3 ? "/bus/usb" : "/bus/bluetooth"));
@@ -77,7 +81,7 @@ static class NodeCheck
         string hid = $"{above}/{bus:X4}:{vendor:X4}:{product:X4}.{count:X4}", node = $"{hid}/hidraw/hidraw{number}";
         Directory.CreateDirectory(node);
         Link(hid + "/subsystem", s_root + "/bus/hid");
-        File.WriteAllText(hid + "/uevent", $"DRIVER=hid-generic\nHID_ID={bus:X4}:{vendor:X8}:{product:X8}\nHID_NAME=Test\n");
+        File.WriteAllText(hid + "/uevent", $"DRIVER=hid-generic\nHID_ID={bus:X4}:{vendor:X8}:{product:X8}\nHID_NAME=Test\nHID_UNIQ={unique}\n");
         File.WriteAllBytes(hid + "/report_descriptor", Convert.FromHexString(descriptor));
         File.WriteAllText(node + "/uevent", $"DEVNAME=hidraw{number}\n");
         Link(node + "/device", hid);
@@ -217,6 +221,46 @@ static class NodeCheck
         Node(4, 0x046D, 0x0AB6, 36);
         Expect("046D:0AB6 is not, nor is no device", !HidppUnitProbe.IsG733(single) && !HidppUnitProbe.IsG733(null));
         for (int n = 4; n <= 6; n++) Unplug(n);
+    }
+
+    /// <summary>A lit device keeps its row, and with it its virtual controller,
+    /// through a restart in which the kernel numbers the nodes in another
+    /// order.</summary>
+    static void Rows()
+    {
+        static Guid Row(string key) => PeripheralUnitRow.IdentityFor(OutputFamily.LampArrayUnit, key);
+        static void Forget(params int[] numbers) { foreach (int n in numbers) Unplug(n); }
+        const string First = "AA:BB:CC:00:00:01", Second = "AA:BB:CC:00:00:02";
+
+        Guid left = Row(Node(60, 0x1B1C, 0x1B2D, 0x90)), right = Row(Node(61, 0x1B1C, 0x1B2D, 0x91)), slot = Row("/dev/hidraw60&col02"), air = Row(Node(62, 0x1B1C, 0x1B2E, 0x92, bus: 5, unique: First));
+        Expect("two devices of one kind have a row each, and so has a second collection", new[] { left, right, slot, air }.Distinct().Count() == 4);
+        Forget(60, 61, 62);
+        Expect("one that is away keeps its row", Row("/dev/hidraw60") == left && Row("/dev/hidraw60&col02") == slot && Row("/dev/hidraw62") == air);
+
+        // The two on cables have changed their numbers, and the third has a new one.
+        Node(60, 0x1B1C, 0x1B2D, 0x01, place: 61);
+        Node(61, 0x1B1C, 0x1B2D, 0x02, place: 60);
+        Node(63, 0x1B1C, 0x1B2E, 0x03, bus: 5, unique: First);
+        Expect("after a restart each has its row again under another number", Row("/dev/hidraw61") == left && Row("/dev/hidraw60") == right && Row("/dev/hidraw61&col02") == slot);
+        Expect("and so has one over Bluetooth", Row("/dev/hidraw63") == air);
+        Expect("another one over Bluetooth has its own", Row(Node(64, 0x1B1C, 0x1B2E, 0x04, bus: 5, unique: Second)) != air);
+        string bare = Node(65, 0x1B1C, 0x1B2E, 0x05, bus: 5);
+        Expect("one without an address goes by its node", BoxHidDevices.StayingName(bare) == bare);
+        Forget(60, 61, 63, 64, 65);
+
+        void Port(string name, int place)
+        {
+            string tty = $"{s_root}/devices/usb1/1-{place + 1}/1-{place + 1}:1.0/tty/{name}";
+            Directory.CreateDirectory(tty);
+            Link($"{BoxHidDevices.TtyClass}/{name}", tty);
+        }
+        Port("ttyACM0", 60);
+        Port("ttyACM1", 61);
+        Guid strip = Row("/dev/ttyACM0"), lamp = Row("/dev/ttyACM1");
+        Port("ttyACM0", 61);
+        Port("ttyACM1", 60);
+        Expect("the same for one on a serial port", strip != lamp && Row("/dev/ttyACM1") == strip && Row("/dev/ttyACM0") == lamp);
+        Expect("any other key stays as it is", BoxHidDevices.StayingName("openrgb://1") == "openrgb://1" && BoxHidDevices.StayingName(null) == "");
     }
 
     /// <summary>The routes that know their keyboard by the text of its path find

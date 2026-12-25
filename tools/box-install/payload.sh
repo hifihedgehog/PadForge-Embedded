@@ -128,7 +128,7 @@ mkdir -p "$C/logs"
 BOXBUILD="$boxbuild" BOXCOMMIT="$commit" BOXSHA="$boxsha" VOICEMODEL="$inputs/vosk/$voicepack" \
 RID=linux-arm64 bash "$repo/tools/box/corecheck/build/corebuild.sh" "$repo/tools/box/model" \
     "$C/work-payload" "$C/logs/payload-$commit.log" > "$C/logs/payload-$commit.out" 2>&1 || true
-if ! tail -1 "$C/logs/payload-$commit.out" | grep -q "errors 0"; then
+if ! tail -1 "$C/logs/payload-$commit.out" | grep -q "^exit 0, errors 0,"; then
     echo "the build of $commit failed, no payload made"; tail -3 "$C/logs/payload-$commit.out"; exit 1
 fi
 

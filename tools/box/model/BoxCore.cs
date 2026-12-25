@@ -83,7 +83,8 @@ namespace BoxModel
             // (OpenVrConsumerService.cs 356-361).
             AssemblyLoadContext.Default.ResolvingUnmanagedDll += (asker, library) => Resolve(library, asker);
             // SdlDiagLog.cs 89. A null line marks the history's end (84-87).
-            foreach (var (_, l) in SdlDiagLog.Attach((_, l) => Diagnostic(l))) Diagnostic(l);
+            foreach (var (_, l) in SdlDiagLog.Attach(s_ear)) Diagnostic(l);
+            s_earWatch = new System.Threading.Timer(_ => KeepListening(), null, 5_000, 5_000);
             VoiceModelFolder(Environment.GetEnvironmentVariable("CACHE_DIRECTORY"));
             NoVoiceSelfTest();
             NoWindowsSigners();
@@ -186,7 +187,7 @@ namespace BoxModel
         private static void Diagnostic(string line)
         {
             if (line == null || line.StartsWith("WIIPAIR ", StringComparison.Ordinal)
-                || line.StartsWith("VOICE capture stats:", StringComparison.Ordinal)) return;
+                || line.StartsWith("VOICE capture stats:", StringComparison.Ordinal) || Steady(line)) return;
             if (line.StartsWith("QUICKCHARGE ", StringComparison.Ordinal) || line.StartsWith("SINK dual-link ", StringComparison.Ordinal))
             {
                 const string Mark = "serial=";
@@ -199,6 +200,38 @@ namespace BoxModel
             // (WebControllerServer.cs 2066-2078).
             if (line.StartsWith("WEBGP ", StringComparison.Ordinal) && !PadLineFits()) return;
             s_line("DIAG " + line.TrimEnd());
+        }
+
+        /// <summary>How the lines begin, and what stands in them further on,
+        /// that PadForge writes with each press of a button and each second or
+        /// two of a sound or of a game's effects. It writes them only while
+        /// somebody listens (SdlDiagLog.IsMirroring), and the box always does,
+        /// so they stay out of its log. What fails has lines of its own.</summary>
+        static readonly (string Start, string Part)[] s_steady =
+        [
+            ("BTNEDGE pos=", ""), ("RAWBTNEDGE index=", ""), ("DS5EFFECT slot=", " enq="), ("BTAUDIO guid=", ""),
+            ("PERSONA rx slot=", ""), ("PERSONA mic slot=", ""), ("PERSONA haptics slot=", ""), ("PERSONA bt-haptic sends=", ""),
+        ];
+
+        private static bool Steady(string line)
+        {
+            foreach (var (start, part) in s_steady)
+                if (line.StartsWith(start, StringComparison.Ordinal) && line.Contains(part, StringComparison.Ordinal)) return true;
+            return false;
+        }
+
+        /// <summary>What PadForge hands its diagnostic lines to.</summary>
+        static readonly Action<long, string> s_ear = (_, l) => Diagnostic(l);
+        static System.Threading.Timer s_earWatch;
+
+        /// <summary>Takes the diagnostic lines back. One taker has them at a
+        /// time (SdlDiagLog.cs 78-118): a recording of a problem takes them
+        /// from the box, and at its end nobody has them.</summary>
+        internal static void KeepListening()
+        {
+            if (SdlDiagLog.IsMirroring) return;
+            SdlDiagLog.Attach(s_ear);
+            s_line("DIAG a recording of a problem had these lines until now");
         }
 
         static readonly Queue<long> s_padLines = new();
@@ -267,6 +300,7 @@ namespace BoxModel
                 System.Globalization.CultureInfo.DefaultThreadCurrentUICulture = DisplayLanguage;
             }
             PadForge.App.CaptureStartupUICulture();
+            BoxDates.Follow();
             // The System look goes on before any settings are read, as
             // OnStartup puts it on (App.xaml.cs 567-570). The settings put
             // theirs on once a file is read (SettingsService.cs 2668-2675),

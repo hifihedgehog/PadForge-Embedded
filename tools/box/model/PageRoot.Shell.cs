@@ -128,6 +128,11 @@ public sealed partial class PageRoot
             _core.Dispatcher.BeginInvoke(new Action(() => Xbox360Layouts.BeforeDelete(pad)));
             _shell.DeleteSlotDeferred(pad);
             _core.Dispatcher.BeginInvoke(new Action(Xbox360Layouts.AfterDelete));
+            // The next controller moves to the place of the deleted one, where
+            // the offer to assign a device can still stand although this
+            // controller has the device. A device that comes or goes, or
+            // another page, would take it away as well.
+            _core.Dispatcher.BeginInvoke(new Action(() => _core.Input.ReEvaluateAssignOffersForNav()));
         });
         // A type chip's bar: ShowTypeBar (5609-5712) makes the bar and
         // AddRetypeButtons fills it (5706-5707). arg: { "PadIndex": n }.

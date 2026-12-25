@@ -53,6 +53,9 @@
             "s built-in speaker, in parallel. Works over USB and Bluetooth.", // 4386
         Pad_ResetAudioMirror: "Reset Audio Mirror", // 4882
         Common_More: "More", // 79
+        Common_Cancel: "Cancel", // 63
+        Common_Paste: "Paste", // 72
+        Import_Confirm: "Import", // 6496
         Pad_More_SoundOutput: "Mirror Source, Headphone Volume, buffer, Output Path", // 4329
         Pad_Audio_MirrorSource_Label: "Mirror Source", // 4331
         Pad_Audio_MirrorSource_Tooltip: "Which playback device to mirror to the controller speaker. Games that " +
@@ -1288,31 +1291,73 @@
 
     // Import from Clipboard (13316-13318): PadForge's command reads the
     // clipboard (PadViewModel.AudioDsp.cs 213-232), which on the box is the
-    // box's own. This computer's clipboard, where the browser lets the page
-    // read it, goes on the box's first (SetClipboardText), as the Settings
-    // page's Add Rows does (pages/settings.js, addRows). Where the browser
-    // does not, or the read or its upload fails, the import takes what the
-    // box's clipboard holds.
+    // box's own, so this computer's text goes there first (importText). A
+    // browser gives a page its computer's clipboard over https alone, and
+    // the box's page is on http. There, and where the browser refuses the
+    // read, a window takes the paste (askForText).
     function importFromClipboard(src, pad) {
-        var md = src.model(), root = md ? md.root() : null, clip = global.navigator.clipboard;
-        function run() { if (src.has(pad, "ImportAutoEqCommand")) src.invoke(pad, "ImportAutoEqCommand"); }
-        if (!global.isSecureContext || !clip || !clip.readText || !src.has(root, "SetClipboardText")) {
-            run();
-            return;
+        var clip = global.navigator.clipboard;
+        function ask() { askForText(src, pad); }
+        if (!global.isSecureContext || !clip || !clip.readText) ask();
+        else clip.readText().then(function (text) { importText(src, pad, text); }, ask);
+    }
+
+    // The text on the box's clipboard (SetClipboardText), and the import. A
+    // text that does not reach the box imports nothing, and a notice says so
+    // (shell/shell.js, postText).
+    function importText(src, pad, text) {
+        var md = src.model(), root = md ? md.root() : null;
+        global.BoxShell.postText(text, SW.Pad_Audio_EqImport).then(function (token) {
+            if (!token || !src.has(root, "SetClipboardText") || !src.has(pad, "ImportAutoEqCommand")) return;
+            src.invoke(root, "SetClipboardText", { token: token });
+            src.invoke(pad, "ImportAutoEqCommand");
+        });
+    }
+
+    // The window that takes the paste, drawn as the SDL mapping dialog's row
+    // box is (pages/devices-sdl.js), and named by the button that opens it.
+    // The box's connection made again ends the page's Source, and the window
+    // goes with it.
+    var asked = null;
+    function askForText(src, pad) {
+        var Win = global.BoxDialogWindow;
+        if (asked || !Win) return;
+        var v = asked = Win.view({}, document.activeElement);
+        function close() {
+            if (asked !== v) return;
+            asked = null;
+            Win.unmount(v, true);
         }
-        clip.readText().then(function (text) {
-            return global.fetch("/transfer/", {
-                method: "POST",
-                credentials: "same-origin",
-                cache: "no-store",
-                headers: { "X-PadForge-Paste": "1" },
-                body: text
-            }).then(function (r) {
-                return r.status === 200 ? r.json() : null;
-            }).then(function (answer) {
-                if (answer && typeof answer.token === "string") src.invoke(root, "SetClipboardText", { token: answer.token });
-            });
-        }).then(run, run);
+        v.cancel = close;
+        src.offs.push(close);
+        Win.frame(v, SW.Pad_Audio_EqImport, { id: "eq-paste", wide: true, cls: "sdl-dialog" });
+        Win.subtitle(v, "");
+        var box = keyboardRing(v.src, h("textarea", "text-box sdl-rowbox"));
+        box.rows = 9;
+        box.spellcheck = false;
+        box.setAttribute("autocomplete", "off");
+        box.setAttribute("autocapitalize", "off");
+        box.setAttribute("data-accepts-return", "");
+        box.setAttribute("aria-label", SW.Common_Paste);
+        box.placeholder = SW.Common_Paste;
+        v.body.appendChild(box);
+        var no = h("button", "ui-button pr-dlg-button", SW.Common_Cancel);
+        no.type = "button";
+        no.addEventListener("click", close);
+        var yes = h("button", "ui-button ember-primary pr-dlg-button", SW.Import_Confirm);
+        yes.type = "button";
+        yes.disabled = true;
+        box.addEventListener("input", function () { yes.disabled = box.value.trim() === ""; });
+        yes.addEventListener("click", function () {
+            var text = box.value;
+            close();
+            importText(src, pad, text);
+        });
+        v.foot.appendChild(no);
+        v.foot.appendChild(yes);
+        Win.mount(v);
+        Win.run(v);
+        box.focus({ preventScroll: true });
     }
 
     var EQ_PAD_MEMBERS = ["EqBands", "EqImportStatus", "HasEqImportStatus"];

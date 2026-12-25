@@ -100,17 +100,18 @@
 .motion-section .live-number.edit-lead { margin-inline-start: 0; }
 
 /* The accelerometer's line (8940-8945): 12 in tabular figures in the
-   tertiary color, 6 under the rates, its two spaces kept, cut short with an
-   ellipsis. */
+   tertiary color, 6 under the rates, its two spaces kept. A line with no
+   room for its axes has them under its label. */
 .motion-section .live-accel {
     margin-top: 6px;
-    overflow: hidden;
     color: var(--TextFillColorTertiaryBrush);
     font-size: 12px;
     font-variant-numeric: tabular-nums;
-    white-space: pre;
-    text-overflow: ellipsis;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
 }
+.motion-section .live-axes { display: inline-block; max-width: 100%; }
+.motion-section .live-axis { white-space: nowrap; }
 
 /* GyroHorizon (LiveViews.cs 103-162) with the brushes of PadPage.xaml
    8903-8905: the face, the ground, the ladder at 1.2, the horizon at 1.6,
@@ -190,14 +191,16 @@
 .motion-section .check-list-items { display: flex; flex-direction: column; margin-inline-end: 6px; }
 
 /* The Aim Engage picker (9154-9176): the shared ComboBox across the room,
-   up to 260, padded 4 by 2. Over it while no input is picked, the saved
+   up to 260, padded 2 over and under. Its words keep the 8 of every other
+   box, where the markup's 4 puts a picked input's name 4 left of the words
+   that stand there before it. Over it while no input is picked, the saved
    input in words (PickerWords, 434-451): 14 in the primary text, 9 in and
    34 clear of the end for the chevron, cut short with an ellipsis, taking
    no clicks. Record (9177-9184): EmberIconButtonHot, 4 after the picker,
    its glyph in ember. */
 .motion-section .picker-grid { display: grid; align-items: center; }
 .motion-section .picker-grid > * { grid-area: 1 / 1; }
-.motion-section .ui-combo.motion-input-picker { min-width: 0; padding-block: 2px 2px; padding-inline: 4px 0; }
+.motion-section .ui-combo.motion-input-picker { min-width: 0; padding-block: 2px 2px; }
 .motion-section .picker-words {
     position: relative;
     min-width: 0;
@@ -266,6 +269,10 @@
     .motion-section .rate-label { margin-inline-end: 8px; }
     .motion-section .gyro-rates { grid-template-columns: auto minmax(16px, 1fr) auto; }
     .motion-section .live-number.rate-number { min-width: 60px; margin-inline-start: 6px; }
+    /* The accelerometer's line has the card's width under both. */
+    .motion-section .gyro-readings:has(.gyro-rates) { display: contents; }
+    .motion-section .gyro-readings > .gyro-rates { margin-inline-start: 10px; }
+    .motion-section .gyro-rates + .live-accel { grid-column: 1 / -1; }
     /* The touchpad's picture is wider than a phone's card with its readings
        beside it, so it takes the card's width and they stand under it. */
     .motion-section .touch-live { grid-template-columns: minmax(0, 1fr); }

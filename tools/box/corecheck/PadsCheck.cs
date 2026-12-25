@@ -418,6 +418,31 @@ static class PadsCheck
         s_pads.LetGo();
         Pass(2);
         Unplug(wheel, browser, pointer, remote, guest);
+        StopIsNoInput();
+    }
+
+    /// <summary>The click on Stop of a recording (RowsButton.cs). It is an
+    /// input only when it comes from a mouse of a linked PC, and it counts as
+    /// that click only while the page's pointer is on the button.</summary>
+    static void StopIsNoInput()
+    {
+        static CustomInputState Clicked()
+        {
+            var state = new CustomInputState();
+            state.Buttons[0] = true;
+            return state;
+        }
+        var own = Plug(new Pad(), InputDeviceType.Mouse);
+        own.InputState = Clicked();
+        RowsButton.Pointed = true;
+        Is("a click of a mouse at the box is recorded", !RecordedClick.IsOnAButtonOf(null));
+        var far = Plug(new RemotePeerDevice(new RemotePeerDeviceInfo { PeerFingerprintHex = new string('b', 64), PeerLocalDeviceId = "mouse", NumButtons = 5 }),
+            InputDeviceType.Mouse);
+        far.InputState = Clicked();
+        Is("a linked PC's click on Stop is not", RecordedClick.IsOnAButtonOf(null));
+        RowsButton.Pointed = false;
+        Is("its click anywhere else is", !RecordedClick.IsOnAButtonOf(null));
+        Unplug(own, far);
     }
 
     /// <summary>The box connects to every Bluetooth controller of some kinds
@@ -676,8 +701,10 @@ static class PadsCheck
         Unplug(ud);
     }
 
-    /// <summary>PadForge's On-Screen Keyboard reads a held controller all the
-    /// same, so its Opens With works under a page.</summary>
+    /// <summary>PadForge's On-Screen Keyboard has no window on the box: its
+    /// Opens With opens nothing there, and the controller goes on playing.
+    /// Where it has one it reads a held controller all the same, so its Opens
+    /// With works under a page.</summary>
     static void TheKeyboard()
     {
         const int Slot = 2;
@@ -707,6 +734,14 @@ static class PadsCheck
 
         Pass(50);
         Tap(Pass);
+        pad.Down(A);
+        Pass(3);
+        Is("a keyboard that nobody sees does not open", !Open());
+        Is("and the controller plays on", Others(ud), A.ToString());
+        pad.Up(A);
+        Pass(3);
+        PadForge.Views.OnScreenKeyboardWindow.Shows = true;
+        Tap(Pass);
         Is("PadForge's keyboard opens by itself", Open());
         Held(3);
         Is("the screen takes the controllers: it closes", !Open());
@@ -728,6 +763,7 @@ static class PadsCheck
         Tap(Pass);
         Is("after the page it opens again", Open());
         Tap(Pass);
+        PadForge.Views.OnScreenKeyboardWindow.Shows = false;
         SettingsManager.SlotMappingSets[Slot] = was;
         SettingsManager.SlotCreated[Slot] = false;
         lock (SettingsManager.UserSettings.SyncRoot) SettingsManager.UserSettings.Items.Clear();

@@ -42,9 +42,10 @@ win() { if command -v cygpath > /dev/null; then cygpath -w "$1"; else printf '%s
 # compile PROJECT FOLDER: the library names no folder of this machine, so it
 # comes without a symbol file and writes FOLDER as /src.
 compile() {
+    log="$C/logs/$(basename "$1" .csproj).log"
     MSYS2_ARG_CONV_EXCL='*' dotnet build "$(win "$1")" -c Release -nologo -v q --configfile "$(win "$here/model/nuget.config")" \
-        "-p:PathMap=$(win "$2")=/src" -p:DebugType=none -p:DebugSymbols=false > "$C/logs/$(basename "$1" .csproj).log" 2>&1 ||
-        { echo "$1 did not build"; grep ' error ' "$C/logs/$(basename "$1" .csproj).log" | sort -u | head -5; exit 1; }
+        "-p:PathMap=$(win "$2")=/src" -p:DebugType=none -p:DebugSymbols=false > "$log" 2>&1 ||
+        { echo "$1 did not build"; { grep ' error ' "$log" || tail -n 5 "$log"; } | sort -u | head -5; exit 1; }
 }
 
 # hook FILE SED NEW: a change to one of PadForge's files, after which NEW has to

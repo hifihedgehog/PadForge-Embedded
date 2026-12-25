@@ -514,9 +514,15 @@
         line.send(new Uint8Array(0));
     }
 
+    // The box's clock takes the zone of the computer or phone that shows the
+    // page (TakeZone, model/PageServer.cs).
+    function zone() {
+        try { return Intl.DateTimeFormat().resolvedOptions().timeZone || ""; } catch (e) { return ""; }
+    }
+
     function connect() {
         var proto = location.protocol === "https:" ? "wss:" : "ws:";
-        var ws = line = new WebSocket(proto + "//" + location.host + "/ws?page=" + Shell.ownName);
+        var ws = line = new WebSocket(proto + "//" + location.host + "/ws?page=" + Shell.ownName + "&zone=" + encodeURIComponent(zone()));
         asked = 0;
         heard = false;
         ws.onopen = function () {
@@ -1610,6 +1616,7 @@
             if (!item || typeof item !== "object") return;
             var row = h("button", "pf-switcher-row" + (item.IsActive ? " active" : ""));
             row.type = "button";
+            if (item.IsActive) row.setAttribute("aria-current", "true");
             var mark = row.appendChild(h("span", "pf-switcher-flame"));
             mark.appendChild(Icons.flame(13, item.IsActive ? "lit" : "cold", 1.1));
             var name = row.appendChild(h("span", "pf-switcher-name", typeof item.Name === "string" ? item.Name : ""));

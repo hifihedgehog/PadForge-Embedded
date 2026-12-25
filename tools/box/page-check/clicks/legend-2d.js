@@ -17,6 +17,8 @@
 //   arrow, and a second later the chip's tooltip with the same wiring.
 //   Leaving it hides both.
 // - Clicking Y's chip picks Y's row and starts no recording.
+// - Tab reaches a chip, which shows its strip while it has the keyboard,
+//   and Enter picks its row.
 // - The toggle turns the legend off and on, and writes the pad's
 //   AnnotationOverlayEnabled each time, read on a fresh connection.
 // The notes give counts, steps and yes or no, never a device's name.
@@ -146,6 +148,23 @@
         await B.sleep(600);
         heard.stop();
         if (heard.got.length) throw new Error("the chip asked for " + heard.got.length + " recordings");
+
+        // The keyboard: a chip is a button that Tab reaches. It shows its
+        // strip while it has the keyboard, and Enter picks its row.
+        await B.focusPage(true);
+        var key = chipOf(rowOf(pad, "ButtonA").TargetLabel);
+        if (key.tabIndex !== 0 || key.getAttribute("role") !== "button") throw new Error("Tab does not reach a chip");
+        key.focus();
+        await B.waitFor(function () {
+            var s = document.querySelector(".pv-legend-strip"), o = s && !s.hidden && s.querySelector(".legend-detail-output");
+            return !!o && o.textContent === key.textContent;
+        }, 3000, "the strip of the chip that has the keyboard");
+        await B.press(key, "Enter", "A's chip");
+        await B.waitFor(function () { var n = document.querySelector(".pv-pickedname"); return n && shown(n) && n.textContent === key.textContent; }, 4000, "A's row picked from the keyboard");
+        document.activeElement.blur();
+        await B.waitFor(function () { return document.querySelector(".pv-legend-strip").hidden; }, 3000, "the strip to go with the keyboard");
+        await B.focusPage(false);
+        out.notes.push("from the keyboard: A's chip showed its strip and Enter picked its row");
         var legendCheck = "the 2D view's legend is on at first, its chips are the pad's rows with a source whose control the "
             + "layout places, named for their outputs, each column clear of overlaps and crossed leaders. A's chip lit ember and went dark "
             + "with the fixture's A, Left Stick X's stepped with the sweep, hovering Y's chip showed the wiring strip with Y and the arrow, "

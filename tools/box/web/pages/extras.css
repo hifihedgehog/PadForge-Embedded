@@ -135,8 +135,7 @@
     font: 400 13px/18.85px var(--BodyFontFamily);
 }
 /* The foot, 30 tall at the least, 10 under the line, at the tile's foot:
-   a dot of 7 while on, the word or the status at 13, cut short, and the
-   action. */
+   a dot of 7 while on, the word or the status at 13, and the action. */
 #page-extras .ex-foot {
     grid-column: 1 / 4;
     align-self: end;
@@ -166,14 +165,23 @@
 #page-extras .ex-tile.on .ex-state {
     color: var(--TextFillColorSecondaryBrush);
 }
+/* A status longer than the tile is wide takes a second line, and one longer
+   than two is cut short. Its margin lets the second line into the space over
+   and under the foot, which keeps its height (StatusText, MaxHeight 40 and
+   Margin 0,-10). */
 #page-extras .ex-status {
     flex: 1 1 auto;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
     min-width: 0;
+    max-height: 40px;
+    margin-block: -10px;
     overflow: hidden;
     color: var(--TextFillColorSecondaryBrush);
     font-size: 13px;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    overflow-wrap: break-word;
 }
 #page-extras .ex-action {
     flex: none;

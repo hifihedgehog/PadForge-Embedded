@@ -4,8 +4,7 @@
 // for BlueZ on it with one adapter or two and one device, so no radio takes
 // part:
 //
-//   dbus-run-session -- sh -c 'DBUS_SYSTEM_BUS_ADDRESS=$DBUS_SESSION_BUS_ADDRESS
-//       ./CoreCheck --pair'
+//   dbus-run-session -- sh -c 'DBUS_SYSTEM_BUS_ADDRESS=$DBUS_SESSION_BUS_ADDRESS ./CoreCheck --pair'
 //
 // It refuses to run on the board's own bus. Each case presses Pair as the
 // page does and prints how long the device stood at pairing, what it ended
@@ -108,6 +107,27 @@ static class PairCheck
             Release(null);
         }
 
+        /// <summary>The question the sixaxis plugin asks as a controller is
+        /// plugged in, and what it was answered.</summary>
+        public async Task<string> AllowAsync(string path)
+        {
+            var w = Bus.GetMessageWriter();
+            w.WriteMethodCallHeader(destination: _agentOwner, path: _agentPath, @interface: "org.bluez.Agent1", member: "AuthorizeService", signature: "os");
+            w.WriteObjectPath(path);
+            w.WriteString(PairBus.HidUuid);
+            var m = w.CreateMessage();
+            w.Dispose();
+            try
+            {
+                await Bus.CallMethodAsync(m);
+                return "yes";
+            }
+            catch (DBusErrorReplyException e)
+            {
+                return e.ErrorName;
+            }
+        }
+
         public void Release(string error)
         {
             if (Interlocked.Exchange(ref _held, null) is not { } held) return;
@@ -135,15 +155,17 @@ static class PairCheck
             w.Dispose();
         }
 
-        public void Came(string path)
+        public void Came(string path) => Came(path, "org.bluez.Adapter1", Radio());
+
+        public void Came(string path, string iface, Dictionary<string, VariantValue> properties)
         {
             var w = Bus.GetMessageWriter();
             w.WriteSignalHeader(path: "/", @interface: "org.freedesktop.DBus.ObjectManager", member: "InterfacesAdded", signature: "oa{sa{sv}}");
             w.WriteObjectPath(path);
             ArrayStart ifaces = w.WriteDictionaryStart();
             w.WriteDictionaryEntryStart();
-            w.WriteString("org.bluez.Adapter1");
-            w.WriteDictionary(Radio());
+            w.WriteString(iface);
+            w.WriteDictionary(properties);
             w.WriteDictionaryEnd(ifaces);
             Bus.TrySendMessage(w.CreateMessage());
             w.Dispose();
@@ -217,6 +239,33 @@ static class PairCheck
 
     static int s_failed;
 
+    /// <summary>The families of Sony's older controllers, whose pairing
+    /// leads nowhere with a BlueZ before 5.83.</summary>
+    static void Families()
+    {
+        string[] With(string version) => ["Package: bluetooth", "Version: 9.9", "", "Package: bluez", "Status: install ok installed", "Architecture: arm64", "Version: " + version, "", "Package: zlib1g", "Version: 1:9.9"];
+        foreach (var (version, takes) in new[] { ("5.82-1.1", false), ("5.82-1.1+rpt1", false), ("5.83-1", true), ("5.84-0ubuntu1", true), ("1:5.90-2", true), ("5.9-1", false), ("6.0~rc1-1", true), ("odd", false) })
+            Holds("BlueZ " + version, BoxDs3Pairing.TakesThem(With(version)) == takes, takes ? "takes them" : "does not take them");
+        Holds("a system that lists no BlueZ", !BoxDs3Pairing.TakesThem(["Package: zlib1g", "Version: 9.9"]), "does not take them");
+
+        var dialog = new PadForge.Views.PairDeviceDialog(new PadForge.ViewModels.SettingsViewModel());
+        string Shows(int family)
+        {
+            dialog.PickFamily(family);
+            return (dialog.PairEnabled ? "Pair" : "no Pair") + ": " + dialog.InstructionsTextText;
+        }
+        foreach (bool takes in new[] { false, true })
+        {
+            BoxDs3Pairing.RadioTakesThem = takes;
+            string wii = Shows(0), ds3 = Shows(1), move = Shows(2), again = Shows(0);
+            Holds("a Wii Remote pairs either way", wii == again && wii.StartsWith("Pair:", StringComparison.Ordinal), wii);
+            Holds(takes ? "a DualShock 3 is offered its pairing" : "a DualShock 3 is told to stay on its cable",
+                takes ? ds3.StartsWith("Pair: Connect the DualShock 3", StringComparison.Ordinal) : ds3 == "no Pair: This device cannot connect a DualShock 3 over Bluetooth yet. The controller works on its USB cable.", ds3);
+            Holds(takes ? "a Move is offered its pairing" : "a Move is told that it cannot connect",
+                takes ? move.StartsWith("Pair: Connect the PlayStation Move", StringComparison.Ordinal) : move == "no Pair: This device cannot connect a PlayStation Move or Navigation controller over Bluetooth yet.", move);
+        }
+    }
+
     internal static int Run(string[] args)
     {
         string bus = Environment.GetEnvironmentVariable("DBUS_SYSTEM_BUS_ADDRESS") ?? "";
@@ -225,6 +274,7 @@ static class PairCheck
             Console.WriteLine("RESULT the check needs a bus of its own in DBUS_SYSTEM_BUS_ADDRESS");
             return 2;
         }
+        Families();
         var blue = new Blue { Bus = new DBusConnection(DBusAddress.System!) };
         blue.Bus.ConnectAsync().AsTask().Wait();
         blue.Bus.AddMethodHandler(blue);
@@ -243,6 +293,7 @@ static class PairCheck
         Radios(blue, loop, box, root);
         var pad = root.Found[0];
         Signals(blue, loop, root, pad);
+        Cables(blue, loop, box, root);
 
         Case("a pairing that is answered", blue, loop, box, pad, Way.Answers, "", "Pair Connect", 0, 5, null);
         Case("a pairing with no answer", blue, loop, box, pad, Way.Silent, "AuthenticationTimeout", "Pair CancelPairing", 34, 38, null);
@@ -317,6 +368,36 @@ static class PairCheck
         Holds("20 words of the signal's strength and a link that came", came && posts == 1, posts + " posts, " + (came ? "connected" : "not connected"));
         blue.Changed(Pad, "org.bluez.Device1", "Connected", VariantValue.Bool(false));
         loop.Until(() => !pad.IsConnected, 5);
+    }
+
+    /// <summary>What BlueZ asks as a controller is plugged in. For a
+    /// DualShock 3 or a Navigation controller a BlueZ before 5.83 gets its no
+    /// at once and the page shows nothing. Every other question waits for the
+    /// page.</summary>
+    static void Cables(Blue blue, Loop loop, BoxBluetooth box, BluetoothRoot root)
+    {
+        int n = 0;
+        foreach (var (what, modalias, takes, shown) in new[]
+        {
+            ("a DualShock 3", "usb:v054Cp0268d0000", false, false), ("a Navigation controller", "usb:v054Cp042Fd0000", false, false),
+            ("a DualShock 4", "usb:v054Cp05C4d0001", false, true), ("a controller of no known kind", "", false, true),
+            ("a DualShock 3 with a newer BlueZ", "usb:v054Cp0268d0000", true, true),
+        })
+        {
+            BoxDs3Pairing.RadioTakesThem = takes;
+            string path = Hci0 + "/dev_02_00_" + "5E_00_01_0" + n++;
+            var properties = new Dictionary<string, VariantValue> { ["Name"] = VariantValue.String("Plugged In"), ["Paired"] = VariantValue.Bool(false) };
+            if (modalias.Length > 0) properties["Modalias"] = VariantValue.String(modalias);
+            blue.Came(path, "org.bluez.Device1", properties);
+            var answer = blue.AllowAsync(path);
+            loop.Until(() => answer.IsCompleted || root.Prompt != null, 5);
+            bool asks = root.Prompt is { Kind: "service", DeviceName: "Plugged In" };
+            if (asks) box.Answer(root.Prompt, true, null);
+            loop.Until(() => answer.IsCompleted, 5);
+            string got = answer.IsCompleted ? answer.Result : "no answer";
+            Holds(what + " on its cable", asks == shown && got == (shown ? "yes" : "org.bluez.Error.Rejected"), (asks ? "the page is asked" : "nobody is asked") + ", BlueZ hears " + got);
+        }
+        BoxDs3Pairing.RadioTakesThem = true;
     }
 
     static void Case(string what, Blue blue, Loop loop, BoxBluetooth box, BluetoothDevice pad, Way way, string problem, string calls, double from, double to, Func<bool> meanwhile)

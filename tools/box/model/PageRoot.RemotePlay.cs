@@ -160,7 +160,7 @@ public sealed class RemotePlayRoot : ObservableObject
         HasDisplay = on != null;
         DisplayText = on != null
             ? string.Format(CultureInfo.CurrentCulture, RemotePlayWords.Of("Display_Format"), on.Name is { Length: > 0 } own ? own : on.Socket, on.Width, on.Height, (on.MilliHertz / 1000.0).ToString("0.##", CultureInfo.CurrentCulture))
-            : RemotePlayWords.Of(UsesDisplay ? "NoDisplay" : "DisplayOff");
+            : RemotePlayWords.Of(!UsesDisplay ? "DisplayOff" : _display.IsTaken ? "DisplayTaken" : "NoDisplay");
     }
 
     static bool Same(string one, string other) => string.Equals(one, other, StringComparison.OrdinalIgnoreCase);

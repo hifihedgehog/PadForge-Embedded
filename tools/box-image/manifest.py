@@ -30,7 +30,7 @@ import subprocess
 import sys
 
 NAME = "PadForge Embedded"
-DESCRIPTION = "For the Raspberry Pi 4, 400, 5 and 500."
+DESCRIPTION = "For the Raspberry Pi 4 Model B, 400, 5, 500 and 500+."
 # Imager's own entries for the two families of boards use these tags (the
 # device list in src/test/qml/fixtures/os_list.json). One image is built for
 # both (config/raspberry-pi.yaml), and Compute Modules are not handled. Imager

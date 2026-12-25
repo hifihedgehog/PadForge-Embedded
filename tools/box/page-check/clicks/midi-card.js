@@ -45,6 +45,13 @@
         var boxes = card.querySelectorAll("input.text-box");
         var resets = card.querySelectorAll('[data-ui="SettingResetButton"]');
         var resetAll = card.querySelector('[data-ui="ResetAllButton"]');
+        // The card stands 16 under what is over it (its Margin, 4542).
+        function over() {
+            for (var o = card.previousElementSibling; o; o = o.previousElementSibling) if (o.getBoundingClientRect().height > 0) return o;
+            return null;
+        }
+        check("the card stands 16 under the card over it", over() && Math.abs(card.getBoundingClientRect().top - over().getBoundingClientRect().bottom - 16) < 0.6,
+            over() && card.getBoundingClientRect().top - over().getBoundingClientRect().bottom);
         check("parts: 6 boxes, 6 resets and Reset All", boxes.length === 6 && resets.length === 6 && !!resetAll,
             [boxes.length, resets.length, !!resetAll]);
         var CH = 0, CCN = 1, SCC = 2;

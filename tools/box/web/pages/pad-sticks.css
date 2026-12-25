@@ -194,9 +194,7 @@
 
 /* An axis named over its curve (5812-5815, 5835-5838): 12 in the tertiary
    color, centered in the column. */
-.sticks-section .curve-axis-caption { color: var(--TextFillColorTertiaryBrush); font-size: 12px; text-align: center; }
-.sticks-section .curve-axis-caption.x { margin: 4px 0 2px; }
-.sticks-section .curve-axis-caption.y { margin: 0 0 2px; }
+.sticks-section .curve-axis-caption { margin: 4px 0 2px; color: var(--TextFillColorTertiaryBrush); font-size: 12px; text-align: center; }
 
 /* CurveEditor (Controls/CurveEditor.xaml, .xaml.cs 157-262), full width:
    a hairline box, corners 2, around a canvas 3 in and ChartHeight tall.
@@ -445,16 +443,17 @@ html[dir="rtl"] .sticks-section .both-marks { margin-right: 0; margin-left: 12px
 }
 
 /* The custom input's picker (6544-6555): the shared ComboBox, 260 at the
-   least and 4 in (Padding 4,2). Over it while no input is picked, the
-   saved input in words (PickerWords, 434-451): 14 in the primary text, 9
-   in and 34 clear of the end for the chevron, cut short with an ellipsis,
-   taking no clicks, and in the disabled text's color at rest. It is
-   positioned, so it lies over the ComboBox, which is too. Its line is the
-   face's own (pages/pad-kit.css), which puts its ink on PadForge's at a
-   real 1.5 scale and 1 device pixel high emulated. */
+   least and padded 2 over and under, a picked input's name where the saved
+   words stand before it (pages/pad-motion.css). Over it while no input is
+   picked, the saved input in words (PickerWords, 434-451): 14 in the
+   primary text, 9 in and 34 clear of the end for the chevron, cut short
+   with an ellipsis, taking no clicks, and in the disabled text's color at
+   rest. It is positioned, so it lies over the ComboBox, which is too. Its
+   line is the face's own (pages/pad-kit.css), which puts its ink on
+   PadForge's at a real 1.5 scale and 1 device pixel high emulated. */
 .sticks-section .picker-grid { flex: none; display: grid; align-items: center; }
 .sticks-section .picker-grid > * { grid-area: 1 / 1; }
-.sticks-section .ui-combo.mouse-input-picker { min-width: 260px; padding-block: 2px 2px; padding-inline: 4px 0; }
+.sticks-section .ui-combo.mouse-input-picker { min-width: 260px; padding-block: 2px 2px; }
 .sticks-section .picker-words {
     position: relative;
     min-width: 0;

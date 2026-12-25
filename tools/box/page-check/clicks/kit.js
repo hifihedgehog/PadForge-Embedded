@@ -602,6 +602,29 @@
         }
     }
 
+    // The fade of a picture as it comes (Controls/Appear.cs): waits for the
+    // one animation of the part find() gives, holds it, and reads the part's
+    // opacity at eleven moments of it. It has to begin at 0, never fall and
+    // end at the opacity the part has at rest, 1 or a cold controller's 0.52.
+    // An animation of one keyframe with no offset runs the other way, from
+    // the part as it stands to clear, and then jumps back.
+    async function fadesIn(find, what) {
+        var a = await waitFor(function () {
+            var part = find(), all = part && part.getAnimations ? part.getAnimations() : [];
+            return all.length === 1 && all[0];
+        }, 20000, "the fade of " + what);
+        var part = a.effect.target, length = a.effect.getTiming().duration, seen = [];
+        a.pause();
+        for (var i = 0; i <= 10; i++) {
+            a.currentTime = Math.min(length * i / 10, length - 0.01);
+            seen.push(+(+getComputedStyle(part).opacity).toFixed(3));
+        }
+        a.finish();
+        var rest = +getComputedStyle(part).opacity, falls = seen.some(function (o, n) { return n > 0 && o < seen[n - 1]; });
+        if (seen[0] > 0.01 || seen[10] < rest * 0.99 || falls || !(rest > 0)) throw new Error("the fade of " + what + " goes " + seen.join(", ") + " and rests at " + rest);
+        return "the fade of " + what + " goes from " + seen[0] + " over " + seen[5] + " to " + seen[10] + " in " + length + " ms";
+    }
+
     // What a script hands back: the records of units whose writes the box
     // read back, the units it passed over and why, and notes.
     // Puts el's bottom 8 over the bottom of what its scroll box shows, so a
@@ -723,6 +746,6 @@
         sleep: sleep, deadline: deadline, step: step, waitFor: waitFor, reachable: reachable, click: click,
         leave: leave, typeThenLeave: typeThenLeave, typeLive: typeLive, slide: slide, press: press, drag: drag, mouse: mouse, mouseDrag: mouseDrag,
         dragHold: dragHold, dragEvent: dragEvent, focusPage: focusPage, comboPick: comboPick,
-        openList: openList, listAtRest: listAtRest, pressChevron: pressChevron, editComboType: editComboType, editComboPick: editComboPick, comboShows: comboShows, toViewBottom: toViewBottom, viewSize: viewSize, touchScreen: touchScreen, touchDrag: touchDrag, typeKeys: typeKeys, fresh: fresh, listen: listen, tap: tap, holdKey: holdKey, asks: asks, result: result, section: section, ownOffer: ownOffer, dropRecording: dropRecording
+        openList: openList, listAtRest: listAtRest, pressChevron: pressChevron, editComboType: editComboType, editComboPick: editComboPick, comboShows: comboShows, toViewBottom: toViewBottom, viewSize: viewSize, touchScreen: touchScreen, touchDrag: touchDrag, typeKeys: typeKeys, fresh: fresh, listen: listen, tap: tap, holdKey: holdKey, asks: asks, result: result, fadesIn: fadesIn, section: section, ownOffer: ownOffer, dropRecording: dropRecording
     };
 })(window);

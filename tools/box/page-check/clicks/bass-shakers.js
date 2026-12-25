@@ -11,7 +11,7 @@
 //   (RumbleAudioService.cs 334-380 and 509-539), and the line reads Playing
 //   to and that device's name. A box that lists no playback device says that
 //   the device is unavailable, in the caution color, and the rest of the card
-//   works the same.
+//   works the same. Nothing speaks of Bluetooth audio, which the box does not have.
 // - The switch writes RumbleAudioEnabled, the card's controls rest while it
 //   is off, and its reset turns it off.
 // - Opening Output Device sends RefreshRumbleAudioEndpoints, and the list
@@ -133,6 +133,7 @@
             return s && words(s) === W.inactive && s;
         }, 5000, "the status line's words");
         if (status.classList.contains("caution")) throw new Error("the status line takes the caution color");
+        if (/bluetooth/i.test(c.textContent)) throw new Error("the card speaks of Bluetooth audio");
         rec(8604, "the status line shows the box's meter timer's words, Audio output is not running., in the secondary color, once the section is on the page");
 
         // -- The switch, and the controls that rest while it is off --

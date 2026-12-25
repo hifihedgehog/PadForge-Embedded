@@ -673,8 +673,10 @@ html[dir="rtl"] .pm-cells-in { transform: translateX(var(--pm-off, 0px)); }
 
 /* The head (3828-3859, ListColumnHead 2199-2254): "Games see", then a head
    for each column, 56 tall behind the column's hairline, 14 and 10 inside.
-   A device's light is 7 round, 5 down and 10 before its name. */
+   The line keeps the 56 where the controller has no device and so no
+   column. A device's light is 7 round, 5 down and 10 before its name. */
 .pm-listhead { flex: none; border-top: var(--Hairline) solid var(--SteelPaneLineBrush); }
+.pm-listhead > .pm-line { min-height: 56px; }
 .pm-gamessee { align-self: center; margin-inline-end: 12px; color: var(--TextFillColorTertiaryBrush); font-size: 12px; font-weight: 600; white-space: nowrap; }
 .pm-hcell {
     display: flex;
@@ -830,8 +832,10 @@ html[dir="rtl"] .pm-cells-in { transform: translateX(var(--pm-off, 0px)); }
 
 /* LevelBar (Controls/LevelBar.cs): 84 wide and 10 tall, a 4 tall track
    with round ends in the middle, the fill over it from the start or, on a
-   centered bar, from the middle, and a 1 wide tick over the middle. */
-.pm-bar { position: relative; flex: 0 1000 84px; min-width: 24px; height: 10px; margin-inline-start: 8px; }
+   centered bar, from the middle, and a 1 wide tick over the middle. The
+   84 is its width and no flex basis, since a tag is as wide as its parts'
+   widths and counts no basis among them. */
+.pm-bar { position: relative; flex: 0 1000 auto; width: 84px; min-width: 24px; height: 10px; margin-inline-start: 8px; }
 .pm-bar::before { content: ""; position: absolute; inset-inline-start: 0; inset-inline-end: 0; top: 3px; height: 4px; border-radius: 2px; background: var(--SteelLineBrush); }
 .pm-bar b { position: absolute; top: 3px; height: 4px; border-radius: 2px; background: var(--ColdBrush); }
 .pm-bar i { position: absolute; inset-inline-start: calc(50% - 0.5px); top: 0; width: 1px; height: 10px; background: var(--TextFillColorTertiaryBrush); }
@@ -995,6 +999,9 @@ html[dir="rtl"] .pm-cells-in { transform: translateX(var(--pm-off, 0px)); }
 .pm-srcbox.srcoff .sl-source { grid-column: mode / end; grid-row: 2; align-self: stretch; min-height: 46px; }
 .sl-own { flex: 1 1 auto; display: flex; align-items: center; min-width: 0; }
 .sl-own > .ui-combo { flex: 1 1 auto; min-width: 140px; }
+/* A longer word for Record, as some languages have, takes the picker's room
+   and none of the switches'. */
+.pm-srcbox:not(.narrow) .sl-own > .ui-combo { min-width: 0; }
 .sl-keys { flex: 1 1 auto; display: flex; flex-wrap: wrap; align-items: stretch; row-gap: 4px; min-width: 0; }
 .sl-keys > * { flex: 0 1 auto; display: flex; align-items: center; min-width: 0; max-width: 100%; min-height: 36px; }
 .sl-keygroup { margin-inline-end: 12px; }
@@ -1264,7 +1271,7 @@ html[dir="rtl"] .pm-cells-in { transform: translateX(var(--pm-off, 0px)); }
    is a DockPanel 4 over the rows (4426): the title in CardTitle, 16
    SemiBold in the body face (ControllerIcons.xaml 221-226), and Reset All
    docked at the head's end, 12 after the title (4430-4434). */
-.pad-kit .card-border.pm-ext-card { margin: 16px 0 0; }
+.pad-kit.card-border.pm-ext-card { margin: 16px 0 0; }
 .pm-ext-card .card-head.pm-ext-head { margin: 0 0 4px; }
 .pm-ext-card .pm-ext-title {
     flex: none;

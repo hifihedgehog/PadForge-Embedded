@@ -33,9 +33,9 @@
     };
     // The addresses PadForge opens: AboutPage.xaml.cs 26 and 84 and
     // UpdateController.cs 679. The box opens its own repository in place of
-    // PadForge's (PageOpen.Address), and its address of the last is
-    // BoxUpdates.NotesPage.
-    var DOCS = "https://padforge.org/docs/";
+    // PadForge's, and its own documentation (PageOpen.Address), and its
+    // address of the last is BoxUpdates.NotesPage.
+    var DOCS = "https://padforge.org/docs/embedded/";
     var REPO = "https://github.com/hifihedgehog/PadForge-Embedded";
     var RELEASES = /^https:\/\/github\.com\/[^\/]+\/[^\/]+\/releases(\/|$)/;
     var opens = [];

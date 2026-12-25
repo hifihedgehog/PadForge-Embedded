@@ -50,7 +50,8 @@
         mode: "Same as Lightbar", // 2199
         off: "Off", // 2200
         color: "One Color", // 2201
-        hint: "Press keys to select their lights, and press a selected key again to clear it. Ctrl+Tab moves on.", // 2202
+        // The page's own way out in place of Ctrl+Tab, which a browser keeps.
+        hint: "Press keys to select their lights, and press a selected key again to clear it. Ctrl+Enter moves on.", // 2202
         none: "No lights selected. Click or drag on the picture to select lights.", // 2203
         selected: "Selected: {0}", // 2204
         allKeys: "All Keys", // 2205
@@ -65,7 +66,7 @@
         clearSelection: "Clear Selection", // 2220
         pick: "Select by Pressing Keys", // 2221
         pickTip: "While on, a key pressed with the picture in focus selects its lights, and pressing it again "
-            + "clears them. Ctrl+Tab leaves the picture.", // 2222
+            + "clears them. Ctrl+Enter leaves the picture.", // 2222
         apply: "Apply Color", // 2223
         applyTip: "Give the selected lights the color above.", // 2224
         remove: "Remove Color", // 2225

@@ -53,7 +53,8 @@ static class UpdateCheck
         Is("About's GitHub", PageOpen.Address("https://github.com/" + UpdateService.Repo) == Ours, true);
         Is("the page where reports go", PageOpen.Address(UpdateService.ReportPage) == Ours + "/discussions/new?category=q-a", true);
         Is("a controller's form", PageOpen.Address(Own + "/issues/new?template=device_mapping.yml&title=a") == Ours + "/issues/new?template=device_mapping.yml&title=a", true);
-        foreach (var other in new[] { Ours, Ours + "/releases/tag/v7.0.1", Own + "-MIDI-Runtime/releases", "https://padforge.org/docs/", "https://github.com/hifihedgehog/HIDMaestro" })
+        Is("About's Documentation", PageOpen.Address(PadForge.Views.AboutPage.DocumentationUrl) == "https://padforge.org/docs/embedded/", true);
+        foreach (var other in new[] { Ours, Ours + "/releases/tag/v7.0.1", Own + "-MIDI-Runtime/releases", "https://padforge.org/", "https://github.com/hifihedgehog/HIDMaestro" })
             Is("no other address changes: " + other, PageOpen.Address(other) == other, true);
         failed += Offers();
         failed += NextStart();

@@ -6,7 +6,7 @@
 // Devices page has open, which the page reads, the picture the dialog
 // shows, what NoteText holds as the page reads it, the page's ways into the
 // dialog's handlers, the keys the page sends in place of the window's key
-// messages, and the step that opens it.
+// messages, those pressed at the box itself, and the step that opens it.
 //
 // Each name the dialog learns or forgets goes through LearnedKeyMaps, whose
 // Changed runs InputService's handler, which saves the settings
@@ -169,6 +169,35 @@ namespace PadForge.Views
         {
             if (Shut || !_vm.CanLearn) return;
             StartButton_Click(null, new RoutedEventArgs());
+            (_own ??= new OwnKeys(() => !Shut && _vm.IsListening, OwnKeyDown, OwnKeyUp)).Listen();
+        }
+
+        /// <summary>The keyboards at the box, while the dialog listens: the lit
+        /// light is on one of them (OwnKeys.cs).</summary>
+        OwnKeys _own;
+
+        /// <summary>A key pressed at the box, as OnPreviewKeyDown (75-98) takes
+        /// one: Ctrl+Tab stops, a Ctrl, a Shift or an Alt waits, and any other
+        /// key names the lit light.</summary>
+        void OwnKeyDown(int key)
+        {
+            if (key == OwnKeys.VK_TAB && _own.Ctrl)
+            {
+                _held.Clear();
+                _vm.Stop();
+            }
+            else if (OwnKeys.IsModifier(key)) _held.Add((0, key));
+            else
+            {
+                NameHeld();
+                NameFrom(0, key);
+            }
+        }
+
+        /// <summary>A key let go at the box (OnPreviewKeyUp, 100-110).</summary>
+        void OwnKeyUp(int key)
+        {
+            if (OwnKeys.IsModifier(key)) NameHeld();
         }
 
         /// <summary>Back, Skip, Forget and Stop (65-74), which take no click
@@ -242,31 +271,54 @@ namespace PadForge.Views
         }
 
         /// <summary>A key pressed while the dialog listens (OnPreviewKeyDown,
-        /// 67-83): every key is the dialog's then (69-70), a repeat names
-        /// nothing (72), Ctrl+Tab stops (74-78), and any other key names the
-        /// lit light (82), by its scan key, as ScanKey reads a key message
-        /// (KeyLightsView.cs 763-768), or by its key code where it has none
-        /// (NameFrom, 96-102). The page drops the Left Ctrl AltGr sends
-        /// ahead of its Right Alt, as IsAltGrLeftControl does (81,
+        /// 75-98): every key is the dialog's then (77-78), a repeat names
+        /// nothing (80), Ctrl+Tab stops (82-87), a Ctrl, a Shift or an Alt
+        /// waits until it is let go or another key follows (91-95), and any
+        /// other key names the lit light (97), by its scan key, as ScanKey
+        /// reads a key message (KeyLightsView.cs 763-768), or by its key code
+        /// where it has none (NameFrom, 118-124). The page drops the Left Ctrl
+        /// AltGr sends ahead of its Right Alt, as IsAltGrLeftControl does (90,
         /// KeyLightsView.cs 733-745).</summary>
         internal void KeyDown(int scanKey, int vk, bool repeat, bool ctrl)
         {
-            if (Shut || !_vm.IsListening || repeat) return;
+            if (!Hears() || repeat) return;
             if (vk == VK_TAB && ctrl)
             {
+                _held.Clear();
                 _vm.Stop();
                 return;
             }
+            if (vk is VK_CONTROL or VK_SHIFT or VK_MENU)
+            {
+                _held.Add((scanKey, vk));
+                return;
+            }
+            NameHeld();
             NameFrom(scanKey, vk);
         }
 
         /// <summary>A key released while the dialog listens (OnPreviewKeyUp,
-        /// 85-94): Print Screen names the light on its release, since Windows
-        /// sends its release alone (91-93).</summary>
+        /// 100-110): a Ctrl, a Shift or an Alt names the light then (107), and
+        /// so does Print Screen, since Windows sends its release alone
+        /// (108-109).</summary>
         internal void KeyUp(int scanKey, int vk)
         {
-            if (Shut || !_vm.IsListening) return;
+            if (!Hears()) return;
+            if (vk is VK_CONTROL or VK_SHIFT or VK_MENU or VK_SNAPSHOT) NameHeld();
             if (vk == VK_SNAPSHOT) NameFrom(scanKey, vk);
+        }
+
+        /// <summary>The page lost the focus, so it hears no key let go
+        /// (52-53).</summary>
+        internal void Left() => _held.Clear();
+
+        /// <summary>Whether the dialog listens. While it does not, no key
+        /// waits (77 and 102).</summary>
+        bool Hears()
+        {
+            if (!Shut && _vm.IsListening) return true;
+            _held.Clear();
+            return false;
         }
     }
 }

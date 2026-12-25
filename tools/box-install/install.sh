@@ -183,8 +183,8 @@ apt install -y --no-install-recommends $runtime $build || {
     apt install -y --no-install-recommends --no-remove --fix-broken &&
         apt install -y --no-install-recommends $runtime $build
 } || {
-    has $runtime $build || { say "not every package that the box needs could be installed"; exit 1; }
-    say "the packages could not be brought up to date, and the box has all of them"
+    has $runtime $build || { say "not every package that PadForge Embedded needs could be installed"; exit 1; }
+    say "the packages could not be brought up to date, but every one that PadForge Embedded needs is here"
 }
 # Nothing on a card written from the image brings its system up to date. The
 # Wi-Fi and Bluetooth parts hear anybody within radio range, and the SSH server
@@ -213,7 +213,7 @@ if ! getent passwd "$U" > /dev/null; then
     useradd --system $opt --home-dir "$H" --no-create-home --shell /usr/sbin/nologin \
         --comment "PadForge Embedded" "$U"
 elif [ "$(getent passwd "$U" | cut -d: -f6)" != "$H" ]; then
-    say "the account $U exists and its home is not $H, so it is not the box's"
+    say "the account $U exists and its home is not $H, so it is not PadForge Embedded's"
     exit 1
 fi
 install -d -o "$U" -g "$U" -m 0750 "$H"
@@ -357,7 +357,7 @@ trap '' HUP INT TERM PIPE
 : > "$L/.installing"
 sync
 if box_up; then
-    say "stopping the running box"
+    say "stopping PadForge Embedded"
     systemctl stop padforge-embedded.service
 fi
 # A folder of the old program can be a file in the new one, or a file a folder.
@@ -462,7 +462,12 @@ if dpkg-query -W -f '${Status}\n' 'linux-image-rpi-*' 2> /dev/null | grep -q 'ok
         systemctl enable padforge-embedded-bootloader.service
         if [ "$live" = yes ]; then
             systemctl daemon-reload
-            systemctl start padforge-embedded-bootloader.service || say "the bootloader's settings were not changed, see journalctl -u padforge-embedded-bootloader"
+            systemctl start padforge-embedded-bootloader.service ||
+                if "$L/bootloader-settings" --usb-c; then
+                    say "the package rpi-eeprom is too old for the USB-C port of a Raspberry Pi 5. Run sudo apt install rpi-eeprom and start the Pi again"
+                else
+                    say "the bootloader's settings were not changed, see sudo journalctl -u padforge-embedded-bootloader"
+                fi
         fi
     else
         say "leaving the bootloader's settings as they are"
@@ -492,7 +497,7 @@ if dpkg-query -W -f '${Status}\n' network-manager 2> /dev/null | grep -q 'ok ins
     put 0644 "$here/padforge-embedded-networkmanager.conf" "$D/padforge-embedded.conf"
     systemctl enable padforge-embedded-setup.service padforge-embedded-setup-redirect.socket
 else
-    say "network-manager is not installed, so the box opens no setup access point"
+    say "network-manager is not installed, so PadForge Embedded opens no setup network"
 fi
 
 # 8. The update helper's unit and the service. The box checks for updates only
@@ -508,7 +513,7 @@ if [ -f "$here/update.json" ] && [ ! -s "$A" ]; then
     put 0644 "$here/update.json" "$A"
     say "wrote the address for updates to $A"
 elif [ ! -s "$A" ]; then
-    say "this payload names no address for updates, so the box does not look for any"
+    say "this package names no address for updates, so PadForge Embedded does not look for any"
 fi
 put 0644 "$here/padforge-embedded-update.service" /etc/systemd/system/padforge-embedded-update.service
 systemctl enable padforge-embedded-update.service
@@ -521,7 +526,7 @@ rm -f "$L/.installing"
 sync
 if [ "$live" = yes ]; then
     systemctl daemon-reload
-    [ "$bluez" = same ] || systemctl try-restart bluetooth.service || say "bluetoothd did not take the box's settings, see journalctl -u bluetooth"
+    [ "$bluez" = same ] || systemctl try-restart bluetooth.service || say "bluetoothd did not take PadForge Embedded's settings, see journalctl -u bluetooth"
     udevadm control --reload
     # modprobe leaves a module that is loaded as it is, and an update can bring
     # another version. The box is stopped, so nothing holds the old one.
@@ -556,7 +561,7 @@ if [ "$live" = yes ]; then
     # (drivers/hid/hid-core.c 3127-3130 and 3155-3161).
     modprobe -r hid_nintendo 2> /dev/null || true
     if [ "$reboot" = yes ]; then
-        say "installed. Reboot to start the box"
+        say "installed. Reboot to start PadForge Embedded"
     elif [ "$start" = yes ]; then
         # A restart takes a new helper. The helper it stops closes its access
         # point and leaves the saved networks alone. Another program that
@@ -580,6 +585,11 @@ if [ "$live" = yes ]; then
         say "installed, not started"
     fi
 else
-    say "installed into this root. The box starts at its first boot"
+    say "installed into this root. PadForge Embedded starts at its first boot"
 fi
-say "the access code for the page is in $H/box.json once the box has started"
+# The page itself shows the code to whoever opens it, until it is used once
+# (PageServer.cs). The file is for root. Without step 7 nothing listens on
+# port 80.
+page="http://$(hostname).local"
+[ "$setup" = yes ] || page="$page:8088"
+say "PadForge's page is at $page. It shows its access code until the first use, and $H/box.json has it after that"

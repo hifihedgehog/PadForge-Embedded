@@ -86,6 +86,7 @@ static class RoomCheck
     static void Check()
     {
         NoGipInAComposite();
+        ControllersFirst();
         var (one, pad) = Plug(First, "Room Pad");
         var (other, second) = Plug(Second, "Second Pad");
         if (pad == null || second == null) return;
@@ -99,11 +100,27 @@ static class RoomCheck
         Wait(20, () => Failed(awayXbox));
         // It fails once on the default preset and again on its own.
         s_core.Pump(TimeSpan.FromSeconds(1));
-        SDL.SDL_DetachVirtualJoystick(other);
-        Wait(90, () => s_port.Says() == "");
-        Expect("a slot whose pad is unplugged leaves the port", s_port.Says() == "", "[" + s_port.Says() + "]");
         var loud = Add(VirtualControllerType.PlayStation, pad, Loud);
-        Wait(20, () => s_port.Says() == LoudIds);
+        Wait(20, () => loud.CableNote != "");
+        // Keys of the first pad's slot beside it, which keep the DualSense off
+        // the port as well. Once the first pad is unplugged nothing of its
+        // slots holds a place against the controller in use.
+        Off(loud);
+        var awayKeys = Add(VirtualControllerType.KeyboardMouse, second, null);
+        awayKeys.Mappings.First(m => m.TargetSettingName == "KbmKeyA0").LoadDescriptor("Button 0");
+        Wait(20, () => s_port.Live().Length > 1);
+        On(loud);
+        Wait(20, () => loud.CableNote != "");
+        Expect("a DualSense with its audio is left out beside a pad and keys", s_port.Live().Length > 1 && loud.CableNote != "",
+            "[" + s_port.Says() + "] " + loud.CableNote);
+        SDL.SDL_DetachVirtualJoystick(other);
+        Wait(90, () => s_port.Says() == LoudIds);
+        Expect("slots whose pad is unplugged leave the port to it", s_port.Says() == LoudIds && loud.CableNote == "",
+            "[" + s_port.Says() + "] " + loud.CableNote);
+        // The last slot of the list, so its delete moves none. The checks
+        // below need sixteen of their own.
+        new PadForge.MainWindowShell(s_core).DeleteNow(awayKeys.PadIndex);
+        s_core.Pump(TimeSpan.FromSeconds(1));
         var keys = Add(VirtualControllerType.KeyboardMouse, pad, null);
         keys.Mappings.First(m => m.TargetSettingName == "KbmKeyA0").LoadDescriptor("Button 0");
         Wait(20, () => keys.CableNote != "");
@@ -466,6 +483,24 @@ static class RoomCheck
         var rows = s_core.ViewModel.Devices.Devices.OfType<DeviceRowViewModel>().Select(r => r.InstanceGuid).ToHashSet();
         lock (SettingsManager.UserDevices.SyncRoot)
             return SettingsManager.UserDevices.Items.FirstOrDefault(d => d.IsOnline && d.VendorId == Vendor && d.ProdId == product && rows.Contains(d.InstanceGuid));
+    }
+
+    /// <summary>The bridge takes the controllers first, whatever port they
+    /// have, since the composite has the first device's IDs and names
+    /// (BoxGadget.Members). And a preset with more endpoints than the port is
+    /// refused alone, while every other one is taken.</summary>
+    static void ControllersFirst()
+    {
+        var on = new[]
+        {
+            ("keyboard", BoxModel.CableRoom.Form(BoxModel.BoxInput.KeyboardId)), ("mouse", BoxModel.CableRoom.Form(BoxModel.BoxInput.MouseId)),
+            ("midi", BoxModel.BoxMidiEndpoint.OnCable), ("pad", BoxModel.CableRoom.Form(Ds4)), ("other", BoxModel.CableRoom.Form("switch-pro")),
+        };
+        string order = string.Join(" ", BoxModel.BoxGadget.Members(on));
+        Expect("controllers stand first on the cable", order == "pad other keyboard mouse midi", order);
+        var refused = HMaestroProfileCatalog.AllProfiles.Where(p => BoxModel.CableRoom.Form(p.Id) is { } form
+            && BoxModel.BoxGadget.Refusal(form, Array.Empty<BoxModel.BoxDeviceInfo>()) != null).Select(p => p.Id).ToList();
+        Expect("the one preset too large for the port is refused alone", refused.Count == 1 && refused[0] == "xbox-360-wireless", string.Join(" ", refused));
     }
 
     /// <summary>Every preset whose interface is a GIP gamepad's is refused

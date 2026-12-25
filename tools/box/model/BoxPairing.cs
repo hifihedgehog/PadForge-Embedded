@@ -641,6 +641,42 @@ internal sealed class BoxDs3Pairing
     /// are.</summary>
     internal static Func<byte[], bool> AllowCable;
 
+    static bool? s_radioTakesThem;
+
+    /// <summary>Whether BlueZ lets a controller that was paired on its cable
+    /// connect by radio afterward. These controllers keep no link key, and
+    /// BlueZ takes them without one from 5.83 on (its commit ba101f47d).
+    /// Debian 13 has 5.82.</summary>
+    internal static bool RadioTakesThem
+    {
+        get => s_radioTakesThem ??= TakesThem(File.Exists(Packages) ? File.ReadLines(Packages) : []);
+        set => s_radioTakesThem = value;
+    }
+
+    const string Packages = "/var/lib/dpkg/status";
+
+    /// <summary>Whether BlueZ's sixaxis plugin writes this one's pairing on
+    /// its cable: a DualShock 3 or a Navigation controller, by the numbers
+    /// the plugin gives it (profiles/input/sixaxis.h 34-58 at 5.82).</summary>
+    internal static bool PairsOnItsCable(string modalias) =>
+        modalias.StartsWith("usb:v054Cp0268", StringComparison.OrdinalIgnoreCase) || modalias.StartsWith("usb:v054Cp042F", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>Reads the version of BlueZ from Debian's list of
+    /// packages.</summary>
+    internal static bool TakesThem(IEnumerable<string> packages)
+    {
+        bool bluez = false;
+        foreach (string line in packages)
+        {
+            if (line.Length == 0) bluez = false;
+            else if (line == "Package: bluez") bluez = true;
+            else if (bluez && line.StartsWith("Version: ", StringComparison.Ordinal))
+                return Version.TryParse(new string(line[(line.LastIndexOfAny([' ', ':']) + 1)..].TakeWhile(c => char.IsAsciiDigit(c) || c == '.').ToArray()), out var v)
+                    && v >= new Version(5, 83);
+        }
+        return false;
+    }
+
     internal BoxDs3Pairing(Action<string> step = null)
     {
         _step = line =>

@@ -79,7 +79,7 @@
         Extras_Crosshair_TShape: "T Shape",
         Extras_Crosshair_TShapeHint: "No top arm.",
         Extras_Crosshair_Width: "Width",
-        Box_Display_None: "No display is connected to this device.",
+        Box_Overlays_NoDisplay: "PadForge is not on a display now, so no overlay shows.",
         Box_Display_Own: "This device\u2019s own display",
         Pad_ConstantForce_X: "X",
         Pad_ConstantForce_Y: "Y",
@@ -378,7 +378,7 @@
         titles.appendChild(size);
         head.appendChild(titles);
         card.appendChild(head);
-        var none = S.h("div", "ex-small ex-os-none", W.Box_Display_None);
+        var none = S.h("div", "ex-small ex-os-none", W.Box_Overlays_NoDisplay);
         card.appendChild(none);
         var map = S.h("div", "ex-os-map"), made = {};
         map.setAttribute("role", "group");
@@ -532,7 +532,7 @@
     function crosshairPage(m, x) {
         var stage = window.padforge.model.root().OverlayStage, over = null;
         if (stage) {
-            over = S.h("div", "ex-small ex-os-none ex-os-over", W.Box_Display_None);
+            over = S.h("div", "ex-small ex-os-none ex-os-over", W.Box_Overlays_NoDisplay);
             var there = function () { over.hidden = stage.HasDisplay === true; };
             m.src.watch(stage, "HasDisplay", there);
             there();

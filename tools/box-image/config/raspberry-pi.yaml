@@ -1,5 +1,5 @@
-# The box's image, one for the Raspberry Pi 4, 400, 5 and 500, built by
-# rpi-image-gen (build.sh). Debian 13 with no desktop. NetworkManager brings
+# The box's image, one for the Raspberry Pi 4 Model B, 400, 5, 500 and
+# 500+, built by rpi-image-gen (build.sh). Debian 13 with no desktop. NetworkManager brings
 # up Ethernet, and the Wi-Fi network that rpi-preseed writes as a keyfile at
 # the first boot from rpi-preseed.toml on the boot partition, the file
 # Raspberry Pi Imager writes for an OS whose init_format is rpi-preseed. The

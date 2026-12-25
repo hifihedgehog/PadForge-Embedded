@@ -55,14 +55,14 @@ internal static class PlatformWords
         // a helper it did not start (Strings.resx, Automation_ and Web_).
         "Automation_Status_Failed_Format", "Automation_Request_FromUnknown", "Automation_Result_UnnamedProgram",
         "Web_Helper_Why_NotStarted",
-        // A snapshot's words on the Settings page, which name the system a
-        // snapshot takes (Strings.resx 1334 and 1358 at bb59658c8): on the box it is
-        // Linux. The rumble tones' playback device, whose System Default is
+        // The line under Save Snapshot on the Settings page, which names the
+        // system a snapshot takes (Strings.resx 1358 at bb59658c8): on the box
+        // it is Linux. The rumble tones' playback device, whose System Default is
         // the system's own (5305): on the box it is ALSA's default card.
         // And what the Steam logon sends (4938): SteamKit sends Linux's
         // version and hashes Linux's machine ID, the adapters' addresses and
         // the root partition's ID there (HardwareUtils.cs 166-226).
-        "Settings_SaveSnapshot_Hint", "Settings_DiagnosticsSnapshotTooltip",
+        "Settings_SaveSnapshot_Hint",
         "Pad_RumbleAudio_OutputDevice_Tooltip", "Settings_CommunityConfigsDesc",
         // The Controller Screen's step that gives an Apex 4 back, and its end
         // for a pad that did not answer as one (Strings.resx 1704 and 1715):
@@ -257,6 +257,10 @@ internal static class PlatformWords
         // The DJI family's, which names this PC (Strings.resx, DjiPair_Instructions).
         ["DjiPair_Instructions"] = "Put the remote and this device on the same network, then add the remote\u2019s IPv4 address. The remote " +
             "serves its sticks on port 40007 only on firmware from before DJI closed that port.",
+        // What the two families say where BlueZ refuses the controllers
+        // over Bluetooth (PairDevice.cs, PickFamily).
+        ["Box_Pair_Ds3_Cable"] = "This device cannot connect a DualShock 3 over Bluetooth yet. The controller works on its USB cable.",
+        ["Box_Pair_Move_Cable"] = "This device cannot connect a PlayStation Move or Navigation controller over Bluetooth yet.",
         ["Ds3Pair_Step_Radio"] = "Reading this device\u2019s Bluetooth radio\u2026",
         ["Ds3Pair_Step_Write"] = "Writing this device\u2019s Bluetooth address into the controller\u2026",
         // Drive Keyboard Screens' label and switch (Strings.resx 6014 and
@@ -299,7 +303,6 @@ internal static class PlatformWords
         ["Extras_Crosshair_Footer"] = "Crosshairs show at the center of the PC\u2019s picture. While this page is open, they also show " +
             "without a PC\u2019s picture. A macro can show or hide a crosshair by its number.",
         ["Box_Display_Own"] = "This device\u2019s own display",
-        ["Box_Display_None"] = "No display is connected to this device.",
         // The Novint Falcon card (Strings.resx 6214-6218, 6222, 6224, 6228,
         // 6229, 6235, 6244 and 6246). The box loads libdhd.so from Force Dimension's SDK for
         // Linux on aarch64, which the user downloads and chooses on the card
@@ -418,7 +421,7 @@ internal static class PlatformWords
         ["Box_FirstVisit_Lead"] = "PadForge\u2019s page opens only with this code, and the address below " +
             "includes it.",
         ["Box_FirstVisit_Open"] = "Open Page",
-        ["Box_FirstVisit_Keep"] = "The code shows here until it first opens PadForge\u2019s page. Keep the " +
+        ["Box_FirstVisit_Keep"] = "The code shows here until it first opens PadForge\u2019s page or a PC is paired. Keep the " +
             "address to open the page on another device.",
         ["Box_FirstVisit_NoCode"] = "PadForge did not hand over its code. Reload this page.",
         ["Box_NeedsCode"] = "This page opens only with its access code. Use the full address, code included.",
@@ -453,6 +456,7 @@ internal static class PlatformWords
         ["Box_RemotePlay_Display_Format"] = "{0}, {1} x {2}, {3} Hz",
         ["Box_RemotePlay_NoDisplay"] = "No display is connected.",
         ["Box_RemotePlay_DisplayOff"] = "While this is off, a desktop or another program can use the display.",
+        ["Box_RemotePlay_DisplayTaken"] = "A desktop or another program is using the display. PadForge takes it when that program ends.",
         ["Box_RemotePlay_DisplayHint"] = "Set the screen edges, resolution and HDMI socket in PadForge\u2019s settings on the display.",
         // The pages of the box's own display (screen/ScreenPages.cs and the files
         // beside it). Where PadForge or another page of the box has the same words,
@@ -534,9 +538,9 @@ internal static class PlatformWords
         ["Box_Screen_End_Replaced_Line_Format"] = "This device shows {0} on another page.",
         ["Box_Screen_End_Off"] = "Remote Play Is Off",
         ["Box_Screen_End_Off_Line_Format"] = "Turn it on in PadForge on {0}.",
-        ["Box_Screen_End_Failed_Line_Format"] = "{0} could not make the picture. If it has an N edition of Windows, install the Media Feature Pack there.",
+        ["Box_Screen_End_Failed_Line_Format"] = "{0} could not encode the picture. If it has an N edition of Windows, install the Media Feature Pack there.",
         ["Box_Screen_End_NoDecoder_Line"] = "The video decoder of this device failed again and again. Restarting the device can help.",
-        ["Box_Screen_End_NoHevc_Line_Format"] = "This device takes only HEVC video, and {0} could not make it. Older graphics cards cannot. " +
+        ["Box_Screen_End_NoHevc_Line_Format"] = "This device takes only HEVC video, and {0} could not encode it. Older graphics cards cannot. " +
             "On an N edition of Windows, install the Media Feature Pack.",
         ["Box_Screen_AskAgain"] = "Ask Again",
         ["Box_Screen_AskAgain_Wait_Format"] = "Ask Again in {0}",
@@ -754,6 +758,9 @@ internal static class PlatformWords
         // another machine (IdentityProtector.cs 128). Both name a PC, and
         // either machine may be a box.
         ["Update_NoBuildForThisPc"] = "The newest version has no build for this device\u2019s processor yet.",
+        // The update card while the helper installs: it stops this program and
+        // starts it again, and the page waits for it.
+        ["Box_Update_Installing"] = "Installing the update. PadForge restarts when it is done, and then this page comes back by itself.",
         ["RemoteLink_StatusWrongMachine"] = "Remote Link identity is secured to another device. Switch to a portable mode on the " +
             "original device to move it.",
         // Head Tracking. The box reads OpenTrack's UDP output. FreeTrack's
@@ -776,6 +783,102 @@ internal static class PlatformWords
             "While it listens, a wheel\u2019s RPM shift LEDs read the game from here too.",
         ["Mapping_AxisRelative_Tooltip"] = "For a trackball or a spinner that reports how far it turned. When on, the axis holds a position " +
             "as Mouse Travel does and takes the travel settings.",
+        // The Lighting card's switch that stops a slot from lighting a device,
+        // without the sentence on a vendor row. The box lights a device itself
+        // and has no row that stands for a maker's software.
+        ["Pad_Lighting_ControlDevice_Tooltip"] = "Off stops this virtual controller from lighting the device. A Set Chroma " +
+            "Color macro on this virtual controller still paints a Razer device.",
+        // The snapshot's tooltip on the Settings page, which names the system a
+        // snapshot takes. The page has no switch for the diagnostics log, so
+        // the sentence on the log is left out.
+        ["Settings_DiagnosticsSnapshotTooltip"] = "Takes the app, Linux, your devices and settings as they are now, with the " +
+            "most recent engine events, and opens them for you to read before you save them.",
+        // PadForge reads Razer's analog keyboards through Razer Synapse, which
+        // runs on Windows alone, so Razer is not among the makers here. The
+        // makers' own configurators run on a PC too, where they do not hold a
+        // keyboard that is plugged into the box.
+        ["Settings_AnalogKeyboardsTooltip"] = "Reads how far every key is pressed on analog keyboards from Wooting, " +
+            "SteelSeries, Keychron, NuPhy, DrunkDeer, AULA, and other makers, each as its own device row. The documentation " +
+            "lists every supported model.",
+        // A subscribed config lies in the Steam folder of a PC. The box has
+        // none, so a config without a file can only be opened on Steam
+        // Workshop.
+        ["Settings_ShowLegacyConfigsTooltip"] = "Some older configs have no downloadable file on Steam\u2019s CDN. PadForge " +
+            "lists them with a Legacy badge and offers to open the config on Steam Workshop.",
+        // Set Chroma Color. PadForge hands the color to Razer Synapse, which
+        // paints all devices of a kind and has a row for every Razer device at
+        // once. The box has no Synapse and colors the assigned devices itself.
+        ["MacroAction_SetChromaColor_Tooltip"] = "Paints the Razer devices assigned to this virtual controller one color while " +
+            "the action runs.",
+        ["MacroAction_SetChromaColor_Hint"] = "For the duration above, paints this color on the Razer devices assigned to this " +
+            "virtual controller. It overrides the lighting any virtual controller sets under Lights & Sound, then hands the " +
+            "lighting back. To hold the color for as long as the trigger is held, use While Held with Until Release. When two " +
+            "macros paint at once, the one lower in the list wins, so put a full-press macro below its soft-press twin. When " +
+            "macros on two virtual controllers paint the same Razer device, the smaller player number wins.",
+        // PadForge says that an iCade pad's letters still reach the program in
+        // the foreground. The box has no program there.
+        ["Devices_ReadAsICadeTooltip"] = "For a pad in iCade mode, which pairs as a Bluetooth keyboard and types a letter for " +
+            "each press and each release. PadForge reads it as a controller.",
+        // The play time on a keyboard's screen and on its overlay, without the
+        // sentence on a profile tied to a game's program. The game runs on
+        // another machine, and the box does not see it start.
+        ["KeyboardScreen_Hint_PlayTime"] = "The screen shows the hours and minutes since the active profile switched in. Under " +
+            "the Default profile it counts from the engine\u2019s start.",
+        ["KeyboardScreen_Hint_PlayTime_Overlay"] = "The overlay shows the hours and minutes since the active profile switched " +
+            "in. Under the Default profile it counts from the engine\u2019s start.",
+        // The preview of a mouse family follows a mouse that is plugged into
+        // the box. The mouse of the PC that shows the page does not move it.
+        ["Mapping_Preview_Moving"] = "Previewing. Move the mouse plugged into this device.",
+        ["Mapping_Preview_Tooltip"] = "Shows how this family follows the mouse plugged into this device. Nothing is mapped " +
+            "until you pick it.",
+        // Rumble from the bass. PadForge listens to the sound of the PC it runs
+        // on. The box hears what a computer plays to a virtual PlayStation
+        // controller, the one kind that takes sound.
+        ["Pad_AudioTriggerRumble_Description"] = "Drive the trigger motors from the bass in the sound your computer plays to " +
+            "this virtual controller. Only a PlayStation virtual controller takes sound. Game-driven trigger force overrides " +
+            "while it\u2019s active.",
+        ["Settings_AudioRumbleDesc"] = "Drive controller rumble from the bass in the sound your computer plays to this virtual " +
+            "controller. Only a PlayStation virtual controller takes sound.",
+        ["Pad_AudioRumble_FoldHint"] = "Rumble from the bass in your computer\u2019s sound",
+        // Adaptive triggers without the game mods. A mod sends its trigger
+        // effects to a program on the PC that runs the game, so none of them
+        // reaches the box.
+        ["Pad_ImpulseTriggers_AtTranslate_Tooltip"] = "When a game drives this slot as a virtual DualSense, or a macro plays " +
+            "an Adaptive Trigger Effect, the vibration-style adaptive trigger effects play on this controller\u2019s impulse " +
+            "trigger motors. Resistance-style effects have no vibration equivalent and are ignored.",
+        ["Pad_AdaptiveTriggers_Subtitle"] = "Configure trigger feedback effects on the assigned physical DualSense. Trigger " +
+            "effects from a game are forwarded automatically. Settings here add a user-configured layer that runs when no game " +
+            "is writing.",
+        ["Pad_AdaptiveTriggers_Subtitle_Flydigi"] = "Configure trigger feedback effects on this controller\u2019s force " +
+            "triggers. Trigger effects from a game on a virtual DualSense play automatically. Settings here add a " +
+            "user-configured layer that runs when no game is writing.",
+        ["Pad_AdaptiveTriggers_Subtitle_FlydigiVibration"] = "Configure trigger feedback effects on this controller. Its " +
+            "triggers vibrate and do not resist, so each effect plays as a vibration that follows what the effect does: a " +
+            "burst where a trigger breaks, a build-up and a release for a bow. Trigger effects from a game on a virtual " +
+            "DualSense play automatically. Settings here add a user-configured layer that runs when no game is writing.",
+        // The reset of an Extended slot's fields, without the OEM override
+        // flag. That flag names a controller in the registry of Windows.
+        ["Pad_ExtendedResetDefaultsTooltip"] = "Snap every override field back to the current profile\u2019s catalog values " +
+            "(Product String, VID, PID, stick/trigger/POV/button counts).",
+        // What an imported Steam config would run or start. The box starts no
+        // program that a config names.
+        ["Import_NoteRuns_Format"] = "Its buttons run these on a PC, and nothing here: {0}.",
+        ["Import_NoteStarts_Format"] = "On a PC it starts this program when it loads. Here it starts nothing: {0}.",
+        // Text Block. PadForge hands the text to Windows, which takes any
+        // character. The box presses the keys of a keyboard, in the layout
+        // chosen on the Settings page (Box_KeyboardLayout), so a character
+        // needs a key there.
+        ["MacroAction_TextBlock_Tooltip"] = "Types the text as keystrokes when the macro runs. A character that has no key in " +
+            "the layout under Keyboard Layout in Settings is left out. Newlines press Enter. Pasted tab characters press Tab " +
+            "(typing Tab here moves to the next field). Use Key Press for key combos.",
+        // The profile shortcut as a macro action, without showing or hiding the
+        // window. The page is in a browser, and the box has no window of its
+        // own.
+        ["MacroAction_ProfileShortcut_Tooltip"] = "Does what a profile shortcut does: loads a named profile, the next one or " +
+            "the previous one, or turns the virtual controllers off and on.",
+        // PadForge lists a theme file by its path and reads it there. A browser
+        // hands over the file and not its path, so the box keeps a copy.
+        ["Settings_ThemeAddTip"] = "List a theme file. PadForge keeps a copy of it.",
     };
 
     /// <summary>The keys that borrow another key's words, in every language.

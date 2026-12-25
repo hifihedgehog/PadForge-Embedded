@@ -15,8 +15,8 @@
 //
 // PadForge's server answers on 127.0.0.1 alone (DsuMotionServer.cs 154).
 // The box's answers on every address, and the
-// hint names the address the page was opened at in 127.0.0.1's place
-// (pages/extras.js). This script reads no motion: dsu-client.py reads it
+// hint names the box's own address in numbers in 127.0.0.1's place, also
+// where the page was opened by the box's name (pages/extras.js). This script reads no motion: dsu-client.py reads it
 // from another board. The script puts back each value it changed. Restore
 // the board's settings after the run all the same.
 (async function () {
@@ -153,8 +153,12 @@
         var said = q(".ex-line", page());
         if (said.textContent !== W.pageLine || said.title !== W.description) throw new Error("the head's line or its tooltip differs from PadForge's");
         var hint = q(".ex-status-card .ex-status-hint", page());
-        if (!shows(hint) || hint.textContent !== W.hint.replace("127.0.0.1", location.hostname) || hint.title !== W.footer)
-            throw new Error("the status card's hint or its tooltip differs from PadForge's with the page's address");
+        // The box names itself in the answer that the Access Code card reads.
+        var own = new URL((await (await fetch("/api/access-code", { credentials: "same-origin", cache: "no-store" })).json()).address).hostname;
+        await B.waitFor(function () { return shows(hint) && hint.textContent === W.hint.replace("127.0.0.1", own); }, 8000,
+            "the status card's hint to name the box's address");
+        if (hint.title !== W.footer) throw new Error("the hint's tooltip differs from PadForge's");
+        out.notes.push("the hint names " + (/^[\d.]+$/.test(own) ? "the box's address in numbers" : "the box's name"));
         var sw = switchIn(q(".ex-page-switch", page()), W.enable), state = q(".ex-sw-state", page());
         if (sw.checked || state.textContent !== W.off) throw new Error("the page's switch does not show Off");
         var offWords = statusText().textContent;

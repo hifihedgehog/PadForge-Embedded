@@ -211,6 +211,11 @@ namespace PadForge.Views
     /// buttons are copied from it (lines.json).</summary>
     public partial class OnScreenKeyboardWindow : System.Windows.Window
     {
+        /// <summary>Whether a keyboard menu may open it. Nobody would see it
+        /// here, so false, but for the check of what holds a controller
+        /// (InputManager.OnScreenKeyboard.cs, OpenKeyboard).</summary>
+        internal static bool Shows { get; set; }
+
         internal OnScreenKeyboardWindow(Action<PadForge.Common.Input.OskCommand> post, Action<int, int> moved, Action<int> resized) { }
 
         public void HideKeyboard() { }

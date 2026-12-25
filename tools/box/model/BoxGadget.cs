@@ -265,7 +265,8 @@ namespace BoxModel
 
         /// <summary>Why <paramref name="device"/> cannot share the port with
         /// <paramref name="plugged"/>, or null when it can. A port of one
-        /// device takes any device. Several make the bridge's composite, which
+        /// device takes any device it has the endpoints for
+        /// (<see cref="TooLarge"/>). Several make the bridge's composite, which
         /// takes devices of one speed whose interfaces are HID or Audio 1.0,
         /// with interface, endpoint, HID class and audio class descriptors
         /// and no audio endpoint that names a sync endpoint, within the port's
@@ -282,7 +283,7 @@ namespace BoxModel
         /// above composite_refusal).</summary>
         internal static string Refusal(BoxDeviceInfo device, IReadOnlyList<BoxDeviceInfo> plugged)
         {
-            if (plugged.Count == 0) return null;
+            if (plugged.Count == 0) return TooLarge(device);
             string name = device.ProfileId;
             if (plugged.Any(d => d.HighSpeed != device.HighSpeed))
                 return $"The box's USB device port holds devices of one speed together, so {name} cannot join the devices on it.";
@@ -339,9 +340,25 @@ namespace BoxModel
                 if (named.Any(a => !seen.Contains(a)))
                     return mixed;
             }
-            if (ins > MaxEndpoints || outs > MaxEndpoints)
-                return $"The box's USB device port has {MaxEndpoints} IN and {MaxEndpoints} OUT endpoints, and {name} needs more than are free.";
-            return null;
+            return ins > MaxEndpoints || outs > MaxEndpoints ? Full(name) : null;
+        }
+
+        private static string Full(string name) =>
+            $"The box's USB device port has {MaxEndpoints} IN and {MaxEndpoints} OUT endpoints, and {name} needs more than are free.";
+
+        /// <summary>Why the port cannot hold <paramref name="device"/> even
+        /// alone, or null when it can: the device has more endpoints than the
+        /// port. The receiver for wireless Xbox 360 pads has 8 each
+        /// way.</summary>
+        private static string TooLarge(BoxDeviceInfo device)
+        {
+            byte[] c = device.GamepadAlone ? GamepadInterfaceAlone(device.Configuration) : device.Configuration;
+            if (c == null || c.Length < 9) return null;
+            var seen = new HashSet<int>();
+            for (int i = c[0]; i + 2 <= c.Length && c[i] >= 2 && i + c[i] <= c.Length; i += c[i])
+                if (c[i + 1] == 5 && c[i] >= 7) seen.Add(c[i + 2]);
+            int ins = seen.Count(a => (a & 0x80) != 0);
+            return Math.Max(ins, seen.Count - ins) > MaxEndpoints ? Full(device.ProfileId) : null;
         }
 
         /// <summary>The profile of a device on the port that shares it with
@@ -590,6 +607,23 @@ namespace BoxModel
             p.Dispose();
         }
 
+        /// <summary>The bridge's argument for each device, in the order it
+        /// takes them: SOCKET,BUSID with the bus ID HIDMaestro gave the device
+        /// on its socket (usbip-gadget.c, main), and gamepad: before it for an
+        /// Xbox 360 pad with its game controller interface alone
+        /// (strip_to_gamepad). The composite has the IDs and names of its
+        /// first device (present_composite), and Steam does not know a
+        /// gamepad that stands behind a keyboard's. So the controllers come
+        /// first, and keyboards, mice and MIDI after them, each by
+        /// port.</summary>
+        internal static string[] Members(IEnumerable<(string Socket, BoxDeviceInfo Device)> plugs) =>
+            plugs.OrderBy(p => Follows(p.Device) ? 1 : 0)
+                .Select(p => (p.Device.GamepadAlone ? "gamepad:" : "")
+                    + (string.IsNullOrEmpty(p.Device.BusId) ? p.Socket : p.Socket + "," + p.Device.BusId)).ToArray();
+
+        private static bool Follows(BoxDeviceInfo device) =>
+            device.Kind == "Midi" || PadForge.Common.Input.HMaestroProfileCatalog.GetProfileById(device.ProfileId)?.Type?.ToLowerInvariant() is "keyboard" or "mouse";
+
         /// <summary>sudo -n sh gadget-run - SOCKET, each argument its own, or
         /// sh gadget-run - SOCKET as this process's user.</summary>
         private void StartLocked()
@@ -607,13 +641,7 @@ namespace BoxModel
             }
             psi.ArgumentList.Add(_script);
             psi.ArgumentList.Add("-");
-            // SOCKET,BUSID: the bus ID HIDMaestro gave the device on its
-            // socket (usbip-gadget.c, main).
-            // gamepad:SOCKET: an Xbox 360 pad with its game controller
-            // interface alone (usbip-gadget.c, strip_to_gamepad).
-            foreach (var plug in _plugs.Values)
-                psi.ArgumentList.Add((plug.Device.GamepadAlone ? "gamepad:" : "")
-                    + (string.IsNullOrEmpty(plug.Device.BusId) ? plug.Socket : plug.Socket + "," + plug.Device.BusId));
+            foreach (string member in Members(_plugs.Values)) psi.ArgumentList.Add(member);
             if (_trace != null)
             {
                 psi.ArgumentList.Add("--trace");

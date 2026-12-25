@@ -8,12 +8,14 @@
 //   it), while the box is joining, or when none failed.
 // - In a view that stayed open, a failure with no reason names the password for
 //   a locked network and not for an open one.
+// - A network that hides its name is joined by the name that is typed, with a
+//   password or without one, and a failure says to check the name.
 (async function () {
     "use strict";
     var B = window.BoxClick;
     var args = window.__boxClick || {};
     var out = B.result("setup.html");
-    var frame = null, html = "";
+    var frame = null, html = "", asked = null;
     var state = null, NETWORKS = [{ id: "41", ssid: "Attic", signal: 80, security: "wpa-psk" }, { id: "42", ssid: "Cafe", signal: 60, security: "none" }];
     var GONE = "no longer sees", ADDRESS = "got no address", PLAIN = "could not join", CHECK = "Check the password";
 
@@ -23,13 +25,14 @@
         if (frame) frame.remove();
         frame = document.createElement("iframe");
         frame.style.cssText = "position: fixed; inset: 0; width: 500px; height: 900px; z-index: 1000; background: #000";
-        window.setupAnswer = function (path) {
+        window.setupAnswer = function (path, init) {
+            if (path === "/setup/join") asked = JSON.parse(init.body);
             var a = path === "/setup/state" ? state : path === "/setup/networks" ? { networks: NETWORKS } : { accepted: true, address: "http://box.local/" };
             return Promise.resolve(new Response(JSON.stringify(a), { status: 200 }));
         };
-        frame.srcdoc = html.replace("<head>", "<head><script>window.fetch = function (path) { return parent.setupAnswer(path); };</scr" + "ipt>");
+        frame.srcdoc = html.replace("<head>", "<head><script>window.fetch = function (path, init) { return parent.setupAnswer(path, init); };</scr" + "ipt>");
         document.body.appendChild(frame);
-        await B.waitFor(function () { return frame.contentDocument && frame.contentDocument.querySelectorAll("#networks button").length === 2; }, 8000, "the networks");
+        await B.waitFor(function () { return frame.contentDocument && frame.contentDocument.querySelectorAll("#networks button").length === 3; }, 8000, "the networks");
     }
     function said() {
         var p = frame.contentDocument.getElementById("problem");
@@ -82,6 +85,31 @@
             expect("a view that stayed open, " + NETWORKS[i].ssid, said(), [NETWORKS[i].ssid, PLAIN].concat(i === 0 ? [CHECK] : []), i === 0 ? null : CHECK);
         }
         out.records.push({ line: 1, check: "a view that stayed open names the password for a locked network alone" });
+
+        for (var k = 0; k < 2; k++) {
+            await open({ state: "hotspot", error: null, reason: null, tried: null, givesCode: true });
+            var v = frame.contentDocument, el = function (id) { return v.getElementById(id); };
+            if (el("name-field").getClientRects().length) throw new Error("the name's field shows before another network is picked");
+            el("other-network").click();
+            if (!el("name-field").getClientRects().length || !el("password-field").getClientRects().length || !el("password-hint").getClientRects().length)
+                throw new Error("another network asks for no name, no password or says nothing about one that has none");
+            asked = null;
+            el("connect").click();
+            await B.sleep(100);
+            if (asked) throw new Error("a join without a name was sent");
+            el("name").value = " Cellar ";
+            el("password").value = k ? "" : "12345678";
+            el("connect").click();
+            await B.waitFor(function () { return !el("handover").hidden; }, 5000, "the hand-over to a typed network");
+            if (JSON.stringify(asked) !== JSON.stringify({ name: "Cellar", password: k ? "" : "12345678" })) throw new Error("the join of a typed network is " + JSON.stringify(asked));
+            state = failed("gone", null);
+            await B.waitFor(function () { return !!said(); }, 8000, "the failure of a typed network");
+            await B.sleep(500);
+            expect("a typed network that is not there", said(), ["Cellar", "Check the name"]);
+            v.querySelectorAll("#networks button")[0].click();
+            if (el("name-field").getClientRects().length || el("password-hint").getClientRects().length) throw new Error("a network of the list asks for a name");
+        }
+        out.records.push({ line: 1, check: "a network that hides its name is joined by the name typed, and a failure says to check the name" });
         out.ok = true;
     } catch (e) {
         out.error = String(e && e.message || e);

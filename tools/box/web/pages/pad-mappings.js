@@ -835,6 +835,17 @@
         return this.legend;
     };
 
+    // The control of the chip that has the keyboard, and the keyboard back
+    // on that control's chip once the chips are built again.
+    function heldChip(lg) {
+        var at = lg && lg.chips.filter(function (c) { return c.el === document.activeElement; })[0];
+        return at ? at.row.TargetSettingName : null;
+    }
+    function holdChip(lg, target) {
+        if (!target) return;
+        lg.chips.forEach(function (c) { if (c.row.TargetSettingName === target) c.el.focus({ preventScroll: true }); });
+    }
+
     // ClearAnnotationVisuals (246-253).
     View.prototype.clearLegend = function () {
         var lg = this.legend;
@@ -856,6 +867,7 @@
     // (OnAnnotationRowPropertyChanged, 258-286, and QueueAnnotationRebuild,
     // 288-298). A row's wording changes only its readout.
     View.prototype.rebuildLegend = function () {
+        var held = heldChip(this.legend);
         this.clearLegend();
         var lg = this.legend, pad = sec && sec.pad, self = this;
         if (!lg || !this.legendOn || !pad || !this.drawing) return;
@@ -880,12 +892,14 @@
             lg.chips.push(self.legendChip(row, anchor));
         });
         this.layoutLegend();
+        holdChip(lg, held);
     };
 
     // CreateAnnotationChip (659-710) and AnnotationChip_MouseLeftButtonUp
     // (712-719): the chip's words are its output's name (CompactChipLabel,
     // 588-591). A click picks the chip's control, which lets go of nothing
-    // (OnAnnotationChipNavigate, PadPage.xaml.cs 1727-1737).
+    // (OnAnnotationChipNavigate, PadPage.xaml.cs 1727-1737). The keyboard
+    // reaches a chip too, and shows its readout as the pointer does.
     View.prototype.legendChip = function (row, anchor) {
         var lg = this.legend, self = this;
         var el = h("div", "pv-legend-chip");
@@ -903,6 +917,11 @@
         });
         el.addEventListener("mouseenter", function () { self.showLegendDetail(row); });
         el.addEventListener("mouseleave", function () { self.hideLegendDetail(); });
+        el.tabIndex = 0;
+        el.setAttribute("role", "button");
+        el.addEventListener("keydown", pressOnKey);
+        el.addEventListener("focus", function () { self.showLegendDetail(row); });
+        el.addEventListener("blur", function () { self.hideLegendDetail(); });
         var chip = { row: row, anchor: anchor, el: el, words: words, leader: leader, step: -1, at: null };
         this.lightChip(chip, legendStep(sec && sec.pad, row.TargetSettingName));
         return chip;
@@ -3547,6 +3566,11 @@
     global.addEventListener("pointerdown", function () { pointing = true; }, true);
     global.addEventListener("keydown", function () { pointing = false; }, true);
 
+    // How long a finger rests on a tab before its menu opens, and how far it
+    // may slip meanwhile. A browser that raises contextmenu for a finger's
+    // hold does so sooner, after half a second at most.
+    var HOLD_MS = 600, HOLD_SLIP = 10;
+
     // A tab's button, the template's RadioButton (PadPage.xaml 3026-3095),
     // made once for its ShiftLayerInfo. fillTab writes what the template
     // binds each time the head is drawn, and the button reads its mask
@@ -3567,6 +3591,29 @@
             e.preventDefault();
             layerMenu(b.pmMask, b, pointing ? { x: e.clientX, y: e.clientY } : "center");
         });
+        // A finger has no right button. One that rests on the tab opens the
+        // menu, as Windows takes a finger's press and hold for a right
+        // click, and its release then presses nothing. Safari on an iPhone
+        // raises no contextmenu for a hold.
+        var hold = 0, from = null;
+        function letGo() {
+            clearTimeout(hold);
+            hold = 0;
+        }
+        b.addEventListener("pointerdown", function (e) {
+            letGo();
+            if (e.pointerType !== "touch" || !e.isPrimary) return;
+            from = { x: e.clientX, y: e.clientY };
+            hold = setTimeout(function () {
+                hold = 0;
+                UI.restOfPress("click", false, e);
+                layerMenu(b.pmMask, b, from);
+            }, HOLD_MS);
+        });
+        b.addEventListener("pointermove", function (e) {
+            if (hold && Math.hypot(e.clientX - from.x, e.clientY - from.y) > HOLD_SLIP) letGo();
+        });
+        ["pointerup", "pointercancel", "pointerleave", "contextmenu"].forEach(function (t) { b.addEventListener(t, letGo); });
         // A right press leaves no keyboard on the tab: the window clears it on
         // the press (shell/shell.js, clearKeyboard), and a RadioButton takes
         // it on the left button only (ButtonBase.cs 412-422, RadioButton.cs
@@ -3909,7 +3956,17 @@
         C.el.appendChild(C.inner);
         C.el.hidden = true;
         C.inner.addEventListener("click", onChipClick);
+        C.inner.addEventListener("keydown", pressOnKey);
         return C;
+    }
+
+    // Enter and Space press the chip that has the keyboard, the list's or
+    // the legend's.
+    function pressOnKey(e) {
+        var chip = e.target;
+        if (chip.getAttribute("role") !== "button" || e.key !== "Enter" && e.key !== " ") return;
+        e.preventDefault();
+        if (!e.repeat) chip.click();
     }
 
     // A chip's tooltip (3326-3336, 3362-3372, 3399-3401, 3427-3437 and
@@ -3965,13 +4022,17 @@
         // goes out is drawn again.
         var drawn = C.inner.children;
         if (drawn.length !== show.length || show.some(function (chip, i) { return drawn[i].getAttribute("data-kind") !== chip.kind; })) {
+            // The keyboard stays on the chip of the kind it was on.
+            var at = document.activeElement, held = at && C.inner.contains(at) ? at.getAttribute("data-kind") : null;
             C.inner.textContent = "";
             show.forEach(function (chip) {
                 var el = h("span", "pm-chip");
                 el.setAttribute("role", "button");
+                el.tabIndex = 0;
                 el.setAttribute("data-kind", chip.kind);
                 el.appendChild(h("span", null, chip.word));
                 C.inner.appendChild(el);
+                if (chip.kind === held) el.focus({ preventScroll: true });
             });
         }
         show.forEach(function (chip, i) {
@@ -4038,10 +4099,10 @@
     // ToolTipService.cs 360-364). A press or a release anywhere closes it,
     // as does a move with a button held (44-50, 117-120 and 190-192), and so
     // does the pointer's leaving the window, which also forgets the last
-    // owner (87-100). A chip holds no focus, so no key opens one. The chips
-    // of the picture's legend, 2D and 3D, have their tooltips here too, each
-    // known by its element, and it holds the row's wiring as the legend's
-    // strip does (BuildAnnotationDetailContent), up to 480 wide.
+    // owner (87-100). No key opens one, as PadForge's chips hold no focus.
+    // The chips of the picture's legend, 2D and 3D, have their tooltips here
+    // too, each known by its element, and it holds the row's wiring as the
+    // legend's strip does (BuildAnnotationDetailContent), up to 480 wide.
     var TIP_DELAY = 1000, TIP_BETWEEN = 100, TIP_SHORT = 73, TIP_FADE = 150, TIP_MARGIN = 15;
     // The tooltip goes under the pointer's box (Popup.cs 2697-2715), which
     // runs from 1 pixel over the pointer to 1 pixel past the cursor's foot,
@@ -4550,6 +4611,8 @@
         row.tabIndex = 0;
         row.setAttribute("data-r", ri);
         row.setAttribute("aria-label", r.TargetLabel || "");
+        // Enter opens and closes the row that has the keyboard (onTableKey).
+        row.setAttribute("aria-expanded", String(open));
         var band = h("div", "pm-lineband");
         var line = h("div", "pm-line");
         line.appendChild(h("div", "pm-name", r.TargetLabel || ""));
@@ -5002,9 +5065,12 @@
     // narrower than the columns at their widths, with Source at its least,
     // is narrow, and in it the device's column is 230.
     var SL_LETTER = 30, SL_DEVICE = 262, SL_NARROW_DEVICE = 230, SL_MODE = 208, SL_LEAST = 240, SL_REMOVE = 84;
+    // What Source needs beside the switches: its picker at 140, Record, Clear
+    // and the space around them. In PadForge's 240 the picker is cut there.
+    var SL_PARTS = 288;
 
     function narrowBelow(letters) {
-        return (letters ? SL_LETTER : 0) + SL_DEVICE + SL_MODE + SL_LEAST + 92 + 92 + 112 + SL_REMOVE;
+        return (letters ? SL_LETTER : 0) + SL_DEVICE + SL_MODE + SL_PARTS + 92 + 92 + 112 + SL_REMOVE;
     }
 
     // What a part of the body holds open: the box's listeners, its command

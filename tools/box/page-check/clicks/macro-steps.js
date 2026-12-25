@@ -927,7 +927,9 @@
     // release alone (747-758), a Left Ctrl at the time of a Right Alt is
     // AltGr's and picks nothing (738-745), and a Left Ctrl held picks the
     // Left Ctrl, which Tab with it takes back as the focus moves to the
-    // control after the picture (714-723). Pressed again, the switch turns
+    // control after the picture (714-723). So does Enter with it, the way
+    // out a browser leaves to the page, which the line and the switch's
+    // tooltip name. Pressed again, the switch turns
     // picking off and the line hides. The keys are raised by the script,
     // with the codes a key message's scan key comes from (data/scan-keys.js).
     // The page has the focus for the run's focus events (B.focusPage). Each
@@ -1012,6 +1014,8 @@
                     && frame.classList.contains("picking");
             }, 4000, "the switch to show on, the line to show and the focus to go into the picture, framed");
             await readsBack(picker.$id, "PickByPressing", true, " after the switch was pressed");
+            if (!/\. Ctrl\+Enter moves on\.$/.test(hint.textContent) || !/\. Ctrl\+Enter leaves the picture\.$/.test(toggle.title))
+                throw new Error("the line or the switch's tooltip names another way out of the picture");
             function raise(type, code, keyCode, o) {
                 var e = new KeyboardEvent(type, Object.assign({ code: code, key: code, keyCode: keyCode, bubbles: true, cancelable: true, composed: true }, o || {}));
                 if (e.keyCode !== keyCode) throw new Error("the browser's KeyboardEvent carries no key code");
@@ -1061,8 +1065,17 @@
                 raise("keyup", "ControlLeft", 17, { key: "Control" });
                 await targets("", " after Tab with the Left Ctrl held");
                 await B.waitFor(function () { return !frame.classList.contains("picking"); }, 4000, "the frame to clear with the focus outside the picture");
+                S.el.focus();
+                await B.waitFor(function () { return frame.classList.contains("picking"); }, 4000, "the frame with the focus in the picture again");
+                raise("keydown", "ControlLeft", 17, { key: "Control", ctrlKey: true });
+                await targets("kE0", " with the Left Ctrl held again");
+                raise("keydown", "Enter", 13, { key: "Enter", ctrlKey: true });
+                await B.waitFor(function () { return document.activeElement === next; }, 4000, "Ctrl+Enter to move the focus to the control after the picture (" + at.next + ")");
+                raise("keyup", "Enter", 13, { key: "Enter", ctrlKey: true });
+                raise("keyup", "ControlLeft", 17, { key: "Control" });
+                await targets("", " after Enter with the Left Ctrl held");
                 keys += ", a repeat picked nothing, Print Screen picked \"k46\" on its release alone, AltGr picked \"kE6\" and no Left Ctrl,"
-                    + " and the Left Ctrl held picked \"kE0\", which Tab with it took back as the focus moved to the control after the picture";
+                    + " and the Left Ctrl held picked \"kE0\", which Tab with it, and Enter with it, took back as the focus moved to the control after the picture";
             }
             await mouseClick(toggle, "Select by Pressing Keys (" + at.toggle + ")");
             await waitValue(picker, "PickByPressing", false, "the picker's PickByPressing");

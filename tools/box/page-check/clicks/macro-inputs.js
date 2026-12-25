@@ -6,6 +6,7 @@
 // checks:
 // - Of a trigger with X and Y of the pad, the first input's remove leaves
 //   the other one, and that one's remove leaves none.
+// - A variable's row has the soft edge the page's other boxes have.
 // - A variable's Record shows for an input device and for an output of the
 //   controller, and not for a device's connection.
 // - It reads Record, is named and tipped Record Trigger (MacroItem.cs
@@ -114,6 +115,12 @@
         var add = await B.waitFor(function () { var b = host().querySelector("button.macros-add-var"); return shown(b) && b; }, 5000, "Add Variable");
         await realClick(add, "Add Variable");
         await B.waitFor(function () { return V() && row() && shown(recordOf(row())); }, 5000, "the variable's row with Record");
+        // The row's edge is the soft steel line of the page's other boxes.
+        var probe = host().appendChild(document.createElement("i"));
+        probe.style.color = "var(--SteelLineSoftBrush)";
+        var soft = getComputedStyle(probe).color, edge = getComputedStyle(row()).borderTopColor;
+        probe.remove();
+        if (edge !== soft) throw new Error("the variable's edge is " + edge + " and not the soft line's " + soft);
         var record = recordOf(row());
         if (record.textContent !== W.record || record.title !== W.recordTrigger || record.getAttribute("aria-label") !== W.recordTrigger)
             throw new Error("Record reads " + JSON.stringify([record.textContent, record.title, record.getAttribute("aria-label")]));

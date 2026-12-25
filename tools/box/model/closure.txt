@@ -364,7 +364,6 @@ PadForge.App/Common/Input/InputManager.KeyboardScreens.cs
 PadForge.App/Common/Input/InputManager.MouseTravel.cs
 PadForge.App/Common/Input/InputManager.OnScreenKeyboard.Output.cs
 PadForge.App/Common/Input/InputManager.OnScreenKeyboard.TextFocus.cs
-PadForge.App/Common/Input/InputManager.OnScreenKeyboard.cs
 PadForge.App/Common/Input/InputManager.OutputCauses.cs
 PadForge.App/Common/Input/InputManager.PeripheralRows.cs
 PadForge.App/Common/Input/InputManager.PollLoad.cs
@@ -373,6 +372,7 @@ PadForge.App/Common/Input/InputManager.PollQos.cs
 PadForge.App/Common/Input/InputManager.RatePick.cs
 PadForge.App/Common/Input/InputManager.Recording.cs
 PadForge.App/Common/Input/InputManager.SteeringAngleRumble.cs
+PadForge.App/Common/Input/InputManager.Step1.CycledControllers.cs
 PadForge.App/Common/Input/InputManager.Step6.PublishSteeringAngles.cs
 PadForge.App/Common/Input/InputManager.Tablets.cs
 PadForge.App/Common/Input/InputManager.TouchController.cs
@@ -405,7 +405,6 @@ PadForge.App/Common/Input/Peripherals/OpenRgbServerPort.cs
 PadForge.App/Common/Input/Peripherals/PeripheralLightMaps.cs
 PadForge.App/Common/Input/Peripherals/PeripheralLightingColor.cs
 PadForge.App/Common/Input/Peripherals/PeripheralProductIds.cs
-PadForge.App/Common/Input/Peripherals/PeripheralUnitRow.cs
 PadForge.App/Common/Input/Peripherals/RazerDirectBackend.cs
 PadForge.App/Common/Input/Peripherals/SdkKeyTables.g.cs
 PadForge.App/Common/Input/Peripherals/TouchSenseChannel.cs
@@ -434,6 +433,7 @@ PadForge.App/Common/Input/WheelCenteringWriter.cs
 PadForge.App/Common/Input/WheelRangeLimits.cs
 PadForge.App/Common/Input/WiiSpeakerService.cs
 PadForge.App/Common/Input/WinScard.cs
+PadForge.App/Common/Input/RecordedKnobs.cs
 PadForge.App/Common/Recording/RecordingCapture.cs
 PadForge.App/Common/Recording/RecordingTaps.cs
 PadForge.App/Common/SoundPackageManager.cs
@@ -892,6 +892,8 @@ PadForge.App/Common/Input/Flydigi/FlydigiScreenPictures.cs
 PadForge.App/Views/KeyboardFamilies.cs
 PadForge.App/Views/KeyboardFamilies.g.cs
 PadForge.App/Common/Input/Peripherals/HidFamilies/PluginQmkTables.g.cs
+PadForge.App/Common/Input/Peripherals/HidFamilies/FractalDesignLighting.cs
+PadForge.App/Common/Input/Peripherals/HidFamilies/MarsbackM1Lighting.cs
 # The Steam Workshop client, which runs on SteamKit2 (BoxModel.csproj),
 # the store that looks for Steam's own copy of a config (it finds no Steam
 # install on the box, through the registry shim), and the community list's

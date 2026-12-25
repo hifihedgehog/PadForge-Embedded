@@ -6,15 +6,17 @@
 //
 // - The tile under More Ways to Play, after Remote Play's: its words, its
 //   switch, its foot and its light read the box's Dashboard. Its switch
-//   pressed with the mouse turns head tracking on, which starts PadForge's
-//   starting inputs, and off.
+//   pressed with the mouse turns head tracking on, which starts the UDP
+//   input alone, also after a settings file whose last input was a PC's
+//   FreeTrack, and off.
 // - The tile's face opens the page, and the crumb and Alt+Left go back to
 //   the catalog, the focus on the tile.
 // - The head's line with its tooltip, the page's switch with its state and
 //   its reset (ResetHeadTrackingSourcesCommand). The status card shows the
 //   box's HeadTrackingStatus, its flame lit while a pose arrives.
-// - Sources: its title's tooltip, the UDP input's switch and reset, the
-//   note, and Reset All. Range: the rotation and translation typed, each
+// - Sources: its title's tooltip, the UDP input's switch, which turns the
+//   page's switch on and off with it, and reset, the note, and Reset All.
+//   Range: the rotation and translation typed, each
 //   reset, and Reset All.
 // - Under More: the UDP port, resting while the UDP input is off, typed
 //   and reset, and the six per-axis ranges typed and reset.
@@ -35,7 +37,7 @@
         line: "Look around with a head tracker.", // 446, in the box's words
         pageLine: "Look around with a head tracker while both thumbs stay on the buttons.", // 465, in the box's words
         sources: "Sources", // 475
-        udpHint: "OpenTrack and anything that sends its UDP format.", // 476
+        udpHint: "OpenTrack and any program that sends OpenTrack\u2019s UDP format.", // 476
         range: "Range", // 477
         axisNote: "Per-Axis Range. Zero follows the range above.", // 478
         resetAll: "Reset All", // 2400
@@ -112,7 +114,7 @@
         B.deadline(args.limitMs || 300000);
         await B.waitFor(function () { return e() && e().$id !== undefined && tile(); }, 20000, "the box's Dashboard and the tile");
         e0 = { any: e().HeadTrackingAnyEnabled, udp: e().HeadTrackingEnabled, ft: e().HeadTrackingFreeTrack, xr: e().HeadTrackingOpenXr,
-               port: e().HeadTrackingUdpPort, rot: e().HeadTrackingRotationRange, tr: e().HeadTrackingTranslationRange,
+               last: e().HeadTrackingLastSources, port: e().HeadTrackingUdpPort, rot: e().HeadTrackingRotationRange, tr: e().HeadTrackingTranslationRange,
                axes: AXES.map(function (a) { return e()["HeadTrackingRange" + a[0]]; }) };
         if (e0.any !== false || e0.port !== PORT || e0.rot !== 90 || e0.tr !== 30 || e0.axes.some(function (v) { return v !== 0; }))
             throw new Error("the run starts with head tracking off at its defaults");
@@ -129,6 +131,13 @@
                 && (on && s ? shows(q(".ex-status", t)) && q(".ex-status", t).textContent === s : q(".ex-state", t).textContent === (on ? W.on : W.off));
         }
         if (!tileReads()) throw new Error("the tile does not read the box's Dashboard");
+        // A settings file from a PC can name FreeTrack (2) as the input the
+        // switch brings back. The box has UDP (1) alone.
+        M.set(e(), "HeadTrackingLastSources", 2);
+        for (var asked = Date.now(); await fresh("HeadTrackingLastSources") !== 1;) {
+            if (Date.now() - asked > 8000) throw new Error("the switch would bring back " + await fresh("HeadTrackingLastSources") + ", not the UDP input");
+            await B.sleep(100);
+        }
         await realClick(inputOf(W.name, t).closest("label"), "the tile's switch");
         // The switch's change and the inputs' can reach the page in two
         // sends, so the run waits for the UDP input itself.
@@ -136,6 +145,8 @@
             "the tile's switch to start the UDP input");
         await B.sleep(500);
         var started = { udp: e().HeadTrackingEnabled, ft: e().HeadTrackingFreeTrack, xr: e().HeadTrackingOpenXr };
+        if (started.udp !== true || started.ft !== false || started.xr !== false) throw new Error("the switch started UDP " + started.udp + ", FreeTrack " + started.ft + ", OpenXR " + started.xr);
+        if (await fresh("HeadTrackingFreeTrack") !== false || await fresh("HeadTrackingOpenXr") !== false) throw new Error("a fresh connection reads an input of a PC on");
         await B.waitFor(tileReads, 8000, "the tile to read head tracking on");
         if (await fresh("HeadTrackingAnyEnabled") !== true) throw new Error("a fresh connection reads head tracking off");
         await realClick(inputOf(W.name, t).closest("label"), "the tile's switch");
@@ -194,7 +205,14 @@
         await B.waitFor(function () { return e().HeadTrackingEnabled === false && !udpBox.checked; }, 8000, "the UDP input's reset");
         out.records.push({ line: 883, check: "Enable UDP Tracking Input pressed with the mouse sets HeadTrackingEnabled true, read on a fresh connection, which turns the page's switch on, and its reset sends ResetHeadTrackingEnabledCommand: false" });
         await realClick(udpBox.closest("label"), W.udp);
-        await B.waitFor(function () { return e().HeadTrackingEnabled === true; }, 8000, "the UDP input on again");
+        await B.waitFor(function () { return e().HeadTrackingEnabled === true && sw.checked; }, 8000, "the UDP input on again");
+        // The one input off is head tracking off.
+        await realClick(udpBox.closest("label"), W.udp);
+        await B.waitFor(function () { return e().HeadTrackingAnyEnabled === false && !udpBox.checked && !sw.checked && state.textContent === W.off; }, 8000, "the UDP input to turn the page's switch off with it");
+        if (await fresh("HeadTrackingAnyEnabled") !== false) throw new Error("a fresh connection reads head tracking on with its one input off");
+        out.records.push({ line: 883, check: "Enable UDP Tracking Input pressed off turns the page's switch off, since it is the box's one input" });
+        await realClick(udpBox.closest("label"), W.udp);
+        await B.waitFor(function () { return e().HeadTrackingEnabled === true; }, 8000, "the UDP input on a third time");
         var all = q(".reset-all", src);
         if (all.textContent !== W.resetAll || all.title !== "Reset " + W.sources) throw new Error("Sources' Reset All or its tooltip differs");
         await realClick(all, "Sources' Reset All");
@@ -267,6 +285,7 @@
                 M.set(d, "HeadTrackingOpenXr", e0.xr);
                 M.set(d, "HeadTrackingFreeTrack", e0.ft);
                 M.set(d, "HeadTrackingEnabled", e0.udp);
+                M.set(d, "HeadTrackingLastSources", e0.last);
             }
         } catch (e2) { }
     }

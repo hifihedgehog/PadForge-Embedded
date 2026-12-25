@@ -80,7 +80,7 @@ static partial class ClientCheck
         volatile ScreenDisplay _on;
         byte[] _pixels;
 
-        internal volatile bool Runs, Closed, Stalls, IsGone, Throws;
+        internal volatile bool Runs, Closed, Stalls, IsGone, Throws, Taken;
         /// <summary>The codec whose decoder has failed for good.</summary>
         internal volatile ScreenCodec Broken;
         /// <summary>The last picture's codec.</summary>
@@ -94,6 +94,7 @@ static partial class ClientCheck
         internal ScreenZoom Zoom;
 
         public ScreenDisplay Display => _on;
+        public bool IsTaken => Taken;
         public ScreenOffer Offer { get; internal set; } = ScreenOffer.None;
         public ScreenWish Wish { get; set; }
         public ScreenRect Picture => Pictures == 0 || _on is not { } on ? default : Place.Empty ? new(0, 0, on.CanvasWidth, on.CanvasHeight) : Place;
@@ -271,9 +272,11 @@ static partial class ClientCheck
     {
         internal volatile bool Stands, Open, Closed;
         internal volatile ScreenKeys Keys;
+        /// <summary>A code that two devices compare on its page.</summary>
+        internal volatile string Code = "";
         public IEnumerable<ScreenRow> Entries(ScreenFacts f) => Stands ? [new("shelf", "A Shelf")] : [];
         void IScreenPart.Open(string entry, ScreenFacts f, long now) => Open = true;
-        public ScreenPage Page(ScreenFacts f, long now) => Open ? new("shelf", ScreenGround.Full, "A Shelf") { Keys = Keys?.Look() } : null;
+        public ScreenPage Page(ScreenFacts f, long now) => Open ? new("shelf", ScreenGround.Full, "A Shelf") { Keys = Keys?.Look(), PairCode = Code } : null;
         public void Press(PadKey key, ScreenRow picked, ScreenFacts f, long now) => Open = key != PadKey.Back;
         public void Close() => Open = false;
         public void Dispose() => Closed = true;
@@ -683,6 +686,22 @@ static partial class ClientCheck
         Until(() => box.Client.Page?.Id == "start");
         box.Pads.Look(PadGlance.Both);
         Comes("it comes back with the first page", () => box.Pads.Held && box.Client.Page?.Id == "start");
+
+        // The list of PCs is read twice a second. The page that follows a pairing
+        // has the new PC as it is by then.
+        Thread.Sleep(600);
+        var before = box.Pcs;
+        box.More.Code = "482913";
+        box.Pads.Press(PadKey.Down, PadKey.Accept);
+        Comes("two devices compare a code", () => box.Client.Page is { PairCode: "482913" });
+        looks = box.Looks;
+        Until(() => box.Looks != looks);
+        box.Pcs = [("FF", "Attic"), .. before];
+        box.More.Open = false;
+        Until(() => box.Client.Page?.Id == "start");
+        Is("the first page after that knows the new PC at once", box.Shows, "PadForge / Play a paired PC\u2019s games on this display. (Attic Offline, Desk Connected, >A Shelf)");
+        box.More.Code = "";
+        box.Pcs = before;
         box.More.Stands = false;
         Comes("and without its row", () => box.Shows, FirstPage);
         Thread.Sleep(600);
@@ -953,7 +972,7 @@ static partial class ClientCheck
         box.Pads.Press(PadKey.Accept);
         Is("the PC is asked again", pc.Next(), Playing);
         pc.End("""{"type":"ended","why":"a new\nreason","seconds":0}""");
-        Comes("a reason this version does not know", () => box.Shows, "No Picture / Desk could not make the picture. If it has an N edition of Windows, install the Media Feature Pack there. (>Try Again, Back)");
+        Comes("a reason this version does not know", () => box.Shows, "No Picture / Desk could not encode the picture. If it has an N edition of Windows, install the Media Feature Pack there. (>Try Again, Back)");
         Is("is told as one line", box.Lines.Last(), "display: Ended, for a reason that is no word");
         Thread.Sleep(600);
         box.Pads.Press(PadKey.Accept);
@@ -995,7 +1014,7 @@ static partial class ClientCheck
         box.Pads.Press(PadKey.Accept);
         Is("it can be asked again", pc.Next(), hevc);
         pc.End("""{"type":"ended","why":"failed","seconds":0}""");
-        Comes("a PC that makes no HEVC", () => box.Shows, "No Picture / This device takes only HEVC video, and Desk could not make it. Older graphics cards cannot. On an N edition of Windows, install the Media Feature Pack. (>Try Again, Back)");
+        Comes("a PC that cannot encode HEVC", () => box.Shows, "No Picture / This device takes only HEVC video, and Desk could not encode it. Older graphics cards cannot. On an N edition of Windows, install the Media Feature Pack. (>Try Again, Back)");
         Thread.Sleep(600);
         box.Pads.Press(PadKey.Back);
         Comes("and Back", () => box.Shows, FirstPage);

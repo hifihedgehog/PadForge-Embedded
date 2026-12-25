@@ -9,7 +9,8 @@
 // checks each time that every card's shown stills have the picture the view
 // calls for, whole in its room 8 and 6 from the stage's edge, with the
 // symbol hidden beside it, and that the MIDI controller shows the symbol
-// and no picture. It deletes what it made and puts the view back. Copy the
+// and no picture. A picture made for the first time fades in and never
+// falls back. It deletes what it made and puts the view back. Copy the
 // settings first and put them back after. The notes give counts and types
 // only.
 (async function () {
@@ -93,8 +94,14 @@
             // Profiles comes after those moves.
             await B.waitFor(function () { return location.hash === "#/pad/" + (pad.PadIndex + 1); }, 10000, "the new controller's page");
         }
+        // It fades in once, and the watch begins before the page opens.
+        var fade = B.fadesIn(function () {
+            return Array.prototype.filter.call(document.querySelectorAll("#page-profiles .pr-picture"), function (p) { return p.getAnimations().length === 1; })[0];
+        }, "a card's picture");
+        fade.catch(function () { });
         location.hash = "#/profiles";
         await B.waitFor(function () { return stills().length >= types.length; }, 15000, "the cards' controllers");
+        out.notes.push(await fade);
         B.step("3D");
         await check(false);
         B.step("2D");

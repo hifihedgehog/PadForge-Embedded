@@ -9,7 +9,10 @@
 // while a dialog is open. And with no page shown nothing runs that only fills
 // one: the passes and frames stop, and PadForge's own pass comes once a second,
 // as while its window is minimized. A page behind another tab or on a phone in
-// a pocket is sent nothing until it shows again. Returns 0 when all of it holds, else 7.
+// a pocket is sent nothing until it shows again. And where a key press points at
+// a light, one on a keyboard at the box counts, as one at the page's computer
+// does. What only a PC has stays off, whatever the settings file says that
+// somebody brought from there. Returns 0 when all of it holds, else 7.
 #nullable disable
 using System.Reflection;
 using System.Runtime.CompilerServices;
@@ -105,6 +108,8 @@ static class PagesCheck
         // SDL wants a video driver, and reads the variable from the C library.
         setenv("SDL_VIDEO_DRIVER", "dummy", 0);
         BoxCore.Prepare(sdl, File.Exists(winshim) ? winshim : null, _ => { });
+        File.WriteAllText(settings, FromAPc);
+        File.Delete(PadForge.Common.DiagnosticsLogControl.LogPath);
         s_host = new CoreHost(() => new CheckGadget(), Path.GetDirectoryName(settings), _ => { });
         try
         {
@@ -115,9 +120,11 @@ static class PagesCheck
             }
             s_core = Field<BoxCore>(s_host, "_core");
             s_root = Field<PageRoot>(s_host, "_root");
+            WhatOnlyAPcHas();
             NoPageYet();
             SlotThatGoes();
             LastPage();
+            KeysAtTheBox();
             BeatsUnderADialog();
             NoPageShown();
             HiddenPages();
@@ -208,6 +215,138 @@ static class PagesCheck
         Switch(null, 2);
     }
 
+    /// <summary>The lights a picture shows, and the keys pressed in it.</summary>
+    sealed class Picks : IKeyLightsSource
+    {
+        public readonly List<ushort> Pressed = new();
+        public LightMap Map { get; } = new(new LightInfo[] { new(1, LightKind.Key, 0x04, LightKeySource.Learned) });
+        public IReadOnlyCollection<int> Selection => Array.Empty<int>();
+        public int? OwnColorOf(int index) => null;
+        public int? BaseColorOf(int index) => null;
+        public string BaseLayerName => "";
+        public int OrderOf(int index) => 0;
+        public string LegendOf(int index) => null;
+        public bool PickByPressing => true;
+        public void Toggle(int index) { }
+        public void SetSelection(IEnumerable<int> indexes) { }
+        public bool TogglePressed(ushort usage) { Pressed.Add(usage); return true; }
+        public event Action LightsChanged { add { } remove { } }
+        public event System.ComponentModel.PropertyChangedEventHandler PropertyChanged { add { } remove { } }
+    }
+
+    /// <summary>The lit keyboard is at the box. A key pressed there names the
+    /// light Map Key Lights asks for, and picks in a picture while the page says
+    /// that the picture has the focus.</summary>
+    static void KeysAtTheBox()
+    {
+        Console.WriteLine("a key of a keyboard at the box");
+        var down = new HashSet<int>();
+        void Hold(params int[] keys)
+        {
+            lock (down)
+            {
+                down.Clear();
+                down.UnionWith(keys);
+            }
+            Thread.Sleep(90);
+        }
+        var read = OwnKeys.Read;
+        int focus = KeyLightsView.FocusMs;
+        OwnKeys.Read = keys => { lock (down) foreach (int key in down) keys[key] = true; };
+        const string Product = "check of the keys at the box";
+        try
+        {
+            using (new Page())
+            {
+                Hold(0x41);
+                On(() =>
+                {
+                    var lights = Enumerable.Range(1, 5).Select(n => new LightInfo(n, LightKind.Key, 0, LightKeySource.None)).ToArray();
+                    PeripheralLightMaps.Publish(Keyboard, new LightMap(lights) { Product = Product });
+                    typeof(DevicesPage).GetMethod("ShowMapKeyLightsDialog", Inner)
+                        .Invoke(Field<DevicesPage>(s_root, "_devicesPage"), new object[] { new MapKeyLightsDialog(Keyboard, "Check") });
+                    Main.Devices.MapKeyLightsDialog.PressStart();
+                });
+                int At() => On(() => Main.Devices.MapKeyLightsDialog.Model.Current);
+                Thread.Sleep(90);
+                Is("  one that was down before Start names nothing", At() == 0, At().ToString());
+                Hold();
+                Hold(0x42);
+                Is("  one pressed names the lit light, and the next light comes", At() == 1, At().ToString());
+                Thread.Sleep(90);
+                Is("  held, it names no second one", At() == 1, At().ToString());
+                Hold();
+                int Names() => On(() => LearnedKeyMaps.For(Product)?.Count ?? 0);
+                Hold(OwnKeys.VK_LCONTROL);
+                Is("  a Ctrl waits while it is held", At() == 1, At().ToString());
+                Hold();
+                Is("  and names the lit light as it is let go", At() == 2, At().ToString());
+                int names = Names();
+                Hold(OwnKeys.VK_LCONTROL);
+                Hold(OwnKeys.VK_LCONTROL, OwnKeys.VK_TAB);
+                Is("  Ctrl+Tab stops", !On(() => Main.Devices.MapKeyLightsDialog.Model.IsListening) && !Lit());
+                Hold();
+                Hold(0x43);
+                Is("  after Stop nothing is named", !On(() => Main.Devices.MapKeyLightsDialog.Model.IsListening) && At() == -1);
+                Is("  the Ctrl of Ctrl+Tab named nothing either", names == 2 && Names() == names, names + " " + Names());
+                Hold();
+
+                // The same with the keys of the computer the page is open on:
+                // Shift and D, then an Alt that another window hears let go,
+                // then Ctrl+Tab.
+                MapKeyLightsDialog Dialog() => Main.Devices.MapKeyLightsDialog;
+                On(() => Dialog().PressStart());
+                On(() => Dialog().KeyDown(0x2A, 0x10, false, false));
+                Is("  a Shift on the page waits", Names() == 2);
+                On(() => Dialog().KeyDown(0x20, 0x44, false, false));
+                Is("  the next key names a light, and the Shift before it", Names() == 4, Names().ToString());
+                On(() =>
+                {
+                    Dialog().KeyDown(0x38, 0x12, false, false);
+                    Dialog().Left();
+                    Dialog().KeyUp(0x38, 0x12);
+                });
+                Is("  an Alt that left the page names none", Names() == 4, Names().ToString());
+                On(() =>
+                {
+                    Dialog().KeyDown(0x1D, 0x11, false, true);
+                    Dialog().KeyDown(0x0F, 0x09, false, true);
+                });
+                Is("  Ctrl+Tab on the page stops and names none",
+                    Names() == 4 && !On(() => Dialog().Model.IsListening), Names().ToString());
+                On(() => Main.Devices.MapKeyLightsDialog?.PressClose());
+            }
+
+            var source = new Picks();
+            var picture = On(() => new KeyLightsView(source));
+            Hold();
+            Hold(0x41);
+            Is("  a picture without the focus takes none", source.Pressed.Count == 0);
+            Hold();
+            On(picture.Focused);
+            Hold(0x41);
+            Hold(0x41);
+            Is("  one with the focus takes it once", source.Pressed.Count == 1 && source.Pressed[0] == 0x04, string.Join(" ", source.Pressed));
+            On(picture.FocusLost);
+            Hold();
+            Hold(0x42);
+            Is("  and none once the focus has left", source.Pressed.Count == 1, string.Join(" ", source.Pressed));
+            KeyLightsView.FocusMs = 60;
+            Hold();
+            On(picture.Focused);
+            Thread.Sleep(120);
+            Hold(0x42);
+            Is("  nor when its page is gone without a word", source.Pressed.Count == 1, string.Join(" ", source.Pressed));
+            On(picture.Detach);
+        }
+        finally
+        {
+            OwnKeys.Read = read;
+            KeyLightsView.FocusMs = focus;
+            LearnedKeyMaps.Replace(Product, null);
+        }
+    }
+
     /// <summary>The last page closes over each thing that goes on by itself
     /// and that only a page can end.</summary>
     static void LastPage()
@@ -281,6 +420,44 @@ static class PagesCheck
         string fast = Fast();
         for (long end = Environment.TickCount64 + 5000; fast.Length > 0 && Environment.TickCount64 < end; fast = Fast()) Thread.Sleep(50);
         Is(what, fast.Length == 0 && s_core.Input.UiTimerParked, fast.Length > 0 ? "timers of " + fast + " ms run" : "PadForge's pass runs at its full rate");
+    }
+
+    /// <summary>A PC's settings file with everything on that the box has no
+    /// use for.</summary>
+    const string FromAPc = """
+        <?xml version="1.0" encoding="utf-8"?>
+        <PadForgeSettings>
+          <AppSettings>
+            <DiagnosticsLoggingEnabled>true</DiagnosticsLoggingEnabled>
+            <EnableGameModServer>true</EnableGameModServer>
+            <HeadTrackingIndependentInputs>true</HeadTrackingIndependentInputs>
+            <HeadTrackingFreeTrack>true</HeadTrackingFreeTrack>
+            <HeadTrackingOpenXr>true</HeadTrackingOpenXr>
+            <DsuMotionServerPort>26761</DsuMotionServerPort>
+          </AppSettings>
+        </PadForgeSettings>
+        """;
+
+    /// <summary>The switches of such a file whose cards the page leaves out are
+    /// off, so nothing runs that nobody could turn off (model/PcSwitches.cs, and
+    /// SettingsService.cs without the diagnostics log). The rest of the file
+    /// counts.</summary>
+    static void WhatOnlyAPcHas()
+    {
+        Console.WriteLine("a PC's settings file");
+        int port = On(() => Main.Dashboard.DsuMotionServerPort);
+        Is("  its settings are read", port == 26761, port + "");
+        Is("  no server for game mods", !On(() => Main.Dashboard.EnableGameModServer));
+        Is("  no head tracking from a PC's programs",
+            !On(() => Main.Dashboard.HeadTrackingFreeTrack || Main.Dashboard.HeadTrackingOpenXr));
+        string log = PadForge.Common.DiagnosticsLogControl.LogPath;
+        Is("  no diagnostics log", !On(() => Main.Settings.DiagnosticsLoggingEnabled) && !File.Exists(log));
+        // A log that ran would have its file there.
+        PadForge.Common.DiagnosticsLogControl.Apply(true);
+        bool seen = File.Exists(log);
+        PadForge.Common.DiagnosticsLogControl.Apply(false);
+        File.Delete(log);
+        Is("  whose file this check would see", seen);
     }
 
     static void NoPageYet()

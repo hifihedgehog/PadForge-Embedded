@@ -206,8 +206,9 @@
 .rumble-section .fold-switch { display: inline-flex; align-items: center; }
 
 /* A trigger's activator picker (7236-7243, 7327-7334): the shared
-   ComboBox, 260 at the least and 4 in (Padding 4,2). */
-.rumble-section .ui-combo.route-picker { min-width: 260px; padding-block: 2px 2px; padding-inline: 4px 0; }
+   ComboBox, 260 at the least and padded 2 over and under, a picked input's
+   name where the saved words stand before it (pages/pad-motion.css). */
+.rumble-section .ui-combo.route-picker { min-width: 260px; padding-block: 2px 2px; }
 
 /* Over the picker in its Grid (7235-7255), while the box holds no item for
    the saved input, the input in words (PickerWords, 434-451): 14 in the
@@ -600,24 +601,18 @@
    them 13 in the tertiary text, 2 down. */
 .rumble-section .bass-enable-words { margin-block: 6px 6px; margin-inline: 0 12px; }
 .rumble-section .bass-subtitle { margin-top: 2px; font-size: 13px; color: var(--TextFillColorTertiaryBrush); overflow-wrap: break-word; }
-/* The status line and the Bluetooth hint (8604-8609): 12, wrapping, 182
-   in, 2 and 8 under. The status line is one line tall with no words yet,
-   as an empty TextBlock is, and takes the caution fill while the picked
-   device is gone (PadPage.xaml.cs 2851). */
+/* The status line (8604-8606): 12, wrapping, 182 in. The 8 under it stand
+   under the line on Bluetooth in PadForge, which the box leaves out. It is
+   one line tall with no words yet, as an empty TextBlock is, and takes the
+   caution fill while the picked device is gone (PadPage.xaml.cs 2851). */
 .rumble-section .bass-status {
     min-height: 1lh;
-    margin-block: 0 2px; margin-inline: 182px 0;
+    margin-block: 0 8px; margin-inline: 182px 0;
     font-size: 12px;
     color: var(--TextFillColorSecondaryBrush);
     overflow-wrap: break-word;
 }
 .rumble-section .bass-status.caution { color: var(--SystemFillColorCaution); }
-.rumble-section .bass-hint {
-    margin-block: 0 8px; margin-inline: 182px 0;
-    font-size: 12px;
-    color: var(--TextFillColorTertiaryBrush);
-    overflow-wrap: break-word;
-}
 /* The voices (8648): 4 under Response Curve. A voice's check box is 170 wide
    with 12 after it, its words in the secondary text (8653-8657). Test
    stands 12 after the unit (8667-8670), as Minimum Output's does, the
@@ -637,7 +632,7 @@
    under it, and a voice's tone goes under its name with Test and the reset
    beside the name. */
 @media (max-width: 640.98px) {
-    .rumble-section .route-device-line, .rumble-section .bass-status, .rumble-section .bass-hint { margin-inline-start: 0; }
+    .rumble-section .route-device-line, .rumble-section .bass-status { margin-inline-start: 0; }
     /* Test Rumble under the motors, whose names may take two lines. */
     .rumble-section .motor-well { grid-template-columns: minmax(0, 1fr); row-gap: 10px; }
     .rumble-section .motor-well > .ui-button { justify-self: start; margin-inline-start: 0; }

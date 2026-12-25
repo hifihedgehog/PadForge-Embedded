@@ -8,6 +8,10 @@
 //   sudo python3 tools/linux-probe/sony-standin.py ds3|move SECONDS STATEFILE DELAY
 // For args.pad "held" add the word held. For "back" run it once with seed=N
 // and keep and pair it, then again with the same seed=N and other.
+// The runs ds3, close, switch and move need BlueZ 5.83 or later on the box.
+// With an earlier one its radio would refuse these controllers, so the dialog
+// says that and offers no Pair (PairDevice.cs, PickFamily), which the run
+// words checks on a box that has an earlier one.
 // args.run picks the run:
 //   ds3     the DualShock 3 family: BlueZ's request to allow the stand-in
 //           on its cable is held for the dialog and not drawn, Pair answers
@@ -146,11 +150,16 @@
         await B.waitFor(function () { return bt() && bt().$id !== undefined && bt().IsAvailable === true; }, 20000, "the box's Bluetooth");
         var sel = await open();
         var run = args.run;
+        if (/^(ds3|close|switch|move)$/.test(run)) {
+            await pick(sel, 1, W.ds3, W.ds3Title);
+            if (q(".bp-pair", dialog()).disabled) throw new Error("the run needs BlueZ 5.83 or later on the box");
+            await pick(sel, 0, W.wii, W.wiiTitle);
+        }
         if (run === "ds3" || run === "close" || run === "switch") {
             await pick(sel, 1, W.ds3, W.ds3Title);
             var p = pd();
             var shown = [text(".pr-dlg-title") === W.ds3Title, text(".bp-instructions") === p.InstructionsTextText,
-                text(".bp-instructions").indexOf("this PC") < 0 && text(".bp-instructions").indexOf("this device") >= 0, q(".bp-steps", dialog()).hidden === true,
+                text(".bp-instructions").indexOf("this PC") < 0 && /this device/i.test(text(".bp-instructions")), q(".bp-steps", dialog()).hidden === true,
                 text(".bp-pair") === W.pair && !q(".bp-pair", dialog()).disabled];
             out.notes.push("DualShock 3 shown: title " + shown[0] + ", paragraph PadForge's " + shown[1] + ", this device in this PC's place " + shown[2]
                 + ", Wii steps hidden " + shown[3] + ", Pair " + shown[4]);
@@ -260,15 +269,18 @@
             // step (PairDeviceDialog.xaml 82), read with no pad near.
             await pick(sel, 1, W.ds3, W.ds3Title);
             var p3 = pd();
+            var refuses = q(".bp-pair", dialog()).disabled === true;
+            out.notes.push(refuses ? "the box takes these controllers on their cable alone" : "the box takes these controllers over Bluetooth");
+            if (refuses !== /yet\./.test(text(".bp-instructions"))) throw new Error("the dialog offers a pairing that it says cannot be, or the other way round");
             var d3 = [text(".pr-dlg-title") === W.ds3Title, text(".bp-instructions") === p3.InstructionsTextText,
-                text(".bp-instructions").indexOf("this PC") < 0 && text(".bp-instructions").indexOf("this device") >= 0];
+                text(".bp-instructions").indexOf("this PC") < 0 && /this device/i.test(text(".bp-instructions"))];
             out.notes.push("DualShock 3: title " + d3[0] + ", paragraph the model's " + d3[1] + ", this device in this PC's place " + d3[2]);
             record(FILE, 56, "picking Sony DualShock 3 titles the dialog Pair a DualShock 3 and shows its paragraph, with this device in this PC's place (PairDeviceDialog.xaml.cs 69)",
                 d3.every(function (b) { return b === true; }));
             await pick(sel, 2, W.move, W.moveTitle);
             var pm = pd();
             var dm = [text(".pr-dlg-title") === W.moveTitle, text(".bp-instructions") === pm.InstructionsTextText,
-                text(".bp-instructions").indexOf("this PC") < 0 && text(".bp-instructions").indexOf("this device") >= 0];
+                text(".bp-instructions").indexOf("this PC") < 0 && /this device/i.test(text(".bp-instructions"))];
             out.notes.push("Move: title " + dm[0] + ", paragraph the model's " + dm[1] + ", this device in this PC's place " + dm[2]);
             record(FILE, 57, "picking PlayStation Move / Navigation titles the dialog Pair a Move or Navigation Controller and shows its paragraph, with this device in this PC's place (PairDeviceDialog.xaml.cs 79)",
                 dm.every(function (b) { return b === true; }));

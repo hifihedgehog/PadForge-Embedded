@@ -3,6 +3,7 @@
 // handlers take their events (lines.json MainWindow.Pads.cs). They read and
 // write the box's clipboard (WpfShims.Drawing.cs), and Copy From opens a
 // dialog the page shows (CopyFrom.cs).
+using System.Text.Json;
 using BoxModel.Channel;
 using PadForge.ViewModels;
 using PadForge.Views;
@@ -54,6 +55,10 @@ public sealed partial class PageRoot
         {
             if (Transfers.TakePaste(StringOf(a, "token")) is string text) System.Windows.Clipboard.SetFromPage(text);
         });
+        // Whether a mouse points at a row's Record or Stop (RowsButton.cs).
+        // arg: { "on": bool }.
+        Add(gw, typeof(PageRoot), "RowsButtonPointed", (_, a, _) =>
+            RowsButton.Pointed = a.TryGetProperty("on", out var on) && on.ValueKind == JsonValueKind.True);
         // Copy From's dialog, which the page shows from
         // Main.Settings.CopyFromDialog (CopyFrom.cs). The page reads the line
         // under the title, the rows' two lines and the picked row, and no

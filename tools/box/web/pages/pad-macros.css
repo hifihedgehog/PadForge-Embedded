@@ -498,18 +498,18 @@
 .macros-section .macros-vars-title { margin-inline-end: 8px; font-weight: 600; }
 .macros-section .ui-button.macros-add-var { padding: 2px 8px; }
 
-/* A variable's row (14117-14125): an edge of 1 in the tertiary text with
-   corners of 3, 6 by 4 inside, 4 under it, its parts on one line. The
-   letter is SemiBold in tabular figures, 8 before the source's picker,
-   and each picker stands 8 before what follows it, each reset 4 after
-   its picker and 8 before what follows. The summary is secondary, 120 at
-   the least and cut short (14181-14186). */
+/* A variable's row (14117-14125): an edge of 1 in the soft steel line of
+   the page's other boxes, with corners of 3, 6 by 4 inside, 4 under it, its
+   parts on one line. The letter is SemiBold in tabular figures, 8 before the
+   source's picker, and each picker stands 8 before what follows it, each
+   reset 4 after its picker and 8 before what follows. The summary is
+   secondary, 120 at the least and cut short (14181-14186). */
 .macros-section .macros-var {
     display: flex;
     align-items: center;
     margin-bottom: 4px;
     padding: 4px 6px;
-    border: var(--Hairline) solid var(--TextFillColorTertiaryBrush);
+    border: var(--Hairline) solid var(--SteelLineSoftBrush);
     border-radius: 3px;
 }
 .macros-section .macros-var > * { flex: none; }

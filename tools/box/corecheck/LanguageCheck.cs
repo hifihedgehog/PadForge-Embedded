@@ -8,7 +8,9 @@
 // puts in a text that tries to end its element, and changes PadForge's
 // language under the box's words. It reads the texts whose PadForge words
 // name what only a Windows PC has in every language and looks for those
-// names. --out writes both views in every language.
+// names. It reads the form of the dates in each language and that a number
+// keeps the system's form (model/BoxDates.cs). --out writes both views in
+// every language.
 using System.Globalization;
 using System.Text.Json;
 using System.Text.RegularExpressions;
@@ -40,8 +42,51 @@ static class LanguageCheck
         Views(args[1], outDir);
         Models();
         PlainWords();
+        Dates();
         Console.WriteLine(s_bad == 0 ? "RESULT languages: every line held" : $"RESULT languages: {s_bad} lines did not hold");
         return s_bad == 0 ? 0 : 1;
+    }
+
+    /// <summary>The day the pages write in English, in British English and in
+    /// German, before and after a change of the language, and that a number
+    /// stays as the system writes it.</summary>
+    static void Dates()
+    {
+        var day = new DateTime(2026, 12, 17, 15, 5, 0);
+        string Long(string tag) => day.ToString("D", BoxDates.Of(tag == null ? null : CultureInfo.GetCultureInfo(tag)));
+        Expect("the day with no language", Long(null), "Thursday, December 17, 2026");
+        Expect("the day in English", Long("en"), "Thursday, December 17, 2026");
+        Expect("the day in British English", Long("en-GB"), day.ToString("D", CultureInfo.GetCultureInfo("en-GB")));
+        Expect("the day in German", Long("de"), "Donnerstag, 17. Dezember 2026");
+        Expect("the time in English", day.ToString("t", BoxDates.Of(null)).Replace('\u202f', ' '), "3:05 PM");
+        Expect("a number in German", 1.5.ToString(BoxDates.Of(CultureInfo.GetCultureInfo("de"))), 1.5.ToString());
+        foreach (var language in LanguageCatalog.All)
+        {
+            var culture = BoxDates.Of(language.Culture);
+            if (!DateTime.TryParse(day.ToString("d", culture), culture, out var back) || back != day.Date)
+                Expect("the short day in " + language.Tag, day.ToString("d", culture), "a day it reads back");
+        }
+        var (ui, form, threadUi, threadForm) = (CultureInfo.CurrentUICulture, CultureInfo.CurrentCulture,
+            CultureInfo.DefaultThreadCurrentUICulture, CultureInfo.DefaultThreadCurrentCulture);
+        try
+        {
+            CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo("en");
+            BoxDates.Follow();
+            Expect("the day at the start", day.ToString("D"), "Thursday, December 17, 2026");
+            Strings.ChangeCulture(CultureInfo.GetCultureInfo("de"));
+            Expect("the day after a change to German", day.ToString("D"), "Donnerstag, 17. Dezember 2026");
+            string other = null;
+            var thread = new Thread(() => other = day.ToString("D"));
+            thread.Start();
+            thread.Join();
+            Expect("the day on a new thread", other, "Donnerstag, 17. Dezember 2026");
+        }
+        finally
+        {
+            Strings.ChangeCulture(ui);
+            (CultureInfo.CurrentUICulture, CultureInfo.CurrentCulture, CultureInfo.DefaultThreadCurrentUICulture,
+                CultureInfo.DefaultThreadCurrentCulture) = (ui, form, threadUi, threadForm);
+        }
     }
 
     static void Headers()

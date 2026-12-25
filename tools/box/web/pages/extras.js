@@ -3351,12 +3351,23 @@
         // (DsuMotionServer.cs 154). The box's server answers on every
         // address (its copy of that line, model/lines.json), and the
         // emulator runs on the PC the page is read on, so the hint names the
-        // address the page was opened at in 127.0.0.1's place, as the box
-        // puts Linux in Windows' place in PadForge's words
-        // (model/PlatformWords.cs). Every translation carries 127.0.0.1 as
-        // written.
-        page.appendChild(statusCard(m, "EnableDsuMotionServer", "IsDsuServerRunning", "DsuServerStatus",
-            { hint: W.Extras_StatusHint_MotionServer.replace("127.0.0.1", location.hostname), hintTip: W.Dashboard_DsuFooter }));
+        // box's address in 127.0.0.1's place, as the box puts Linux in
+        // Windows' place in PadForge's words (model/PlatformWords.cs). Every
+        // translation carries 127.0.0.1 as written. Some emulators take
+        // numbers alone, so a page that was opened by the box's name asks the
+        // box for them (SendAccessCode, model/PageServer.cs). The name stays
+        // on the setup network, where the answer has it too.
+        var serving = statusCard(m, "EnableDsuMotionServer", "IsDsuServerRunning", "DsuServerStatus",
+            { hint: W.Extras_StatusHint_MotionServer.replace("127.0.0.1", location.hostname), hintTip: W.Dashboard_DsuFooter });
+        page.appendChild(serving);
+        if (!/^[\d.]+$/.test(location.hostname)) {
+            fetch("/api/access-code", { credentials: "same-origin", cache: "no-store" }).then(function (a) {
+                return a.ok ? a.json() : {};
+            }).then(function (a) {
+                var host = str(a.address) && new URL(a.address).hostname;
+                if (host) serving.querySelector(".ex-status-hint").textContent = W.Extras_StatusHint_MotionServer.replace("127.0.0.1", host);
+            }, function () { });
+        }
 
         // More (1673-1688): the port, in ExtraPortBox at its own 96.
         var folds = S.h("div", "fold-list ex-folds");

@@ -323,6 +323,14 @@
             if (w.AutoCancelRowVisible !== true) return "reads Auto-Cancel hidden";
         });
         record(WIN, 216, "the mode picker's " + text(modeWords) + " sends ModeComboSelectedValue Toggle: the mode and AutoCancelRowVisible true, read on a fresh connection, and the page shows Auto-Cancel After Inactivity");
+        // The two values, one row over the other, and their units end at one
+        // place.
+        var ends = ["Delay", "Auto-Cancel After Inactivity"].map(function (words) {
+            var r = rowOf(words);
+            return [r.querySelector(".sh-value-edit").getBoundingClientRect().right, r.querySelector(".sh-unit").getBoundingClientRect().right];
+        });
+        if (Math.abs(ends[0][0] - ends[1][0]) > 0.6 || Math.abs(ends[0][1] - ends[1][1]) > 0.6)
+            throw new Error("Delay's value and unit end at " + ends[0].join(" and ") + ", Auto-Cancel's at " + ends[1].join(" and "));
 
         // The delay typed in its box (332), written as the box loses the
         // keyboard.

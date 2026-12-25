@@ -42,7 +42,7 @@ after the run, never through cdp.py's command line.
 the press, as Chromium does on macOS and Linux (cdp.py).
 --ignore-certificate-errors has Edge take the Web Controller's
 self-signed certificate, as a phone's user takes it past the browser's
-warning (cdp.py).
+warning (cdp.py). --scrollbars has Edge draw the scroll bars (cdp.py).
 --browser runs another Chromium in place of Edge, such as Chromium's
 headless shell (cdp.py).
 
@@ -111,7 +111,7 @@ def main():
             out = os.path.abspath(args.pop(0))
         elif a == "--home":
             home = args.pop(0)
-        elif a in ("--context-menu-on-press", "--ignore-certificate-errors"):
+        elif a in ("--context-menu-on-press", "--ignore-certificate-errors", "--scrollbars"):
             edge_flags.append(a)
         elif a == "--browser":
             edge_flags += [a, args.pop(0)]

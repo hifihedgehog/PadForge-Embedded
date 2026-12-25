@@ -59,7 +59,7 @@
         Pad_AdaptiveTriggers_Subtitle: "Configure trigger feedback effects on the assigned physical DualSense. Trigger effects from a game or a game mod are forwarded automatically. Settings here add a user-configured layer that runs when neither is writing.", // 1972
         Pad_AudioRumble_FoldHint: "Rumble from the bass in system audio", // 4026
         Pad_AudioTriggerRumble_Cutoff: "Bass Cutoff (Hz)", // 1961
-        Pad_AudioTriggerRumble_Description: "Drive the trigger motors from system audio bass. Game-driven trigger force overrides while it\u2019s active.", // 1958
+        Pad_AudioTriggerRumble_Description: "Drive the trigger motors from system audio bass.", // 1958
         Pad_AudioTriggerRumble_FoldHint: "Trigger rumble from audio bass", // 1957
         Pad_AudioTriggerRumble_Header: "Audio Bass Trigger Rumble", // 1956
         Pad_AudioTriggerRumble_LeftTrigger: "Left Trigger", // 1962
@@ -314,7 +314,7 @@
         Settings_AudioRumble_RightMotor: "Right Motor", // 4032
         Settings_AudioRumble_Sensitivity: "Sensitivity", // 4029
         Settings_GyroAimEngageMode_Hold: "Hold", // 3264
-        Settings_GyroAimEngageMode_ReleaseToEngage: "Release to Aim", // 3266
+        Pad_GyroActivation_Release: "While Not Held", // 3326
         Settings_GyroAimEngageMode_Toggle: "Toggle", // 3265
         Pad_ImpulseTriggers_Subtitle_Flydigi: "Plays per-trigger motor commands (Xbox Impulse Triggers) from the virtual controller as a vibration in this controller\u2019s triggers. Game-driven trigger rumble passes through automatically. The controls below scale the magnitude per trigger.", // 1908
         Pad_AdaptiveTriggers_Subtitle_Flydigi: "Configure trigger feedback effects on this controller\u2019s force triggers. Trigger effects from a game on a virtual DualSense or from a game mod play automatically. Settings here add a user-configured layer that runs when neither is writing.", // 1973
@@ -1091,7 +1091,7 @@
         col.appendChild(comboRow(src, pad, { label: RW.Pad_TriggerRouting_ActivatorMode, prop: p + "ActivatorMode",
             minWidth: 260, group: "TriggerRoutingCombos", items: tagItems([["Settings_GyroAimEngageMode_Hold", "Hold"],
                 ["Settings_GyroAimEngageMode_Toggle", "Toggle"],
-                ["Settings_GyroAimEngageMode_ReleaseToEngage", "ReleaseToEngage"],
+                ["Pad_GyroActivation_Release", "ReleaseToEngage"],
                 ["Pad_TriggerRouting_ActivatorMode_AlwaysOn", "AlwaysOn"]]),
             reset: "Reset" + side + "TriggerRouteActivatorModeCommand", resetTip: RW.Pad_ResetTriggerRouteActivatorMode }));
         return group;
@@ -2420,15 +2420,15 @@
     // puts back every setting but the switch (ResetRumbleAudioAllCommand,
     // PadViewModel.cs 7883-7896). The switch's row says what routing does
     // under its words (8559-8572). The rest is under More (8575-8706): the
-    // Output Device row, the status line and the Bluetooth hint, Channel
-    // Mode, Master Gain, Minimum Output, what the weakest rumble plays at,
-    // with a Test of its own that plays that rumble
-    // (RumbleAudioTestMinimumCommand), Response Curve, the exponent of a
-    // tone's rise with 1 for a straight line, the four voices 4 down, and
-    // Check the Shakers with
-    // Frequency Sweep, which sweeps the low voice's routing from 20 to
-    // 120 Hz over 8 s, and Stop (RumbleAudioSweepCommand and
-    // RumbleAudioStopTestCommand, 7898-7908).
+    // Output Device row and its status line, Channel Mode, Master Gain,
+    // Minimum Output, what the weakest rumble plays at, with a Test of its
+    // own that plays that rumble (RumbleAudioTestMinimumCommand), Response
+    // Curve, the exponent of a tone's rise with 1 for a straight line, the
+    // four voices 4 down, and Check the Shakers with Frequency Sweep, which
+    // sweeps the low voice's routing from 20 to 120 Hz over 8 s, and Stop
+    // (RumbleAudioSweepCommand and RumbleAudioStopTestCommand, 7898-7908).
+    // Left out: the line on the delay of Bluetooth audio devices, since the
+    // box has none among its outputs.
     function bassCard(src, pad) {
         var card = cardBorder();
         card.classList.add("bass-card");
@@ -2451,7 +2451,6 @@
             RW.Pad_RumbleAudio_OutputDevice_Tooltip), endpoint,
             resetButton(src, pad, "ResetRumbleAudioEndpointCommand", RW.Pad_RumbleAudio_ResetOutputDevice)));
         body.appendChild(bassStatus(src, pad));
-        body.appendChild(h("div", "bass-hint", RW.Pad_RumbleAudio_BluetoothHint));
         var mode = combo(src, pad, "RumbleAudioChannelMode",
             tagItems([["Pad_RumbleAudio_Mode_Mono", ""], ["Pad_RumbleAudio_Mode_Stereo", "Stereo"]]),
             { minWidth: 120, label: RW.Pad_RumbleAudio_ChannelMode, tip: RW.Pad_RumbleAudio_ChannelMode_Tooltip });

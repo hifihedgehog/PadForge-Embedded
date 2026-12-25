@@ -34,6 +34,10 @@ namespace BoxModel
     /// out.</summary>
     internal static class PageOpen
     {
+        /// <summary>The documentation of PadForge on a Raspberry Pi. The
+        /// page's search opens it too (web/shell/landing.js).</summary>
+        internal const string Documentation = "https://padforge.org/docs/embedded/";
+
         internal static void Open(string url)
         {
             if (string.IsNullOrEmpty(url)) return;
@@ -46,9 +50,12 @@ namespace BoxModel
         /// report goes (UpdateService.ReportPage). The box's repository has
         /// each at the same place, so an address in PadForge's becomes the
         /// one in the box's. A mapping made here holds Linux's numbers for
-        /// the buttons, which PadForge on Windows cannot use.</summary>
+        /// the buttons, which PadForge on Windows cannot use. PadForge's
+        /// documentation (AboutPage.xaml.cs 26) becomes the box's as
+        /// well.</summary>
         internal static string Address(string url)
         {
+            if (url == PadForge.Views.AboutPage.DocumentationUrl) return Documentation;
             const string padForge = "https://github.com/" + PadForge.Services.UpdateService.Repo;
             return url == padForge || url.StartsWith(padForge + "/", StringComparison.Ordinal)
                 ? "https://github.com/" + BoxUpdates.Repo + url[padForge.Length..] : url;

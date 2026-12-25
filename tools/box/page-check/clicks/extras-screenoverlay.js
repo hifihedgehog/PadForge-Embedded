@@ -101,6 +101,7 @@
         asked = null;
         out.records.push({ line: 2432, check: "the tile's face opens the page, which tells the box that it is open and goes on telling it, and the crumb shows the catalog again" });
         check(shows(q(".ex-os-none", page())) === (stage().HasDisplay !== true), "the line on a missing display differs from the box");
+        check(q(".ex-os-none", page()).textContent === "PadForge is not on a display now, so no overlay shows.", "the line on a missing display reads something else");
 
         B.step("add and remove");
         var one = overlays()[0], c1 = cards()[0];

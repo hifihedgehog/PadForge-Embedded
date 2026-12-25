@@ -219,7 +219,7 @@ jobs:
           bash tools/box-image/release.sh "../out/$PACKAGE" ../sources ../work-image ../release
           df -h /
 
-      # The source of the packages in the image is 2.3 GB, and most builds
+      # The source of the packages in the image is over 2 GB, and most builds
       # have the packages of the one before. So a set of packages has one
       # release, which the notes of every build with that set name.
       - name: Release the source of the packages

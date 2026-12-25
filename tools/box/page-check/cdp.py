@@ -3,7 +3,7 @@ errors, runs optional scripts, and saves screenshots. No window opens, so
 nothing shows on the screen.
 
 Usage: python cdp.py [--gpu] [--eval-timeout SECONDS] [--context-menu-on-press]
-                     [--ignore-certificate-errors] [--browser PATH]
+                     [--ignore-certificate-errors] [--scrollbars] [--browser PATH]
                      URL OUTPREFIX STEPS...
 A step is one of:
   wait:SECONDS
@@ -36,7 +36,8 @@ web_preferences.h 64, read in WebFrameWidgetImpl::HandleMouseDown and
 HandleMouseUp, Chromium 971a7443). --ignore-certificate-errors has Edge
 take a certificate it cannot verify, as a phone's user takes the Web
 Controller's self-signed one past the browser's warning (WebControllerTls.cs
-17-19 at bb59658c8). --browser runs another Chromium in place of Edge,
+17-19 at bb59658c8). A headless Edge draws no scroll bars, and --scrollbars
+has it draw them, with the room they take on a PC. --browser runs another Chromium in place of Edge,
 such as Chromium's headless shell, which answers a server's request for a
 client certificate with none (HeadlessContentBrowserClient::
 SelectClientCertificate), as a phone that holds no certificate does. Edge
@@ -74,7 +75,7 @@ MODIFIERS = {"Alt": 1, "Ctrl": 2, "Meta": 4, "Shift": 8}
 
 def main():
     args = sys.argv[1:]
-    gpu, eval_timeout, blink, certs, browser = False, 30.0, [], [], EDGE
+    gpu, eval_timeout, blink, certs, bars, browser = False, 30.0, [], [], [], EDGE
     while args and args[0].startswith("--"):
         flag = args.pop(0)
         if flag == "--gpu":
@@ -85,6 +86,8 @@ def main():
             blink = ["--blink-settings=showContextMenuOnMouseUp=false"]
         elif flag == "--ignore-certificate-errors":
             certs = [flag]
+        elif flag == "--scrollbars":
+            bars = ["--hide-scrollbars=false"]
         elif flag == "--eval-timeout":
             eval_timeout = float(args.pop(0))
         elif flag == "--browser":
@@ -106,7 +109,10 @@ def main():
     edge = subprocess.Popen([
         browser, "--headless=new", "--remote-debugging-port=0", "--remote-allow-origins=*",
         f"--user-data-dir={profile}", "--window-size=1600,1000", "--no-first-run",
-        "--disable-extensions", *angle, *blink, *certs, "about:blank",
+        # A new profile signs in with the Windows account by itself after
+        # some minutes and begins to sync. A private window does neither.
+        "--inprivate", "--disable-sync", "--disable-features=msImplicitSignin,msEdgeSyncConsent",
+        "--disable-extensions", *angle, *blink, *certs, *bars, "about:blank",
     ])
     try:
         port = None

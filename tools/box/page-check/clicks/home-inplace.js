@@ -93,10 +93,14 @@
         engine = M.root().Live.Engine;
         cardsWas = engine.HomeCards;
         while (slots().length < 2) {
-            var n = slots().length;
+            var n = slots().length, fade = null;
+            // The first card's picture comes to an empty card, so it fades in.
+            if (n === 0 && location.hash === "#/home") fade = B.fadesIn(function () { return document.querySelector("#page-home .home-card .home-picture"); }, "the card's picture");
+            if (fade) fade.catch(function () { });
             M.invoke(M.root(), "CreateController", { Type: "Xbox", Device: null });
             await B.waitFor(function () { return slots().length === n + 1; }, 10000, "the made controller");
             made.push(slots()[n].PadIndex | 0);
+            if (fade) out.notes.push(await fade);
         }
         if (made.length) out.notes.push("made " + made.length + " controller(s) with no device");
         var a = slots()[0].PadIndex | 0;

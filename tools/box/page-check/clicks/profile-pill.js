@@ -8,6 +8,8 @@
 // - A click opens the switcher under the pill with a row for each of the
 //   Profiles page's profiles, the active one's flame lit and its name in
 //   the hot ember, and a click on the pill while it is open closes it.
+//   The active row alone is the current one to a screen reader.
+// - On the Profiles page a card's Load button is named for its profile.
 // - A row's click closes the switcher and sends
 //   ActivateProfileFromSwitcher with its row, and the box loads the
 //   profile: ActiveProfileInfo names it, which the pill shows, read on a
@@ -109,6 +111,12 @@
         await activeIs(startActive, "the active profile at the start");
         B.step("a test profile");
         await makeProfile();
+        var loads = Array.prototype.slice.call(document.querySelectorAll(".pr-card")).filter(function (c) { return shown(c.querySelector(".pr-load")); });
+        if (!loads.length) throw new Error("no card offers Load");
+        loads.forEach(function (c) {
+            var is = c.querySelector(".pr-load").getAttribute("aria-label"), name = words(c.querySelector(".pr-name"));
+            if (is !== "Load: " + name) throw new Error("the Load button of a card is named " + is);
+        });
 
         // -- The switcher --
         B.step("the switcher");
@@ -121,6 +129,8 @@
         var activeItem = items().filter(function (p) { return p.IsActive === true; })[0];
         if (lit.length !== 1 || !activeItem || words(lit[0].querySelector(".pf-switcher-name")) !== activeItem.Name
             || !lit[0].querySelector(".flame.lit")) throw new Error("the active row is not the one lit");
+        var current = rows().filter(function (r) { return r.getAttribute("aria-current") === "true"; });
+        if (current.length !== 1 || current[0] !== lit[0]) throw new Error(current.length + " rows are the current one to a screen reader, or it is not the active one");
         var pr = pill().getBoundingClientRect(), sr = sw().getBoundingClientRect();
         if (Math.abs(sr.top - pr.bottom - 10) > 1) throw new Error("the switcher stands " + (sr.top - pr.bottom) + " under the pill");
         await realClick(pill(), "the pill again");

@@ -702,7 +702,12 @@
             var pair = S.inlineLink("home-link", W.Home_FirstRun_Pair, function () { S.go("#/devices"); });
             foot.appendChild(h("div", "home-first-pair")).appendChild(pair);
         }
-        var profile = S.inlineLink("home-link", W.Home_FirstRun_Profile, function () { S.go("#/profiles"); });
+        // FirstRunProfileRequested (2419): Get Profiles on its starters,
+        // which pages/profiles-get.js draws over any page.
+        var profile = S.inlineLink("home-link", W.Home_FirstRun_Profile, function () {
+            var root = padforge.model.root();
+            if (root && root.Main && root.Main.Settings) padforge.model.invoke(root.Main.Settings, "GetProfilesCommand", "Starters");
+        });
         foot.appendChild(h("div", "home-first-profile")).appendChild(profile);
         panel.appendChild(foot);
         return panel;
@@ -1464,7 +1469,7 @@
         var room = rec.room, key = rec.pad + "|" + rec.id, again = arrived[key];
         arrived[key] = true;
         if (!again && room && room.isConnected && room.animate && !window.matchMedia("(prefers-reduced-motion: reduce)").matches)
-            room.animate([{ opacity: 0 }], { duration: 200, easing: "cubic-bezier(0.3333, 0.6667, 0.6667, 1)" });
+            room.animate([{ opacity: 0, offset: 0 }], { duration: 200, easing: "cubic-bezier(0.3333, 0.6667, 0.6667, 1)" });
     }
 
     function setPose(rec, p) {
@@ -1532,12 +1537,13 @@
 
     // The stage: the picture, or the type's symbol while there is none. It
     // opens the controller's page for the keyboard and a screen reader, as
-    // a click anywhere on the card does for the pointer.
+    // a click anywhere on the card does for the pointer, and is named for
+    // the controller, in the words of its name's block.
     function stage(slot, size) {
         var st = h("div", "home-stage");
         st.tabIndex = 0;
         st.setAttribute("role", "button");
-        st.setAttribute("aria-label", W.Dashboard_SlotCard_Configure);
+        st.setAttribute("aria-label", W.Dashboard_SlotCard_Configure + ": " + (TYPE_NAMES[slot.type] || slot.type) + " #" + slot.inst);
         st.addEventListener("keydown", function (e) {
             if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openSlot(slot, true); }
         });

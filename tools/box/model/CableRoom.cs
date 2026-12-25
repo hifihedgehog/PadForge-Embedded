@@ -139,7 +139,7 @@ namespace BoxModel
             }
             if (!fits) return Words(seat.Slot, _found[seat.Slot]);
             on.Add(seat);
-            if (!first && !_tried[seat.Slot] && engine.CreatesNow(seat.Slot))
+            if (!first && !_tried[seat.Slot] && engine.HasDeviceOn(seat.Slot))
             {
                 _tried[seat.Slot] = true;
                 _line("cable-room: slot " + seat.Slot + " has room now, and its controller is made again");
@@ -281,7 +281,7 @@ namespace BoxModel
                     on.RemoveAll(Its);
                 }
                 if (devices.Length == 0 && coming && SettingsManager.SlotEnabled[slot] && !engine.IsVirtualControllerCreateFailed(slot)
-                    && engine.CreatesNow(slot))
+                    && engine.HasDeviceOn(slot))
                     devices = Asks(engine, slot, type, preset);
                 if (devices.Length > 0) seats.Add(new Seat(slot, type, preset, devices));
             }
@@ -300,7 +300,7 @@ namespace BoxModel
             for (int slot = 0; slot < InputManager.MaxPads; slot++)
             {
                 if (!SettingsManager.SlotCreated[slot] || !SettingsManager.SlotEnabled[slot] || engine.IsVirtualControllerCreateFailed(slot)
-                    || engine.CreatesNow(slot) || on.Any(s => s.Slot == slot)) continue;
+                    || engine.HasDeviceOn(slot) || on.Any(s => s.Slot == slot)) continue;
                 var type = engine.SlotControllerTypes[slot];
                 string preset = Preset(engine, slot, type);
                 var devices = Asks(engine, slot, type, preset);
@@ -398,15 +398,11 @@ namespace PadForge.Common.Input
     {
         private readonly UserSetting[] _cableRoomScratch = new UserSetting[64];
 
-        /// <summary>Whether a device of the slot is there. The model thread's,
-        /// with a buffer of its own (IsSlotActive).</summary>
+        /// <summary>Whether a device of the slot is there. Without one no pass
+        /// makes the slot's controller, whatever its type (Pass 2 skips a slot
+        /// whose inactive count is not 0). The model thread's, with a buffer
+        /// of its own (IsSlotActive).</summary>
         internal bool HasDeviceOn(int padIndex) => IsSlotActive(padIndex, _cableRoomScratch);
-
-        /// <summary>Whether the next pass makes the slot's controller once its
-        /// failed create is cleared. A Keyboard + Mouse and a MIDI slot need no
-        /// device for it, and every other one does (Pass 2).</summary>
-        internal bool CreatesNow(int padIndex) =>
-            SlotControllerTypes[padIndex] is VirtualControllerType.KeyboardMouse or VirtualControllerType.Midi || HasDeviceOn(padIndex);
 
         /// <summary>Lets a slot whose create failed try it again on the next
         /// pass, as a change to the slot does (CreateFailedClearReason). On

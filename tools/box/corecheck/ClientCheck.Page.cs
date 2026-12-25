@@ -39,6 +39,12 @@ static partial class ClientCheck
             Comes("the display is opened", () => box.Screen.Runs);
 
             page.Look();
+            Is("no display is there", Display(page), "on, none: No display is connected.");
+            box.Screen.Taken = true;
+            page.Look();
+            Is("a desktop has it", Display(page), "on, none: A desktop or another program is using the display. PadForge takes it when that program ends.");
+            box.Screen.Taken = false;
+            page.Look();
             Is("Remote Link is off", Says(page), "LinkOff: Remote Link is off, so no PC can be reached.");
             isOn = true;
             box.Engine = false;

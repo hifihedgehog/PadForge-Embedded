@@ -1,8 +1,9 @@
 /* The Controller Screen dialog (Views/FlydigiScreenDialog.xaml,
-   pages/devices-flydigi.js) in the shared window, 560 wide (Dialogs.xaml
-   682). The grid (26-30): the preview's 322, 20, and the rows at 300 at
-   the least (44), cut at the body's 516 as WPF cuts them
-   (FrameworkElement.cs 4597-4600). */
+   pages/devices-flydigi.js) in the shared window. The grid (26-30): the
+   preview's 322, 20, and the rows at 300 at the least (44). With the
+   body's 22 at each side that needs 686, and the shared window's 560
+   would cut the rows. At 704 they have 318. */
+.pad-kit.pr-dialog.fs-dialog { width: 704px; }
 .fs-dialog .fs-body {
     display: grid;
     grid-template-columns: 322px 20px minmax(300px, 1fr);
@@ -71,8 +72,8 @@
     background: var(--EmberBrush);
 }
 
-/* A narrow page (shell/shell.css): the preview over the rows. */
-@media (max-width: 640.98px) {
+/* A page with no room for that: the preview over the rows. */
+@media (max-width: 685.98px) {
     .fs-dialog .fs-body { display: block; }
     .fs-dialog .fs-preview { width: 100%; height: auto; max-width: 322px; aspect-ratio: 322 / 162; margin-bottom: 14px; }
     .fs-dialog .fs-preview-image { width: 100%; height: auto; }

@@ -16,11 +16,14 @@ library ahead for ARM64 when the program was built, those below too. That
 adds machine code to the library's file and changes none of its own code.
 
 The box's build changes lines of some of PadForge's files as it compiles
-them, all of them in December 2026. model/lines.json in the program's source
-holds every changed line with the file it is in. Six of those files name
-OpenRGB or HallJoy as a source: HidCollectionRuntime.cs, HidReportChannel.cs,
-HidppHaptics.cs, DirectBackends.cs, PlayStationEffectWriter.cs and
-AnalogKeyboardHid.cs.
+them, all of them in December 2026. In the program's source, model/lines.json
+holds the changed lines of the program with the file each one is in, and
+build.sh beside the folder model holds those of PadForge's Engine, in
+LinkServer.cs, LinkServer.RemotePlay.cs and RongYuanRoutes.cs. Nine of the
+changed files name OpenRGB or HallJoy as a source: HidCollectionRuntime.cs,
+HidReportChannel.cs, HidppHaptics.cs, HidppUnits.cs, OpenRgbRegistrations.cs,
+DirectBackends.cs, PlayStationEffectWriter.cs, AnalogKeyboardHid.cs and
+RongYuanRoutes.cs.
 
 The box also ships the parts below, which LICENSE does not name.
 
@@ -140,7 +143,7 @@ SDL for Linux
   under SDL's license.
   gamecontrollerdb-box.txt beside it holds rows of SDL_GameControllerDB
   (https://github.com/mdqinc/SDL_GameControllerDB) at the commit the SDL
-  fork pins, five of its Windows rows with the platform changed and 191
+  fork pins, five of its Windows rows with the platform changed and 190
   of its Linux rows as written, under the zlib License, and one row of
   PadForge's own.
 

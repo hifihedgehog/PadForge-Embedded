@@ -77,7 +77,9 @@ public sealed partial class PageRoot
             bool ctrl = a.TryGetProperty("ctrl", out var c) && c.ValueKind == JsonValueKind.True;
             ((MapKeyLightsDialog)o).KeyDown(scanKey, vk, repeat, ctrl);
         });
-        // A key released while the dialog listens (OnPreviewKeyUp, 85-94).
+        // The page lost the focus to another window (52-53).
+        Add(gw, typeof(MapKeyLightsDialog), "Deactivated", (o, _, _) => ((MapKeyLightsDialog)o).Left());
+        // A key released while the dialog listens (OnPreviewKeyUp, 100-110).
         // arg: { "scanKey": n, "vk": n }.
         Add(gw, typeof(MapKeyLightsDialog), "KeyUp", (o, a, _) =>
         {

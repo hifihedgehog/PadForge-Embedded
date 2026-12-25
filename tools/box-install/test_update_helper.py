@@ -162,7 +162,7 @@ check("second top folder", req(name, bad_sha), {"wrong_build": True})
 arm = payload(arch="amd64")
 arm_sha = stage(arm, name)
 release(arm_sha)
-check("other processor", req(name, arm_sha), {"error": "the payload is for amd64, this box is arm64"})
+check("other processor", req(name, arm_sha), {"error": "the update is for amd64, and this device is arm64"})
 release(sha)
 stage(good, name)
 check("file name without stage key", req(ASSET, sha), {"error": "bad request"})
@@ -290,7 +290,7 @@ with open(address, "w") as f:
 check("not by another address", req(name, sha), AWAY)
 with open(address, "w") as f:
     f.write("{}")
-check("and not on a box whose checks are off", req(name, sha), {"error": "this box has no update address"})
+check("and not on a box whose checks are off", req(name, sha), {"error": "there is no update address"})
 with open(address, "w") as f:
     f.write(here)
 with open(DEV, "w") as f:
@@ -389,7 +389,7 @@ for feed, taken in (("https://api.github.com/repos/o/r", True), (own + "/f", Tru
     check("address %s" % feed.replace(own, "http://127.0.0.1:PORT"), {"taken": uh.read_feed(address) != ""}, {"taken": taken})
 with open(address, "w") as f:
     json.dump({"feed": "http://feed.example/f"}, f)
-check("a plain address elsewhere installs nothing", req(name, sha), {"error": "this box has no update address"})
+check("a plain address elsewhere installs nothing", req(name, sha), {"error": "there is no update address"})
 with open(address, "w") as f:
     json.dump({"feed": own + "/away"}, f)
 check("a redirect to a plain address elsewhere", req(name, sha), {"error": "the update address did not answer: ValueError"})
@@ -397,7 +397,7 @@ with open(address, "w") as f:
     json.dump({"feed": own + "/cut"}, f)
 check("an answer that breaks off", req(name, sha), {"error": "the update address did not answer: IncompleteRead"})
 os.unlink(address)
-check("no address", req(name, sha), {"error": "this box has no update address"})
+check("no address", req(name, sha), {"error": "there is no update address"})
 
 
 def ask(sock, line):

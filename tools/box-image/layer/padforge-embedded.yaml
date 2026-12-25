@@ -50,6 +50,16 @@ mmdebstrap:
         echo "padforge-embedded: install.sh left out the setup helper"
         exit 1
       fi
+      # Without the module for its kernels the card starts and the computer
+      # at the cable sees nothing. install.sh builds it, except for a kernel
+      # that carries it.
+      for k in "$1"/lib/modules/*/; do
+        [ -d "${k}kernel" ] || continue
+        if [ -z "$(find "$k" -name 'raw_gadget.ko*')" ]; then
+          echo "padforge-embedded: the kernel $(basename "$k") has no module raw_gadget"
+          exit 1
+        fi
+      done
       rm -rf "$1$d"
       # The box reads the address as JSON (BoxUpdate.cs, ReadFeed), so one
       # with a quote, a backslash or a space is refused here.

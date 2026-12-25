@@ -149,7 +149,7 @@
         Settings_GyroAcceleration_Tooltip: "Rate-dependent gain. 0 = off (linear scaling). Higher values let slow movements pass through unchanged while amplifying fast movements. Useful for combining precision aim with quick turns.", // 3206
         Pad_ResetGyroAcceleration: "Reset Acceleration", // 3314
         Settings_GyroOutputCurve: "Output Curve", // 3207
-        Settings_GyroOutputCurve_Tooltip: "Reshapes the response. Linear = pass-through. Aggressive = x\u00b2 (slow stays slow, fast amplifies). Relaxed = \u221ax (slow amplifies, fast saturates). Wide and Extra Wide sit between aggressive and saturated. Composes with Acceleration.", // 3208
+        Settings_GyroOutputCurve_Tooltip: "Reshapes the response. Linear = pass-through. Aggressive = x\u00b2 (slow stays slow, fast amplifies). Relaxed = \u221ax (slow amplifies, fast saturates). Composes with Acceleration.", // 3208
         Pad_ResetGyroOutputCurve: "Reset Output Curve", // 3315
         Pad_Gyro_Space_Header: "Reference Frame", // 3221
         Pad_GyroSpace_FoldHint: "Local, Player or World", // 3222
@@ -784,10 +784,13 @@
             command ? resetButton(src, pad, command, resetTip) : null);
     }
 
-    // PartBodyPanel's own sizes (Controls/PartBodyPanel.cs 99-108), which no
-    // body of this section sets: the settings a row's reach of 660 at the
-    // most, and the live view 318 at the least beside them.
-    var BODY = { settingsWidth: function () { return 660; }, liveLeast: function () { return 318; } };
+    // The settings a row's reach of 660 at the most, and the live view beside
+    // them 412 at the least: what the Touchpad card's view takes, its pad 300,
+    // 18, the letter 16, the number 44 and the well's 34 around them. The
+    // panel's own least of 318 (Controls/PartBodyPanel.cs 99-108) leaves the
+    // numbers of both cards no room, so a narrower card has its view under the
+    // settings. The Gyro card takes the same width, so both change together.
+    var BODY = { settingsWidth: function () { return 660; }, liveLeast: function () { return 412; } };
 
     // IsOn on a line (9552 and the like): its icon lit while the member is
     // true.
@@ -1197,14 +1200,20 @@
     }
 
     // The accelerometer the horizon is drawn from, in g (8937-8945): the
-    // label and each axis two spaces apart, cut short where the well is
-    // narrow.
+    // label and each axis two spaces apart. Where the line has no room the
+    // axes go under the label together, and an axis is never broken.
     function accelLine(src, pad) {
-        var line = h("div", "live-accel");
+        var line = h("div", "live-accel", SW.Settings_GyroLiveAccel_Label + "  ");
+        var axes = el("span", "live-axes", null, line);
+        var parts = ["X", "Y", "Z"].map(function (letter, i) {
+            if (i) axes.appendChild(document.createTextNode("  "));
+            return el("span", "live-axis", null, axes);
+        });
         function axis(letter, v) { return typeof v === "number" ? letter + " " + signed(v, 2) + " g" : ""; }
         function draw() {
-            line.textContent = SW.Settings_GyroLiveAccel_Label + "  " + axis("X", pad.AccelLiveX) + "  " +
-                axis("Y", pad.AccelLiveY) + "  " + axis("Z", pad.AccelLiveZ);
+            parts[0].textContent = axis("X", pad.AccelLiveX);
+            parts[1].textContent = axis("Y", pad.AccelLiveY);
+            parts[2].textContent = axis("Z", pad.AccelLiveZ);
         }
         draw();
         src.watch(pad, ["AccelLiveX", "AccelLiveY", "AccelLiveZ"], function () { src.frame(draw); });

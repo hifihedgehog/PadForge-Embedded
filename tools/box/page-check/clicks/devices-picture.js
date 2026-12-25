@@ -128,7 +128,7 @@
             + (args.mode !== undefined ? ", set to " + settings.Use2DControllerView + " for the run" : ""));
         var rows = list(vm.Devices).filter(function (r) { return r && r.IsOnline === true && r.IsHiddenFromList !== true && rowElOf(r); });
         if (rows.length === 0) throw new Error("no connected device is drawn in the list");
-        var withArt = 0, without = 0, results = [], prevEl = null, prevKey = null, lastArt = null;
+        var withArt = 0, without = 0, results = [], prevEl = null, prevKey = null, lastArt = null, bare = null;
         // Each row once, then the first one again, so the art changes on
         // every pick where the rows differ.
         var order = rows.slice(0, 8);
@@ -176,6 +176,7 @@
                 if (!shown(parts.kind)) throw new Error("the kind of " + what + " is not drawn");
                 if (vm.ShowSelectedKind !== true || vm.SelectedPicture) throw new Error("the box holds a picture for " + what + ", which has no art");
                 without++;
+                bare = { row: row, what: what };
                 prevEl = null;
                 prevKey = null;
                 results.push(tag + ": no art, kind shown, the box's ShowSelectedKind true (" + seen.length + " sent)");
@@ -183,6 +184,16 @@
             } finally {
                 stopSeen();
             }
+        }
+        // A picture that comes to a stage with none fades in.
+        if (lastArt && bare) {
+            B.step("the fade");
+            await pick(bare.row, bare.what);
+            await B.waitFor(function () { return !arrived(stageParts().room); }, 8000, "the stage without a picture");
+            var fade = B.fadesIn(function () { return stageParts().room; }, "the picture of " + lastArt.what);
+            fade.catch(function () { });
+            await pick(lastArt.row, lastArt.what);
+            results.push(await fade);
         }
         out.notes.push(rows.length + " connected rows, " + (order.length) + " picks: " + withArt + " with art, " + without + " with none");
         results.forEach(function (r) { out.notes.push(r); });

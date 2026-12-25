@@ -210,6 +210,9 @@ namespace BoxModel
         /// <summary>The display that is on, or null.</summary>
         ScreenDisplay Display { get; }
 
+        /// <summary>Another program has the display.</summary>
+        bool IsTaken { get; }
+
         /// <summary>What the display and the sockets have.
         /// <see cref="Changed"/> tells of another one too.</summary>
         ScreenOffer Offer { get; }
@@ -344,6 +347,7 @@ namespace BoxModel
         internal static long Micros() => Stopwatch.GetTimestamp() / (Stopwatch.Frequency / 1_000_000);
 
         internal ScreenState State => _state;
+        public bool IsTaken => _state == ScreenState.Taken;
 
         /// <summary>The display that is on, or null.</summary>
         public ScreenDisplay Display => _on;

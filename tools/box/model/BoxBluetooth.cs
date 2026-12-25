@@ -128,6 +128,9 @@ public sealed class BluetoothDevice : ObservableObject
     internal string Path { get; }
     internal int Seen { get; }
     internal bool Trusted;
+    /// <summary>What the device is, by its maker's numbers (Device1.Modalias),
+    /// such as usb:v054Cp0268d0000, or empty.</summary>
+    internal string Modalias = "";
 
     /// <summary>The name the device gives (Device1.Name), or empty while it
     /// gives none.</summary>
@@ -489,7 +492,7 @@ internal sealed class BoxBluetooth : IPathMethodHandler, IDisposable
 
     // What OnChanged, AdapterChanged and DeviceChanged read.
     static readonly string[] s_adapterReads = { "Powered", "Discovering" };
-    static readonly string[] s_deviceReads = { "Name", "Icon", "Paired", "Connected", "Trusted" };
+    static readonly string[] s_deviceReads = { "Name", "Icon", "Paired", "Connected", "Trusted", "Modalias" };
 
     /// <summary>Whether a change is one the box reads.</summary>
     static bool Wanted(string iface, Dictionary<string, VariantValue> changed)
@@ -548,6 +551,7 @@ internal sealed class BoxBluetooth : IPathMethodHandler, IDisposable
         }
         if (props.TryGetValue("Connected", out v) && v.Type == VariantValueType.Bool) d.IsConnected = v.GetBool();
         if (props.TryGetValue("Trusted", out v) && v.Type == VariantValueType.Bool) d.Trusted = v.GetBool();
+        if (props.TryGetValue("Modalias", out v) && v.Type == VariantValueType.String) d.Modalias = v.GetString();
         if (place || (!_root.Found.Contains(d) && !_root.Paired.Contains(d))) Place(d);
     }
 
@@ -928,6 +932,15 @@ internal sealed class BoxBluetooth : IPathMethodHandler, IDisposable
             if (_disposed)
             {
                 using (context) context.ReplyError(Canceled, "The box is stopping.");
+                return;
+            }
+            // BlueZ asks this as such a controller is plugged in. A yes
+            // makes the controller forget the console or the PC it belongs
+            // to, and it could not connect here by radio either.
+            if (kind == "service" && !BoxDs3Pairing.RadioTakesThem && _devices.TryGetValue(devicePath, out var d) && BoxDs3Pairing.PairsOnItsCable(d.Modalias))
+            {
+                using (context) context.ReplyError(Rejected, "It stays on its cable.");
+                BoxCore.Line("bluetooth: a controller on its cable keeps the address it has");
                 return;
             }
             // BlueZ holds one request at a time, so one still open was

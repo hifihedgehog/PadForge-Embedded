@@ -134,7 +134,7 @@
             return b;
         });
         picked.appendChild(track);
-        var label = textBox(W.TouchController_Arrange_Label, 16, "Label");
+        var label = textBox(W.TouchController_Arrange_Label, 40, "Label");
         label.classList.add("arr-label");
         picked.appendChild(label);
         var notice = h("span", "arr-notice");

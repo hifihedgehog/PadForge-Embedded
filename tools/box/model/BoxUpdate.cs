@@ -923,9 +923,10 @@ namespace PadForge
         /// install (UpdateController.cs 657-670). MainWindow closes
         /// PadForge, since its helper waits for that (MainWindow.xaml.cs
         /// 2764-2768). The box's helper runs install.sh, which stops the
-        /// box and starts it again, so the box runs on until then.</summary>
-        private void ExitForUpdate()
-        {
-        }
+        /// box and starts it again, so the box runs on until then. That
+        /// takes most of a minute on a Raspberry Pi 4, and the card says so
+        /// meanwhile.</summary>
+        private void ExitForUpdate() =>
+            _viewModel.Settings.SetUpdateStatus(() => BoxModel.PlatformWords.Of("Box_Update_Installing"));
     }
 }

@@ -36,8 +36,10 @@
 //   (EndpointNotices below), from udev's events for sound cards
 //   (DeviceWatch.cs). On a box with no udev the registration fails, and
 //   PadForge reads its microphones every 4 s in place of waiting for a notice
-//   (InputManager.Step1.UpdateDevices.cs 2950-2956 and 3030-3036). A display
-//   attached to an HDMI port changes no card, so it raises none.
+//   (InputManager.Step1.UpdateDevices.cs 2950-2956 and 3030-3036). The card
+//   of an HDMI port is in the list while a display is in the port. A display
+//   changes no card, so it raises no notice, and PadForge finds the output at
+//   its next look: the Bass Shakers look every 5 s.
 // - The mix format is 32-bit floats at 48000 Hz, the format PadForge's own
 //   mixer runs at (SoundMacroService.cs 36-37), in the fewest channels the
 //   device takes, two at least. A DualSense's takes four and no fewer, which
@@ -559,6 +561,7 @@ namespace NAudio.CoreAudioApi
                         string id = Alsa.Text(Alsa.snd_ctl_card_info_get_id(cardInfo));
                         string name = Alsa.Text(Alsa.snd_ctl_card_info_get_name(cardInfo));
                         bool loopbackCard = Alsa.Text(Alsa.snd_ctl_card_info_get_driver(cardInfo)) == "Loopback";
+                        if (NoDisplay(id)) continue;
                         int device = -1;
                         while (Alsa.snd_ctl_pcm_next_device(ctl, ref device) >= 0 && device >= 0)
                         {
@@ -590,6 +593,28 @@ namespace NAudio.CoreAudioApi
                 Alsa.snd_ctl_card_info_free(cardInfo);
             }
             return list;
+        }
+
+        /// <summary>Whether a card is that of an HDMI socket with no display in
+        /// it. The kernel makes a card for each socket and refuses to open it
+        /// then (vc4_hdmi.c 1886-1927), and Windows lists no output of a
+        /// display that is not there. The first card, vc4hdmi0 or vc4hdmi where
+        /// a board has one, is HDMI-A-1's
+        /// (BoxModel.ScreenSound.CardsOf).</summary>
+        internal static bool NoDisplay(string cardId, string sockets = "/sys/class/drm")
+        {
+            const string Card = "vc4hdmi";
+            if (!cardId.StartsWith(Card, StringComparison.Ordinal) || cardId.Length > Card.Length + 1) return false;
+            char number = cardId.Length == Card.Length ? '0' : cardId[^1];
+            if (number is < '0' or > '8') return false;
+            try
+            {
+                foreach (string socket in Directory.EnumerateDirectories(sockets, "card*-HDMI-A-" + (char)(number + 1)))
+                    if (File.ReadAllText(Path.Combine(socket, "status")).StartsWith("disconnected", StringComparison.Ordinal)) return true;
+            }
+            catch (IOException) { } // no graphics driver, or a socket that has just gone
+            catch (UnauthorizedAccessException) { }
+            return false;
         }
 
         /// <summary>The default endpoint in a direction, or null when none

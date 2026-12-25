@@ -550,7 +550,7 @@
                 // Appear (Controls/Appear.cs 31-46): from clear over 200 ms
                 // on QuadraticEase's ease out. Not with motion reduced.
                 if (p.el.isConnected && !global.matchMedia("(prefers-reduced-motion: reduce)").matches)
-                    p.el.animate([{ opacity: 0 }], { duration: 200, easing: "cubic-bezier(0.3333, 0.6667, 0.6667, 1)" });
+                    p.el.animate([{ opacity: 0, offset: 0 }], { duration: 200, easing: "cubic-bezier(0.3333, 0.6667, 0.6667, 1)" });
             }, failed);
         }
         function failed() {
@@ -805,6 +805,8 @@
         c.load.hidden = item.ShowsLoad !== true;
 
         c.more.setAttribute("aria-label", fmt(W.Profiles_CardMore_Format, name));
+        // Load is named for the profile too, for who does not see its card.
+        c.load.setAttribute("aria-label", W.Profiles_Load + ": " + name);
 
         if (prop === null || prop === "Controllers" || c.active !== active) {
             c.active = active;
@@ -2597,7 +2599,7 @@
         }
         drawRecord();
         src.watch(item, ["LearnButtonIcon", "LearnButtonText"], drawRecord);
-        combo.appendChild(Kit.commandButton(src, record, item, "ShortcutLearn_Click"));
+        combo.appendChild(Kit.recordsUnder(src, Kit.commandButton(src, record, item, "ShortcutLearn_Click")));
 
         // Clear (775-781): CardIconButton, named and tipped Clear, its
         // glyph CloseLineGeometry (Resources/Shell.xaml 22) at 16 stroked

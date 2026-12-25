@@ -13,8 +13,9 @@
 //   which the box encodes into AudioEqBands (EqBandCodec). A row's boxes
 //   write as they lose the focus, held by the band's setters
 //   (PadViewModel.AudioDsp.cs 331-357) and shown as floats in "0.##" and
-//   "0.###". Its picker, check box and five resets (SettingResetCommands.cs
-//   1333-1380), and Remove Band.
+//   "0.###", each clear of its box's border and whole. Its picker, check
+//   box and five resets (SettingResetCommands.cs 1333-1380), and Remove
+//   Band.
 // - The curve: its grid, numbers, line and a handle per band, hollow for a
 //   band that is off. A drag of a handle writes the frequency and gain the
 //   pointer's place gives (EqCurveControl.cs 283-294), and the wheel over
@@ -25,10 +26,10 @@
 // - Import from Clipboard with a profile, with blank text and with a
 //   Graphic EQ profile, and Import from File with a ParametricEQ.txt the
 //   script hands the page's file picker, each with the box's words under
-//   the buttons (PadViewModel.AudioDsp.cs 130-232). The page is on http,
-//   where the browser keeps the computer's clipboard from it, so the
-//   script puts each text on the box's clipboard itself
-//   (SetClipboardText) and the button runs the import on it.
+//   the buttons (PadViewModel.AudioDsp.cs 130-232). The browser keeps the
+//   computer's clipboard from the page, so Import from Clipboard opens a
+//   window that takes the paste, whose Import needs a text and whose Cancel
+//   imports nothing.
 // - Clear, and the line's reset, which turns the EQ off, sets the preamp
 //   to 0 and clears the bands (259-268).
 // The run's controller is deleted at the end, whatever happened before,
@@ -57,9 +58,10 @@
         add: "Add Band", // 5462
         remove: "Remove Band", // 5463
         clear: "Clear", // 5464
+        doImport: "Import", // 6496
+        cancel: "Cancel", // 63
         fromClip: "Import from Clipboard", // 5465
         fromFile: "Import from File" + String.fromCharCode(0x2026), // 5467
-        empty: "Nothing to import. The current EQ is unchanged.", // 5474
         noFilters: "No filter lines in that profile. AutoEq" + String.fromCharCode(0x2019) + "s Graphic Eq export " +
             "cannot be read here. Download the Custom Parametric Eq one instead. The current EQ is unchanged.", // 5473
         ok: "Imported {0} bands with a {1} dB preamp from {2}.", // 5471, {1:0.#} filled by the run
@@ -134,20 +136,24 @@
         if (!b) throw new Error("no " + words + " button");
         return b;
     }
-    // Text on the box's clipboard, as a page with the computer's clipboard
-    // puts it there before an import (pages/pad-audio.js,
-    // importFromClipboard).
-    async function boxClipboard(text) {
-        var r = await fetch("/transfer/", { method: "POST", credentials: "same-origin", cache: "no-store", headers: { "X-PadForge-Paste": "1" }, body: text });
-        var answer = r.status === 200 ? await r.json() : null;
-        if (!answer || typeof answer.token !== "string") throw new Error("the box took no paste: " + r.status);
-        var heard = B.asks(["SetClipboardText"]);
-        M.invoke(M.root(), "SetClipboardText", { token: answer.token });
-        await B.waitFor(function () { return heard.got.length === 1; }, 3000, "SetClipboardText sent");
-        heard.stop();
-        // The box answers in order, so a value read on a fresh connection
-        // comes after the paste.
-        await B.fresh();
+    // The paste window with the text in it (pages/pad-audio.js,
+    // askForText), and its button of the given words pressed.
+    function pasteBox() { return document.querySelector(".pr-dialog-layer .sdl-dialog textarea"); }
+    async function pasted(text, words, blocked) {
+        await realClick(buttonBy(W.fromClip), "Import from Clipboard");
+        await B.waitFor(function () { return !!pasteBox(); }, 3000, "the paste window");
+        var box = pasteBox(), frame = box.closest(".pr-dialog");
+        var title = frame.querySelector(".pr-dlg-title");
+        if (!title || title.textContent !== W.fromClip) throw new Error("the paste window is titled " + (title && title.textContent));
+        if (document.activeElement !== box) throw new Error("the paste window's box has no focus");
+        var by = function (w) { return all(frame, ".pr-dlg-foot button").filter(function (b) { return b.textContent === w; })[0]; };
+        if (!by(W.doImport) || !by(W.cancel)) throw new Error("the paste window has no Import or no Cancel");
+        if (!by(W.doImport).disabled) throw new Error("Import is on with nothing pasted");
+        box.value = text;
+        box.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "insertFromPaste" }));
+        if (by(W.doImport).disabled !== !!blocked) throw new Error("Import is " + (blocked ? "on for" : "off with") + " " + JSON.stringify(text.slice(0, 20)));
+        await realClick(by(words), "the paste window's " + words);
+        await B.waitFor(function () { return !pasteBox(); }, 3000, "the paste window closed");
     }
     async function statusIs(words, what) {
         await B.waitFor(function () {
@@ -302,6 +308,11 @@
         await bandsAre([[true, "Peaking", 21600, -30, 0.05], dflt], "the setters' clamps");
         await B.waitFor(function () { return [2, 3, 4].map(function (c) { return boxOf(r0, c).value; }).join(" ") === "21600 -30 0.05"; }, 3000,
             "the boxes showing 21600, -30 and 0.05");
+        [2, 3, 4].forEach(function (c) {
+            var b = boxOf(r0, c), lead = parseFloat(getComputedStyle(b).paddingInlineStart);
+            if (lead < 8 || b.scrollWidth > b.clientWidth)
+                throw new Error("column " + c + "'s number starts " + lead + " from its box's border and takes " + b.scrollWidth + " of " + b.clientWidth);
+        });
         rec(13283, "the row's Frequency box writes 250.125, shown as 250.13, and 21600 for a typed 30000. Read on a fresh connection");
         rec(13288, "the row's Gain box writes 3.456, shown as 3.46, and -30 for a typed -50. Read on a fresh connection");
         rec(13293, "the row's Q box writes 1.23456, shown as 1.235, and 0.05 for a typed 0. Read on a fresh connection");
@@ -389,23 +400,19 @@
 
         // -- Import from Clipboard --
         B.step("Import from Clipboard");
-        await boxClipboard(PROFILE);
-        await realClick(fromClipB, "Import from Clipboard");
+        await pasted(PROFILE, W.doImport);
         await statusIs(W.ok.replace("{0}", "3").replace("{1}", "-6.2").replace("{2}", W.clipLabel), "the import's words");
         await bandsAre([[true, "LowShelf", 105, 5.5, 0.7], [true, "Peaking", 1050, -3.5, 1.2], [false, "HighShelf", 10000, 2, 0.7]], "the clipboard's bands");
         await holds(cfgId, ["AudioEqPreampDb", "AudioEqEnabled", "AudioEqBands"], [Math.fround(-6.2), true, "LSC:105:5.5:0.7:1|PK:1050:-3.5:1.2:1|HSC:10000:2:0.7:0"],
             "the clipboard's preamp and bands");
         await B.waitFor(function () { return rows().length === 3 && pBox.value === "-6.2"; }, 3000, "three rows and the preamp's box at -6.2");
-        await boxClipboard("   ");
-        await realClick(fromClipB, "Import from Clipboard");
-        await statusIs(W.empty, "the blank clipboard's words");
-        await boxClipboard(GRAPHIC);
-        await realClick(fromClipB, "Import from Clipboard");
+        await pasted("   ", W.cancel, true);
+        await pasted(GRAPHIC, W.doImport);
         await statusIs(W.noFilters, "the Graphic EQ's words");
         await bandsAre([[true, "LowShelf", 105, 5.5, 0.7], [true, "Peaking", 1050, -3.5, 1.2], [false, "HighShelf", 10000, 2, 0.7]], "the bands kept");
-        rec(13316, "Import from Clipboard runs the import on the box's clipboard: a parametric profile replaces the bands with "
-            + "its three and sets the preamp to -6.2, with the words that say so under the buttons, and blank text and a "
-            + "Graphic EQ profile each leave the bands alone with their own words. Read on a fresh connection");
+        rec(13316, "Import from Clipboard opens a window that takes the paste: a parametric profile replaces the bands with "
+            + "its three and sets the preamp to -6.2, with the words that say so under the buttons, blank text cannot be "
+            + "imported, and a Graphic EQ profile leaves the bands alone with its own words. Read on a fresh connection");
 
         // -- Import from File --
         B.step("Import from File");

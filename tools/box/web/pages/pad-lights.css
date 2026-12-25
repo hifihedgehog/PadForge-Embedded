@@ -361,8 +361,10 @@
 /* The grid under the curve (13216-13305): its head 2 over the rows, its
    words 12 in the tertiary color, and each row 1 from the next, both of
    six columns, 78, 150, 108, 100, 102 and the rest. In a column the box
-   fills what its reset leaves, 6 before the next column. Remove Band is a
-   Button padded 6 by 2, at the left of its column. */
+   fills what its reset leaves, 6 before the next column. A number's box has
+   the style's padding of 10, 8, 10 and 7. The 2 its text view adds are left
+   out, so -12.35 fits the narrowest one. Remove Band is a Button padded 6 by
+   2, at the left of its column. */
 .lights-section .eq-grid-row {
     display: grid; grid-template-columns: 78px 150px 108px 100px 102px minmax(0, 1fr); align-items: center;
 }
@@ -372,6 +374,7 @@
 .lights-section .eq-band { margin: 1px 0; }
 .lights-section .eq-dock { display: flex; align-items: center; min-width: 0; margin-inline-end: 6px; }
 .lights-section .eq-dock > .eq-fill { flex: 1 1 auto; min-width: 0; }
+.lights-section .eq-dock > .text-box { padding: 8px 10px 7px; }
 .lights-section .ui-button.eq-remove { justify-self: start; padding: 2px 6px; }
 /* The buttons (13306-13321), 6 apart, then the last import's words in
    the secondary color and the steps in the tertiary, 12 and wrapping, 6
@@ -398,14 +401,16 @@
 /* A haptic-tone pad's gates (12773 and 12923): 8 over what follows. */
 .lights-section .audio-gate { margin-bottom: 8px; }
 /* Engage Input (12806-12836): the shared ComboBox 260 wide at the least,
-   padded 4 by 2, with the saved input in words over it while no input is
-   picked (PickerWords, 434-451), 14 in the primary text, 9 in and 34
-   clear of the end for the chevron, cut short with an ellipsis and taking
-   no clicks, in the disabled text while the mirror is off. Record, the
-   ember icon button with its glyph in ember, stands right after it. */
+   padded 2 over and under, a picked input's name where the saved words
+   stand before it (pages/pad-motion.css). The saved input in words is over
+   it while no input is picked (PickerWords, 434-451), 14 in the primary
+   text, 9 in and 34 clear of the end for the chevron, cut short with an
+   ellipsis and taking no clicks, in the disabled text while the mirror is
+   off. Record, the ember icon button with its glyph in ember, stands right
+   after it. */
 .lights-section .picker-grid { display: grid; align-items: center; }
 .lights-section .picker-grid > * { grid-area: 1 / 1; }
-.lights-section .ui-combo.audio-input-picker { padding-block: 2px 2px; padding-inline: 4px 0; }
+.lights-section .ui-combo.audio-input-picker { padding-block: 2px 2px; }
 .lights-section .picker-words {
     position: relative;
     min-width: 0;

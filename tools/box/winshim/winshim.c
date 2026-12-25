@@ -9087,6 +9087,17 @@ EXPORT HANDLE GetKeyboardLayout(DWORD thread)
     return layout_handle(layout_picked());
 }
 
+/* GetKeyboardLayoutList: the user's layouts, which on the box are the one
+   above. A count of 0 asks for the number alone. PadForge's recorder reads
+   the list to tell which keys of an analog keyboard type a letter or a
+   digit (ProblemRecorderHost.cs 689), and an empty list would leave them
+   readable in a recording. */
+EXPORT int GetKeyboardLayoutList(int count, HANDLE *list)
+{
+    if (count > 0 && list) list[0] = GetKeyboardLayout(0);
+    return 1;
+}
+
 /* MapVirtualKeyExW: the layouts below ToUnicodeEx answer with their own keys
    and characters, and any other as the US layout, as Wine answers a layout it
    has no tables for

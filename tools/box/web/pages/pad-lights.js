@@ -312,7 +312,7 @@
     // holding one shows none picked. Left out, since the box cannot see the
     // PC's display: Screen Color (10778), which reads the picture on it,
     // and the rows that mode shows (10831-10952). A config holding it shows
-    // none picked as well.
+    // Off (shownLightbarMode).
     var LIGHTBAR_MODES = [
         ["PlayerNumber", "Pad_Lighting_Mode_PlayerNumber"], ["Off", "Pad_Lighting_Mode_Off"],
         ["Static", "Pad_Lighting_Mode_Static"], ["Breathing", "Pad_Lighting_Mode_Breathing"],
@@ -325,6 +325,12 @@
         ["AudioGradient", "Pad_Lighting_Mode_AudioGradient"],
         ["AudioCrossFade", "Pad_Lighting_Mode_AudioCrossFade"]
     ];
+
+    // Screen Color is black until the display's first picture
+    // (ScreenColorSource.cs 103-105), and the box gets none. The lights are
+    // as dark as with Off, so the list shows Off for it. The config keeps
+    // its mode until another is picked, for the PC it came from.
+    function shownLightbarMode(v) { return v === "ScreenColor" ? "Off" : v; }
 
     // The modes each part of the card shows for, by the names its
     // EnumEqualityVisibilityConverter is given.
@@ -993,7 +999,7 @@
             // The synthesizer's floor: a full cycle a period.
             var period = Math.max(+cfg.LightbarPeriodMs || 0, 250);
             var base = color(["LightbarRed", "LightbarGreen", "LightbarBlue"]), shade = base, fill = "currentColor", opacity = 1, frames = null;
-            switch (cfg.LightbarMode) {
+            switch (shownLightbarMode(cfg.LightbarMode)) {
                 case "PlayerNumber":
                     // The box works this color out (LightbarPlayerColor,
                     // model/SelectedDeviceCaps.cs).
@@ -1020,11 +1026,6 @@
                     shade = color(["LightbarBatteryHighR", "LightbarBatteryHighG", "LightbarBatteryHighB"]).map(function (v, i) {
                         return Math.round(low[i] + (v - low[i]) * t);
                     });
-                    break;
-                case "ScreenColor":
-                    // A cold to warm wash stands for the screen.
-                    warm.setAttribute("stop-color", "#E48A58");
-                    fill = "url(#" + id + "-wash)";
                     break;
                 case "AudioPulse":
                 case "AudioPulseRandom":
@@ -1091,7 +1092,7 @@
         // left as wide as its words, 120 at the least.
         var picker = comboBox(src, cfg, "LightbarMode", LIGHTBAR_MODES.map(function (m) {
             return { text: SW[m[1]], value: m[0] };
-        }), { minWidth: 120, label: SW.Pad_Lighting_Mode });
+        }), { minWidth: 120, label: SW.Pad_Lighting_Mode, shownAs: shownLightbarMode });
         picker.style.maxWidth = "444px";
         add(settingRow({ grow: true, valueWidth: 80, minHeight: 44 }).add(
             rowLabel("dz-label", SW.Pad_Lighting_Mode),

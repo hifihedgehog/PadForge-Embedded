@@ -31,7 +31,8 @@ namespace PadForge.Common.Input
         /// <summary>The kernel's folder of hidraw nodes. A check names one it
         /// laid out itself.</summary>
         internal static string HidrawClass = "/sys/class/hidraw";
-        const string InputClass = "/sys/class/input";
+        internal const string InputClass = "/sys/class/input";
+        internal static string TtyClass = "/sys/class/tty";
 
         /// <summary>The path of every hidraw node, /dev/hidraw and its
         /// number, in the order of the numbers. hidapi's Linux backend lists
@@ -351,6 +352,57 @@ namespace PadForge.Common.Input
             catch (UnauthorizedAccessException) { return -1; }
         }
 
+        /// <summary>What tells a lit device apart in every session, for the id
+        /// of its row (PeripheralUnitRow.IdentityTag). PadForge makes that id
+        /// from the unit's key, the interface path, which Windows keeps for a
+        /// device on the same port. Linux numbers the nodes in the order in
+        /// which it finds the devices, so after a restart the same key can name
+        /// another device, and the row would lose its controller. In place of
+        /// the node this has the sysfs folder of the USB interface it is on,
+        /// which names the port, or for a node with none, a Bluetooth device,
+        /// its IDs and the address the kernel has for it (HID_ID and HID_UNIQ,
+        /// drivers/hid/hid-core.c, hid_uevent). What follows the node in the
+        /// key stays: the collection, or a receiver's slot. The answer is kept
+        /// while the node names the same device and after it has left. Any other
+        /// key comes back as it is.</summary>
+        internal static string StayingName(string key)
+        {
+            if (string.IsNullOrEmpty(key)) return string.Empty;
+            string cls = key.StartsWith("/dev/hidraw", StringComparison.Ordinal) ? HidrawClass
+                : key.StartsWith("/dev/tty", StringComparison.Ordinal) ? TtyClass : null;
+            if (cls == null) return key;
+            int end = "/dev/".Length;
+            while (end < key.Length && char.IsAsciiLetterOrDigit(key[end])) end++;
+            string name = key.Substring("/dev/".Length, end - "/dev/".Length), rest = key.Substring(end);
+            string link = LinkTextOf(cls + "/" + name);
+            if (s_staying.TryGetValue(name, out var kept) && (link == null || link == kept.Link)) return kept.Place + rest;
+            string place = link == null ? null : PlaceOf(cls + "/" + name);
+            if (place == null) return key;
+            s_staying[name] = (link, place);
+            return place + rest;
+        }
+
+        static string PlaceOf(string link)
+        {
+            try
+            {
+                string node = FolderOf(link);
+                if (node == null) return null;
+                if (Above(node, "usb", "usb_interface") is string face) return face;
+                string id = null, address = null;
+                foreach (string line in File.ReadAllText(link + "/device/uevent").Split('\n'))
+                {
+                    if (line.StartsWith("HID_ID=", StringComparison.Ordinal)) id = line;
+                    else if (line.StartsWith("HID_UNIQ=", StringComparison.Ordinal) && line.Length > "HID_UNIQ=".Length) address = line;
+                }
+                return id == null || address == null ? null : id + ":" + address;
+            }
+            catch (IOException) { return null; }
+            catch (UnauthorizedAccessException) { return null; }
+        }
+
+        static readonly System.Collections.Concurrent.ConcurrentDictionary<string, (string Link, string Place)> s_staying = new(StringComparer.Ordinal);
+
         /// <summary>The sysfs folder of the USB device above a hidraw node,
         /// or null for a node with none, such as one uhid makes. A read of
         /// sysfs that fails throws.</summary>
@@ -467,7 +519,7 @@ namespace PadForge.Common.Input
         /// <summary>The event node's name, event and its number, of an input
         /// event node's path, /dev/input/ and that name. Null for any other
         /// path.</summary>
-        static string EventName(string path)
+        internal static string EventName(string path)
         {
             const string Node = "/dev/input/event";
             if (path == null || path.Length == Node.Length || !path.StartsWith(Node, StringComparison.Ordinal)) return null;
@@ -483,7 +535,7 @@ namespace PadForge.Common.Input
         /// lists give it: a mouse's or keyboard's event node, or the hidraw
         /// node of a touchpad's, pen's or media key's collection. Null when
         /// no node has the name.</summary>
-        static string RawInputNodeOf(string path)
+        internal static string RawInputNodeOf(string path)
         {
             var node = new byte[64];
             uint length = BoxRawInputNode(path, node, (uint)node.Length);

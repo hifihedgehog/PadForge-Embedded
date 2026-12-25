@@ -43,6 +43,7 @@
     var W = BoxWords({
         Common_Cancel: "Cancel", // 63
         Common_OK: "OK", // 67
+        SdlMapping_Gamepad_Format: "A gamepad, \u201C{0}\u201D", // 6921
         SdlMappingDialog_OpenFile: "Open a File\u2026", // 6984
         SdlMappingDialog_Search: "Search by name, ID or VID:PID", // 6987
         SdlMappingDialog_FindList: "Rows PadForge carries", // 6988
@@ -227,6 +228,28 @@
 
     // -- Find's list --
 
+    // A row SDL makes for a device one of its own drivers reads is named
+    // "*", which stands for the device's own name (SDL_GetGamepadName). The
+    // list has the picked device's rows first (Describe,
+    // ControllerDatabaseController.Devices.cs 1171-1186), so with nothing
+    // searched its first row is the device's own when the card reads the
+    // device through such a row, and it shows the device's name. The box
+    // does not say which device another "*" row is for, so that one shows
+    // where it is from and no name.
+    function ownRow(v) {
+        var d = v.obj, first = known(list(d.FindListItems)[0]);
+        if (v.own !== undefined || !first || str(d.SearchBoxText)) return;
+        var root = model().root(), devices = root && known(root.Devices);
+        var card = devices && known(devices.SdlMapping), row = devices && known(devices.SelectedDevice);
+        var star = str(first.Name) === "*" && card && row && str(card.ReadAsText) === S.format(W.SdlMapping_Gamepad_Format, "*");
+        v.own = star ? { id: first.$id, name: str(row.DeviceName) } : null;
+    }
+    function nameOf(v, item) {
+        var name = str(item.Name);
+        if (name !== "*") return name;
+        return v.own && v.own.id === item.$id ? v.own.name : "";
+    }
+
     // Find's rows (FindList, 49-62, and Filter, SdlMappingDialog.xaml.cs
     // 286-293), each a DialogPickListItem (SdlFindRowItem, 19-21, and
     // Dialogs.xaml 297-314 and 344-363): 46 tall at the least, 12 at its
@@ -237,15 +260,15 @@
     // with an ellipsis (53-61), and a screen reader says its ReadName (20).
     // The list picks one row at a time (SelectionMode Single, 49), and the
     // box holds the pick (FindListSelectedIndex), which the page draws.
-    function rowNode(item) {
-        var node = h("div", "pr-cf-row sdl-pick");
+    function rowNode(v, item) {
+        var name = nameOf(v, item), detail = str(item.Detail), node = h("div", "pr-cf-row sdl-pick");
         node.setAttribute("role", "option");
         node.setAttribute("aria-selected", "false");
-        node.setAttribute("aria-label", str(item.ReadName));
+        node.setAttribute("aria-label", name === str(item.Name) ? str(item.ReadName) : name ? name + ", " + detail : detail);
         node.tabIndex = -1;
         var words = el("div", "pr-cf-words", null, node);
-        el("div", "pr-cf-name", str(item.Name), words);
-        el("div", "pr-cf-detail", str(item.Detail), words);
+        if (name) el("div", "pr-cf-name", name, words);
+        el("div", "pr-cf-detail", detail, words);
         return node;
     }
 
@@ -255,9 +278,10 @@
     // (VirtualizingStackPanel.cs 3587-3602).
     function drawRows(v) {
         var d = v.obj, old = v.byId, byId = {}, rows = [];
+        ownRow(v);
         list(d.FindListItems).forEach(function (item, index) {
             if (!known(item)) return;
-            var node = old[item.$id] || rowNode(item);
+            var node = old[item.$id] || rowNode(v, item);
             byId[item.$id] = node;
             rows.push({ item: item, index: index, node: node });
         });
@@ -356,7 +380,7 @@
     function listKeys(v) {
         UI.listKeys(v.list, {
             rows: function () { return v.rows.map(function (r) { return r.node; }); },
-            words: function (i) { return str(v.rows[i].item.Name); },
+            words: function (i) { return nameOf(v, v.rows[i].item); },
             go: function (i, e) { goTo(v, v.rows[i], e.ctrlKey); }
         });
         v.list.addEventListener("keydown", function (e) {

@@ -99,6 +99,10 @@ public sealed class PageServer
         /// box has no display language, and this one stands in for
         /// Windows'.</summary>
         public string Language { get; set; }
+        /// <summary>The time zone of the browser that opened the page last, by
+        /// its name in the tz database, or null before that
+        /// (TakeZone).</summary>
+        public string Zone { get; set; }
     }
 
     /// <summary>The access code and the cookie's key of one moment. New Code
@@ -175,6 +179,7 @@ public sealed class PageServer
         _host = host;
         _log = log ?? (_ => { });
         _saved = LoadSaved(o.StateFile, _log);
+        BoxZone.Take(_saved.Zone);
         _play = new BoxPlay(() => _host.Input, _stop.Token);
         (_host.DisplayHost.Browsers, _host.DisplayHost.Page) = (() => _host.PageIsOpen || _play.IsWatched, PlainAddress);
         _host.DisplayHost.Code = () => (Now.Code, !HandsOver());
@@ -325,6 +330,7 @@ public sealed class PageServer
                         await Text(res, 403, "text/plain", "This Origin is not the page's own.");
                         return;
                     }
+                    TakeZone(req.QueryString["zone"]);
                     using (var seat = Sit(pass, req.QueryString["page"]))
                     {
                         if (seat != null) await Live(ctx, seat.Ends);
@@ -796,7 +802,7 @@ public sealed class PageServer
             res.Abort();
             return;
         }
-        string id = null, password = null;
+        string id = null, name = null, password = null;
         try
         {
             using var doc = JsonDocument.Parse(body.AsMemory(0, read));
@@ -804,6 +810,9 @@ public sealed class PageServer
             if (root.ValueKind == JsonValueKind.Object)
             {
                 id = Str(root, "id");
+                // A network that hides its name is in no list, and comes by
+                // the name that was typed.
+                name = Str(root, "name");
                 // An open network takes no password, so none given is an
                 // empty one.
                 password = !root.TryGetProperty("password", out var p) ? ""
@@ -811,12 +820,13 @@ public sealed class PageServer
             }
         }
         catch (JsonException) { }
-        if (id == null || password == null)
+        if (id == null && string.IsNullOrEmpty(name) || password == null)
         {
             await Text(res, 400, "text/plain", "The box cannot read this join.");
             return;
         }
-        using var a = await AskHelper(new { op = "join", id, password, mark = HoldsKey(req, Now.Key) });
+        bool mark = HoldsKey(req, Now.Key);
+        using var a = await AskHelper(id != null ? new { op = "join", id, password, mark } : new { op = "join", name, password, mark });
         if (a == null)
         {
             await Text(res, 503, "text/plain", "The setup helper did not answer.");
@@ -992,7 +1002,7 @@ public sealed class PageServer
     static readonly (string State, string Key)[] s_atBoxLines =
     [
         ("press", "Box_AtBox_Press"), ("others", "Box_SetUp_Busy"), ("engine", "Box_Screen_First_EngineStopped"),
-        ("display engine", "Box_SetUp_CodeElsewhere"), ("lost", "Box_SetUp_NoAnswer"),
+        ("over display engine", "Box_SetUp_CodeElsewhere"), ("lost", "Box_SetUp_NoAnswer"),
     ];
 
     // The field's text is 16 px, the size at which Safari on a phone does
@@ -1400,6 +1410,22 @@ public sealed class PageServer
         }
         _log("the first browser reads " + language.Tag + ", which the interface follows while no language is picked");
         await _host.TakeDisplayLanguage(language.Culture);
+    }
+
+    /// <summary>Takes the time zone of a browser that opens the page
+    /// (web/shell/shell.js) and records it, so the next start has it too
+    /// (BoxZone.cs). A name the system does not know changes
+    /// nothing.</summary>
+    void TakeZone(string zone)
+    {
+        lock (_saved)
+        {
+            if (_saved.Zone == zone || !BoxZone.Take(zone)) return;
+            _saved.Zone = zone;
+            try { Save(_o.StateFile, _saved); }
+            catch (Exception e) { _log("could not record the time zone: " + e.Message); }
+        }
+        _log("the clock follows the time zone of the browser that opened the page");
     }
 
     /// <summary>The culture of the language the state file records, or null

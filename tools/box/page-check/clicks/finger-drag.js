@@ -1,4 +1,5 @@
-// Drags a curve's point and a Parametric EQ band's handle with a finger
+// Drags a curve's point and a Parametric EQ band's handle with a finger, and
+// takes the point out by resting on it
 // (pages/pad-sticks.js curveEditor, pages/pad-audio.js eqCurve). The two
 // charts keep the finger (touch-action: none, pad-sticks.css and
 // pad-lights.css), so the page does not take the drag for a scroll.
@@ -57,6 +58,27 @@
         if (Math.abs(got - want) > 0.02) throw new Error("a finger's drag of 60 up took the point to " + got + ", not " + want.toFixed(3));
         out.notes.push("the curve's point: " + got + " for " + want.toFixed(3));
         rec(6348, "a finger drags a curve's point to where it lifts");
+        // A finger that rests beside the point takes it out, since a finger
+        // has no right button, and one that slips away meanwhile does not.
+        // The point went up by 60, and the finger comes 14 beside it.
+        function points() { return canvas.querySelectorAll("circle.ce-handle").length; }
+        async function rest(slip) {
+            var at = center(canvas.querySelectorAll("circle.ce-handle")[1]);
+            await window.cdpTouch(JSON.stringify({ type: "touchStart", x: at[0] + 14, y: at[1] }));
+            await B.sleep(150);
+            if (slip) await window.cdpTouch(JSON.stringify({ type: "touchMove", x: at[0] + 14, y: at[1] - 20 }));
+            await B.sleep(900);
+            await window.cdpTouch(JSON.stringify({ type: "touchEnd", x: at[0] + 14, y: at[1] }));
+            await B.sleep(400);
+        }
+        await rest(true);
+        if (points() !== 3) throw new Error("a finger that slipped 20 away took the point out");
+        await rest(false);
+        f = await B.fresh();
+        if (points() !== 2 || f.get(item.$id, "SensitivityCurve").split(";").length !== 2)
+            throw new Error("a finger that rests on a point leaves the curve at " + f.get(item.$id, "SensitivityCurve"));
+        out.notes.push("a finger's rest took the point out: " + f.get(item.$id, "SensitivityCurve"));
+        rec(6348, "a finger that rests on an inner point of a curve takes it out, as a right click does");
 
         // An EQ band's handle, up by 48, which is 12.1 dB of 48 in 190.
         B.step("the EQ");
