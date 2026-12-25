@@ -384,8 +384,19 @@
                 "the part switches to be disabled while the recording runs");
             await B.sleep(2500);
 
+            // The press lasts until the button's time has moved, since a
+            // press as the time moves has to count too.
             B.step("Stop Recording");
-            await oneCall("RecordProblem_Click", vm().$id, "Stop Recording", function () { return realClick(recordButton(), "Stop Recording"); });
+            await oneCall("RecordProblem_Click", vm().$id, "Stop Recording", async function () {
+                var sb = recordButton(), before = sb.textContent;
+                B.reachable(sb, "Stop Recording");
+                var sr = sb.getBoundingClientRect(), sx = sr.left + sr.width / 2, sy = sr.top + sr.height / 2;
+                await B.mouse("mouseMoved", sx, sy, 0);
+                await B.mouse("mousePressed", sx, sy, 1);
+                try {
+                    await B.waitFor(function () { return recordButton().textContent !== before; }, 4000, "the button's time to move while it is pressed");
+                } finally { await B.mouse("mouseReleased", sx, sy, 0); }
+            });
             var rv = await reviewOpened("Stop Recording");
             if (vm().IsProblemRecording !== false || recordButton().textContent !== W.start) throw new Error("the row did not go back to Start Recording");
             var parts = list(rv.Parts);

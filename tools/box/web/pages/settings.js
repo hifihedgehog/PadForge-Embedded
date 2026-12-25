@@ -2192,11 +2192,15 @@
         b.type = "button";
         b.title = W.Settings_RecordProblem_Tooltip;
         m.kit.commandButton(m.src, b, vm, "RecordProblem_Click");
+        // The time moves every second, in a text that stays the same node:
+        // Safari forgets a press whose text is replaced before the mouse
+        // button comes up (WebKit's EventHandler.cpp, nodeWillBeRemoved).
+        var words = b.appendChild(document.createTextNode(""));
         function shown() {
             var t = str(vm.ProblemRecordingStatus);
             status.textContent = t;
             status.hidden = !t;
-            b.textContent = vm.IsProblemRecording !== true ? W.Settings_RecordProblem_Start
+            words.data = vm.IsProblemRecording !== true ? W.Settings_RecordProblem_Start
                 : typeof vm.ProblemRecordingElapsed === "string" ? format(W.Settings_RecordProblem_Stop_Format, [vm.ProblemRecordingElapsed]) : "";
         }
         m.src.watch(vm, ["ProblemRecordingStatus", "IsProblemRecording", "ProblemRecordingElapsed"], shown);
