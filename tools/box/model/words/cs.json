@@ -138,6 +138,7 @@
   "Box_SetUp_ComesBack_Format": "Pokud se PadForge k s\u00edti {0} nedok\u00e1\u017ee p\u0159ipojit, vr\u00e1t\u00ed se sou\u010dasn\u00e1 s\u00ed\u0165 tohoto telefonu a tato str\u00e1nka uvede d\u016fvod.",
   "Box_SetUp_CodeElsewhere": "P\u0159\u00edstupov\u00fd k\u00f3d najdete v Nastaven\u00ed v prohl\u00ed\u017ee\u010di, ve kter\u00e9m u\u017e jste p\u0159ihl\u00e1\u0161eni, nebo na monitoru p\u0159ipojen\u00e9m k za\u0159\u00edzen\u00ed, na kter\u00e9m b\u011b\u017e\u00ed PadForge.",
   "Box_SetUp_CodeAfter_Format": "A\u017e se PadForge p\u0159ipoj\u00ed k s\u00edti, otev\u0159ete v t\u00e9\u017ee s\u00edti adresu {0}. Str\u00e1nka na t\u00e9to adrese zobraz\u00ed p\u0159\u00edstupov\u00fd k\u00f3d.",
+  "Box_AtBox_Press": "P\u0159ipojte ovlada\u010d kabelem k za\u0159\u00edzen\u00ed, na kter\u00e9m b\u011b\u017e\u00ed PadForge, a stiskn\u011bte na ovlada\u010di tato tla\u010d\u00edtka jedno po druh\u00e9m. Na jin\u00fdch ovlada\u010d\u00edch se tla\u010d\u00edtka Zobrazen\u00ed a Nab\u00eddka jmenuj\u00ed Create a Options, Minus a Plus nebo Select a Start.",
   "Box_FirstVisit_Lead": "Str\u00e1nka programu PadForge se otev\u0159e jen s t\u00edmto k\u00f3dem a adresa n\u00ed\u017ee ho obsahuje.",
   "Box_FirstVisit_Open": "Otev\u0159\u00edt str\u00e1nku",
   "Box_FirstVisit_Keep": "K\u00f3d se tu zobrazuje, dokud se j\u00edm poprv\u00e9 neotev\u0159e str\u00e1nka programu PadForge. Adresu si uschovejte, abyste mohli str\u00e1nku otev\u0159\u00edt na jin\u00e9m za\u0159\u00edzen\u00ed.",

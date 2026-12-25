@@ -138,6 +138,7 @@
   "Box_SetUp_ComesBack_Format": "Se PadForge non riesce a connettersi a {0}, la rete attuale riappare e questa pagina spiega il motivo.",
   "Box_SetUp_CodeElsewhere": "Trovi il codice di accesso in Impostazioni, in un browser che ha gi\u00e0 effettuato l'accesso, o su un monitor collegato al dispositivo su cui \u00e8 in esecuzione PadForge.",
   "Box_SetUp_CodeAfter_Format": "Dopo che PadForge si \u00e8 connesso, apri {0} su quella rete. La pagina che si apre mostra il codice di accesso.",
+  "Box_AtBox_Press": "Collega un controller con un cavo al dispositivo su cui \u00e8 in esecuzione PadForge e premi questi pulsanti sul controller, uno dopo l'altro. Su altri controller, Vista e Menu si chiamano Create e Options, Meno e Pi\u00f9, o Select e Start.",
   "Box_FirstVisit_Lead": "La pagina di PadForge si apre solo con questo codice, e l'indirizzo qui sotto lo include.",
   "Box_FirstVisit_Open": "Apri pagina",
   "Box_FirstVisit_Keep": "Il codice compare qui finch\u00e9 non viene usato per la prima volta per aprire la pagina di PadForge. Conserva l'indirizzo per aprire la pagina su un altro dispositivo.",

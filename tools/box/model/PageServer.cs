@@ -163,6 +163,7 @@ public sealed class PageServer
     readonly List<long> _failures = new();
     readonly Stopwatch _clock = Stopwatch.StartNew();
     readonly BoxPlay _play;
+    readonly AtBox _atBox;
 
     // Both are read and changed under the state's lock.
     readonly HashSet<Seat> _seats = new();
@@ -178,6 +179,8 @@ public sealed class PageServer
         (_host.DisplayHost.Browsers, _host.DisplayHost.Page) = (() => _host.PageIsOpen || _play.IsWatched, PlainAddress);
         _host.DisplayHost.Code = () => (Now.Code, !HandsOver());
         _host.DisplayHost.Ask = AskHelper;
+        _atBox = new AtBox(() => Environment.TickCount64, () => Task.Delay(AtBox.LookMs, _stop.Token),
+            () => _host.DisplayHost.EngineRuns, () => _host.Display.Lit, _log);
     }
 
     /// <summary>How long a stop waits for PadForge's services: 5 s less than
@@ -266,6 +269,18 @@ public sealed class PageServer
             if (path == AccessCodePath && req.HttpMethod == "POST")
             {
                 await NewCode(req, res);
+                return;
+            }
+            // Whoever stands at the box asks for the code here, and so has none
+            // yet.
+            if (path == AtBoxPath)
+            {
+                await AskAtBox(req, res);
+                return;
+            }
+            if (path == AtBoxScript && req.HttpMethod == "GET")
+            {
+                await SendFile(res, Path.Combine(_o.Web, "at-box.js"));
                 return;
             }
             Pass pass = Now;
@@ -938,14 +953,14 @@ public sealed class PageServer
     /// right with its dot in front in every language. With
     /// <paramref name="address"/> a visitor who has the code but opened the
     /// bare address can type it: a plain form sends it there as the full
-    /// address carries it, so the page needs no script. The field and its
-    /// button have the look of the setup view's (web/setup.html).</summary>
+    /// address carries it, so the field needs no script. The field and the
+    /// buttons have the look of the setup view's (web/setup.html).</summary>
     static string Refusal(LanguageInfo language, string key, string address = null) => $"""
         <!DOCTYPE html><html lang="{language.Tag}" dir="{PageLanguage.Direction(language)}"><head><meta charset="utf-8"><title>PadForge Embedded</title>
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
         <link rel="icon" href="data:,">{(address != null ? CodeFieldStyle : "")}</head>
         <body style="background:#0a0e15;color:#eef2f7;font-family:system-ui,sans-serif;padding:40px">
-        <p>{WebUtility.HtmlEncode(PageLanguage.Word(key, language)).Replace(".local", "<bdi dir=\"ltr\">.local</bdi>", StringComparison.Ordinal)}</p>{(address != null ? CodeField(language, address) : "")}</body></html>
+        <p>{WebUtility.HtmlEncode(PageLanguage.Word(key, language)).Replace(".local", "<bdi dir=\"ltr\">.local</bdi>", StringComparison.Ordinal)}</p>{(address != null ? CodeField(language, address) + AtBoxButton(language) : "")}</body></html>
         """;
 
     // A form that is sent by GET drops the query of its own address, so what
@@ -958,6 +973,27 @@ public sealed class PageServer
         <button type="submit">{WebUtility.HtmlEncode(PageLanguage.Word("Box_FirstVisit_Open", language))}</button></div>
         </form>
         """;
+
+    /// <summary>The button for somebody who stands at the box (AtBox.cs), and
+    /// the lines its script shows, each while the ask is in that state. Under
+    /// the line on what to press the script puts the keys, from left to right in
+    /// every language, since that is the order of the presses. All of it is
+    /// hidden until the script comes, so the page has no button that does
+    /// nothing where scripts are off.</summary>
+    static string AtBoxButton(LanguageInfo language) => $"""
+
+        <div id="at-box" hidden>
+        <button type="button">{WebUtility.HtmlEncode(PageLanguage.Word("Box_Screen_ShowCode", language))}</button>
+        <div role="status">{string.Concat(s_atBoxLines.Select(l => $"<p data-state=\"{l.State}\" hidden>{WebUtility.HtmlEncode(PageLanguage.Word(l.Key, language))}</p>"))}<ol data-state="press" dir="ltr" hidden></ol></div>
+        </div>
+        <script src="{AtBoxScript}"></script>
+        """;
+
+    static readonly (string State, string Key)[] s_atBoxLines =
+    [
+        ("press", "Box_AtBox_Press"), ("others", "Box_SetUp_Busy"), ("display", "Box_SetUp_CodeElsewhere"),
+        ("engine", "Box_Screen_First_EngineStopped"), ("lost", "Box_SetUp_NoAnswer"),
+    ];
 
     // The field's text is 16 px, the size at which Safari on a phone does
     // not zoom in on a field that takes the focus.
@@ -974,6 +1010,15 @@ public sealed class PageServer
         button:hover { background: #ff8a57 }
         button:active { background: #c43d0c; color: #fff }
         button:focus-visible { outline: 1.5px solid #7cc7ea; outline-offset: 0.5px }
+        #at-box { max-width: 560px; margin-top: 24px }
+        #at-box button { border-color: #2a3546; background: #18202e; color: #eef2f7 }
+        #at-box button:hover { background: #212c3d }
+        #at-box button:active { background: #141b27; color: #a9b4c4 }
+        #at-box button:disabled { border-color: #1e2734; background: #111722; color: rgba(255, 255, 255, 0.365); cursor: default }
+        ol { display: flex; flex-wrap: wrap; gap: 6px; width: fit-content; margin: 0; padding: 0; list-style: none }
+        ol[hidden] { display: none }
+        li { box-sizing: border-box; min-width: 36px; padding: 6px 10px; border: 1px solid #2a3546; border-radius: 6px; background: #18202e; text-align: center }
+        li.done { border-color: transparent; background: #ff6b2c; color: #160a03 }
         </style>
         """;
 
@@ -1142,21 +1187,87 @@ public sealed class PageServer
         return null;
     }
 
-    /// <summary>The access code and the page's address with the code. The
-    /// address names the box by the IPv4 address the request reached
-    /// (<see cref="FirstVisit"/>), or by its .local name on the setup
-    /// network, whose address ends with the access point, as the join's
-    /// answer does (<see cref="Join"/>). With them goes the line under New
-    /// Code, in the language of the page's other words.</summary>
+    /// <summary>The access code and the page's address with the code. With them
+    /// goes the line under New Code, in the language of the page's other
+    /// words.</summary>
     async Task SendAccessCode(HttpListenerRequest req, HttpListenerResponse res, string code)
+    {
+        res.Headers["X-Content-Type-Options"] = "nosniff";
+        await Text(res, 200, "application/json",
+            JsonSerializer.Serialize(new { code, address = AddressWith(req, code), hint = PlatformWords.BoxWord("Box_NewCode_Hint", PageWords.Culture) }));
+    }
+
+    /// <summary>The page's address with the code. It names the box by the IPv4
+    /// address the request reached (<see cref="FirstVisit"/>), or by its .local
+    /// name on the setup network, whose address ends with the access point, as
+    /// the join's answer does (<see cref="Join"/>).</summary>
+    string AddressWith(HttpListenerRequest req, string code)
     {
         var local = req.LocalEndPoint?.Address;
         if (local is { IsIPv4MappedToIPv6: true }) local = local.MapToIPv4();
         string host = local is { AddressFamily: AddressFamily.InterNetwork } && !local.Equals(SetupAddress)
             ? local.ToString() : Environment.MachineName + ".local";
-        res.Headers["X-Content-Type-Options"] = "nosniff";
-        await Text(res, 200, "application/json",
-            JsonSerializer.Serialize(new { code, address = $"http://{host}:{_o.Port}/?code={code}", hint = PlatformWords.BoxWord("Box_NewCode_Hint", PageWords.Culture) }));
+        return $"http://{host}:{_o.Port}/?code={code}";
+    }
+
+    // The way in for somebody who stands at the box
+
+    /// <summary>Where a page asks for the access code for somebody who stands
+    /// at the box: by a POST when they press its button, and by a GET twice a
+    /// second while they press its keys on a controller
+    /// (web/at-box.js).</summary>
+    public const string AtBoxPath = "/at-box";
+
+    /// <summary>The script of that button, which both pages that have it load
+    /// without the code.</summary>
+    const string AtBoxScript = "/at-box.js";
+
+    /// <summary>The header of both requests. It holds the name the browser made
+    /// up for itself, 32 hex digits, by which its tabs are one and any other
+    /// browser is another. A site elsewhere cannot send it, as with
+    /// <see cref="FileHeader"/>. A cookie would be no place for the name: it
+    /// knows no port, so a page of another program at the same address could
+    /// put a name there that a stranger knows too, and the stranger would get
+    /// the code as well. The address a request comes from tells nothing here,
+    /// since a router can give every device behind it the same one.</summary>
+    public const string AtBoxHeader = "X-PadForge-AtBox";
+
+    /// <summary>PadForge's words for the keys of a row, in the order of
+    /// <see cref="AtBoxKey"/>.</summary>
+    static readonly string[] s_atBoxKeys = ["Btn_View", "POV_Up", "POV_Right", "POV_Down", "POV_Left", "Btn_Menu"];
+
+    /// <summary>The access code for whoever presses a browser's keys on a
+    /// controller that is plugged into the box (AtBox.cs). Each answer says how
+    /// the ask stands, which keys are this browser's, what they are called in its
+    /// language, and how many of them were pressed. The one after the last key
+    /// has the code of that moment and the address that carries it, as the first
+    /// visit's has. Anybody in the network can ask, so no request leaves a line
+    /// in the log.</summary>
+    async Task AskAtBox(HttpListenerRequest req, HttpListenerResponse res)
+    {
+        bool asks = req.HttpMethod == "POST";
+        if (!asks && req.HttpMethod != "GET")
+        {
+            res.Headers["Allow"] = "GET, POST";
+            await Text(res, 405, "text/plain", "Method not allowed.");
+            return;
+        }
+        string name = req.Headers[AtBoxHeader];
+        if (!IsBrowserName(name) || !OwnOrigin(req) || !NamesThisBox(req.UserHostName))
+        {
+            await Text(res, 403, "text/plain", "This is not the page's own request.");
+            return;
+        }
+        var (says, keys, done) = asks ? _atBox.Ask(name, req.RemoteEndPoint?.Address.ToString()) : _atBox.Wait(name);
+        var language = Language(req);
+        string code = says == AtBoxSays.Code ? Now.Code : null;
+        await Text(res, 200, "application/json", JsonSerializer.Serialize(new
+        {
+            state = says.ToString().ToLowerInvariant(),
+            keys = keys?.Select(k => k.ToString().ToLowerInvariant()),
+            words = keys?.Select(k => PageLanguage.Word(s_atBoxKeys[(int)k], language)),
+            done, code, address = code == null ? null : AddressWith(req, code),
+        }));
     }
 
     /// <summary>True when a request's Host header, its port left out, is
@@ -1239,6 +1350,7 @@ public sealed class PageServer
     /// one.</summary>
     static bool IsCode(string s) => s is { Length: 6 or 8 } && s.All(char.IsAsciiDigit);
     static bool IsKey(string s) => s is { Length: 64 } && s.All(char.IsAsciiHexDigitLower);
+    static bool IsBrowserName(string s) => s is { Length: 32 } && s.All(char.IsAsciiHexDigitLower);
     static string NewKey() => Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(32));
 
     /// <summary>A new access code. Twenty wrong tries a minute (MayTry) are

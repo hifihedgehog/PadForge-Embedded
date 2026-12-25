@@ -138,6 +138,7 @@
   "Box_SetUp_ComesBack_Format": "Kon indi makakonekta ang PadForge sa {0}, magabalik ini nga network, kag ipakita sang sini nga pahina ang kabangdanan.",
   "Box_SetUp_CodeElsewhere": "Pangitaa ang code sang access sa Mga Setting sa browser nga naka-sign in na, ukon sa display nga naka-connect sa device nga nagadalagan sang PadForge.",
   "Box_SetUp_CodeAfter_Format": "Kon makakonekta na ang PadForge, buksi ang {0} sa sina nga network. Ang pahina didto nagapakita sang code sang access.",
+  "Box_AtBox_Press": "Paagi sa cable, mag-connect sang controller sa device nga nagadalagan sang PadForge, dayon pinduta ini nga mga button sa controller sing sunod-sunod. Sa iban nga controller, ang View kag Menu ginhingalanan nga Create kag Options, Minus kag Plus, ukon Select kag Start.",
   "Box_FirstVisit_Lead": "Mabuksan lang ang pahina sang PadForge gamit ini nga code, kag upod ini sa address sa idalom.",
   "Box_FirstVisit_Open": "Buksi ang pahina",
   "Box_FirstVisit_Keep": "Makita diri ang code tubtob sa una nga pagbukas sini sang pahina sang PadForge. Tipigi ang address para mabuksan ang pahina sa iban nga device.",

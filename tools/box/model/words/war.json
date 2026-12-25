@@ -137,6 +137,7 @@
   "Box_SetUp_ComesBack_Format": "Kun diri makakonek an PadForge ha {0}, mabalik ini nga network, ngan ipapakita hini nga pahina an rason.",
   "Box_SetUp_CodeElsewhere": "Bilnga an code han pagsulod ha Mga setting ha browser nga naka-sign in na, o ha display nga konektado ha device nga nagpapadalagan han PadForge.",
   "Box_SetUp_CodeAfter_Format": "Kon makakonek na an PadForge, buksi an {0} hito nga network. An pahina didto nagpapakita han code han pagsulod.",
+  "Box_AtBox_Press": "Ikonek pinaagi han kable an usa nga controller ha device nga nagpapadalagan han PadForge, ngan pindota ini nga mga button ha controller, usa-usa hin sunod-sunod. Ha iba nga mga controller, an View ngan Menu ginngangaranan hin Create ngan Options, Minus ngan Plus, o Select ngan Start.",
   "Box_FirstVisit_Lead": "Nabubuksan la an pahina han PadForge gamit ini nga code, ngan upod ini ha adres ha ubos.",
   "Box_FirstVisit_Open": "Buksi an pahina",
   "Box_FirstVisit_Keep": "Makikita dinhi an code tubtob han siyahan nga pagbukas hini han pahina han PadForge. Tipigi an adres para mabuksan an pahina ha iba nga device.",

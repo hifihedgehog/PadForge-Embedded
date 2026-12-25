@@ -113,6 +113,7 @@
   "Box_SetUp_ComesBack_Format": "Yog PadForge txuas tsis tau rau {0}, lub network no yuav rov los, thiab nplooj no yuav qhia vim li cas.",
   "Box_SetUp_CodeElsewhere": "Nrhiav tus code nkag hauv Kev teeb tsa hauv ib lub browser uas sign in lawm, los sis ntawm ib lub vijtsam uas txuas rau lub khoom siv uas khiav PadForge.",
   "Box_SetUp_CodeAfter_Format": "Tom qab PadForge txuas lawm, qhib {0} hauv lub network ntawd. Nplooj nyob ntawd qhia tus code nkag.",
+  "Box_AtBox_Press": "Txuas ib lub controller nrog xov hlua rau lub khoom siv uas khiav PadForge, ces nias cov khawm no ntawm lub controller ib lub zuj zus. Ntawm lwm cov controller, \u201cSaib\u201d thiab \u201cMenu\u201d muaj npe Create thiab Options, Minus thiab Plus, los sis Select thiab Start.",
   "Box_FirstVisit_Lead": "PadForge nplooj tsuas qhib nrog tus code no xwb, thiab qhov chaw nyob hauv qab no muaj tus code ntawd.",
   "Box_FirstVisit_Open": "Qhib nplooj",
   "Box_FirstVisit_Keep": "Tus code qhia ntawm no kom txog thaum nws qhib PadForge nplooj thawj zaug. Khaws qhov chaw nyob kom qhib tau nplooj ntawd ntawm lwm lub khoom siv.",

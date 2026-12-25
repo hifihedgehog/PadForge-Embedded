@@ -138,6 +138,7 @@
   "Box_SetUp_ComesBack_Format": "Si PadForge no es pot connectar a {0}, la xarxa actual torna a apar\u00e8ixer i aquesta p\u00e0gina explica per qu\u00e8.",
   "Box_SetUp_CodeElsewhere": "Trobar\u00e0s el codi d'acc\u00e9s a Configuraci\u00f3, en un navegador que ja tingui la sessi\u00f3 iniciada, o en una pantalla connectada al dispositiu on s'executa PadForge.",
   "Box_SetUp_CodeAfter_Format": "Quan PadForge s'hagi connectat, obre {0} en aquella xarxa. La p\u00e0gina d'all\u00e0 mostra el codi d'acc\u00e9s.",
+  "Box_AtBox_Press": "Connecta un comandament amb un cable al dispositiu on s'executa PadForge i prem aquests botons del comandament un despr\u00e9s de l'altre. En altres comandaments, Vista i Men\u00fa es diuen Create i Options, Menys i M\u00e9s, o Select i Start.",
   "Box_FirstVisit_Lead": "La p\u00e0gina de PadForge nom\u00e9s s'obre amb aquest codi, i l'adre\u00e7a de sota l'inclou.",
   "Box_FirstVisit_Open": "Obre la p\u00e0gina",
   "Box_FirstVisit_Keep": "El codi es mostra aqu\u00ed fins que es faci servir per primera vegada per obrir la p\u00e0gina de PadForge. Guarda l'adre\u00e7a per obrir la p\u00e0gina en un altre dispositiu.",

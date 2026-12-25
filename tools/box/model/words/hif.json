@@ -129,6 +129,7 @@
   "Box_SetUp_ComesBack_Format": "Agar {0} se PadForge connect nai hoe sake, to ii network wapas aai, aur ii page bataai ki kaahe.",
   "Box_SetUp_CodeElsewhere": "Access code Settings me dekho, ek browser me jon pahile se sign in hai, nahi to jon device pe PadForge chale hai, usse connect karaa display pe.",
   "Box_SetUp_CodeAfter_Format": "PadForge connect hoe ke baad, uu network pe {0} kholo. Huan ke page access code dekhawe hai.",
+  "Box_AtBox_Press": "Jon device pe PadForge chale hai, usse ek controller ke cable se connect karo, aur controller pe ii button ek ke baad ek dabao. Dusra controller pe View aur Menu ke naam Create aur Options, Minus aur Plus, ya Select aur Start hai.",
   "Box_FirstVisit_Lead": "PadForge ke page khaali ii code se khule hai, aur niche wala address me ii code hai.",
   "Box_FirstVisit_Open": "Page kholo",
   "Box_FirstVisit_Keep": "Jab tak ii code pahila baar PadForge ke page nai khole, tab tak ii yahan dikhe hai. Dusra device pe page khole ke liye address apan paas rakho.",

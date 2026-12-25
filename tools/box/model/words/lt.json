@@ -138,6 +138,7 @@
   "Box_SetUp_ComesBack_Format": "Jei \u201ePadForge\u201c nepavyks prisijungti prie tinklo {0}, sugr\u012f\u0161 dabartinis \u0161io telefono tinklas, o \u0161is puslapis nurodys prie\u017east\u012f.",
   "Box_SetUp_CodeElsewhere": "Prieigos kod\u0105 rasite skiltyje \u201eNustatymai\u201c nar\u0161ykl\u0117je, kurioje jau esate prisijung\u0119, arba ekrane, prijungtame prie \u012frenginio, kuriame veikia \u201ePadForge\u201c.",
   "Box_SetUp_CodeAfter_Format": "Kai \u201ePadForge\u201c prisijungs prie tinklo, tame pa\u010diame tinkle atidarykite {0}. Ten esantis puslapis rodo prieigos kod\u0105.",
+  "Box_AtBox_Press": "Prijunkite valdikl\u012f laidu prie \u012frenginio, kuriame veikia \u201ePadForge\u201c, ir valdiklyje vien\u0105 po kito paspauskite \u0161iuos mygtukus. Kituose valdikliuose \u201eRodinys\u201c ir \u201eMeniu\u201c vadinasi \u201eCreate\u201c ir \u201eOptions\u201c, \u201eMinusas\u201c ir \u201ePliusas\u201c arba \u201eSelect\u201c ir \u201eStart\u201c.",
   "Box_FirstVisit_Lead": "\u201ePadForge\u201c puslapis atsidaro tik su \u0161iuo kodu, o \u017eemiau pateiktame adrese kodas jau yra.",
   "Box_FirstVisit_Open": "Atidaryti puslap\u012f",
   "Box_FirstVisit_Keep": "Kodas \u010dia rodomas, kol juo pirm\u0105 kart\u0105 bus atidarytas \u201ePadForge\u201c puslapis. I\u0161saugokite adres\u0105, kad gal\u0117tum\u0117te atidaryti puslap\u012f kitame \u012frenginyje.",

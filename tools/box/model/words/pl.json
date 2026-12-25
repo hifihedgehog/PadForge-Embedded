@@ -138,6 +138,7 @@
   "Box_SetUp_ComesBack_Format": "Je\u015bli PadForge nie zdo\u0142a po\u0142\u0105czy\u0107 si\u0119 z sieci\u0105 {0}, wr\u00f3ci obecna sie\u0107 tego telefonu, a ta strona poda przyczyn\u0119.",
   "Box_SetUp_CodeElsewhere": "Kod dost\u0119pu znajdziesz w Ustawieniach w przegl\u0105darce, w kt\u00f3rej ju\u017c si\u0119 zalogowano, lub na wy\u015bwietlaczu pod\u0142\u0105czonym do urz\u0105dzenia, na kt\u00f3rym dzia\u0142a PadForge.",
   "Box_SetUp_CodeAfter_Format": "Gdy PadForge po\u0142\u0105czy si\u0119 z sieci\u0105, otw\u00f3rz w tej samej sieci adres {0}. Strona pod tym adresem pokazuje kod dost\u0119pu.",
+  "Box_AtBox_Press": "Pod\u0142\u0105cz kontroler kablem do urz\u0105dzenia, na kt\u00f3rym dzia\u0142a PadForge, i naci\u015bnij po kolei te przyciski na kontrolerze. Na innych kontrolerach przyciski Widok i Menu nazywaj\u0105 si\u0119 Create i Options, Minus i Plus lub Select i Start.",
   "Box_FirstVisit_Lead": "Strona programu PadForge otwiera si\u0119 tylko z tym kodem, a poni\u017cszy adres go zawiera.",
   "Box_FirstVisit_Open": "Otw\u00f3rz stron\u0119",
   "Box_FirstVisit_Keep": "Kod jest tu widoczny, dop\u00f3ki nie pos\u0142u\u017cy po raz pierwszy do otwarcia strony programu PadForge. Zachowaj adres, aby otworzy\u0107 stron\u0119 na innym urz\u0105dzeniu.",

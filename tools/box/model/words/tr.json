@@ -138,6 +138,7 @@
   "Box_SetUp_ComesBack_Format": "PadForge {0} a\u011f\u0131na ba\u011flanamazsa \u015fu anki a\u011f geri gelir ve bu sayfa nedenini s\u00f6yler.",
   "Box_SetUp_CodeElsewhere": "Eri\u015fim kodunu, oturumu zaten a\u00e7\u0131k olan bir taray\u0131c\u0131da Ayarlar'da veya PadForge'un \u00e7al\u0131\u015ft\u0131\u011f\u0131 cihaza ba\u011fl\u0131 bir ekranda bulabilirsiniz.",
   "Box_SetUp_CodeAfter_Format": "PadForge ba\u011fland\u0131ktan sonra o a\u011fda {0} adresini a\u00e7\u0131n. Oradaki sayfa eri\u015fim kodunu g\u00f6sterir.",
+  "Box_AtBox_Press": "Bir kontrolc\u00fcy\u00fc kabloyla PadForge'un \u00e7al\u0131\u015ft\u0131\u011f\u0131 cihaza ba\u011flay\u0131n ve kontrolc\u00fcdeki bu d\u00fc\u011fmelere s\u0131rayla tek tek bas\u0131n. Di\u011fer kontrolc\u00fclerde G\u00f6r\u00fcn\u00fcm ve Men\u00fc d\u00fc\u011fmeleri Create ve Options, Eksi ve Art\u0131 veya Select ve Start adlar\u0131n\u0131 ta\u015f\u0131r.",
   "Box_FirstVisit_Lead": "PadForge'un sayfas\u0131 yaln\u0131zca bu kodla a\u00e7\u0131l\u0131r ve a\u015fa\u011f\u0131daki adres bu kodu i\u00e7erir.",
   "Box_FirstVisit_Open": "Sayfay\u0131 a\u00e7",
   "Box_FirstVisit_Keep": "Kod, PadForge'un sayfas\u0131 onunla ilk kez a\u00e7\u0131lana kadar burada g\u00f6r\u00fcn\u00fcr. Sayfay\u0131 ba\u015fka bir cihazda a\u00e7mak i\u00e7in adresi saklay\u0131n.",

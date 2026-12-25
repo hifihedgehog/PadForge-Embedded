@@ -138,6 +138,7 @@
   "Box_SetUp_ComesBack_Format": "Kui PadForge ei saa v\u00f5rguga {0} \u00fchendust, tuleb tagasi v\u00f5rk, milles see telefon praegu on, ja see leht \u00fctleb p\u00f5hjuse.",
   "Box_SetUp_CodeElsewhere": "P\u00e4\u00e4sukoodi leiate jaotisest S\u00e4tted brauseris, kus olete juba sisse logitud, v\u00f5i ekraanilt, mis on \u00fchendatud seadmega, milles PadForge t\u00f6\u00f6tab.",
   "Box_SetUp_CodeAfter_Format": "Kui PadForge on v\u00f5rguga \u00fchendunud, avage samas v\u00f5rgus {0}. Sealne leht n\u00e4itab p\u00e4\u00e4sukoodi.",
+  "Box_AtBox_Press": "\u00dchendage kontroller kaabli kaudu seadmega, milles PadForge t\u00f6\u00f6tab, ja vajutage kontrolleril neid nuppe \u00fcksteise j\u00e4rel. Teistel kontrolleritel on nupud Vaade ja Men\u00fc\u00fc nimega Create ja Options, Miinus ja Pluss v\u00f5i Select ja Start.",
   "Box_FirstVisit_Lead": "PadForge'i leht avaneb ainult selle koodiga ja allolev aadress sisaldab seda.",
   "Box_FirstVisit_Open": "Ava leht",
   "Box_FirstVisit_Keep": "Kood on siin n\u00e4ha, kuni PadForge'i leht sellega esimest korda avatakse. J\u00e4tke aadress alles, et avada leht teises seadmes.",

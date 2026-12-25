@@ -70,6 +70,8 @@
 // --show plays a saved stream on the box's own screen (ScreenCheck.cs).
 // --pads checks who has the controllers, the box's screen or the PCs and the
 // console they play on (PadsCheck.cs).
+// --at-box checks which browser gets the access code when somebody presses its
+// keys on a controller, and on which controllers that counts (AtBoxCheck.cs).
 // --pages checks what goes on as the pages of a browser come and go
 // (PagesCheck.cs).
 // --display checks the pages of the box's own display, and draws them into a
@@ -173,6 +175,7 @@ static class CoreCheck
         if (args.Length > 1 && args[0] == "--screen") return SerialCheck.Screen(args);
         if (args.Length > 0 && args[0] == "--show") return ScreenCheck.Run(args);
         if (args.Length > 0 && args[0] == "--pads") return PadsCheck.Run();
+        if (args.Length > 0 && args[0] == "--at-box") return AtBoxCheck.Run();
         if (args.Length > 0 && args[0] == "--pages") return PagesCheck.Run(args);
         if (args.Length > 0 && args[0] == "--display") return DisplayCheck.Run(args);
         if (args.Length > 0 && args[0] == "--over") return OverCheck.Run(args);

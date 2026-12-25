@@ -138,6 +138,7 @@
   "Box_SetUp_ComesBack_Format": "Om PadForge inte kan ansluta till {0} kommer det nuvarande n\u00e4tverket tillbaka, och den h\u00e4r sidan visar varf\u00f6r.",
   "Box_SetUp_CodeElsewhere": "Du hittar \u00e5tkomstkoden under Inst\u00e4llningar i en webbl\u00e4sare som redan \u00e4r inloggad, eller p\u00e5 en sk\u00e4rm som \u00e4r ansluten till enheten som PadForge k\u00f6rs p\u00e5.",
   "Box_SetUp_CodeAfter_Format": "\u00d6ppna {0} p\u00e5 det n\u00e4tverket n\u00e4r PadForge har anslutit. Sidan d\u00e4r visar \u00e5tkomstkoden.",
+  "Box_AtBox_Press": "Anslut en handkontroll med kabel till enheten som PadForge k\u00f6rs p\u00e5 och tryck p\u00e5 de h\u00e4r knapparna p\u00e5 handkontrollen efter varandra. Knapparna Visa och Meny heter p\u00e5 andra handkontroller Create och Options, Minus och Plus eller Select och Start.",
   "Box_FirstVisit_Lead": "PadForges sida g\u00e5r bara att \u00f6ppna med den h\u00e4r koden, och adressen nedan inneh\u00e5ller den.",
   "Box_FirstVisit_Open": "\u00d6ppna sidan",
   "Box_FirstVisit_Keep": "Koden visas h\u00e4r tills PadForges sida har \u00f6ppnats med den f\u00f6r f\u00f6rsta g\u00e5ngen. Spara adressen f\u00f6r att kunna \u00f6ppna sidan p\u00e5 en annan enhet.",

@@ -138,6 +138,7 @@
   "Box_SetUp_ComesBack_Format": "PadForge ezin bada {0} sarera konektatu, sare hau itzuliko da, eta orri honek zergatia esango du.",
   "Box_SetUp_CodeElsewhere": "Sarbide-kodea Ezarpenak atalean aurkituko duzu, saioa jada hasita duen nabigatzaile batean, edo PadForge exekutatzen duen gailura konektatutako pantaila batean.",
   "Box_SetUp_CodeAfter_Format": "PadForge konektatu ondoren, ireki {0} sare horretan. Hango orriak sarbide-kodea erakusten du.",
+  "Box_AtBox_Press": "Konektatu kontrolagailu bat kablez PadForge exekutatzen duen gailura, eta sakatu kontrolagailuko botoi hauek bata bestearen ondoren. Beste kontrolagailuetan, \u00abIkuspegia\u00bb eta \u00abMenua\u00bb botoiek Create eta Options, \u00abKen\u00bb eta \u00abGehi\u00bb edo Select eta Start izenak dituzte.",
   "Box_FirstVisit_Lead": "PadForge-ren orria kode honekin bakarrik irekitzen da, eta beheko helbideak barne hartzen du.",
   "Box_FirstVisit_Open": "Ireki orria",
   "Box_FirstVisit_Keep": "Kodea hemen agertzen da, harekin PadForge-ren orria lehen aldiz ireki arte. Gorde helbidea orria beste gailu batean irekitzeko.",

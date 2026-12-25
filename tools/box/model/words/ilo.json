@@ -119,6 +119,7 @@
   "Box_SetUp_ComesBack_Format": "No saan a makakonekta ti PadForge iti {0}, agsubli daytoy a network, ken ipakita daytoy a panid no apay.",
   "Box_SetUp_CodeElsewhere": "Biroken ti kodigo ti access iti Settings iti browser a naka-sign in-en, wenno iti display a nakakonekta iti device nga agpaandar iti PadForge.",
   "Box_SetUp_CodeAfter_Format": "Kalpasan a makakonekta ti PadForge, lukatan ti {0} iti dayta a network. Ipakita ti panid sadiay ti kodigo ti access.",
+  "Box_AtBox_Press": "Babaen ti cable, ikonekta ti maysa a controller iti device nga agpaandar iti PadForge, sa pindoten dagitoy a butones iti controller, maysa kalpasan ti maysa. Kadagiti sabali a controller, nanaganan ti View ken Menu iti Create ken Options, Minus ken Plus, wenno Select ken Start.",
   "Box_FirstVisit_Lead": "Malukatan laeng ti panid ti PadForge babaen daytoy a kodigo, ken adda daytoy iti address iti baba.",
   "Box_FirstVisit_Open": "Lukatan ti panid",
   "Box_FirstVisit_Keep": "Agparang ditoy ti kodigo agingga iti umuna a panangluktanna iti panid ti PadForge. Idulin ti address tapno malukatan ti panid iti sabali a device.",

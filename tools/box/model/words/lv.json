@@ -138,6 +138,7 @@
   "Box_SetUp_ComesBack_Format": "Ja PadForge nevar\u0113s pievienoties t\u012bklam {0}, atgriez\u012bsies pa\u0161reiz\u0113jais \u0161\u012b t\u0101lru\u0146a t\u012bkls, un \u0161aj\u0101 lap\u0101 b\u016bs nor\u0101d\u012bts iemesls.",
   "Box_SetUp_CodeElsewhere": "Piek\u013cuves kodu atrad\u012bsiet sada\u013c\u0101 Iestat\u012bjumi p\u0101rl\u016bkprogramm\u0101, kur\u0101 jau esat pierakst\u012bjies, vai displej\u0101, kas pievienots ier\u012bcei, kur\u0101 darbojas PadForge.",
   "Box_SetUp_CodeAfter_Format": "Kad PadForge b\u016bs pievienojies t\u012bklam, taj\u0101 pa\u0161\u0101 t\u012bkl\u0101 atveriet {0}. Tur eso\u0161\u0101 lapa r\u0101da piek\u013cuves kodu.",
+  "Box_AtBox_Press": "Pievienojiet kontrolleri ar kabeli ier\u012bcei, kur\u0101 darbojas PadForge, un nospiediet uz kontrollera \u0161\u012bs pogas vienu p\u0113c otras. Citos kontrolleros pogas View un Menu saucas Create un Options, M\u012bnuss un Pluss vai Select un Start.",
   "Box_FirstVisit_Lead": "PadForge lapa atveras tikai ar \u0161o kodu, un t\u0101l\u0101k nor\u0101d\u012btaj\u0101 adres\u0113 tas ir iek\u013cauts.",
   "Box_FirstVisit_Open": "Atv\u0113rt lapu",
   "Box_FirstVisit_Keep": "Kods \u0161eit ir redzams, l\u012bdz PadForge lapa pirmo reizi tiek atv\u0113rta ar \u0161o kodu. Saglab\u0101jiet adresi, lai atv\u0113rtu lapu cit\u0101 ier\u012bc\u0113.",

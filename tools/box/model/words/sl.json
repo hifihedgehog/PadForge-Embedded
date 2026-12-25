@@ -138,6 +138,7 @@
   "Box_SetUp_ComesBack_Format": "\u010ce se PadForge ne more povezati v omre\u017eje {0}, se bo trenutno omre\u017eje znova pojavilo, na tej strani pa bo naveden razlog.",
   "Box_SetUp_CodeElsewhere": "Kodo za dostop najdete v Nastavitvah v brskalniku, v katerem ste \u017ee prijavljeni, ali na zaslonu, povezanem z napravo, na kateri deluje PadForge.",
   "Box_SetUp_CodeAfter_Format": "Ko se PadForge pove\u017ee v omre\u017eje, v istem omre\u017eju odprite {0}. Tamkaj\u0161nja stran poka\u017ee kodo za dostop.",
+  "Box_AtBox_Press": "Krmilnik s kablom pove\u017eite z napravo, na kateri deluje PadForge, in na krmilniku pritisnite te gumbe enega za drugim. Na drugih krmilnikih se gumba \u201ePogled\u201c in \u201eMeni\u201c imenujeta Create in Options, \u201eMinus\u201c in \u201ePlus\u201c ali Select in Start.",
   "Box_FirstVisit_Lead": "Stran programa PadForge se odpre le s to kodo, ki je vklju\u010dena tudi v spodnji naslov.",
   "Box_FirstVisit_Open": "Odpri stran",
   "Box_FirstVisit_Keep": "Koda je prikazana tukaj, dokler se z njo prvi\u010d ne odpre stran programa PadForge. Shranite naslov, da boste lahko stran odprli na drugi napravi.",

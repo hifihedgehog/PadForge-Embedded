@@ -138,6 +138,7 @@
   "Box_SetUp_ComesBack_Format": "Jika PadForge tidak dapat tersambung ke {0}, jaringan ini akan muncul kembali, dan halaman ini menjelaskan penyebabnya.",
   "Box_SetUp_CodeElsewhere": "Temukan kode akses di Pengaturan pada browser yang sudah masuk, atau di layar yang tersambung ke perangkat yang menjalankan PadForge.",
   "Box_SetUp_CodeAfter_Format": "Setelah PadForge tersambung, buka {0} di jaringan tersebut. Halaman di sana menampilkan kode akses.",
+  "Box_AtBox_Press": "Sambungkan kontroler dengan kabel ke perangkat yang menjalankan PadForge, lalu tekan tombol-tombol ini pada kontroler secara berurutan. Pada kontroler lain, View dan Menu bernama Create dan Options, Minus dan Plus, atau Select dan Start.",
   "Box_FirstVisit_Lead": "Halaman PadForge hanya terbuka dengan kode ini, dan alamat di bawah sudah menyertakannya.",
   "Box_FirstVisit_Open": "Buka halaman",
   "Box_FirstVisit_Keep": "Kode ini ditampilkan di sini sampai pertama kali dipakai untuk membuka halaman PadForge. Simpan alamatnya untuk membuka halaman itu di perangkat lain.",

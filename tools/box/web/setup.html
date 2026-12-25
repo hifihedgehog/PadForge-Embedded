@@ -8,8 +8,9 @@
     <link rel="icon" href="data:,">
 <!-- The box's setup view. The page server serves it at /setup without the
      access code, only on the setup helper's access point while it is up
-     (model/PageServer.cs, OnSetupNetwork), so the view is one file: any other
-     file it asked for would need the code. Its look is the page's own, copied
+     (model/PageServer.cs, OnSetupNetwork). Any other file it asked for would
+     need the code, so the view is this one file and at-box.js, which the page
+     server gives out without it as well. Its look is the page's own, copied
      from shell/shell.css and controls/controls.css, which port PadForge's
      theme and WPF-UI's controls. The page server puts the words of the
      browser's language into the element named words below and sets the html
@@ -124,6 +125,7 @@
         cursor: pointer;
         user-select: none;
     }
+    a.ui-button { text-decoration: none; }
     .ui-button > .ui-symbol { margin-inline-end: 8px; }
     .ui-button:hover { background: var(--ButtonBackgroundPointerOver); }
     .ui-button:active { background: var(--ButtonBackgroundPressed); border-color: var(--ButtonBorderBrushPressed); color: var(--ButtonForegroundPressed); }
@@ -217,6 +219,20 @@
     .ui-infobar-text .ui-button { margin-top: 8px; }
     .code { font: 600 20px/28px var(--DisplayFontFamily); font-variant-numeric: tabular-nums; letter-spacing: 0.04em; }
     .label { color: var(--TextFillColorSecondaryBrush); font-size: 12px; line-height: 16px; }
+    /* The keys to press on a controller, from left to right in every language,
+       since that is the order of the presses. Those that were pressed are in
+       ember. */
+    .keys { display: flex; flex-wrap: wrap; gap: 6px; width: fit-content; margin: 8px 0 0; padding: 0; list-style: none; }
+    .keys li {
+        min-width: 32px;
+        padding: 5px 9px;
+        box-sizing: border-box;
+        border: var(--Hairline) solid var(--ControlElevationBorderBrush);
+        border-radius: var(--ControlCornerRadius);
+        background: var(--ButtonBackground);
+        text-align: center;
+    }
+    .keys li.done { border-color: transparent; background: var(--AccentFillColorDefaultBrush); color: var(--AccentButtonForeground); }
 </style>
 </head>
 <body>
@@ -228,7 +244,18 @@
         <div class="ui-infobar" id="no-code" role="status" hidden>
             <span id="no-code-icon"></span>
             <div class="ui-infobar-text">
-                <div id="code-elsewhere" data-word="Box_SetUp_CodeElsewhere">Find the access code in Settings in a browser that is already signed in, or on a display connected to the device PadForge runs on.</div>
+                <!-- One of these lines at a time. The button's script,
+                     at-box.js, picks it by data-state and puts the keys to
+                     press into the list. -->
+                <div id="code-elsewhere">
+                    <div data-state="over display" data-word="Box_SetUp_CodeElsewhere">Find the access code in Settings in a browser that is already signed in, or on a display connected to the device PadForge runs on.</div>
+                    <div data-state="press" data-word="Box_AtBox_Press" hidden>Connect a controller by cable to the device PadForge runs on and press these buttons on it, one after the other. On other controllers View and Menu are Create and Options, Minus and Plus, or Select and Start.</div>
+                    <ol class="keys" data-state="press" dir="ltr" hidden></ol>
+                    <div data-state="others" data-word="Box_SetUp_Busy" hidden>PadForge is busy. Try again in a moment.</div>
+                    <div data-state="engine" data-word="Box_Screen_First_EngineStopped" hidden>The engine is stopped, so no controller works. Open PadForge in a browser and start it there.</div>
+                    <div data-state="lost" data-word="Box_SetUp_NoAnswer" hidden>PadForge did not answer. Reload this page.</div>
+                    <div id="at-box" hidden><button type="button" class="ui-button" data-word="Box_Screen_ShowCode">Show the Access Code</button></div>
+                </div>
                 <div id="code-after" hidden>
                     <div id="code-after-text"></div>
                     <button type="button" class="ui-button" id="copy-first"></button>
@@ -240,6 +267,7 @@
                 <div class="label" data-word="Dashboard_WebAccessCode">Access Code</div>
                 <div class="code"><bdi dir="ltr" id="code-now"></bdi></div>
             </div>
+            <a class="ui-button" id="code-open" data-word="Box_FirstVisit_Open" hidden>Open Page</a>
         </div>
         <div class="net-list" id="networks" role="list"></div>
         <p class="lead" id="none" data-word="Box_SetUp_None" hidden>No Wi-Fi networks found. Move the device PadForge runs on closer to your router and restart it.</p>
@@ -306,7 +334,7 @@
     // page's tools/symbols.py at wpfui 153baade for Wifi124, Wifi224,
     // Wifi324, Wifi424, LockClosed24, Copy24, Eye24, EyeOff24 and the
     // filled DismissCircle24 and Info24. The page's own controls/symbols.js
-    // does not load here: this view is one file.
+    // needs the code, so it does not load here.
     var SYMBOLS = {
         Copy24: "M115 96L115 141L115 359Q115 388 134.5 407.5Q154 427 182 427L362 427Q357 441 344.5 449.5Q332 458 318 458L182 458Q163 458 144.5 450.5Q126 443 112 429.5Q98 416 90.5 397.5Q83 379 83 359L83 141Q83 125 92 113Q101 101 115 96ZM370 42Q389 42 403 55.5Q417 69 417 89L417 359Q417 379 403 392.5Q389 406 370 406L182 406Q163 406 149 392.5Q135 379 135 359L135 89Q135 69 149 55.5Q163 42 182 42L370 42ZM370 73L182 73Q176 73 171.5 77.5Q167 82 167 89L167 359Q167 366 171.5 370.5Q176 375 182 375L370 375Q376 375 380.5 370.5Q385 366 385 359L385 89Q385 82 380.5 77.5Q376 73 370 73Z",
         DismissCircle24: "M250 42Q307 42 354.5 70Q402 98 430 145.5Q458 193 458 250Q458 307 430 354.5Q402 402 354.5 430Q307 458 250 458Q193 458 145.5 430Q98 402 70 354.5Q42 307 42 250Q42 193 70 145.5Q98 98 145.5 70Q193 42 250 42ZM324 176L322 175Q318 172 313 172Q308 172 303 175L250 228L197 175Q193 172 188 172Q183 172 178 175L175 178Q172 182 172 187Q172 192 175 197L228 250L175 303Q172 307 172 312Q172 317 175 322L178 325Q182 328 187 328Q192 328 197 325L250 272L303 325Q307 328 312 328Q317 328 322 325L325 322Q328 318 328 313Q328 308 325 303L272 250L325 197Q328 193 328 188Q328 183 325 178L322 175L324 176Z",
@@ -350,7 +378,8 @@
     var handover = document.getElementById("handover");
     var noCode = document.getElementById("no-code");
     var codeFirst = document.getElementById("code-first");
-    var picked = null, joined = null, polling = 0, plain = "";
+    var codeOpen = document.getElementById("code-open");
+    var picked = null, joined = null, polling = 0, plain = "", held = null;
 
     // InfoBar's severity icons, filled, as the page's controls.js puts
     // them in front (SEVERITY): DismissCircle for an error, Info otherwise.
@@ -495,16 +524,33 @@
             return r.ok ? r.json() : null;
         }).then(function (s) {
             var after = !!(s && s.codeAfter && s.address);
-            noCode.hidden = !s || s.givesCode !== false;
+            noCode.hidden = !!held || !s || s.givesCode !== false;
             document.getElementById("code-elsewhere").hidden = after;
             document.getElementById("code-after").hidden = !after;
             plain = after ? s.address : "";
             tellAddress(document.getElementById("code-after-text"), plain);
-            codeFirst.hidden = !s || !s.code;
-            document.getElementById("code-now").textContent = s && s.code || "";
+            showCode((held || s || {}).code);
             if (!told && s && s.state === "hotspot" && s.error && s.tried) say(why(s.error, s.reason), s.tried);
         }).then(loadNetworks, loadNetworks);
     }
+
+    function showCode(code) {
+        codeFirst.hidden = !code;
+        document.getElementById("code-now").textContent = code || "";
+    }
+
+    // Somebody at the device pressed this browser's keys, and held is the page
+    // server's answer: the code and the address that carries it. The
+    // page opens right here with the code. After a join it stands in the
+    // hand-over, as a new device's does.
+    document.getElementById("at-box").addEventListener("code", function (e) {
+        held = e.detail;
+        noCode.hidden = true;
+        showCode(held.code);
+        codeOpen.href = "/?code=" + held.code;
+        codeOpen.hidden = false;
+        codeOpen.focus();
+    });
 
     function loadNetworks() {
         fetch("/setup/networks", { cache: "no-store" }).then(function (r) {
@@ -560,6 +606,7 @@
     // answer without the code puts the sentence that stood over the list in
     // the code's place.
     function handOver(net, a) {
+        if (held) a = held;
         joined = net;
         pick.hidden = true;
         lead.hidden = true;
@@ -650,5 +697,6 @@
     load();
 })();
 </script>
+<script src="/at-box.js"></script>
 </body>
 </html>

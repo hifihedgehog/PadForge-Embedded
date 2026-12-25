@@ -138,6 +138,7 @@
   "Box_SetUp_ComesBack_Format": "Als PadForge geen verbinding kan maken met {0}, komt het huidige netwerk terug en staat op deze pagina waarom.",
   "Box_SetUp_CodeElsewhere": "Je vindt de toegangscode onder Instellingen in een browser die al is aangemeld, of op een beeldscherm dat is aangesloten op het apparaat waarop PadForge draait.",
   "Box_SetUp_CodeAfter_Format": "Open {0} op dat netwerk nadat PadForge verbinding heeft gemaakt. De pagina daar toont de toegangscode.",
+  "Box_AtBox_Press": "Sluit een controller met een kabel aan op het apparaat waarop PadForge draait en druk op de controller na elkaar op deze knoppen. Weergave en Menu heten op andere controllers Create en Options, Min en Plus of Select en Start.",
   "Box_FirstVisit_Lead": "De pagina van PadForge opent alleen met deze code, en het adres hieronder bevat hem.",
   "Box_FirstVisit_Open": "Pagina openen",
   "Box_FirstVisit_Keep": "De code staat hier tot de pagina van PadForge er voor het eerst mee is geopend. Bewaar het adres om de pagina op een ander apparaat te openen.",

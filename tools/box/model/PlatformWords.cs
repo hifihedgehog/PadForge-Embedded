@@ -410,6 +410,11 @@ internal static class PlatformWords
             "or on a display connected to the device PadForge runs on.",
         ["Box_SetUp_CodeAfter_Format"] = "After PadForge joins, open {0} on that network. The page there shows " +
             "the access code.",
+        // What the button Show the Access Code answers in the setup view and on
+        // the page that asks for the code (AtBox.cs, web/at-box.js). The buttons
+        // stand under it, with PadForge's own words Btn_View and Btn_Menu.
+        ["Box_AtBox_Press"] = "Connect a controller by cable to the device PadForge runs on and press these buttons on it, " +
+            "one after the other. On other controllers View and Menu are Create and Options, Minus and Plus, or Select and Start.",
         ["Box_FirstVisit_Lead"] = "PadForge\u2019s page opens only with this code, and the address below " +
             "includes it.",
         ["Box_FirstVisit_Open"] = "Open Page",

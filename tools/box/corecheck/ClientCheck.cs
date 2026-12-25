@@ -596,6 +596,7 @@ static partial class ClientCheck
         Comes("the display is opened", () => box.Screen.Runs);
         Stays("without a display nothing is drawn, and no controller is held", () => box.Screen.Draws == 0 && !box.Pads.Held && box.Client.Page == null && box.Speaker.Plays == "nothing");
         Is("no stream has numbers", box.Client.Numbers() == null);
+        Is("no display is lit, for whoever asks for the code at the box (AtBox.cs)", !box.Client.Lit);
         box.Pads.Look(PadGlance.Both);
         box.Screen.Plug(null);
         Stays("nor does anybody take a controller for it", () => box.FileSays == "no file");
@@ -604,6 +605,7 @@ static partial class ClientCheck
         box.Screen.Plug(s_tv);
         Comes("a display comes: the first page", () => box.Shows,
             "PadForge / Remote Link is off, so no PC can be reached. Open PadForge in a browser and turn it on under Extras.");
+        Is("the display is lit", box.Client.Lit);
         Comes("nobody else could have the controllers, so the screen has them", () => box.Pads.Held);
         Comes("the page is on the display as it is", () => box.Screen.Has(box.Client.Page));
         Is("with the box's address and its controllers", box.Client.Page.Address + ", " + box.Client.Page.Note, "http://box.local:8088, 2 controllers connected");
@@ -838,10 +840,12 @@ static partial class ClientCheck
     {
         box.Screen.Plug(null);
         Comes("the display is unplugged: no sound and no page", () => box.Speaker.Plays == "nothing" && box.Client.Page == null && !box.Pads.Held);
+        Comes("and none is lit", () => !box.Client.Lit);
         int pictures = box.Screen.Pictures;
         Comes("the PC goes on for a while", () => box.Screen.Pictures > pictures + 10);
         box.Screen.Plug(s_tv with { Name = "Small", Width = 1280, Height = 720, CanvasWidth = 1280, CanvasHeight = 720, Turn = 2 });
         Comes("another one comes: the picture is there again", () => box.Speaker.Plays, "on Small");
+        Is("a display with a picture is lit", box.Client.Lit);
         Is("and the PC hears of its size", pc.Next(), """{"type":"view","stream":{"width":1280,"height":720,"rate":60}}""");
         Is("without another question", box.Client.Page == null && pc.HeardNothing);
 
@@ -959,10 +963,12 @@ static partial class ClientCheck
         Stays("and as long again after each press", () => box.Client.Page != null && !box.Screen.Shown.Empty);
         Volatile.Write(ref s_ahead, s_ahead + 1_000);
         Comes("after ten the display goes black", () => box.Client.Page == null && box.Screen.Shown.Empty);
+        Is("it is not lit then", !box.Client.Lit);
         Is("and the question with it", pc.Next(), Leaves);
         Comes("the controllers are free", () => !box.Pads.Held);
         box.Pads.Look(PadGlance.Pressed);
         Comes("a press lights it", () => box.Shows, FirstPage);
+        Is("so it is lit again", box.Client.Lit);
         Stays("and leaves the controllers to the PC, which somebody may play on by now", () => !box.Pads.Held);
         Volatile.Write(ref s_ahead, s_ahead + 60_000);
         Comes("while others have them, it goes black after a minute", () => box.Client.Page == null && box.Screen.Shown.Empty);

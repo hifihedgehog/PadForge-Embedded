@@ -60,6 +60,7 @@ sealed class StreamClient : IScreenOrders, IDisposable
     volatile bool _stop;
     volatile IScreenSource _began; // the source whose first picture was shown last
     volatile ScreenPage _page;
+    volatile bool _lit;
 
     // Read by Numbers as well.
     readonly object _gate = new();
@@ -158,6 +159,11 @@ sealed class StreamClient : IScreenOrders, IDisposable
     /// PC's picture has the display to itself. Any thread may ask.</summary>
     internal ScreenPage Page => _page;
 
+    /// <summary>Whether a display is on and shows something, so that whoever
+    /// stands at it finds the access code there (ScreenCode.cs). Any thread may
+    /// ask.</summary>
+    internal bool Lit => _lit;
+
     /// <summary>The numbers of the stream that is shown, or null.</summary>
     internal StreamNumbers? Numbers()
     {
@@ -208,7 +214,7 @@ sealed class StreamClient : IScreenOrders, IDisposable
                 // second, and the controllers go back meanwhile.
                 Say("display: " + e.GetType().Name + ": " + e.Message);
                 NoPainter();
-                _on = null;
+                (_on, _lit) = (null, false);
                 wait = 0;
                 if (!_stop) Thread.Sleep(1000);
             }
@@ -250,7 +256,8 @@ sealed class StreamClient : IScreenOrders, IDisposable
         _called = calls;
         // What was asked for ends when nobody is there to see it.
         if (_on == null ? now - _goneAt >= NoDisplayMs : !_light.Look(_holds || Asks, Plays || Pairs, now)) End();
-        _holds = _owner.Decide(Place());
+        var place = Place();
+        (_lit, _holds) = (place.Lit, _owner.Decide(place));
         if (_holds) _pads.Hold();
         else _pads.LetGo();
 
@@ -316,7 +323,7 @@ sealed class StreamClient : IScreenOrders, IDisposable
         End();
         _flow.Gone();
         _settings.Drop();
-        _holds = _changes = false;
+        _lit = _holds = _changes = false;
         _pads.LetGo();
         _pads.Type(null);
         lock (_gate) _screen = null;

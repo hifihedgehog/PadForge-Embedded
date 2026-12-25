@@ -138,6 +138,7 @@
   "Box_SetUp_ComesBack_Format": "Soki PadForge ekoki kokangana na {0} te, r\u00e9seau oyo ekozonga, mpe lokasa oyo ekoloba ntina.",
   "Box_SetUp_CodeElsewhere": "Luka code ya kokota na Ba param\u00e8tre na navigateur oyo esili kokota, to na \u00e9cran oyo ekangani na appareil oyo PadForge etambolaka na yango.",
   "Box_SetUp_CodeAfter_Format": "Ntango PadForge esili kokangana, fungola {0} na r\u00e9seau wana. Lokasa ya kuna elakisaka code ya kokota.",
+  "Box_AtBox_Press": "Kangisa manette moko na nsinga na appareil oyo PadForge etambolaka na yango, mpe fina ba bouton oyo na manette, moko sima ya mosusu. Na ba manette mosusu, Vue mpe Menu ezali na nkombo Create mpe Options, Moins mpe Plus, to Select mpe Start.",
   "Box_FirstVisit_Lead": "Lokasa ya PadForge efungwamaka kaka na code oyo, mpe adresse oyo ezali na nse ezali na yango.",
   "Box_FirstVisit_Open": "Kofungola lokasa",
   "Box_FirstVisit_Keep": "Code emonanaka awa tii ntango ekofungola lokasa ya PadForge mbala ya liboso. Batela adresse mpo na kofungola lokasa yango na appareil mosusu.",

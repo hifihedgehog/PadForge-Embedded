@@ -142,7 +142,8 @@ helper
 # It prints the status (000 when no answer came within 10 seconds) and
 # leaves the body in $t/body and the headers in $t/head. save keeps the
 # answer's cookie in JAR, send sends it, and join sends BODY with the
-# setup view's header. ASKS, when set, goes out as Accept-Language, and the
+# setup view's header. ASKS, when set, goes out as Accept-Language, NAMED as
+# the name of a browser that asks at the box, FROM as the Origin, and the
 # cookie in the file IN, when set, with every request.
 cat > "$t/http.py" <<'EOF'
 import http.client, os, sys
@@ -155,8 +156,9 @@ try:
     c = http.client.HTTPConnection(addr, int(port), timeout=10)
     c.putrequest(method, path, skip_host=True, skip_accept_encoding=True)
     c.putheader("Host", host)
-    if os.environ.get("ASKS"):
-        c.putheader("Accept-Language", os.environ["ASKS"])
+    for name, header in ("ASKS", "Accept-Language"), ("NAMED", "X-PadForge-AtBox"), ("FROM", "Origin"):
+        if os.environ.get(name):
+            c.putheader(header, os.environ[name])
     if method == "POST":
         c.putheader("Content-Length", str(len(sent_body)))
     if jar_op == "join":
@@ -452,12 +454,73 @@ echo "  POST: $s, code in it $(has "$c" "$t/body")"
 # The page that asks for the code has a field for it, which a plain form
 # sends to / as the full address carries it.
 s=$(get "$local_host" /)
-echo "the refusal: $s, a form to / $(has '<form action="/" method="get">' "$t/body"), its field named code $(has 'name="code"' "$t/body"), its words $(has '<label for="code">Access Code</label>' "$t/body") and $(has '<button type="submit">Open Page</button>' "$t/body"), a script $(has '<script' "$t/body")"
+echo "the refusal: $s, a form to / $(has '<form action="/" method="get">' "$t/body"), its field named code $(has 'name="code"' "$t/body"), its words $(has '<label for="code">Access Code</label>' "$t/body") and $(has '<button type="submit">Open Page</button>' "$t/body"), its scripts: $(grep -o '<script[^>]*>' "$t/body" | paste -sd' ')"
 echo "  asked for German: $(asks de "$local_host" /), its words $(has '<label for="code">Zugangscode</label>' "$t/body")"
 s=$(get "$local_host" "/?code=+$c+")
 echo "  the code typed with a space on each side: $s, the page $(has '<title>PadForge</title>' "$t/body"), $(cookie)"
 s=$(get "$local_host" "/?code=")
 echo "  an empty field: $s, a form $(has '<form action="/" method="get">' "$t/body")"
+
+# The button of that page is for somebody who stands at the box and presses the
+# keys that the page shows on a controller that is plugged in there
+# (model/AtBox.cs). The namespace has no controller, so nobody gets the code
+# here. CoreCheck --at-box checks the keys.
+# ask NAME METHOD [HOST]: a request of the browser NAME, its status and the
+# state that the answer names.
+ask() {
+    local s
+    s=$(NAMED="$1" get "${3:-$local_host}" /at-box "$2")
+    s="$s $(grep -oE '"state":"[a-z]*"' "$t/body" | cut -d'"' -f4)"
+    echo "${s% }"
+}
+# keys: the row of the last answer, when it is one: View, four directions, Menu.
+keys() { grep -oE '"keys":\["view"(,"(up|right|down|left)"){4},"menu"\]' "$t/body"; }
+# crowd: 100 browsers ask in a row, and what they are told.
+crowd() {
+    python3 -I - "$addr" "$port" "$local_host" <<'EOF'
+import collections, http.client, json, sys
+addr, port, host = sys.argv[1:]
+n = collections.Counter()
+c = http.client.HTTPConnection(addr, int(port), timeout=10)
+for i in range(100):
+    c.request("POST", "/at-box", headers={"Host": host, "X-PadForge-AtBox": "%032x" % i})
+    r = c.getresponse()
+    n["%d %s" % (r.status, json.loads(r.read()).get("state"))] += 1
+print(", ".join("%s: %d" % (s, n[s]) for s in sorted(n)))
+EOF
+}
+one=$(printf '1%.0s' $(seq 1 32))
+two=$(printf '2%.0s' $(seq 1 32))
+three=$(printf '3%.0s' $(seq 1 32))
+s=$(get "$local_host" /)
+echo "the button for somebody at the box: hidden without a script $(has '<div id="at-box" hidden>' "$t/body"), its words $(has '<button type="button">Show the Access Code</button>' "$t/body"), hidden lines under it: $(grep -o '<p data-state="[a-z]*" hidden>' "$t/body" | wc -l), a hidden row for the keys $(has '<ol data-state="press" dir="ltr" hidden></ol>' "$t/body")"
+s=$(get "$local_host" /at-box.js)
+echo "  its script with no cookie: $s, $(header Content-Type)"
+before=$(stat -c %s "$t/serve.log")
+echo "  a page that has not asked: $(ask "$one" GET)"
+s=$(ask "$one" POST)
+row=$(keys)
+echo "  it asks: $s, a row of keys $([ -n "$row" ] && echo yes || echo no), the code in it $(has "$c" "$t/body"), cache $(header Cache-Control), $(cookie)"
+s=$(ask "$one" GET)
+echo "  it goes on asking: $s, the same keys $([ "$(keys)" = "$row" ] && echo yes || echo no)"
+s=$(ASKS=de ask "$one" GET)
+echo "  asked for German: $s, the word of the first key: $(grep -o '"words":\["[^"]*"' "$t/body" | cut -d'"' -f4)"
+s=$(ask "$two" POST)
+echo "  a second browser: $s, keys of its own $([ -n "$(keys)" ] && [ "$(keys)" != "$row" ] && echo yes || echo no), and the first then: $(ask "$one" GET)"
+echo "  a third one at the same address: $(ask "$three" POST), the code in it $(has "$c" "$t/body")"
+for _ in $(seq 1 11); do
+    sleep 1
+    ask "$one" GET > /dev/null
+done
+echo "  eleven seconds after the second one's last word: $(ask "$one" GET), the second $(ask "$two" GET), the third $(ask "$three" POST)"
+echo "  no name: $(ask "" POST), a name that is none: $(ask "me" POST), Host evil.example: $(ask "$one" POST "evil.example:$port"), DELETE: $(ask "$one" DELETE), $(header Allow)"
+echo "  a page of another site: $(FROM=http://evil.example ask "$one" POST), its browser's question: $(FROM=http://evil.example get "$local_host" /at-box OPTIONS), who may ask from elsewhere: $(header Access-Control-Allow-Origin | grep . || echo nobody)"
+echo "  a page of another port: $(FROM="http://127.0.0.1:81" ask "$one" POST), the page itself: $(FROM="http://$local_host" ask "$one" POST)"
+echo "  100 more browsers at that address: $(crowd), and since the first ask the log grew by $(($(stat -c %s "$t/serve.log") - before)) bytes"
+addr=10.42.0.1
+s=$(get "10.42.0.1:$port" /setup)
+echo "  the setup view has the button too: $(has '<div id="at-box" hidden>' "$t/body"), its words in it $(has '"Box_AtBox_Press":' "$t/body") and $(has '"Box_Screen_ShowCode":' "$t/body"), its script there: $(get "10.42.0.1:$port" /at-box.js), an ask there: $(ask "$one" GET "10.42.0.1:$port")"
+addr=127.0.0.1
 
 # A box whose code has opened the page hands it over on the setup network no
 # more. On a box that knows no network and has never had one, the helper marks
@@ -609,6 +672,7 @@ EOF
 echo "25 wrong codes with Host evil.example: $(tries "evil.example:$port"), then the right one at the box's address: $(get "$local_host" "/?code=$c")"
 echo "25 wrong codes: $(tries "$local_host")"
 echo "  then the right code: $(get "$local_host" "/?code=$c"), a cookie that holds the code: $(get "$local_host" / GET send "$t/codejar"), no code: $(get "$local_host" /), the cookie with the key: $(get "$local_host" / GET send "$t/jar")"
+echo "  and an ask at the box: $(ask "$one" POST)"
 # A visitor who is not signed in, asks for a path of 60 KB and leaves before
 # the answer is out writes nothing into the log, which a box has on its card.
 # The last byte of the request and the end of the connection come together,
@@ -653,7 +717,7 @@ EOF
 stop
 start || exit 1
 s=$(get "$local_host" /)
-echo "after a restart, / with no cookie: $s, the view $(has '<title>Access Code</title>' "$t/body"), code used: $(used)"
+echo "after a restart, / with no cookie: $s, the view $(has '<title>Access Code</title>' "$t/body"), code used: $(used), an ask from before: $(ask "$one" GET)"
 s=$(get "$local_host" / GET send "$t/jar")
 echo "  with the cookie: $s, $(cookie)"
 

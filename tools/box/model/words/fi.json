@@ -138,6 +138,7 @@
   "Box_SetUp_ComesBack_Format": "Jos PadForge ei voi liitty\u00e4 verkkoon {0}, t\u00e4m\u00e4n puhelimen nykyinen verkko palaa k\u00e4ytt\u00f6\u00f6n ja t\u00e4m\u00e4 sivu kertoo syyn.",
   "Box_SetUp_CodeElsewhere": "L\u00f6yd\u00e4t p\u00e4\u00e4sykoodin kohdasta Asetukset selaimessa, jossa olet jo kirjautuneena, tai n\u00e4yt\u00f6lt\u00e4, joka on yhdistetty laitteeseen, jolla PadForge toimii.",
   "Box_SetUp_CodeAfter_Format": "Kun PadForge on liittynyt verkkoon, avaa samassa verkossa osoite {0}. Siell\u00e4 oleva sivu n\u00e4ytt\u00e4\u00e4 p\u00e4\u00e4sykoodin.",
+  "Box_AtBox_Press": "Yhdist\u00e4 ohjain kaapelilla laitteeseen, jolla PadForge toimii, ja paina n\u00e4it\u00e4 ohjaimen painikkeita per\u00e4kk\u00e4in. Muissa ohjaimissa painikkeiden N\u00e4kym\u00e4 ja Valikko nimet ovat Create ja Options, Miinus ja Plus tai Select ja Start.",
   "Box_FirstVisit_Lead": "PadForgen sivu avautuu vain t\u00e4ll\u00e4 koodilla, ja alla oleva osoite sis\u00e4lt\u00e4\u00e4 sen.",
   "Box_FirstVisit_Open": "Avaa sivu",
   "Box_FirstVisit_Keep": "Koodi n\u00e4kyy t\u00e4ss\u00e4, kunnes PadForgen sivu avataan sill\u00e4 ensimm\u00e4isen kerran. S\u00e4ilyt\u00e4 osoite, jotta voit avata sivun toisella laitteella.",

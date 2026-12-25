@@ -138,6 +138,7 @@
   "Box_SetUp_ComesBack_Format": "As PadForge nie aan {0} kan koppel nie, kom die huidige netwerk terug, en hierdie bladsy s\u00ea hoekom.",
   "Box_SetUp_CodeElsewhere": "Kry die toegangskode onder Instellings in 'n blaaier wat reeds aangemeld is, of op 'n skerm wat gekoppel is aan die toestel waarop PadForge loop.",
   "Box_SetUp_CodeAfter_Format": "Nadat PadForge gekoppel het, maak {0} op daardie netwerk oop. Die bladsy daar wys die toegangskode.",
+  "Box_AtBox_Press": "Koppel 'n controller met 'n kabel aan die toestel waarop PadForge loop, en druk hierdie knoppies op die controller, die een n\u00e1 die ander. Aansig en Menu heet op ander controllers Create en Options, Minus en Plus, of Select en Start.",
   "Box_FirstVisit_Lead": "PadForge se bladsy maak net met hierdie kode oop, en die adres hieronder sluit dit in.",
   "Box_FirstVisit_Open": "Maak bladsy oop",
   "Box_FirstVisit_Keep": "Die kode word hier gewys totdat PadForge se bladsy die eerste keer daarmee oopgemaak is. Bewaar die adres om die bladsy op 'n ander toestel oop te maak.",

@@ -138,6 +138,7 @@
   "Box_SetUp_ComesBack_Format": "Hvis PadForge ikke kan oprette forbindelse til {0}, kommer det nuv\u00e6rende netv\u00e6rk tilbage, og denne side viser hvorfor.",
   "Box_SetUp_CodeElsewhere": "Find adgangskoden til PadForge under Indstillinger i en browser, der allerede er logget ind, eller p\u00e5 en sk\u00e6rm, der er tilsluttet den enhed, PadForge k\u00f8rer p\u00e5.",
   "Box_SetUp_CodeAfter_Format": "\u00c5bn {0} p\u00e5 det netv\u00e6rk, n\u00e5r PadForge har oprettet forbindelse. Siden d\u00e9r viser adgangskoden til PadForge.",
+  "Box_AtBox_Press": "Tilslut en controller med kabel til den enhed, PadForge k\u00f8rer p\u00e5, og tryk p\u00e5 disse knapper p\u00e5 controlleren efter hinanden. Knapperne Vis og Menu hedder p\u00e5 andre controllere Create og Options, Minus og Plus eller Select og Start.",
   "Box_FirstVisit_Lead": "PadForges side kan kun \u00e5bnes med denne kode, og adressen nedenfor indeholder den.",
   "Box_FirstVisit_Open": "\u00c5bn siden",
   "Box_FirstVisit_Keep": "Koden vises her, indtil PadForges side er blevet \u00e5bnet med den for f\u00f8rste gang. Gem adressen for at kunne \u00e5bne siden p\u00e5 en anden enhed.",

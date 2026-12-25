@@ -138,6 +138,7 @@
   "Box_SetUp_ComesBack_Format": "Ako se PadForge ne mo\u017ee povezati na mre\u017eu {0}, trenuta\u010dna \u0107e se mre\u017ea ponovno pojaviti, a na ovoj \u0107e stranici biti naveden razlog.",
   "Box_SetUp_CodeElsewhere": "Pristupni k\u00f4d prona\u0107i \u0107ete u Postavkama u pregledniku u kojem ste ve\u0107 prijavljeni ili na zaslonu povezanom s ure\u0111ajem na kojem radi PadForge.",
   "Box_SetUp_CodeAfter_Format": "Kada se PadForge pove\u017ee, otvorite {0} na toj mre\u017ei. Stranica ondje prikazuje pristupni k\u00f4d.",
+  "Box_AtBox_Press": "Pove\u017eite kontroler kabelom s ure\u0111ajem na kojem radi PadForge i na kontroleru pritisnite ove gumbe jedan za drugim. Na drugim kontrolerima gumbi Prikaz i Izbornik zovu se Create i Options, Minus i Plus ili Select i Start.",
   "Box_FirstVisit_Lead": "Stranica programa PadForge otvara se samo s ovim k\u00f4dom, a adresa u nastavku ga sadr\u017ei.",
   "Box_FirstVisit_Open": "Otvori stranicu",
   "Box_FirstVisit_Keep": "K\u00f4d se ovdje prikazuje dok se njime prvi put ne otvori stranica programa PadForge. Spremite adresu da biste otvorili stranicu na drugom ure\u0111aju.",

@@ -138,6 +138,7 @@
   "Box_SetUp_ComesBack_Format": "Jika PadForge tidak dapat bersambung ke {0}, rangkaian ini akan muncul semula, dan halaman ini menerangkan sebabnya.",
   "Box_SetUp_CodeElsewhere": "Cari kod akses dalam Tetapan pada pelayar yang sudah log masuk, atau pada paparan yang disambungkan ke peranti yang menjalankan PadForge.",
   "Box_SetUp_CodeAfter_Format": "Selepas PadForge bersambung, buka {0} pada rangkaian itu. Halaman di sana memaparkan kod akses.",
+  "Box_AtBox_Press": "Sambungkan pengawal dengan kabel ke peranti yang menjalankan PadForge dan tekan butang ini pada pengawal itu satu demi satu. Pada pengawal lain, butang Lihat dan Menu dinamakan Create dan Options, Tolak dan Tambah, atau Select dan Start.",
   "Box_FirstVisit_Lead": "Halaman PadForge hanya dibuka dengan kod ini, dan alamat di bawah menyertakannya.",
   "Box_FirstVisit_Open": "Buka Halaman",
   "Box_FirstVisit_Keep": "Kod ini dipaparkan di sini sehingga kali pertama ia membuka halaman PadForge. Simpan alamat itu untuk membuka halaman tersebut pada peranti lain.",

@@ -3915,7 +3915,7 @@
         "last": 3864
       },
       {
-        "text": "            // So do the box's screen's pages, which would lose a quick tap\n            // at the idle rate (screen/ScreenPads.cs).\n            bool idle = !s_benchStayAwake && !_inputManager.RatePickHolds && !_inputManager.ScreenHolds && !anyActive && !remoteSharing && !teardownPending;"
+        "text": "            // So do the box's screen's pages, and somebody who asks for the\n            // access code at the box. A quick tap would be lost at the idle\n            // rate (screen/ScreenPads.cs, AtBox.cs).\n            bool idle = !s_benchStayAwake && !_inputManager.RatePickHolds && !_inputManager.ScreenHolds && !BoxModel.AtBox.Asked\n                && !anyActive && !remoteSharing && !teardownPending;"
       },
       {
         "first": 3866,

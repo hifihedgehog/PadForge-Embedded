@@ -63,9 +63,9 @@ If you gave Imager your Wi-Fi, the Pi joins it when it starts and opens no netwo
 
 The access code keeps other people on your network out. A browser that has used it stays signed in, and Settings shows the address with its code for the next one. **New Code** beside it makes another code and signs every other browser out.
 
-A Pi that you carry to another place and switch on there looks for its known networks for two minutes, then opens its setup network again. It does not show the code by itself on the new network, so look it up in Settings before the move.
+A Pi that you carry to another place and switch on there looks for its known networks for two minutes, then opens its setup network again. It does not show the code by itself on the new network. Look it up in Settings before the move, or ask for it there with a controller plugged into the Pi.
 
-If you lose the code, a browser that is still signed in shows it in Settings, and a display at the Pi shows it under **Show the Access Code**. If you turned on SSH in Imager, `sudo cat /var/lib/padforge-embedded/box.json` on the Pi has it after `"Code"`. Without any of these, write the card again. That makes a new code and erases everything you set up.
+If you lose the code, a browser that is still signed in shows it in Settings, and a display at the Pi shows it under **Show the Access Code**. Without either, plug a controller into the Pi and press **Show the Access Code** on the page that asks for the code, or on the setup page. It shows six buttons. Press them on the controller one after the other, and the page gets the code. That has not been tried on a Pi yet. If you turned on SSH in Imager, `sudo cat /var/lib/padforge-embedded/box.json` on the Pi has it after `"Code"`. Without any of these, write the card again. That makes a new code and erases everything you set up.
 
 ## What the computer sees
 

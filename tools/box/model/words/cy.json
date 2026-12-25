@@ -138,6 +138,7 @@
   "Box_SetUp_ComesBack_Format": "Os na all PadForge ymuno \u00e2 rhwydwaith {0}, bydd y rhwydwaith hwn yn dod yn \u00f4l, a bydd y dudalen hon yn dweud pam.",
   "Box_SetUp_CodeElsewhere": "Dewch o hyd i'r cod mynediad yn Gosodiadau mewn porwr sydd eisoes wedi mewngofnodi, neu ar arddangosfa sydd wedi'i chysylltu \u00e2'r ddyfais y mae PadForge yn rhedeg arni.",
   "Box_SetUp_CodeAfter_Format": "Ar \u00f4l i PadForge ymuno \u00e2'r rhwydwaith, agorwch {0} ar y rhwydwaith hwnnw. Mae'r dudalen yno yn dangos y cod mynediad.",
+  "Box_AtBox_Press": "Defnyddiwch gebl i gysylltu rheolydd \u00e2'r ddyfais y mae PadForge yn rhedeg arni, a gwasgwch y botymau hyn arno un ar \u00f4l y llall. Ar reolyddion eraill, enwau Golwg a Dewislen yw Create ac Options, Minws a Plws, neu Select a Start.",
   "Box_FirstVisit_Lead": "Dim ond gyda'r cod hwn y mae tudalen PadForge yn agor, ac mae'r cyfeiriad isod yn ei gynnwys.",
   "Box_FirstVisit_Open": "Agor y Dudalen",
   "Box_FirstVisit_Keep": "Mae'r cod yn ymddangos yma nes iddo agor tudalen PadForge am y tro cyntaf. Cadwch y cyfeiriad i agor y dudalen ar ddyfais arall.",

@@ -111,10 +111,12 @@ internal static class PageLanguage
     /// html element.</summary>
     internal static string Direction(LanguageInfo language) => language.IsRightToLeft ? "rtl" : "ltr";
 
-    /// <summary>The starts of the keys of the setup view's words: its own and
-    /// the display's Wi-Fi pages', whose sentences on a join that failed it
-    /// shares.</summary>
-    internal static readonly string[] SetUpKeys = ["Box_SetUp_", "Box_Screen_Wifi_"];
+    /// <summary>The starts of the keys of the setup view's words: its own, the
+    /// display's Wi-Fi pages', whose sentences on a join that failed it shares,
+    /// and those of its button for somebody who stands at the box
+    /// (AtBox.cs).</summary>
+    internal static readonly string[] SetUpKeys =
+        ["Box_SetUp_", "Box_Screen_Wifi_", "Box_AtBox_", "Box_Screen_ShowCode", "Box_Screen_First_EngineStopped", "Box_FirstVisit_Open"];
 
     /// <summary>A view's file in a language, with the box's words whose keys
     /// start with one of <paramref name="keys"/> and PadForge's four.</summary>

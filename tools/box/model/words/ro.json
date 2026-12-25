@@ -138,6 +138,7 @@
   "Box_SetUp_ComesBack_Format": "Dac\u0103 PadForge nu se poate conecta la {0}, re\u021beaua actual\u0103 reapare, iar aceast\u0103 pagin\u0103 explic\u0103 de ce.",
   "Box_SetUp_CodeElsewhere": "G\u0103si\u021bi codul de acces \u00een Set\u0103ri, \u00eentr-un browser deja conectat la PadForge, sau pe un afi\u0219aj conectat la dispozitivul pe care ruleaz\u0103 PadForge.",
   "Box_SetUp_CodeAfter_Format": "Dup\u0103 ce PadForge se conecteaz\u0103, deschide\u021bi {0} \u00een acea re\u021bea. Pagina de acolo arat\u0103 codul de acces.",
+  "Box_AtBox_Press": "Conecta\u021bi un controler prin cablu la dispozitivul pe care ruleaz\u0103 PadForge \u0219i ap\u0103sa\u021bi aceste butoane de pe controler, unul dup\u0103 altul. Pe alte controlere, Vizualizare \u0219i Meniu se numesc Create \u0219i Options, Minus \u0219i Plus sau Select \u0219i Start.",
   "Box_FirstVisit_Lead": "Pagina PadForge se deschide doar cu acest cod, iar adresa de mai jos \u00eel include.",
   "Box_FirstVisit_Open": "Deschidere pagin\u0103",
   "Box_FirstVisit_Keep": "Codul apare aici p\u00e2n\u0103 c\u00e2nd este folosit prima dat\u0103 pentru a deschide pagina PadForge. P\u0103stra\u021bi adresa pentru a deschide pagina pe alt dispozitiv.",
