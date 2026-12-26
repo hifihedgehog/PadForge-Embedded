@@ -63,16 +63,25 @@
         // The point went up by 60, and the finger comes 14 beside it.
         function points() { return canvas.querySelectorAll("circle.ce-handle").length; }
         async function rest(slip) {
-            var at = center(canvas.querySelectorAll("circle.ce-handle")[1]);
-            await window.cdpTouch(JSON.stringify({ type: "touchStart", x: at[0] + 14, y: at[1] }));
-            await B.sleep(150);
-            if (slip) await window.cdpTouch(JSON.stringify({ type: "touchMove", x: at[0] + 14, y: at[1] - 20 }));
-            await B.sleep(900);
-            await window.cdpTouch(JSON.stringify({ type: "touchEnd", x: at[0] + 14, y: at[1] }));
+            var at = center(canvas.querySelectorAll("circle.ce-handle")[1]), heard = B.hearFinger();
+            try {
+                await window.cdpTouch(JSON.stringify({ type: "touchStart", x: at[0] + 14, y: at[1] }));
+                await B.waitFor(function () { return heard.down; }, 5000, "the page to hear the finger");
+                if (slip) {
+                    await window.cdpTouch(JSON.stringify({ type: "touchMove", x: at[0] + 14, y: at[1] - 20 }));
+                    await B.waitFor(function () { return heard.moved; }, 5000, "the page to hear the slip");
+                }
+                await B.sleep(900);
+                await window.cdpTouch(JSON.stringify({ type: "touchEnd", x: at[0] + 14, y: at[1] }));
+                await B.waitFor(function () { return heard.up; }, 5000, "the page to hear the finger lift");
+            } finally {
+                heard.stop();
+            }
             await B.sleep(400);
+            return heard;
         }
-        await rest(true);
-        if (points() !== 3) throw new Error("a finger that slipped 20 away took the point out");
+        var slip = await rest(true);
+        if (points() !== 3) throw new Error("a finger that slipped 20 away after " + Math.round(slip.moved - slip.down) + " ms, by the page, took the point out");
         await rest(false);
         f = await B.fresh();
         if (points() !== 2 || f.get(item.$id, "SensitivityCurve").split(";").length !== 2)

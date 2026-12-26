@@ -16,13 +16,14 @@
 // box-click's --ignore-certificate-errors, which takes the box's
 // self-signed certificate as a phone's user takes it past the warning.
 // Over HTTPS the run loads the phone page from the Web Controller before
-// the socket opens, as a phone does.
+// the socket opens, as a phone does. args.port names its port, 8081 unless
+// given.
 (async function () {
     "use strict";
     var B = window.BoxClick, M = window.padforge && window.padforge.model, S = window.BoxShell;
     var args = window.__boxClick || {};
     var out = B.result("Views/ExtrasPage.xaml");
-    var PORT = 8081, made = [], ws = null, before = null, set0 = null, row = null, t0 = Date.now();
+    var PORT = args.port || 8081, made = [], ws = null, before = null, set0 = null, row = null, t0 = Date.now();
     function list(v) { return Array.isArray(v) ? v : []; }
     function e() { var r = M.root(); return r && r.Live && r.Live.Engine; }
     function devices() { var r = M.root(); return list(r && r.Devices && r.Devices.Devices); }

@@ -23,17 +23,15 @@
             if (p.scrollHeight > p.clientHeight + 40 && /auto|scroll/.test(getComputedStyle(p).overflowY)) return p;
         throw new Error("nothing around the part scrolls");
     }
-    // Drags a finger and counts what the page hears of it.
-    async function finger(points) {
-        var n = { moves: 0, cancels: 0 };
-        function move(e) { if (e.isTrusted && e.pointerType === "touch") n.moves++; }
-        function cancel() { n.cancels++; }
-        addEventListener("pointermove", move, true);
-        addEventListener("pointercancel", cancel, true);
-        await B.touchDrag(points);
-        removeEventListener("pointermove", move, true);
-        removeEventListener("pointercancel", cancel, true);
-        return n;
+    // Whether the page heard the finger to the end of its way. A busy
+    // computer hands several moves over as one, so their count says nothing.
+    function kept(heard, points) {
+        var end = points[points.length - 1];
+        return !heard.cancels && !!heard.at && Math.hypot(heard.at[0] - end[0], heard.at[1] - end[1]) < 3;
+    }
+    async function sideways(p, far, what) {
+        var points = [p, [p[0] + far, p[1]]], heard = await B.touchDrag(points);
+        if (!kept(heard, points)) throw new Error(what + " dragged sideways was heard to " + (heard.at ? heard.at.map(Math.round) : "nowhere") + " with " + heard.cancels + " cancels");
     }
 
     try {
@@ -50,7 +48,7 @@
         tile.scrollIntoView({ block: "center" });
         await B.sleep(300);
         var picks = B.asks(["Tiles_SelectionChanged"]), p = middle(tile), top = box.scrollTop;
-        await finger([p, [p[0], p[1] - 200]]);
+        await B.touchDrag([p, [p[0], p[1] - 200]]);
         await B.sleep(300);
         if (Math.abs(box.scrollTop - top) < 50) throw new Error("the finger did not scroll the page");
         if (picks.got.length) throw new Error("a scroll from a tile picked a theme");
@@ -74,8 +72,8 @@
         })[0];
         if (!thumb) throw new Error("the page shows no thumb");
         p = middle(thumb);
-        var n = await finger([p, [p[0], p[1] + 100]]);
-        if (n.cancels || box.scrollTop < 100) throw new Error("the thumb's finger was canceled " + n.cancels + " times and moved the page to " + box.scrollTop);
+        var heard = await B.touchDrag([p, [p[0], p[1] + 100]]);
+        if (heard.cancels || box.scrollTop < 100) throw new Error("the thumb's finger was canceled " + heard.cancels + " times and moved the page to " + box.scrollTop);
         out.notes.push("the thumb followed the finger, to " + Math.round(box.scrollTop));
 
         B.step("a card and a pill");
@@ -88,18 +86,16 @@
         await B.sleep(1000);
         var card = document.querySelector("#page-home .home-card"), r = card.getBoundingClientRect();
         p = [r.left + r.width / 2, r.top + 40];
-        n = await finger([p, [p[0] + 120, p[1]]]);
-        if (n.cancels || n.moves < 5) throw new Error("a card dragged sideways had " + n.moves + " moves and " + n.cancels + " cancels");
+        await sideways(p, 120, "a card");
         var home = scroller(card);
         r = card.getBoundingClientRect();
         p = [r.left + r.width / 2, r.top + 40];
         top = home.scrollTop;
-        await finger([p, [p[0], Math.max(20, p[1] - 200)]]);
+        await B.touchDrag([p, [p[0], Math.max(20, p[1] - 200)]]);
         if (Math.abs(home.scrollTop - top) < 20) throw new Error("a finger up a card did not scroll Home");
         var name = document.querySelector("#slot-list .slot-pill .slot-name");
         p = middle(name);
-        n = await finger([p, [p[0] + 60, p[1]]]);
-        if (n.cancels || n.moves < 5) throw new Error("a pill dragged sideways had " + n.moves + " moves and " + n.cancels + " cancels");
+        await sideways(p, 60, "a pill");
         out.notes.push("a card and a pill dragged sideways kept the finger, and a finger up the card scrolled Home");
         out.ok = true;
     } catch (e) {

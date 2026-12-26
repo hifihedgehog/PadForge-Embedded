@@ -448,21 +448,56 @@
         await sleep(100);
     }
 
+    function sendTouch(type, x, y) { global.cdpTouch(JSON.stringify({ type: type, x: x, y: y })); }
+
+    // What the page hears of one finger until stop(): when it came down,
+    // first moved and went up, by the page's clock, where it was last, and how
+    // often the browser took it away. A busy computer hands the steps over
+    // late and several moves as one, so a test goes by what was heard, never
+    // by the time since it sent a step. A finger that scrolls ends in a
+    // touchend.
+    function hearFinger() {
+        var heard = { down: 0, moved: 0, up: 0, cancels: 0, at: null }, on = { capture: true, passive: true };
+        var kinds = ["pointerdown", "pointermove", "pointerup", "pointercancel", "touchend", "touchcancel"];
+        function hear(e) {
+            if (!e.isTrusted || (e.pointerType !== undefined && e.pointerType !== "touch")) return;
+            var now = performance.now();
+            if (e.type === "pointerdown") heard.down = heard.down || now;
+            else if (e.type === "pointercancel") heard.cancels++;
+            else if (e.type === "pointermove") {
+                heard.moved = heard.moved || now;
+                heard.at = [e.clientX, e.clientY];
+            } else heard.up = heard.up || now;
+        }
+        kinds.forEach(function (k) { global.addEventListener(k, hear, on); });
+        heard.stop = function () {
+            kinds.forEach(function (k) { global.removeEventListener(k, hear, on); });
+            return heard;
+        };
+        return heard;
+    }
+
     // One finger along points in the page's pixels: down at the first,
     // through the rest in short steps, and up at the last. One point alone
-    // is a tap.
+    // is a tap. Returns what the page heard of it (hearFinger).
     async function touchDrag(at) {
-        function send(type, x, y) { global.cdpTouch(JSON.stringify({ type: type, x: x, y: y })); }
-        send("touchStart", at[0][0], at[0][1]);
-        await sleep(30);
-        for (var i = 1; i < at.length; i++) {
-            for (var k = 1; k <= 10; k++) {
-                send("touchMove", at[i - 1][0] + (at[i][0] - at[i - 1][0]) * k / 10, at[i - 1][1] + (at[i][1] - at[i - 1][1]) * k / 10);
-                await sleep(16);
+        var heard = hearFinger();
+        try {
+            sendTouch("touchStart", at[0][0], at[0][1]);
+            await waitFor(function () { return heard.down; }, HEARD_MS, "the page to hear the finger");
+            for (var i = 1; i < at.length; i++) {
+                for (var k = 1; k <= 10; k++) {
+                    sendTouch("touchMove", at[i - 1][0] + (at[i][0] - at[i - 1][0]) * k / 10, at[i - 1][1] + (at[i][1] - at[i - 1][1]) * k / 10);
+                    await sleep(16);
+                }
             }
+            sendTouch("touchEnd", 0, 0);
+            await waitFor(function () { return heard.up; }, HEARD_MS, "the page to hear the finger lift");
+        } finally {
+            heard.stop();
         }
-        send("touchEnd", 0, 0);
         await sleep(300);
+        return heard;
     }
 
     // Types a text into the element with the focus as a keyboard does,
@@ -746,6 +781,6 @@
         sleep: sleep, deadline: deadline, step: step, waitFor: waitFor, reachable: reachable, click: click,
         leave: leave, typeThenLeave: typeThenLeave, typeLive: typeLive, slide: slide, press: press, drag: drag, mouse: mouse, mouseDrag: mouseDrag,
         dragHold: dragHold, dragEvent: dragEvent, focusPage: focusPage, comboPick: comboPick,
-        openList: openList, listAtRest: listAtRest, pressChevron: pressChevron, editComboType: editComboType, editComboPick: editComboPick, comboShows: comboShows, toViewBottom: toViewBottom, viewSize: viewSize, touchScreen: touchScreen, touchDrag: touchDrag, typeKeys: typeKeys, fresh: fresh, listen: listen, tap: tap, holdKey: holdKey, asks: asks, result: result, fadesIn: fadesIn, section: section, ownOffer: ownOffer, dropRecording: dropRecording
+        openList: openList, listAtRest: listAtRest, pressChevron: pressChevron, editComboType: editComboType, editComboPick: editComboPick, comboShows: comboShows, toViewBottom: toViewBottom, viewSize: viewSize, touchScreen: touchScreen, touchDrag: touchDrag, hearFinger: hearFinger, typeKeys: typeKeys, fresh: fresh, listen: listen, tap: tap, holdKey: holdKey, asks: asks, result: result, fadesIn: fadesIn, section: section, ownOffer: ownOffer, dropRecording: dropRecording
     };
 })(window);

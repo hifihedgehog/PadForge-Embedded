@@ -16,7 +16,7 @@
     var args = window.__boxClick || {};
     var out = B.result("pages/settings.js");
     var PATH = "/api/access-code", CODE = "Access Code", RENEW = "New Code"; // Strings.resx 1102 and 1104
-    var ownFetch = window.fetch, frame = null, drops = 0, off = null, status0 = null;
+    var ownFetch = window.fetch, frame = null, drops = 0, off = null, group0 = null;
 
     function q(sel, root) { return (root || document).querySelector(sel); }
     function vm() { var r = M.root(); return r && r.Main && r.Main.Settings; }
@@ -64,7 +64,10 @@
             return out;
         }
 
-        await B.waitFor(function () { return vm() && shows(card()) && address(); }, 20000, "the access code's card");
+        await B.waitFor(function () { return !!vm(); }, 20000, "the settings");
+        group0 = vm().SelectedSettingsGroup;
+        if (group0 && group0 !== "General") M.set(vm(), "SelectedSettingsGroup", "General");
+        await B.waitFor(function () { return shows(card()) && address(); }, 20000, "the access code's card");
         var before = await served();
         await addFrame();
         off = S.on("link", function (up) { if (!up) drops++; });
@@ -101,6 +104,7 @@
         window.fetch = ownFetch;
         if (off) off();
         if (frame) frame.remove();
+        if (group0 && group0 !== "General") M.set(vm(), "SelectedSettingsGroup", group0);
     }
     return out;
 })()

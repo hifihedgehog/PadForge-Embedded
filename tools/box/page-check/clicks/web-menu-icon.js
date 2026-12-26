@@ -14,14 +14,15 @@
 // SweepKept). Copy the settings first and put them back after.
 //
 // The Web Controller serves HTTPS with a self-signed certificate, so run it
-// with box-click's --ignore-certificate-errors.
+// with box-click's --ignore-certificate-errors. args.port names its port, 8081
+// unless given.
 // The notes give booleans, counts and sizes, never an address.
 (async function () {
     "use strict";
     var B = window.BoxClick, M = window.padforge && window.padforge.model, S = window.BoxShell;
     var args = window.__boxClick || {};
     var out = B.result("Views/PadPage.xaml");
-    var PORT = 8081, ws = null, set0 = null, row = null, made = null, feeds = [], startHash = location.hash;
+    var PORT = args.port || 8081, ws = null, set0 = null, row = null, made = null, feeds = [], startHash = location.hash;
     var COLOR = "rgb(20,160,90)", W = 200, H = 100;
     function list(v) { return Array.isArray(v) ? v : []; }
     function idOf(v) { return v && typeof v === "object" ? (v.$id !== undefined ? v.$id : v.$ref) : undefined; }

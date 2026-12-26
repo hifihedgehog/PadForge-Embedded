@@ -24,7 +24,8 @@
 // The box serves the main address over HTTPS
 // with PadForge's certificate, and the HTTPS warning is empty. The phone
 // frame loads that address, so run the script with box-click's
-// --ignore-certificate-errors.
+// --ignore-certificate-errors. args.port names the Web Controller's port, 8081
+// unless given.
 //
 // The notes give booleans, numbers, ports and PadForge's words, never an
 // address. The script puts back each value it changed. Restore the board's
@@ -60,7 +61,7 @@
         code: "Access Code", // 1047
         renew: "New Code" // 1049
     };
-    var PORT = 8081;
+    var PORT = args.port || 8081;
     var copies = [], frame = null;
     var ownExec = document.execCommand, clip = navigator.clipboard, ownWrite = clip && clip.writeText, ownRead = clip && clip.readText;
     var e0 = null;

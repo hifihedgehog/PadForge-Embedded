@@ -10,6 +10,9 @@
 // The run makes an Xbox controller on slot 1 and a layer, through the box's
 // calls for PadForge's Shift Layer window as clicks/layer-tabs.js does, and
 // deletes both. The box has to list no slot.
+// A busy computer hands a finger's steps over late. So the run waits for
+// what the page has heard, and a slip or a tap that reached it only after a
+// hold's time is made again.
 (async function () {
     "use strict";
     var B = window.BoxClick, M = window.padforge && window.padforge.model;
@@ -36,17 +39,34 @@
         if (menu()) (document.activeElement || document.body).dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", code: "Escape", bubbles: true, cancelable: true }));
         await B.waitFor(function () { return !menu(); }, 3000, "Escape to close the menu");
     }
-    async function rest(el, ms) {
-        var at = middle(el);
+    // A finger down at a place, and up again, as the page hears both.
+    async function down(at) {
+        finger = B.hearFinger();
         send("touchStart", at[0], at[1]);
-        await B.sleep(ms);
-        return at;
+        await B.waitFor(function () { return finger.down; }, 5000, "the page to hear the finger");
+    }
+    async function up() {
+        send("touchEnd", 0, 0);
+        try { await B.waitFor(function () { return finger.up; }, 5000, "the page to hear the finger lift"); }
+        finally { finger.stop(); }
+    }
+    // Runs a finger's step that has to be over before the page takes it for
+    // a hold, until it was. step returns how long it took, by the page.
+    async function quick(what, step) {
+        for (var i = 0; i < 6; i++) {
+            M.set(now(), "ActiveLayerMask", "Base");
+            await B.waitFor(function () { return now().ActiveLayerMask === "Base"; }, 5000, "Base to be shown");
+            if (await step() < SOON) return;
+            await B.sleep(900);
+            if (menu()) await closeMenu();
+        }
+        throw new Error("the computer is too busy for " + what + ": the page heard it after a hold's time, six times over");
     }
     async function holds(what) {
-        var before = now().ActiveLayerMask, el = tab(mask);
-        var at = await rest(el, 900);
-        var open = !!menu();
-        send("touchEnd", 0, 0);
+        var before = now().ActiveLayerMask, at = middle(tab(mask)), open = true;
+        await down(at);
+        try { await B.waitFor(menu, 5000, "the menu"); } catch (e) { open = false; }
+        await up();
         await B.sleep(500);
         if (!open) throw new Error("a finger that rests on a layer's tab opens no menu, " + what);
         if (!menu()) throw new Error("the menu goes as the finger lifts, " + what);
@@ -57,7 +77,8 @@
         await closeMenu();
     }
 
-    var mask = "";
+    var mask = "", finger = null;
+    var SOON = 450; // a hold's time is 600 (HOLD_MS, pages/pad-mappings.js)
     try {
         if (!B || !M) throw new Error("the kit or the page's model is missing");
         B.deadline(args.limitMs || 90000);
@@ -101,18 +122,24 @@
         record("a finger that rests on a layer's tab opens its menu, which stays as it lifts, and the tab is not picked");
 
         B.step("a finger that slips");
-        var at = middle(tab(mask));
-        send("touchStart", at[0], at[1]);
-        await B.sleep(100);
-        send("touchMove", at[0] + 60, at[1]);
-        await B.sleep(900);
-        if (menu()) throw new Error("a finger that slipped away opened the menu");
-        send("touchEnd", 0, 0);
-        await B.sleep(300);
-        M.set(now(), "ActiveLayerMask", "Base");
-        await B.waitFor(function () { return now().ActiveLayerMask === "Base"; }, 5000, "Base again");
+        await quick("a slip", async function () {
+            var at = middle(tab(mask));
+            await down(at);
+            send("touchMove", at[0] + 60, at[1]);
+            await B.waitFor(function () { return finger.moved || finger.cancels; }, 5000, "the page to hear the slip");
+            var took = finger.moved - finger.down;
+            await B.sleep(900);
+            var open = !!menu();
+            await up();
+            await B.sleep(300);
+            if (open && took < SOON) throw new Error("a finger that slipped away opened the menu");
+            return took;
+        });
         B.step("a tap");
-        await B.touchDrag([middle(tab(mask))]);
+        await quick("a tap", async function () {
+            var heard = await B.touchDrag([middle(tab(mask))]);
+            return heard.up - heard.down;
+        });
         await B.waitFor(function () { return now().ActiveLayerMask === mask; }, 5000, "a tap to pick the tab");
         await B.sleep(900);
         if (menu()) throw new Error("a tap opened the menu");
