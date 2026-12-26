@@ -79,7 +79,7 @@
     // PadForge's word (Strings.resx 2752): Macro_Sensitivity.
     var SENSITIVITY = "Sensitivity";
     // Three of PadForge's six presets (CurveLut.cs 136-144): Linear, which
-    // each reset writes (TriggerConfigItem.cs 152, StickConfigItem.cs 710),
+    // each reset writes (TriggerConfigItem.cs 152, StickConfigItem.cs 736),
     // Smooth and Aggressive.
     var LINEAR = "0,0;1,1", SMOOTH = "0,0;0.5,0.2;1,1", AGGRESSIVE = "0,0;0.5,0.8;1,1";
     var made = false, focused = false, undo = null, startHash = location.hash;

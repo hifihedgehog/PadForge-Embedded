@@ -979,8 +979,8 @@ EXPORT uint32_t timeEndPeriod(uint32_t period_ms)
 
 /* SetThreadExecutionState keeps a Windows PC awake or lets it sleep again.
    PadForge calls it with ES_CONTINUOUS alone, so the PC may sleep after SDL's
-   video start, and ignores what it returns (InputManager.cs 1302-1305 and
-   2667-2671). The box has no Windows power manager and does not sleep, so
+   video start, and ignores what it returns (InputManager.cs 1352-1355 and
+   2718-2722). The box has no Windows power manager and does not sleep, so
    the call keeps the thread's flags and changes nothing else. It returns the
    flags the thread had before, ES_CONTINUOUS until a call sets others. */
 EXPORT DWORD SetThreadExecutionState(DWORD flags)
@@ -1797,7 +1797,7 @@ EXPORT BOOL K32GetProcessMemoryInfo(HANDLE process, PROCESS_MEMORY_COUNTERS *cou
 
 /* K32EnumProcesses lists no process. PadForge looks through the list for
    programs of Windows, such as a keyboard maker's own (ProcessPresence.cs
-   244-280), and none of those runs here. The names of the processes there are
+   247-295), and none of those runs here. The names of the processes there are
    would each need OpenProcess, which the box has not. */
 EXPORT BOOL K32EnumProcesses(DWORD *ids, DWORD size, DWORD *returned)
 {
@@ -9013,8 +9013,8 @@ static void pad_ticks(void)
 }
 
 /* The foreground window, for PadForge's foreground probe (InputService.cs
-   3010-3024) and the On-Screen Keyboard's layout (OskWindows.cs 108-113,
-   KbmHidKeyMap.cs 488-497). The box has no window in front, so
+   3008-3022) and the On-Screen Keyboard's layout (OskWindows.cs 108-113,
+   KbmHidKeyMap.cs 512-521). The box has no window in front, so
    GetForegroundWindow returns NULL, as Windows does while no window has the
    activation. PadForge then reads itself as behind (InputService.cs 3016) and
    asks for thread 0's layout. */
@@ -9072,8 +9072,8 @@ EXPORT DWORD GetDoubleClickTime(void)
      two usages picks the first, as PadForge does on US English Windows. With
      no layout they drew the ISO board's 105 and picked the last.
    - KbmHidKeyMap's legends and lookups (KbmHidKeyMap.cs 174-195, 408-451 and
-     477-497), the key picture's and the preview's (KeyLightsView.cs 283 and
-     779, KBMPreviewView.xaml.cs 369, MapKeyLightsDialog.xaml.cs 100,
+     501-521), the key picture's and the preview's (KeyLightsView.cs 283 and
+     779, KBMPreviewView.xaml.cs 369, MapKeyLightsDialog.xaml.cs 122,
      MapKeyLightsViewModel.cs 124) and DirectInputKeys' import
      (DirectInputKeys.cs 148-155) hand it to MapVirtualKeyExW.
    - The On-Screen Keyboard builds its layout from the foreground window's
@@ -12722,7 +12722,7 @@ EXPORT BOOL PostThreadMessage(DWORD thread, uint32_t message, intptr_t wparam, i
 
 /* A macro's key step, a menu cell's key and a Text Block's Enter and Tab ask
    it for the key's scan code (InputManager.Step4b.EvaluateMacros.cs
-   8172-8177 and 8267-8272). */
+   8446-8451 and 8541-8546). */
 EXPORT DWORD MapVirtualKey(DWORD code, DWORD type)
 {
     return MapVirtualKeyW(code, type);

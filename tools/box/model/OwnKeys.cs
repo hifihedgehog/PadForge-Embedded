@@ -2,15 +2,15 @@
 // at a light: Map Key Lights, which asks for the key under the lit light, and a
 // picture of keys while Select by Pressing Keys is on. On Windows the lit
 // keyboard is the computer's own, so its presses reach the window as key
-// messages (MapKeyLightsDialog.xaml.cs 67-94, KeyLightsView.cs 707-758). On the
+// messages (MapKeyLightsDialog.xaml.cs 75-110, KeyLightsView.cs 707-758). On the
 // box the lit keyboard is at the box, and the page hears the keyboard of the
 // computer or the phone it is open on. So while one of the two listens, this
 // looks at the state PadForge keeps of each keyboard at the box
 // (RawInputListener.GetKeyboardState), and each key that goes down is a press.
 //
 // PadForge names a key message by its scan key and, where it has none, by its
-// key code on the layout in use (MapKeyLightsDialog.xaml.cs 96-102,
-// KeyLightsView.cs 775-794 at 6eb1a2d43). The kept state is indexed by key code, so a press
+// key code on the layout in use (MapKeyLightsDialog.xaml.cs 118-124,
+// KeyLightsView.cs 775-783). The kept state is indexed by key code, so a press
 // from here goes the second way. winshim gives a key the code of the layout
 // picked for the computer (winshim.c, key_of), which is the layout the names
 // are read on (KbmHidKeyMap.UiLayout).

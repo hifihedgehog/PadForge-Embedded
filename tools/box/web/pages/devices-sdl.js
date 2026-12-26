@@ -231,7 +231,7 @@
     // A row SDL makes for a device one of its own drivers reads is named
     // "*", which stands for the device's own name (SDL_GetGamepadName). The
     // list has the picked device's rows first (Describe,
-    // ControllerDatabaseController.Devices.cs 1171-1186), so with nothing
+    // ControllerDatabaseController.Devices.cs 1184-1199), so with nothing
     // searched its first row is the device's own when the card reads the
     // device through such a row, and it shows the device's name. The box
     // does not say which device another "*" row is for, so that one shows

@@ -1,7 +1,7 @@
 // CoreCheck --kbm SDL_LIBRARY: what a Keyboard + Mouse slot with nothing
 // picked presents (model/KbmDefaults.cs), on a stand-in port. The pad is a
 // joystick of SDL's own (SDL_AttachVirtualJoystick, as PadForge's
-// SpaceMouseService.cs 479-491 makes one), so the run needs no input device
+// SpaceMouseService.cs 489-501 makes one), so the run needs no input device
 // and no USB port, and nothing it presses reaches a console: the stand-in
 // reads the devices' reports off their sockets and drops them.
 //

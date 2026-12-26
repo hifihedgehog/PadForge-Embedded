@@ -285,8 +285,8 @@ namespace PadForge.Views
         /// on (AskOnPage), which ShowFlydigiScreenDialog sets.</summary>
         internal ViewModels.SettingsViewModel AsksOn;
 
-        /// <summary>Choose Picture (FlydigiScreenDialog.xaml 64-66) and the
-        /// profile's (71-72), whose file dialog answers with the file the
+        /// <summary>Choose Picture (FlydigiScreenDialog.xaml 65-67) and the
+        /// profile's (72-73), whose file dialog answers with the file the
         /// page sent (PageRoot.FlydigiScreen.cs).</summary>
         internal void PressChoosePicture()
         {
@@ -328,7 +328,7 @@ namespace PadForge.Views
             => !string.IsNullOrEmpty(stored) && string.Equals(Common.IconPackageManager.ResolvePath(stored), file, StringComparison.Ordinal);
 
         /// <summary>Remove Profile Picture (FlydigiScreenDialog.xaml
-        /// 73-75).</summary>
+        /// 74-76).</summary>
         internal void PressRemoveProfilePicture()
         {
             if (Shut || !Shows(ProfilePicturePanel) || !Shows(RemoveProfilePictureButton) || !RemoveProfilePictureButton.IsEnabled) return;

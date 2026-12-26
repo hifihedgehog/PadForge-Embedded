@@ -8,7 +8,7 @@
 // sound macro with New Sound Macro's command (PadViewModel.cs 7590-7605),
 // gives its Play Sound step a file through Browse... (a quarter second of
 // a 440 Hz tone at half scale), adds a Delay step of a second with Add
-// Action (MacroItem.cs 2867-2873) and sets the macro to run Always. The
+// Action (MacroItem.cs 2889-2895) and sets the macro to run Always. The
 // engine starts an Always macro again each time it ends
 // (EvaluateMacros.cs 683-684 and 840-841), so the tone plays once a
 // second. The run waits the seconds window.__boxClick gives (4 unless

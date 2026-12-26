@@ -16,7 +16,7 @@
 //   lists (MacroTypeCatalog.cs 56).
 // - TriggerEffectCatalog: the static catalog the Adaptive Trigger Effect
 //   step's effect picker lists (TriggerEffectCatalog.cs 113, PadPage.xaml
-//   15592).
+//   15593).
 // - GameColorHold: the times the Lighting card's Keep the Game's Color lists
 //   (DeviceSlotConfig.cs 2389).
 // - TelemetryChoices: the choices of the custom telemetry formats dialog's
@@ -356,7 +356,7 @@ public sealed partial class PageRoot : INotifyPropertyChanged
             _core.Devices.SetDeviceSlotAssignment(Guid.Parse(a.GetProperty("Device").GetString()), ((PadViewModel)o).PadIndex, false));
         // A stick's Calibrate Center: CalibrateCenter_Click
         // (PadPage.xaml.cs 4692-4696) runs StartCalibration on the stick
-        // item the button stands in (StickConfigItem.cs 722), which samples
+        // item the button stands in (StickConfigItem.cs 748), which samples
         // the stick on a DispatcherTimer and sets its center offsets.
         // No arg.
         Add(gw, typeof(StickConfigItem), "StartCalibration", (o, _, _) => ((StickConfigItem)o).StartCalibration());
@@ -420,7 +420,7 @@ public sealed partial class PageRoot : INotifyPropertyChanged
         // itself (1916 and 1982). No arg.
         Add(gw, typeof(PadViewModel), "RefreshAudioGroup", (o, _, _) => ((PadViewModel)o).RefreshAudioGroup());
         // The Mirror Source picker, each time its list opens (PadPage.xaml
-        // 12847): MirrorSource_DropDownOpened (PadPage.xaml.cs 2709-2712)
+        // 12848): MirrorSource_DropDownOpened (PadPage.xaml.cs 2709-2712)
         // runs RefreshMirrorSources (PadViewModel.cs 7349-7410), which makes
         // the list again in place and keeps the picked Id. No arg.
         Add(gw, typeof(PadViewModel), "RefreshMirrorSources", (o, _, _) => ((PadViewModel)o).RefreshMirrorSources());
@@ -434,8 +434,8 @@ public sealed partial class PageRoot : INotifyPropertyChanged
         // (pages/pad-rumble.js). No arg.
         Add(gw, typeof(PadViewModel), "RefreshBassShakersGroup", (o, _, _) => ((PadViewModel)o).RefreshBassShakersGroup());
         // The Output Device picker, each time its list opens (PadPage.xaml
-        // 8601): RumbleAudioEndpoint_DropDownOpened (PadPage.xaml.cs
-        // 2730-2733) runs RefreshRumbleAudioEndpoints (PadViewModel.cs
+        // 8602): RumbleAudioEndpoint_DropDownOpened (PadPage.xaml.cs
+        // 2716-2717) runs RefreshRumbleAudioEndpoints (PadViewModel.cs
         // 8012-8065), which makes the list again in place and keeps the
         // picked Id. No arg.
         Add(gw, typeof(PadViewModel), "RefreshRumbleAudioEndpoints", (o, _, _) => ((PadViewModel)o).RefreshRumbleAudioEndpoints());

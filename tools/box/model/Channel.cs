@@ -812,8 +812,8 @@ public sealed class Connection : IDisposable
     /// class's constructor without arguments and those members, each of
     /// which must have a public setter. WPF's ComboBox hands its binding the
     /// item it holds, and a list built anew is matched by Equals, as
-    /// MenuHostOption is for Steer With (MenuEditorItem.cs 11-28 and
-    /// 770-794). Without "$type" the class is the member's own, which must
+    /// MenuHostOption is for Steer With (MenuEditorItem.cs 13-30 and
+    /// 809-835). Without "$type" the class is the member's own, which must
     /// be one this connection sent as a value.</summary>
     bool TryMakeValue(JsonElement v, Type t, out object value, out string why)
     {

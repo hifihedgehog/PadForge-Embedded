@@ -31,7 +31,7 @@ public sealed partial class PageRoot
         // slot. arg: the entry as {"$ref": id} and its line as
         // { "line": {"$ref": id} }, a row of the pad's or one of a row's
         // extra sources. The entry is one of the row's inputs, the picker's
-        // list (PadPage.xaml 1366, AvailableInputs).
+        // list (PadPage.xaml 1367, AvailableInputs).
         Add(gw, typeof(PadViewModel), "MousePreview_Click", (o, a, ids) =>
         {
             var pad = (PadViewModel)o;

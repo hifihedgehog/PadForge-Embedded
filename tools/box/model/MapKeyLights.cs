@@ -40,12 +40,12 @@ namespace PadForge.Views
 {
     public partial class DevicesPage
     {
-        /// <summary>ShowDialog for the Map Key Lights dialog (1081). The
+        /// <summary>ShowDialog for the Map Key Lights dialog (1103). The
         /// dialog shows with its picture, and then the page shows it from the
         /// Devices view model. When it closes, its Closed runs, as in WPF,
         /// where the close raises Closed before ShowDialog returns (Window.cs
         /// 4391-4395 and 4560): first the dialog's own, which disposes the
-        /// view model and so ends the probe (MapKeyLightsDialog.xaml.cs 46,
+        /// view model and so ends the probe (MapKeyLightsDialog.xaml.cs 54,
         /// MapKeyLightsViewModel.cs 272-278), then the box's, which lets the
         /// picture go, as PadForge's picture lets go when it leaves the tree
         /// (KeyLightsView.cs 163-168 and 198-206). No line of the handler

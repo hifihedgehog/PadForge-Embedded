@@ -1,5 +1,5 @@
 // Drives the Extended card under the picture (pages/pad-mappings.js,
-// PadPage.xaml 4427-4525) through its own controls, on the one Extended
+// PadPage.xaml 4428-4526) through its own controls, on the one Extended
 // slot that extended-present.js made, and checks what the card shows and
 // what the slot's config holds after each step against what PadForge's
 // lines do (PadPage.xaml.cs 4910-5057, 5872-5929 and 6050-6086,

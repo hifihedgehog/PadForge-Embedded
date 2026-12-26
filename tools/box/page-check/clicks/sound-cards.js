@@ -7,7 +7,7 @@
 // checks:
 // - The card's microphone comes as a row on Devices, drawn and online, where
 //   the box had none of it. PadForge walks its microphones again on Windows'
-//   endpoint notice (InputManager.Step1.UpdateDevices.cs 2979-3051) and else
+//   endpoint notice (InputManager.Step1.UpdateDevices.cs 2981-3053) and else
 //   once in 10 minutes, so a row that comes in seconds comes by the notice.
 // - Mute LED Mode at Follow Audio Device lists the card's two devices as the
 //   list opens, and one is picked (PadPage.xaml 12245-12277). The device's own

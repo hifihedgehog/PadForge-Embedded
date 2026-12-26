@@ -122,7 +122,7 @@ public sealed partial class PageRoot
     /// <summary>Runs a call on a picker whose popup is open, for its pad,
     /// then tells the page what the pad's Shift Layer window holds, since a
     /// pick there sets the window's icon (ShiftActivatorDialog.xaml.cs
-    /// 1125-1129). A picker whose popup has closed takes no call: its
+    /// 1138-1147). A picker whose popup has closed takes no call: its
     /// buttons are gone.</summary>
     static void Picker(object target, Action<IconPicker> call)
     {

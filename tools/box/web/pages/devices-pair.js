@@ -547,7 +547,7 @@
             pair.hidden = working;
             pair.disabled = !picked || bt.IsAvailable !== true;
             // Done once something paired, as the dialog's own families have it
-            // (PairDeviceDialog.xaml.cs 165 and 275).
+            // (PairDeviceDialog.xaml.cs 165 and 274).
             cancel.textContent = asked && asked.good ? W.WiiPair_Done : W.Common_Cancel;
             refresh(pair);
         }

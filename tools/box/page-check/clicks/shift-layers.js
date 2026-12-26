@@ -15,7 +15,7 @@
 // slot 2 as Add a Controller's Xbox tile does, puts a macro of slot 2 on
 // the layer too, and deletes slot 2 at the end unless keep2 is set. With
 // author set, it turns on NoInherit for the first grid row while the layer
-// is shown, as the row's switch does (PadPage.xaml 1639-1640), so the layer
+// is shown, as the row's switch does (PadPage.xaml 1640-1641), so the layer
 // holds one authored row when it is deleted.
 // Everything else it made is removed at the end, whatever happened before.
 //

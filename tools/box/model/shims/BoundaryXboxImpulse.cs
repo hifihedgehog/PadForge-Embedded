@@ -64,7 +64,7 @@ namespace PadForge.Common.Input
         }
 
         /// <summary>PadForge drops its cached interface handles when the
-        /// device list changes (InputManager.Step1.UpdateDevices.cs 1760).
+        /// device list changes (InputManager.Step1.UpdateDevices.cs 1762).
         /// The box caches none.</summary>
         internal static void InvalidateCachedTargets()
         {

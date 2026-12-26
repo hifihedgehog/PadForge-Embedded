@@ -54,13 +54,13 @@ namespace PadForge.Views
 {
     public partial class DevicesPage
     {
-        /// <summary>ShowDialog for the Voice Macros dialog (1089). The dialog
+        /// <summary>ShowDialog for the Voice Macros dialog (1111). The dialog
         /// loads as ShowDialog shows it, so its Loaded line runs
-        /// (RegisterVoicePhraseDialog.xaml.cs 86), and then the page shows it
+        /// (RegisterVoicePhraseDialog.xaml.cs 91), and then the page shows it
         /// from the Devices view model. When it closes, its Closed runs, as in
         /// WPF, where the close raises Closed before ShowDialog returns
         /// (Window.cs 4391-4395 and 4560): first the dialog's own, which stops
-        /// its listening for phrases and its rows' timers (87), then the
+        /// its listening for phrases and its rows' timers (92), then the
         /// box's. No line of the handler follows ShowDialog.</summary>
         void ShowRegisterVoicePhraseDialog(RegisterVoicePhraseDialog dialog)
         {
@@ -79,7 +79,7 @@ namespace PadForge.Views
         /// call. WPF's ShowDialog turns off the program's other windows, so a
         /// second dialog cannot open while one is up, and here the call makes
         /// none: a dialog listens for phrases from its constructor on
-        /// (RegisterVoicePhraseDialog.xaml.cs 81-84).</summary>
+        /// (RegisterVoicePhraseDialog.xaml.cs 86-89).</summary>
         internal void ManageVoicePhrases()
         {
             if (DataContext is ViewModels.DevicesViewModel { RegisterVoicePhraseDialog: null })

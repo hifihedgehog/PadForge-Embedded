@@ -1,5 +1,5 @@
 // Picks presets in the header's Preset list (pages/pad.js, PadPage.xaml
-// 2360-2424) on slots with no device, and checks what the page then shows:
+// 2361-2425) on slots with no device, and checks what the page then shows:
 // - The list offers each preset under PadForge's name for it.
 // - A click on the item sends the slot's ProfileId, which the box keeps.
 // - The picture is the art PadForge has for the preset in 2D and in 3D

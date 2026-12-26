@@ -222,7 +222,7 @@ internal static class PlatformWords
         ["Import_Tr_RemoteTarget"] = "reWASD sent this controller to another device through an adapter. PadForge plays it on " +
             "this device, and Remote Link sends it to another device running PadForge.",
         // Remote Link's other words for the device it pairs with (Strings.resx
-        // 569, 571, 1122-1123, 4540, 5812, 5826, 5829, 5835 and 5838). It is a
+        // 569, 571, 1122-1123, 4540, 5817, 5831, 5834, 5840 and 5843). It is a
         // PC or another box, so all of its words leave open which. The list
         // of paired devices has another title on a PC, so the refusal of an
         // assignment names the Remote Link page alone.
@@ -255,7 +255,7 @@ internal static class PlatformWords
         ["Ds3Pair_Instructions"] = "Connect the DualShock 3 with a USB cable, then click Pair. PadForge writes this device into the controller " +
             "and registers it. When it finishes, unplug the controller and press the PS button to connect over Bluetooth.",
         // The serial family's paragraph, which names Windows (Strings.resx
-        // 4709).
+        // 4713).
         ["SerialPair_Instructions"] = "This device cannot tell which controller is on a COM port. Pick the port and the controller, then add " +
             "it. PadForge opens that port from then on.",
         // The DJI family's, which names this PC (Strings.resx, DjiPair_Instructions).

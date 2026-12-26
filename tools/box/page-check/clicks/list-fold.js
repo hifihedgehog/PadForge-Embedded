@@ -1,5 +1,5 @@
 // Clicks the Mappings list's fold of the devices that are not connected
-// (pages/pad-mappings.js, layoutList and headCell, PadPage.xaml 2222-2234)
+// (pages/pad-mappings.js, layoutList and headCell, PadPage.xaml 2223-2235)
 // on a box. The run takes two test joysticks, tools/linux-probe/
 // uinput-joystick.c with the IDs 1209:0001 and 1209:0002, and
 // runs in two phases around a step of its operator's.

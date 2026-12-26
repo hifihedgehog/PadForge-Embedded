@@ -43,7 +43,7 @@ public sealed partial class PageRoot
         // Home's engine button: the engine card's flame, and the first
         // page's Start while the engine is off, raise EngineToggleRequested
         // (HomePage.xaml.cs 91, 134-144), and MainWindow runs ToggleEngine
-        // (MainWindow.xaml.cs 2515 at 0625499b4, MainWindow.Automation.cs 371-375). The
+        // (MainWindow.xaml.cs 2488, MainWindow.Automation.cs 371-375). The
         // page sends it to the Dashboard it reads, as HomePage raises it with
         // the Dashboard as its DataContext. No arg.
         Add(gw, typeof(DashboardViewModel), "EngineToggleRequested", (_, _, _) => _home.ToggleEngine());
@@ -51,7 +51,7 @@ public sealed partial class PageRoot
 
     /// <summary>A whole number an arg names. InputService checks the slots
     /// and the place itself (SwapSlots and MoveSlot, InputService.cs
-    /// 23567-23581 and 23600-23617), so the page's arg is checked here for
+    /// 23813-23827 and 23846-23863), so the page's arg is checked here for
     /// its shape only, and a call with a bad one does nothing.</summary>
     static bool TryInt(JsonElement a, string name, out int value)
     {
