@@ -68,6 +68,10 @@ public sealed class Connection : IDisposable
     /// <summary>The classes and members that raised a change event off the
     /// owner's thread, logged once each across the process.</summary>
     static readonly ConcurrentDictionary<(Type, string), bool> s_offThread = new();
+    /// <summary>The writer's problems told so far, without their numbers. Each
+    /// page that opens meets the same ones, so each is logged once across the
+    /// process.</summary>
+    static readonly ConcurrentDictionary<string, bool> s_problems = new();
 
     /// <summary>The objects sent on this connection, by id, with the policy
     /// each was written under. Ids only: nothing here keeps an object alive.</summary>
@@ -998,7 +1002,7 @@ public sealed class Connection : IDisposable
     /// <summary>Writes one message and hands it to the page's queue. Returns
     /// null, or what the write threw, and then nothing is sent, since the
     /// message is not whole JSON. The writer's problems are logged either
-    /// way.</summary>
+    /// way, each kind once.</summary>
     Exception Send(Action<Utf8JsonWriter> body)
     {
         using var ms = new MemoryStream();
@@ -1015,7 +1019,8 @@ public sealed class Connection : IDisposable
             w.WriteEndObject();
         }
         catch (Exception e) { failed = e; }
-        foreach (var p in _gw.Problems) _log(p);
+        foreach (var p in _gw.Problems)
+            if (s_problems.TryAdd(string.Concat(p.Where(c => !char.IsAsciiDigit(c))), true)) _log(p);
         _gw.Problems.Clear();
         if (failed != null) return failed;
         BytesSent += ms.Length;

@@ -1276,11 +1276,12 @@ static struct {
    wheel's force up to 1,000 times a second for hours, and the log is kept on
    the card. So each OUT endpoint, and the control pipe for its class and
    vendor requests, has OUT_LINES lines to spend, one on each report, and gets
-   one back each second. The next report with a line tells how many went
+   one back every ten minutes. The next report with a line tells how many went
    without. PadForge keeps such reports out of its own diagnostics too, since a
    rumble pushed out the lines they are kept for
    (HMaestroVirtualController.cs 2170-2173). */
 #define OUT_LINES 200
+#define OUT_BACK_NS 600000000000LL
 struct out_lines {
     int left;
     unsigned untold;
@@ -1297,10 +1298,10 @@ static void out_untold(struct out_lines *l, const char *what)
 /* 1 when the next report may have a line, which this counts. */
 static int out_spend(struct out_lines *l, const char *what)
 {
-    long long seconds = (now_ns() - l->since) / 1000000000LL;
-    if (seconds > 0) {
-        l->since += seconds * 1000000000LL;
-        l->left = seconds < OUT_LINES - l->left ? l->left + (int)seconds : OUT_LINES;
+    long long back = (now_ns() - l->since) / OUT_BACK_NS;
+    if (back > 0) {
+        l->since += back * OUT_BACK_NS;
+        l->left = back < OUT_LINES - l->left ? l->left + (int)back : OUT_LINES;
     }
     if (!l->left) {
         l->untold++;

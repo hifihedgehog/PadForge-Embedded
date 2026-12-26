@@ -116,7 +116,7 @@ static class PagesCheck
         BoxCore.Prepare(sdl, File.Exists(winshim) ? winshim : null, s_log.Enqueue);
         File.WriteAllText(settings, FromAPc);
         File.Delete(PadForge.Common.DiagnosticsLogControl.LogPath);
-        s_host = new CoreHost(() => new CheckGadget(), Path.GetDirectoryName(settings), _ => { });
+        s_host = new CoreHost(() => new CheckGadget(), Path.GetDirectoryName(settings), s_log.Enqueue);
         try
         {
             if (!s_host.Start(TimeSpan.FromMinutes(1)))
@@ -502,9 +502,11 @@ static class PagesCheck
 
     /// <summary>The box's log is on its card. So it leaves out the lines that
     /// PadForge writes with each press and each second of a sound, and with
-    /// what nobody else may read, and keeps those of a failure. A recording of
-    /// a problem takes the lines for itself, and the log has them again within
-    /// 5 seconds of its end.</summary>
+    /// what nobody else may read, and keeps those of a failure. A kind of line
+    /// that never ends gets one place every ten minutes, and what every page
+    /// meets as it opens is said once. A recording of a problem takes the lines
+    /// for itself, and the log has them again within 5 seconds of its
+    /// end.</summary>
     static void TheLog()
     {
         Console.WriteLine("the log");
@@ -515,16 +517,59 @@ static class PagesCheck
             "WIIPAIR check", "VOICE capture stats: check",
         };
         string[] kept = { "DS5EFFECT slot=0 worker DIED: check", "PERSONA check", "CHECK plain" };
-        const string Link = "SINK dual-link guid=01234567 dropping stale radio serial=";
         s_log.Clear();
-        foreach (string line in out_.Concat(kept).Append(Link + "check (both links)")) SdlDiagLog.WriteLine(line);
+        foreach (string line in out_.Concat(kept)) SdlDiagLog.WriteLine(line);
         var got = s_log.ToArray();
         string some = string.Join(", ", out_.Where(l => got.Any(g => g.Contains(l))));
         Is("  it leaves out the lines of every press and second", some == "", some);
         some = string.Join(", ", kept.Where(l => !got.Contains("DIAG " + l)));
         Is("  and keeps those of a failure", some == "", "without " + some);
-        Is("  and a controller's address stays out of its line", got.Contains("DIAG " + Link + "(left out) (both links)"),
-            string.Join(" / ", got.Where(g => g.Contains("dual-link"))));
+
+        string address = string.Join('-', "0a 1b 2c 3d 4e 5f".Split(' '));
+        (string Line, string Private)[] named =
+        {
+            ("SINK dual-link guid=01234567 dropping stale radio serial=* (both links)", address),
+            ("SDL [7/3] Added HIDAPI device 'Check', bluetooth 1, version 0, serial *, interface -1", address),
+            ("SDL [7/3] Removing HIDAPI device 'Check', bluetooth 0, version 0, serial *, interface 3", "CHECK0001"),
+            ("MOVE(BT): calibration loaded (49 bytes, pad *).", address.Replace('-', ':')),
+            ("Headset: recovered tracker address * from a PnP node record", address.Replace("-", "").ToUpperInvariant()),
+        };
+        string[] plain =
+        {
+            "SDL [7/3] Added HIDAPI device 'Check', bluetooth 0, version 0, serial NONE, interface 0", "HAPTICDIAG triton-arm slot=0 serial=1",
+            "SDL [7/5] Couldn't read serial number: -1", "HIDWRITE check data=" + address + "-60",
+        };
+        s_log.Clear();
+        foreach (string line in named.Select(n => n.Line.Replace("*", n.Private)).Concat(plain)) SdlDiagLog.WriteLine(line);
+        got = s_log.ToArray();
+        some = string.Join(" / ", named.Select(n => "DIAG " + n.Line.Replace("*", "(left out)")).Where(l => !got.Contains(l)));
+        Is("  a controller's serial number and address stay out of every line", some == "", "without " + some);
+        some = string.Join(" / ", plain.Where(l => !got.Contains("DIAG " + l)));
+        Is("  and other lines stay as they are", some == "", "without " + some);
+
+        s_log.Clear();
+        for (int i = 1; i <= 205; i++) SdlDiagLog.WriteLine("CHECK often n=" + i);
+        SdlDiagLog.WriteLine("CHECK seldom n=1");
+        for (int i = 1; i <= 201; i++) SdlDiagLog.WriteLine("SDL [7/3] Check often " + i);
+        SdlDiagLog.WriteLine("SDL [7/3] Check seldom");
+        SdlDiagLog.WriteLine("SDL [7/3]");
+        got = s_log.ToArray();
+        int often = got.Count(l => l.StartsWith("DIAG CHECK often", StringComparison.Ordinal));
+        Is("  a kind of line has 200 places", often == 200 && got.Contains("DIAG CHECK often n=200"), often + " lines");
+        Is("  and leaves those of another alone", got.Contains("DIAG CHECK seldom n=1"));
+        Is("  and SDL's lines are told apart behind their category", got.Contains("DIAG SDL [7/3] Check often 200")
+            && !got.Contains("DIAG SDL [7/3] Check often 201") && got.Contains("DIAG SDL [7/3] Check seldom") && got.Contains("DIAG SDL [7/3]"));
+        long later = Environment.TickCount64 + BoxCore.PlaceBackMs;
+        string next = BoxCore.Place("CHECK often n=206", later), then = BoxCore.Place("CHECK often n=207", later);
+        Is("  ten minutes give it one back, which tells how many went without", next == "CHECK often n=206 [5 more like it before]" && then == null,
+            next + " / " + then);
+
+        using (new Page()) { }
+        s_log.Clear();
+        using (new Page()) { }
+        got = s_log.ToArray();
+        some = got.FirstOrDefault(l => l.Contains(" written as ")) ?? "";
+        Is("  a page that opens says nothing that the one before it said", got.Any(l => l.Contains(" opened. ")) && some == "", some);
 
         Action<long, string> recorder = (_, _) => { };
         SdlDiagLog.Attach(recorder);

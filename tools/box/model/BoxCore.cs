@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Runtime.Loader;
+using System.Text.RegularExpressions;
 using System.Windows.Threading;
 using PadForge.Engine;
 using PadForge.Services;
@@ -179,28 +180,67 @@ namespace BoxModel
         /// they stay out of it. BoxWii prints that pairing's steps. Voice
         /// macros tell how much each microphone gave every 5 s
         /// (VoiceMacroService.cs 928-935), which would write to the card for
-        /// as long as the box listens, so that line stays out too. The lines
-        /// about ending a pad's Bluetooth link give its serial, which is its
-        /// address (InputManager.Step2.UpdateInputStates.cs 818-845,
-        /// AudioPassthroughService.cs 3768), so the box prints them without
-        /// it.</summary>
+        /// as long as the box listens, so that line stays out too.</summary>
         private static void Diagnostic(string line)
         {
             if (line == null || line.StartsWith("WIIPAIR ", StringComparison.Ordinal)
                 || line.StartsWith("VOICE capture stats:", StringComparison.Ordinal) || Steady(line)) return;
-            if (line.StartsWith("QUICKCHARGE ", StringComparison.Ordinal) || line.StartsWith("SINK dual-link ", StringComparison.Ordinal))
-            {
-                const string Mark = "serial=";
-                int at = line.IndexOf(Mark, StringComparison.Ordinal);
-                int end = at < 0 ? -1 : line.IndexOf(' ', at);
-                if (at >= 0) line = line.Substring(0, at) + Mark + "(left out)" + (end < 0 ? "" : line.Substring(end));
-            }
-            // With the web controller on, anybody on the network can open it as
-            // often as they like, and each time writes one of these
-            // (WebControllerServer.cs 2073-2085).
-            if (line.StartsWith("WEBGP ", StringComparison.Ordinal) && !PadLineFits()) return;
-            s_line("DIAG " + line.TrimEnd());
+            line = Place(line.TrimEnd(), Environment.TickCount64);
+            if (line != null) s_line("DIAG " + s_private.Replace(line, "(left out)"));
         }
+
+        /// <summary>The line as the log gets it, or null when its kind has no
+        /// place left. The journal is on the card, and a line that comes alone
+        /// writes about 40 KB there. PadForge has one every ten seconds for as
+        /// long as it runs (InputManager.cs, WritePollHeartbeat), which made
+        /// some 340 MB a day, and others with each change of a light or a
+        /// motor. So each kind, told by its first two words, which SDL's lines
+        /// have behind their category, has 200 places and gets one back every
+        /// ten minutes. PadForge's memory has them all, and a recording of a
+        /// problem takes them from there.</summary>
+        internal static string Place(string line, long now)
+        {
+            int end = line.StartsWith("SDL [", StringComparison.Ordinal) ? Math.Min(line.Length, line.IndexOf(']') + 2) : 0, words = 0;
+            while (end < line.Length && line[end] is not ('=' or ':') && !char.IsAsciiDigit(line[end]) && (line[end] != ' ' || ++words < 2)) end++;
+            string name = line.Substring(0, end);
+            lock (s_kinds)
+            {
+                if (!s_kinds.TryGetValue(name, out var kind)) s_kinds[name] = kind = new LineKind { Since = now };
+                long back = (now - kind.Since) / PlaceBackMs;
+                kind.Since += back * PlaceBackMs;
+                kind.Left = (int)Math.Min(Places, kind.Left + back);
+                if (kind.Left == 0)
+                {
+                    kind.Without++;
+                    return null;
+                }
+                kind.Left--;
+                if (kind.Without > 0) line += " [" + kind.Without + " more like it before]";
+                kind.Without = 0;
+                return line;
+            }
+        }
+
+        internal const int Places = 200, PlaceBackMs = 600_000;
+        static readonly Dictionary<string, LineKind> s_kinds = new(StringComparer.Ordinal);
+
+        sealed class LineKind
+        {
+            public int Left = Places, Without;
+            public long Since;
+        }
+
+        /// <summary>A controller's serial number or address in a line. SDL
+        /// names the serial number of each device that comes or goes
+        /// (SDL_hidapijoystick.c 1187 and 1200), and that of a pad with
+        /// Bluetooth is its address. PadForge's lines about a pad's radio have
+        /// it too (InputManager.Step2.UpdateInputStates.cs 818-845,
+        /// AudioPassthroughService.cs 3768, PsMoveDirectService.cs 748). People
+        /// pass their log on when something fails, so it stays out.</summary>
+        static readonly Regex s_private = new(
+            @"(?<=\bserial=)[^\s,)]{4,}|(?<=\bserial )(?!none\b)[^\s,]+(?=,|$)|(?<=\baddress )[0-9A-F]{12}\b"
+            + @"|(?<![0-9A-F][:-])\b[0-9A-F]{2}(?:[:-][0-9A-F]{2}){5}\b(?![:-][0-9A-F])",
+            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
         /// <summary>How the lines begin, and what stands in them further on,
         /// that PadForge writes with each press of a button and each second or
@@ -232,23 +272,6 @@ namespace BoxModel
             if (SdlDiagLog.IsMirroring) return;
             SdlDiagLog.Attach(s_ear);
             s_line("DIAG a recording of a problem had these lines until now");
-        }
-
-        static readonly Queue<long> s_padLines = new();
-
-        /// <summary>Whether one more line about a pad in a browser goes into
-        /// the log: twenty in a minute do. A pad has one when it
-        /// connects.</summary>
-        private static bool PadLineFits()
-        {
-            lock (s_padLines)
-            {
-                long now = Environment.TickCount64;
-                while (s_padLines.TryPeek(out long at) && now - at > 60_000) s_padLines.Dequeue();
-                if (s_padLines.Count >= 20) return false;
-                s_padLines.Enqueue(now);
-                return true;
-            }
         }
 
         /// <summary>The native libraries asked for that the box could not
