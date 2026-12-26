@@ -195,6 +195,15 @@
         });
         await B.typeLive(q(".arr-label", view()), "Jump", "the label");
         await B.waitFor(function () { return win().PickedLabel === "Jump"; }, 5000, "the label at the box");
+        // A label has room for 40 letters (TouchControllerPadRules.MaxLabelLength).
+        // The browser's own keys stop there. The run types plain letters, as not every
+        // browser takes others from it.
+        var label = q(".arr-label", view()), long = "jumpoverthelongfenceandthewidebrookandback";
+        label.focus();
+        label.select();
+        await B.typeKeys(label, long, long.slice(0, 40), "the label");
+        label.blur();
+        await B.waitFor(function () { return win().PickedLabel === long.slice(0, 40); }, 5000, "the long label at the box");
         var grid = q(".arr-grid", view());
         await realClick(grid, "Grid");
         await B.waitFor(function () { return win().GridOn === false && q(".arr-middle", view()).hidden; }, 5000, "the grid off");

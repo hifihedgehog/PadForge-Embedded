@@ -79,6 +79,7 @@
 
     var mask = "", finger = null;
     var SOON = 450; // a hold's time is 600 (HOLD_MS, pages/pad-mappings.js)
+    var SLIP = 14;  // a held finger may slip 10 (HOLD_SLIP), and Chromium scrolls from 15 on
     try {
         if (!B || !M) throw new Error("the kit or the page's model is missing");
         B.deadline(args.limitMs || 90000);
@@ -133,6 +134,21 @@
             await up();
             await B.sleep(300);
             if (open && took < SOON) throw new Error("a finger that slipped away opened the menu");
+            return took;
+        });
+        B.step("a finger that slips and stays on the tab");
+        await quick("a short slip", async function () {
+            var at = middle(tab(mask));
+            await down(at);
+            send("touchMove", at[0] + SLIP, at[1]);
+            await B.waitFor(function () { return finger.moved || finger.cancels; }, 5000, "the page to hear the short slip");
+            if (!finger.moved) throw new Error("the browser took a slip of " + SLIP + " pixels for a scroll");
+            var took = finger.moved - finger.down;
+            await B.sleep(900);
+            var open = !!menu();
+            await up();
+            await B.sleep(300);
+            if (open && took < SOON) throw new Error("a finger that slipped " + SLIP + " pixels opened the menu");
             return took;
         });
         B.step("a tap");

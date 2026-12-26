@@ -70,7 +70,10 @@
         var fresh = await B.fresh(), o = fresh.obj(item.$id);
         check(o && o[prop] === 60 && o[other] === 100, "a fresh connection reads " + (o && o[prop]) + " and " + (o && o[other]));
         await B.waitFor(function () { return bends(card) !== before; }, 3000, "the Y chart to follow " + words);
-        var cut = bends(card);
+        var cut = bends(card), was = before.split(" "), is = cut.split(" "), middle = (was.length - 1) / 2;
+        // The line runs from the push down on the left to the push up.
+        var wrong = is.filter(function (p, i) { return p !== was[i] && (words === DOWN ? i > middle : i < middle); }).length;
+        check(is.length === was.length && !wrong, words + " bends " + wrong + " points of the other push's half");
         B.click(row.querySelector('button[data-ui="ResetButton"]'), "the reset of " + words);
         await B.waitFor(function () { return item[prop] === 100; }, 5000, "the reset of " + words);
         await B.waitFor(function () { return bends(card) === before; }, 3000, "the Y chart after the reset");
@@ -104,7 +107,7 @@
         var down = await writes(card, item, DOWN, "MaxRangeDown", "MaxRangeDownDigit", "MaxRangeUp");
         var up = await writes(card, item, UP, "MaxRangeUp", "MaxRangeUpDigit", "MaxRangeDown");
         check(down !== up, "the Y chart is the same with the push up cut as with the push down cut");
-        out.notes.push("Min Range Y (Down) writes MaxRangeDown and Max Range Y (Up) writes MaxRangeUp, and the Y chart follows each");
+        out.notes.push("Min Range Y (Down) writes MaxRangeDown and Max Range Y (Up) writes MaxRangeUp, and the Y chart follows each in its own half");
         await gone();
 
         B.step("the Keyboard + Mouse controller");

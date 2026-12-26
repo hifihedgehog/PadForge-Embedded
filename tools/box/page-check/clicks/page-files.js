@@ -2,6 +2,10 @@
 // them again (SendFile, model/PageServer.cs). Each file that the page names
 // comes with a mark. A question with that mark is answered without the file,
 // and one with another mark gets it whole.
+//
+// And that no script fades with one step that has no place. A browser takes
+// such a step for the end, so the part would fade out and jump back in place
+// of coming up from nothing.
 (async function () {
     "use strict";
     var B = window.BoxClick;
@@ -38,6 +42,13 @@
         check("mark", first.length === 0, "each comes with a mark" + (first.length ? ", but not " + first.join(" ") : ""));
         check("same", again.length === 0 && sent === 0, "asked for with its mark, none of them is sent again, which are " + bytes + " bytes" + (again.length ? ", but " + again.join(", ") : ""));
         check("other", other.length === 0, "asked for with another mark, each comes whole" + (other.length ? ", but " + other.join(", ") : ""));
+        var bare = [];
+        for (var f = 0; f < files.length; f++) {
+            if (!/\.js(\?|$)/.test(files[f])) continue;
+            var text = await (await fetch(files[f], { credentials: "same-origin" })).text();
+            (text.match(/\.animate\(\s*\[\s*\{[^{}]*\}\s*\]/g) || []).forEach(function (a) { if (!/\boffset\s*:/.test(a)) bare.push(files[f] + " " + a); });
+        }
+        check("fade", bare.length === 0, "each fade with one step names its place" + (bare.length ? ", but not " + bare.join(", ") : ""));
         out.ok = true;
     } catch (e) {
         out.ok = false;
