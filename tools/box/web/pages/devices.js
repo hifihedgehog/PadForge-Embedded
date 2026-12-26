@@ -179,7 +179,6 @@
         SdlMapping_ReadAs: "Read as",                                // 6918
         SdlMapping_From: "From",                                     // 6919
         SdlMapping_Id: "ID",                                         // 6920
-        SdlMapping_Gamepad_Format: "A gamepad, \u201C{0}\u201D",     // 6921
         SdlMapping_Copy: "Copy SDL Mapping",                         // 6934
         SdlMapping_CopyTip: "Puts the device\u2019s mapping on the clipboard as a row of the community database, under the device\u2019s ID with its checksum and version zeroed.", // 6935
         SdlMapping_Paste: "Paste SDL Mapping\u2026",                 // 6936
@@ -3239,20 +3238,11 @@
         b.disabled = !offered;
     }
 
-    // What Read as says. A row SDL makes for a device one of its own drivers
-    // reads is named "*", which stands for the device's own name
-    // (SDL_GetGamepadName), so the page says that name in its place.
-    function sdlReadAs(m, card) {
-        var said = str(card.ReadAsText), row = m.vm.SelectedDevice;
-        var name = row && typeof row === "object" ? str(row.DeviceName) : "";
-        return name && said === S.format(W.SdlMapping_Gamepad_Format, "*") ? S.format(W.SdlMapping_Gamepad_Format, name) : said;
-    }
-
     function drawSdl(m) {
         var c = m.sdl, card = sdlOf(m);
         c.el.hidden = !(card && card.ShowCard === true);
         if (c.el.hidden) return;
-        setText(c.readAs.value, sdlReadAs(m, card));
+        setText(c.readAs.value, str(card.ReadAsText));
         c.from.row.hidden = card.ShowFrom !== true;
         setText(c.from.value, str(card.FromText));
         c.from.value.classList.toggle("yours", card.FromIsYours === true);

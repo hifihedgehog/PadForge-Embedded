@@ -157,7 +157,8 @@
 
         B.step("the readout");
         var wantAxes = drawn(vm, vm.RawAxes, NO_AXES), wantButtons = drawn(vm, vm.RawButtons, NO_BUTTONS);
-        var axes = Array.prototype.filter.call(raw.querySelectorAll(".dv-axis"), shown);
+        // An axis row has no box of its own (display: contents), so its name says whether it shows.
+        var axes = Array.prototype.filter.call(raw.querySelectorAll(".dv-axis"), function (a) { return shown(a.querySelector(".dv-axisname")); });
         if (axes.length !== wantAxes.length) throw new Error(axes.length + " axis rows for " + wantAxes.length + " axes");
         var axisText = await settled(function () {
             return axes.map(function (r) { return r.querySelector(".dv-axisraw").textContent; }).join(",")

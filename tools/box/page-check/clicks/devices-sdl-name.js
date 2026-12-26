@@ -1,7 +1,8 @@
 // Clicks the Devices page's SDL Mapping card with a DualSense that one of
 // SDL's own drivers reads. SDL names that device's row "*", which stands for
-// the device's own name (SDL_GetGamepadName). It proves that the page says
-// the device's name in its place: in Read as, and on the first row of Find a
+// the device's own name (SDL_GetGamepadName), and PadForge says the name in
+// its place (NameOf, ControllerDatabaseController.Devices.cs 191-203). It
+// proves that the page shows it: in Read as, and on the first row of Find a
 // Mapping, which is the device's own, for the eye and for a screen reader.
 // No row of the list shows the star. The gray words of the line Details at
 // the panel's foot are whole too. A picked row's key lights are read from the
@@ -48,7 +49,6 @@
         }, 10000, "the card");
         await B.waitFor(function () { return el.boxRowView.row.ShowMapKeyLights === false; }, 5000, "the picked row's key lights to be read again");
         await B.sleep(300);
-        check(card.ReadAsText === "A gamepad, " + LQ + "*" + RQ, "the box says " + card.ReadAsText + ", so SDL names this device's row and there is nothing to test");
         var said = document.querySelector("#page-devices .dv-sdl .dv-detail-value").textContent;
         check(said === "A gamepad, " + LQ + name + RQ, "Read as says " + said);
         out.notes.push("Read as: " + said);
