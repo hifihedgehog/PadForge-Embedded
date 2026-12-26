@@ -329,7 +329,7 @@ namespace PadForge.Common.Input
             if (path == null || path.Length == Node.Length || !path.StartsWith(Node, StringComparison.Ordinal)) return null;
             for (int i = Node.Length; i < path.Length; i++)
                 if (path[i] < '0' || path[i] > '9') return null;
-            try { return File.ReadAllText("/sys/class/input/event" + path.Substring(Node.Length) + "/device/" + file).TrimEnd('\n'); }
+            try { return File.ReadAllText(BoxHidDevices.InputClass + "/event" + path.Substring(Node.Length) + "/device/" + file).TrimEnd('\n'); }
             catch (IOException) { return null; }
             catch (UnauthorizedAccessException) { return null; }
         }

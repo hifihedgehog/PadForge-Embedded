@@ -1,6 +1,7 @@
 // CoreCheck --nodes: how the box lists HID devices and what it tells
 // PadForge's matchers of them (model/shims/BoxHidDevices.cs), on a tree of
-// folders and links that stands in for /sys/class/hidraw. It opens no device.
+// folders and links that stands in for /sys/class/hidraw and the link that
+// each device shows (BoundaryHidWrite.cs). It opens no device.
 using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Runtime.Loader;
@@ -31,7 +32,9 @@ static class NodeCheck
         s_root = Directory.CreateTempSubdirectory("nodes-").FullName;
         BoxHidDevices.HidrawClass = s_root + "/class/hidraw";
         BoxHidDevices.TtyClass = s_root + "/class/tty";
+        BoxHidDevices.InputClass = s_root + "/class/input";
         Directory.CreateDirectory(BoxHidDevices.HidrawClass);
+        Directory.CreateDirectory(BoxHidDevices.InputClass);
         Directory.CreateDirectory(BoxHidDevices.TtyClass);
         try
         {
@@ -42,6 +45,7 @@ static class NodeCheck
             Keyboards();
             Timers();
             Pads();
+            Wires();
             Lists();
         }
         finally { Directory.Delete(s_root, true); }
@@ -356,6 +360,53 @@ static class NodeCheck
                 Equals(first, bus == 5) && Equals(later, bus == 5), first + " " + later);
         }
         (SettingsManager.UserSettings, SettingsManager.UserDevices) = settings;
+    }
+
+    /// <summary>Lays out event node <paramref name="number"/> as the kernel
+    /// does for a device that has no hidraw node: under the interface of a USB
+    /// device, or without one as a program's own device.</summary>
+    static string Event(int number, int bus, bool plugged)
+    {
+        string above = s_root + "/devices/virtual";
+        if (plugged)
+        {
+            string port = $"{s_root}/devices/usb1/1-{number + 40}";
+            above = $"{port}/1-{number + 40}:1.0";
+            Directory.CreateDirectory(above);
+            Link(port + "/subsystem", s_root + "/bus/usb");
+            File.WriteAllText(port + "/uevent", "DEVTYPE=usb_device\n");
+            Link(above + "/subsystem", s_root + "/bus/usb");
+            File.WriteAllText(above + "/uevent", "DEVTYPE=usb_interface\n");
+        }
+        string input = $"{above}/input/input{number}", node = $"{input}/event{number}";
+        Directory.CreateDirectory(node);
+        Directory.CreateDirectory(input + "/id");
+        Link(input + "/subsystem", BoxHidDevices.InputClass);
+        File.WriteAllText(input + "/uevent", "NAME=\"Test\"\n");
+        File.WriteAllText(input + "/id/bustype", $"{bus:x4}\n");
+        File.WriteAllText(node + "/uevent", $"DEVNAME=input/event{number}\n");
+        Link(node + "/device", input);
+        Link($"{BoxHidDevices.InputClass}/event{number}", node);
+        return "/dev/input/event" + number;
+    }
+
+    /// <summary>The link a device shows on the Devices page. A wired Xbox
+    /// controller and some keyboards and mice have an event node alone.</summary>
+    static void Wires()
+    {
+        void Shows(string what, string path, DeviceLink wanted)
+        {
+            var link = DeviceTransport.LinkOf(path, 0x045E, 0x02EA);
+            Expect($"{what} shows {wanted}", link == wanted, link);
+        }
+        Shows("a wired controller without a hidraw node", Event(1, 3, true), DeviceLink.Usb);
+        Shows("a wireless keyboard without one", Event(2, 5, false), DeviceLink.Bluetooth);
+        Shows("an input device that a program makes", Event(3, 3, false), DeviceLink.None);
+        Shows("one that has gone", "/dev/input/event99", DeviceLink.None);
+        Shows("a wired HID device", Node(41, 0x045E, 0x02EA, 90), DeviceLink.Usb);
+        Shows("a wireless HID device", Node(42, 0x045E, 0x02EA, 91, bus: 5), DeviceLink.Bluetooth);
+        Unplug(41);
+        Unplug(42);
     }
 
     [DllImport("cfgmgr32.dll", CharSet = CharSet.Unicode)]

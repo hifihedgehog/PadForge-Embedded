@@ -5,7 +5,7 @@
 // sound has to be heard once: straight from the card while it plays alone, at
 // the computer's volume, and from the mirror while others play or play too. A
 // controller that has moved to another virtual controller hears its old card
-// from the mirror.
+// from the mirror. The two channels of a DualShock 4 keep their sides.
 //
 // The cards are made up. PadForge's own code takes their sound
 // (AudioPassthroughService.cs RoutePersonaFrames), captures what the computer
@@ -46,23 +46,24 @@ static class MirrorCheck
         Console.WriteLine((holds ? "ok   " : "FAIL ") + what + ": " + saw);
     }
 
-    /// <summary>A presented controller's sound card, with four channels as a
-    /// DualSense's has.</summary>
+    /// <summary>A presented controller's sound card, with a DualSense's four
+    /// channels unless others are given.</summary>
     sealed class Card
     {
         internal readonly HMController Controller = (HMController)RuntimeHelpers.GetUninitializedObject(typeof(HMController));
         internal readonly HMAudioOutput Output;
         private readonly Action<ReadOnlyMemory<byte>> _raise;
 
-        internal Card()
+        internal Card(int rate = Rate, params string[] roles)
         {
+            if (roles.Length == 0) roles = new[] { "speakerLeft", "speakerRight", "hapticLeft", "hapticRight" };
             var make = typeof(HMAudioOutput).GetConstructors(Any).Single();
             var format = Activator.CreateInstance(make.GetParameters()[0].ParameterType);
             void Set(string name, object value) => format.GetType().GetProperty(name).SetValue(format, value);
-            Set("Channels", 4);
+            Set("Channels", roles.Length);
             Set("BitsPerSample", 16);
-            Set("SampleRateHz", Rate);
-            Set("ChannelRoles", new List<string> { "speakerLeft", "speakerRight", "hapticLeft", "hapticRight" });
+            Set("SampleRateHz", rate);
+            Set("ChannelRoles", new List<string>(roles));
             Output = (HMAudioOutput)make.Invoke(new[] { format, (byte)1, null });
             _raise = typeof(HMAudioOutput).GetMethod("RaiseFrames", Any).CreateDelegate<Action<ReadOnlyMemory<byte>>>(Output);
             BoxModel.HostSound.Add(Controller, Output);
@@ -77,6 +78,43 @@ static class MirrorCheck
                     BinaryPrimitives.WriteInt16LittleEndian(pcm.AsSpan(Block / 2 * 8 + side * 2), (short)(click * 32768));
             _raise(pcm);
         }
+
+        internal void Play(byte[] pcm) => _raise(pcm);
+    }
+
+    /// <summary>A DualShock 4 calls its two channels a headset's. The left one
+    /// plays a level of 8000 here and the right one -2000, and each has to come
+    /// out on its own side.</summary>
+    static void AHeadsetsSides()
+    {
+        const int DualShockRate = 32000;
+        var card = new Card(DualShockRate, "headsetLeft", "headsetRight");
+        long left = 0, right = 0, frames = 0;
+        void Ear(int[] mix, int count)
+        {
+            for (int i = 0; i < count; i++)
+            {
+                left += mix[i * 2];
+                right += mix[i * 2 + 1];
+            }
+            frames += count;
+        }
+        var pcm = new byte[DualShockRate / 100 * 4];
+        for (int at = 0; at < pcm.Length; at += 4)
+        {
+            BinaryPrimitives.WriteInt16LittleEndian(pcm.AsSpan(at), 8000);
+            BinaryPrimitives.WriteInt16LittleEndian(pcm.AsSpan(at + 2), -2000);
+        }
+        BoxModel.HostSound.Listen(Ear);
+        for (int i = 0; i < 40; i++)
+        {
+            card.Play(pcm);
+            Thread.Sleep(10);
+        }
+        BoxModel.HostSound.Stop(Ear);
+        BoxModel.HostSound.Remove(card.Controller);
+        Expect("a DualShock 4's two channels stay on their sides", frames > 0 && right < 0 && Math.Abs((double)left / right + 4) < 0.05,
+            frames + " frames, left to right " + (right == 0 ? "with nothing on the right" : ((double)left / right).ToString("F2")));
     }
 
     internal static int Run()
@@ -142,6 +180,8 @@ static class MirrorCheck
         Expect("and the other goes on once the controller's own is gone", heard is { Straight: 0, Mirrored: 0, Others: 4 }, heard);
         capture.Cap.StopRecording();
         capture.Cap.Dispose();
+        BoxModel.HostSound.Remove(s_other.Controller);
+        AHeadsetsSides();
         if (s_failed > 0) Console.WriteLine(s_failed + " did not hold");
         return s_failed == 0 ? 0 : 7;
     }

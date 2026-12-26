@@ -8,9 +8,10 @@
 // list changed, beside a slot whose pad is unplugged, as an eighth device, as
 // a Keyboard + Mouse slot with room for one half, and as a MIDI slot. An
 // Xbox 360 pad keeps its own layout the same way. No Xbox One or Series pad
-// may share the port. Without a library it takes the one on LD_LIBRARY_PATH,
-// and prints its own lines alone, not the program's. Returns 0 when all of it
-// holds, else 7.
+// may share the port. And the offer to assign a device goes with the
+// controller it was made for. Without a library it takes the one on
+// LD_LIBRARY_PATH, and prints its own lines alone, not the program's. Returns
+// 0 when all of it holds, else 7.
 using System.Runtime.InteropServices;
 using PadForge.Common.Input;
 using PadForge.Engine;
@@ -20,7 +21,7 @@ using SDL3;
 
 static class RoomCheck
 {
-    const ushort Vendor = 0x1209, First = 0x0002, Second = 0x0003;
+    const ushort Vendor = 0x1209, First = 0x0002, Second = 0x0003, Offered = 0x0004;
     const string Ds4 = "dualshock-4-v2", Loud = "dualsense-composite", LoudIds = "054c:0ce6", Ds4Ids = "054c:09cc", Xbox360 = "xbox-360-wired";
     const string LoudName = "DualSense (PS5): Full";
     const string CannotShare = "This controller cannot share the USB cable with the others.", NoRoom = CannotShare + " Turn one of them off to use it.";
@@ -89,6 +90,7 @@ static class RoomCheck
         NoGipInAComposite();
         ControllersFirst();
         TheBridgeStartsAgain();
+        AnOfferGoesWithItsController();
         var (one, pad) = Plug(First, "Room Pad");
         var (other, second) = Plug(Second, "Second Pad");
         if (pad == null || second == null) return;
@@ -454,6 +456,35 @@ static class RoomCheck
         SettingsManager.SlotEnabled[loudAt] = false;
         Wait(20, () => s_port.Says() == Ds4Ids);
         Expect("and it comes once the DualSense is off, too", s_port.Says() == Ds4Ids, "[" + s_port.Says() + "]");
+    }
+
+    /// <summary>The page of a controller without a device offers one. Once
+    /// that controller is deleted, the next one moves to its number, and the
+    /// offer must not stand there, least of all for the device it has.</summary>
+    static void AnOfferGoesWithItsController()
+    {
+        var (id, pad) = Plug(Offered, "Offered Pad");
+        if (pad == null) return;
+        var vm = s_core.ViewModel;
+        s_core.CreateController(VirtualControllerType.PlayStation, Guid.Empty);
+        s_core.CreateController(VirtualControllerType.PlayStation, pad.InstanceGuid);
+        s_core.Pump(TimeSpan.FromSeconds(1));
+        string tag = vm.SelectedNavTag;
+        vm.SelectedNavTag = "Pad1";
+        s_core.Input.ReEvaluateAssignOffersForNav();
+        var first = vm.Pads[0];
+        Expect("a controller without a device is offered one", first.HasAssignOffer && first.AssignOfferGuid == pad.InstanceGuid
+            && first.MappedDevices.Count == 0, first.HasAssignOffer + ", devices " + first.MappedDevices.Count);
+        new PadForge.MainWindowShell(s_core).DeleteNow(0);
+        Wait(3, () => vm.Pads[0].MappedDevices.Count == 1 && !vm.Pads[0].HasAssignOffer);
+        first = vm.Pads[0];
+        Expect("which goes with it as the next one takes its number", first.MappedDevices.Count == 1 && !first.HasAssignOffer,
+            "devices " + first.MappedDevices.Count + ", offer " + first.HasAssignOffer);
+        new PadForge.MainWindowShell(s_core).DeleteNow(0);
+        vm.SelectedNavTag = tag;
+        SDL.SDL_DetachVirtualJoystick(id);
+        Wait(20, () => Find(Offered) == null);
+        s_core.Pump(TimeSpan.FromSeconds(1));
     }
 
     /// <summary>The message line for a slot that is left out.</summary>

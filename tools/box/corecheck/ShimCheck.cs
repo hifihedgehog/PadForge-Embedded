@@ -2,8 +2,9 @@
 // (model/shims): a list that follows its source, a timer that ticks in a
 // frame, the waits between two timers, a failed call's report, a copy of a
 // value with properties, a picture file's frames and a dashed line. Each case
-// says what WPF does. A save on a full card is tried as well. It needs no
-// device and no page.
+// says what WPF does. A save on a full card is tried as well, and which
+// sound outputs are left out for want of a display. It needs no device and no
+// page.
 using System.Collections.ObjectModel;
 using System.Diagnostics;
 using System.Windows;
@@ -13,6 +14,7 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using BoxModel;
+using NAudio.CoreAudioApi;
 using PadForge.Views;
 
 static class ShimCheck
@@ -36,6 +38,7 @@ static class ShimCheck
         Gif();
         Dashes();
         FullCard();
+        EmptySockets();
         Console.WriteLine("RESULT " + (s_failed == 0 ? "every case passed" : s_failed + " cases failed"));
         return s_failed == 0 ? 0 : 1;
     }
@@ -59,6 +62,40 @@ static class ShimCheck
                 said + (kept ? ", the settings kept" : ", the settings lost"));
         }
         finally { Directory.Delete(folder, true); }
+    }
+
+    /// <summary>The kernel has a sound card for each HDMI socket and opens it
+    /// only with a display in the socket, so Output Device lists no card of an
+    /// empty one (AlsaEndpoints.NoDisplay).</summary>
+    static void EmptySockets()
+    {
+        string drm = Directory.CreateTempSubdirectory("box-drm-").FullName;
+        try
+        {
+            void Socket(string name, string status)
+            {
+                Directory.CreateDirectory(Path.Combine(drm, name));
+                File.WriteAllText(Path.Combine(drm, name, "status"), status + "\n");
+            }
+            string LeftOut(string sockets, params string[] cards)
+            {
+                var some = cards.Where(c => AlsaEndpoints.NoDisplay(c, sockets)).ToArray();
+                return some.Length == 0 ? "none" : string.Join(" ", some);
+            }
+            Socket("card1-HDMI-A-1", "disconnected");
+            Socket("card1-HDMI-A-2", "connected");
+            Socket("card1-Writeback-1", "disconnected");
+            string saw = LeftOut(drm, "vc4hdmi0", "vc4hdmi1", "vc4hdmi2", "Headphones", "vc4hdmi10", "vc4hdmix", "Device");
+            Expect("the sound card of an HDMI socket without a display is left out alone", saw == "vc4hdmi0", saw);
+            saw = LeftOut(drm, "vc4hdmi");
+            Expect("so is the one card of a board with one socket", saw == "vc4hdmi", saw);
+            Socket("card1-HDMI-A-1", "connected");
+            saw = LeftOut(drm, "vc4hdmi0", "vc4hdmi1", "vc4hdmi");
+            Expect("until its display is there", saw == "none", saw);
+            saw = LeftOut(Path.Combine(drm, "none"), "vc4hdmi0", "vc4hdmi1");
+            Expect("none is left out without a graphics driver", saw == "none", saw);
+        }
+        finally { Directory.Delete(drm, true); }
     }
 
     static string State(ListBox box, int raised) =>

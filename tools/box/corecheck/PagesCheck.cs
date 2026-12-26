@@ -12,8 +12,12 @@
 // a pocket is sent nothing until it shows again. And where a key press points at
 // a light, one on a keyboard at the box counts, as one at the page's computer
 // does. What only a PC has stays off, whatever the settings file says that
-// somebody brought from there. Returns 0 when all of it holds, else 7.
+// somebody brought from there. The clock follows the browser that opened the
+// page last. And the box's log leaves out what PadForge writes with each press,
+// and has its lines again after a recording of a problem took them. Returns 0
+// when all of it holds, else 7.
 #nullable disable
+using System.Collections.Concurrent;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
@@ -33,6 +37,7 @@ static class PagesCheck
 {
     static int s_failed;
     static CoreHost s_host;
+    static readonly ConcurrentQueue<string> s_log = new();
     static BoxCore s_core;
     static PageRoot s_root;
     static MainViewModel Main => s_core.ViewModel;
@@ -108,7 +113,7 @@ static class PagesCheck
         string winshim = Path.Combine(Path.GetDirectoryName(sdl), "libwinshim.so");
         // SDL wants a video driver, and reads the variable from the C library.
         setenv("SDL_VIDEO_DRIVER", "dummy", 0);
-        BoxCore.Prepare(sdl, File.Exists(winshim) ? winshim : null, _ => { });
+        BoxCore.Prepare(sdl, File.Exists(winshim) ? winshim : null, s_log.Enqueue);
         File.WriteAllText(settings, FromAPc);
         File.Delete(PadForge.Common.DiagnosticsLogControl.LogPath);
         s_host = new CoreHost(() => new CheckGadget(), Path.GetDirectoryName(settings), _ => { });
@@ -129,6 +134,8 @@ static class PagesCheck
             BeatsUnderADialog();
             NoPageShown();
             HiddenPages();
+            TheBrowsersZone();
+            TheLog();
         }
         catch (Exception e) { Is("the run", false, e.ToString()); }
         finally { s_host.Stop(TimeSpan.FromSeconds(30)); }
@@ -465,6 +472,70 @@ static class PagesCheck
         PadForge.Common.DiagnosticsLogControl.Apply(false);
         File.Delete(log);
         Is("  whose file this check would see", seen);
+    }
+
+    /// <summary>The card's image has the time zone of whoever built it, so the
+    /// clock takes that of the browser that opened the page last
+    /// (BoxZone.cs), and the next start has it from the state file.</summary>
+    static void TheBrowsersZone()
+    {
+        Console.WriteLine("the time zone of a browser");
+        string state = Path.Combine(Directory.CreateTempSubdirectory("box-zone-").FullName, "box.json");
+        PageServer Starts() => new(new PageServer.Options { StateFile = state }, s_host, _ => { });
+        void Opens(PageServer server, string zone) => typeof(PageServer).GetMethod("TakeZone", Inner).Invoke(server, new object[] { zone });
+        static string Hours() => TimeZoneInfo.Local.GetUtcOffset(new DateTime(2026, 1, 15)).TotalHours + " and "
+            + TimeZoneInfo.Local.GetUtcOffset(new DateTime(2026, 7, 15)).TotalHours;
+        var server = Starts();
+        Opens(server, "Pacific/Auckland");
+        Is("  the clock follows it, summer time too", Hours() == "13 and 12", Hours());
+        foreach (string name in new[] { null, "", "Nowhere/Here", "../../etc/passwd", "/etc/localtime", "Pacific/Auckland\n" }) Opens(server, name);
+        Is("  a name the system does not know changes nothing", Hours() == "13 and 12", Hours());
+        Opens(server, "America/Argentina/Ushuaia");
+        Is("  another browser's takes its place", Hours() == "-3 and -3", Hours());
+        BoxZone.Take("Etc/UTC");
+        bool other = Hours() == "0 and 0";
+        Starts();
+        Is("  and the next start has the last one", other && Hours() == "-3 and -3", Hours());
+        BoxZone.Take("Etc/UTC");
+        Directory.Delete(Path.GetDirectoryName(state), true);
+    }
+
+    /// <summary>The box's log is on its card. So it leaves out the lines that
+    /// PadForge writes with each press and each second of a sound, and with
+    /// what nobody else may read, and keeps those of a failure. A recording of
+    /// a problem takes the lines for itself, and the log has them again within
+    /// 5 seconds of its end.</summary>
+    static void TheLog()
+    {
+        Console.WriteLine("the log");
+        string[] out_ =
+        {
+            "BTNEDGE pos=3 gp=1", "RAWBTNEDGE index=3 down=1", "DS5EFFECT slot=0 enq=4 drop=0", "BTAUDIO guid=01234567 ticks=9",
+            "PERSONA rx slot=0 cb=1", "PERSONA mic slot=0 SUBMITTED rms=0", "PERSONA haptics slot=0 ONSET hapPeak=9", "PERSONA bt-haptic sends=5 lastSent=1",
+            "WIIPAIR check", "VOICE capture stats: check",
+        };
+        string[] kept = { "DS5EFFECT slot=0 worker DIED: check", "PERSONA check", "CHECK plain" };
+        const string Link = "SINK dual-link guid=01234567 dropping stale radio serial=";
+        s_log.Clear();
+        foreach (string line in out_.Concat(kept).Append(Link + "check (both links)")) SdlDiagLog.WriteLine(line);
+        var got = s_log.ToArray();
+        string some = string.Join(", ", out_.Where(l => got.Any(g => g.Contains(l))));
+        Is("  it leaves out the lines of every press and second", some == "", some);
+        some = string.Join(", ", kept.Where(l => !got.Contains("DIAG " + l)));
+        Is("  and keeps those of a failure", some == "", "without " + some);
+        Is("  and a controller's address stays out of its line", got.Contains("DIAG " + Link + "(left out) (both links)"),
+            string.Join(" / ", got.Where(g => g.Contains("dual-link"))));
+
+        Action<long, string> recorder = (_, _) => { };
+        SdlDiagLog.Attach(recorder);
+        SdlDiagLog.WriteLine("CHECK during");
+        SdlDiagLog.Detach(recorder);
+        const string Again = "DIAG a recording of a problem had these lines until now";
+        bool back = Until(() => s_log.Contains(Again), 8);
+        SdlDiagLog.WriteLine("CHECK after");
+        got = s_log.ToArray();
+        Is("  a recording has the lines to itself", !got.Contains("DIAG CHECK during"));
+        Is("  and the log has them again after it", back && got.Contains("DIAG CHECK after"), back ? "it says so and has none" : "not in 8 seconds");
     }
 
     static void NoPageYet()

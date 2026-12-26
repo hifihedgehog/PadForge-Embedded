@@ -31,7 +31,7 @@ namespace PadForge.Common.Input
         /// <summary>The kernel's folder of hidraw nodes. A check names one it
         /// laid out itself.</summary>
         internal static string HidrawClass = "/sys/class/hidraw";
-        internal const string InputClass = "/sys/class/input";
+        internal static string InputClass = "/sys/class/input";
         internal static string TtyClass = "/sys/class/tty";
 
         /// <summary>The path of every hidraw node, /dev/hidraw and its
