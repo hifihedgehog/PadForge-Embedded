@@ -69,6 +69,6 @@ On Debian or Ubuntu, with this repository on a Linux file system, as an ordinary
 
 The version is in `tools/box/model/SharedVersion.cs`. A build's number is the count of the commits it was built from, so it takes a clone with the whole history.
 
-A release has the tag `v7.0.0` and is made from a development build. `main` takes the commit of that build, and the workflow Release (`.github/workflows/release.yml`), started by hand on `main`, fills a draft with the build's files and the source of the image's packages. So the image of a release is byte for byte the one that was tried before. Publishing the draft sets the tag.
+A release has the tag `v7.0.0`, or whatever its version is. `main` takes the commit, the commands above build its files, and the image is tried on a Pi. The files then go into a draft on GitHub as they are, so the image of a release is byte for byte the one that was tried. Publishing the draft sets the tag.
 
 A development build goes under the tag `latest-v7-dev` with the title `PadForge rN@COMMIT`, which is how the program's update check reads it. Every build also stays in the release [archive-v7-dev](https://github.com/hifihedgehog/PadForge-Embedded/releases/tag/archive-v7-dev). Its file `padforge-embedded-rN-COMMIT-sources.txt` names the release with the source of the packages in its image, which builds with the same packages share.

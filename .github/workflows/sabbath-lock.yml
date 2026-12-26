@@ -16,10 +16,9 @@
 # GitHub-hosted job may run six hours, and the longest sleep, from
 # 19:07, is under five.
 #
-# Owner and collaborators are exempt. Outside contributors are
-# temporarily restricted from opening issues, opening pull requests, and
-# commenting. Discussions are not covered by the interaction-limits API
-# and remain open.
+# Owner and collaborators are exempt. Everyone else is temporarily
+# restricted from opening issues and commenting on them. Discussions are
+# not covered by the interaction-limits API and remain open.
 #
 # Authentication
 # --------------

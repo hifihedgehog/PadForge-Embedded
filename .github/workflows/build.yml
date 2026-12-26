@@ -7,8 +7,6 @@ name: Build
 on:
   push:
     branches: [v7-dev]
-  pull_request:
-    branches: [v7-dev]
   workflow_dispatch:
 
 env:
@@ -20,7 +18,7 @@ permissions:
 
 jobs:
   # A push puts its files straight into the archive release, and the jobs
-  # after this one take them from there. Any other run has no release to write
+  # after this one take them from there. A run by hand has no release to write
   # to and leaves them as artifacts of the run.
   program:
     name: Program
@@ -58,6 +56,18 @@ jobs:
             # The cache takes no path with ".." in it.
             echo "inputs=$(dirname "$GITHUB_WORKSPACE")/inputs"
           } | tee -a "$GITHUB_OUTPUT"
+
+      # None of these needs a Pi, and together they take half a minute. They
+      # come first, so a mistake there costs no build.
+      - name: Test the helpers, the first start and the workflows
+        run: |
+          python3 -I -B tools/box-install/test_setup_helper.py
+          python3 -I -B tools/box-install/test_update_helper.py tools/box-install "$RUNNER_TEMP/update-helper"
+          python3 -I -B tools/box-image/test_firstboot.py
+          python3 -I -B tools/box-image/preseed-test/test_imager_toml.py
+          python3 -I -B tools/box/model/test_lines.py
+          python3 -c 'import yaml' || sudo apt-get -qq install -y python3-yaml
+          python3 -I -B .github/test_workflows.py
 
       # SDL, the speech recognizer, the sound decoders and the packed art take
       # about 40 minutes on this machine and change with few commits. Each is
