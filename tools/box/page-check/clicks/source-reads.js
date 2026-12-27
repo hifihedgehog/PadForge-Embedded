@@ -69,15 +69,15 @@
         M.set(row().ShapingHolder, "ParamCurveExponent", 2);
         await comes("Half false, Bidirectional dimmed, ParamCurveExponent, ParamStickDeadZoneShape, ParamStickDeadZoneInner", "the settings of an axis that is read whole");
         check(1248, true, "an axis that is read whole shows Deadzone Shape and Inner Deadzone, and Bidirectional is dimmed");
-        var parts = [["ParamRangeOuter", 95.5, "95.5"], ["ParamAntiDeadzone", 4.5, "4.5"], ["ParamStickDeadZoneInner", 7, "7"], ["ParamStickDeadZoneInner", 10, "10"]];
+        var parts = [["ParamRangeOuter", 95.5, "95.5"], ["ParamAntiDeadzone", 4.5, "4.5"], ["ParamStickDeadZoneInner", 7.5, "7.5"], ["ParamStickDeadZoneInner", 10, "10"]];
         for (var i = 0; i < parts.length; i++) {
             var p = parts[i];
             M.set(row().ShapingHolder, p[0] + "Percent", p[1]);
-            var said = function () { var b = all("input[data-ek^=\"Reset_Mapping_" + p[0] + "-\"]", open()).filter(shows)[0]; return b && b.value; };
+            var said = function () { var b = all("input[data-ek^=\"Reset_Mapping_" + p[0] + "-\"][data-ek$=\"-box\"]", open()).filter(shows)[0]; return b && b.value; };
             try { await B.waitFor(function () { return said() === p[2]; }, 8000, p[0]); }
             catch (e) { throw new Error("the box of " + p[0] + " reads " + said() + " for " + p[1]); }
         }
-        check(5962, true, "the boxes of the outer range, the anti-deadzone and the inner deadzone read 95.5, 4.5, 7 and 10");
+        check(5962, true, "the boxes of the outer range, the anti-deadzone and the inner deadzone read 95.5, 4.5, 7.5 and 10");
         var records = all(".pm-record", open()).filter(shows);
         check(5413, records.length && records.every(function (b) { return b.hasAttribute("data-records"); }), "the source's Record is marked for the keys", records.length);
         B.click(sw("sl-half").closest("label"), "Half");
