@@ -133,11 +133,21 @@
     // list closes it (kinds.ComboBox and kinds.EditableComboBox,
     // scrolled), so the click waits for it to pass, as a person scrolls to
     // a box before pressing it. Clicked at once, the list it opened closed
-    // under the next step.
+    // under the next step. A banner that comes meanwhile can push the box
+    // out of the view again, so the click itself never scrolls: a box out
+    // of the view is scrolled to once more, and that scroll passes too.
     async function openList(box, what) {
-        reachable(box, what);
-        await frames();
-        click(box, what);
+        for (var i = 0; i < 5; i++) {
+            reachable(box, what);
+            await frames();
+            if (inSight(box)) break;
+        }
+        click(box, what, { noScroll: true });
+    }
+
+    // Whether a click reaches a control where it stands, without a scroll.
+    function inSight(el) {
+        try { return !!reachable(el, "it", { noScroll: true }); } catch (e) { return false; }
     }
 
     // The open list once its opening has run, its slide down from behind

@@ -10,7 +10,8 @@
 // its folds open.
 // What a word covers comes from a canvas (actualBoundingBoxAscent and
 // actualBoundingBoxDescent) with the word's own font, so this is for Chromium.
-// Lines whose height the font sets are left alone where they are one text's.
+// Lines whose height the font sets are left alone where they are one text's,
+// but for the verse on About, whose vowel marks stand far over the letters.
 // --set takes "widths", and "least", the pixels from which a cut counts. The
 // run makes a controller and deletes it. The notes give the page's own class
 // names, the places and the count of words.
@@ -97,7 +98,7 @@
             for (var j = i + 1; j < list.length && list[j].top < b.bottom - MEET; j++) {
                 var o = list[j], worst = 0;
                 if (b.over !== o.over || Math.abs(b.base - o.base) < 2 || Math.min(b.right, o.right) - Math.max(b.left, o.left) <= 1) continue;
-                if (b.el === o.el && b.own) continue;
+                if (b.el === o.el && b.own && !b.el.matches(".about-verse")) continue;
                 parts(b).forEach(function (x) {
                     parts(o).forEach(function (y) {
                         if (Math.min(x.right, y.right) - Math.max(x.left, y.left) > 1) worst = Math.max(worst, Math.min(x.bottom, y.bottom) - Math.max(x.top, y.top));

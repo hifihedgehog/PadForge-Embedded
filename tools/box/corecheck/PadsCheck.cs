@@ -946,11 +946,17 @@ static class PadsCheck
         Is("an emulator asks: it is read", SpinWait.SpinUntil(() => InputService.IsRead(server), 2000));
         var motion = new byte[200];
         EndPoint from = new IPEndPoint(IPAddress.Any, 0);
-        emulator.ReceiveTimeout = 2000;
-        server.BroadcastMotion(2, new MotionSnapshot { HasMotion = true }, true);
+        // The input loop sends on every pass. The server counts a new reader
+        // before it marks the reader's place (RecountSubscribers), so the first
+        // pass after it may still send nothing.
+        emulator.ReceiveTimeout = 100;
         int size = 0;
-        try { size = emulator.ReceiveFrom(motion, ref from); }
-        catch (SocketException) { }
+        for (int pass = 0; pass < 20 && size == 0; pass++)
+        {
+            server.BroadcastMotion(2, new MotionSnapshot { HasMotion = true }, true);
+            try { size = emulator.ReceiveFrom(motion, ref from); }
+            catch (SocketException) { }
+        }
         Is("and gets the motion from the port that it asked", $"{size} bytes of place {motion[20]} from {from}", $"100 bytes of place 2 from {to}");
 
         // Anybody in the network can ask, from as many ports as they like, and

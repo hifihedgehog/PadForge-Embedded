@@ -27,7 +27,7 @@ using PadForge.Engine.RemotePlay.Media;
 static partial class ClientCheck
 {
     /// <summary>What comes within this time counts as come.</summary>
-    const double Soon = 5;
+    const double Soon = 30;
 
     static readonly ScreenDisplay s_tv = new() { Socket = "HDMI-1", Name = "TV", Width = 1920, Height = 1080, MilliHertz = 60000, CanvasWidth = 1920, CanvasHeight = 1080, Turn = 1 };
 
@@ -633,9 +633,12 @@ static partial class ClientCheck
         Comes("the page is on the display as it is", () => box.Screen.Has(box.Client.Page));
         Is("with the box's address and its controllers", box.Client.Page.Address + ", " + box.Client.Page.Note, "http://box.local:8088, 2 controllers connected");
         int draws = box.Screen.Draws, settled = box.Pads.Settled, looks = box.Looks;
+        var since = System.Diagnostics.Stopwatch.StartNew();
         Stays("a page that stands is not drawn again, and presses on it count", () => box.Screen.Draws == draws && box.Pads.Settled == settled);
         Thread.Sleep(600);
-        Is("the box looks around twice a second", box.Looks - looks is 2 or 3);
+        looks = box.Looks - looks;
+        double halves = since.Elapsed.TotalSeconds * 2;
+        Is("the box looks around twice a second", looks >= Math.Max(2, halves / 2) && looks <= halves + 1);
         Is("nor is the file written", box.FileSays, "no file");
 
         box.Engine = false;

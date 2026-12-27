@@ -866,19 +866,26 @@ static partial class CrossCheck
         second.Enabled = true;
         KeyboardScreenService.RequestStopwatch(KeyboardScreenStopwatchAction.StartPause);
         Turn();
-        // The first one's clock is drawn anew at each full minute, so the three seconds stay clear of one.
-        while (DateTime.UtcNow.Second >= 56) Turn(200);
-        tv.Paint();
-        int drawn = 0;
-        ScreenRect where = default;
-        for (var until = DateTime.UtcNow.AddSeconds(3); DateTime.UtcNow < until;)
+        // The first one's clock is drawn anew at each full minute, so the
+        // three seconds stay clear of one, and count again when a slow
+        // machine takes them into the next.
+        int drawn, minute;
+        ScreenRect where;
+        do
         {
-            Turn(50);
-            var changed = tv.Next();
-            if (changed.Empty) continue;
-            drawn++;
-            where = where.With(changed);
-        }
+            while (DateTime.UtcNow.Second is >= 56 or < 2) Turn(200);
+            minute = DateTime.UtcNow.Minute;
+            tv.Paint();
+            (drawn, where) = (0, default);
+            for (var until = DateTime.UtcNow.AddSeconds(3); DateTime.UtcNow < until;)
+            {
+                Turn(50);
+                var changed = tv.Next();
+                if (changed.Empty) continue;
+                drawn++;
+                where = where.With(changed);
+            }
+        } while (DateTime.UtcNow.Minute != minute);
         Is("a stopwatch is drawn once a second, " + drawn + " times in 3 s", drawn is 2 or 3 or 4);
         Is("and only its own place is", where, new ScreenRect(832, 452, 320, 240));
 

@@ -67,12 +67,14 @@
     async function move(x, y) { await B.mouse("mouseMoved", x, y, 0); }
 
     // Times each popup the page adds, as it is added, with whether it
-    // started its fade.
+    // started its fade and how many moves the page had handled. WebKit's
+    // clock counts whole milliseconds, so a move right after a popup can
+    // carry the popup's own time, and only the count tells which came first.
     var watch = new MutationObserver(function (recs) {
         var t = performance.now();
         recs.forEach(function (r) {
             Array.prototype.forEach.call(r.addedNodes, function (n) {
-                if (n.nodeType === 1 && n.classList.contains("pm-tip-popup")) added.push({ el: n, t: t, opening: n.classList.contains("opening") });
+                if (n.nodeType === 1 && n.classList.contains("pm-tip-popup")) added.push({ el: n, t: t, opening: n.classList.contains("opening"), moves: moves.length });
             });
         });
     });
@@ -261,7 +263,7 @@
                 throw new Error("the Curve chip's tooltip closed while the pointer moved on the Invert chip, step " + s);
         }
         await B.waitFor(function () { return added.length > n5; }, 1000, "the Invert chip's tooltip after the moves");
-        var a5b = added[n5], held = moves.slice(m5).filter(function (t) { return t <= a5b.t; });
+        var a5b = added[n5], held = moves.slice(m5, a5b.moves);
         if (!held.length) throw new Error("no move on the Invert chip came before its tooltip");
         var d5 = a5b.t - held[held.length - 1], gap = 0;
         for (var g = 1; g < held.length; g++) gap = Math.max(gap, held[g] - held[g - 1]);

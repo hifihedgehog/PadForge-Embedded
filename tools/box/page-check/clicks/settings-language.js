@@ -94,6 +94,9 @@
             if (!t || !el || !el.getClientRects().length || el.closest("[hidden]")) continue;
             // A theme's name is the box's own word, in the box's language and not the frame's (GalleryTile.Name, model/ThemeGallery.cs).
             if (el.closest(".tg-name")) continue;
+            // The keyboard drawn for a picked one has the same key caps in every
+            // language (BuildLayout, DevicesViewModel.cs 1747-1856).
+            if (el.closest(".dv-key")) continue;
             seen++;
             var k = own[t] ? null : byMark[window.BoxWords.mark(t)];
             if (k && hits.indexOf(k) < 0) hits.push(k + " in " + where(el));

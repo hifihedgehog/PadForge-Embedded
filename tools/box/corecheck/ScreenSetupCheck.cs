@@ -534,8 +534,9 @@ static class ScreenSetupCheck
         readonly ConcurrentQueue<PadKey> _keys = new();
         internal Action Pressed;
         internal volatile bool Held;
-        /// <summary>How many times others got them.</summary>
-        internal volatile int Lost;
+        /// <summary>How many times others got them, and how many times the
+        /// display's thread found no press.</summary>
+        internal volatile int Lost, Rounds;
         public OskFamily Labels => OskFamily.Xbox;
         public int Count() => 1;
         public void Hold() => Held = true;
@@ -548,7 +549,9 @@ static class ScreenSetupCheck
         public bool TryTake(out PadKey key)
         {
             key = default;
-            return Held && _keys.TryDequeue(out key);
+            if (Held && _keys.TryDequeue(out key)) return true;
+            Rounds++;
+            return false;
         }
         public PadGlance Glance() => PadGlance.Nothing;
         public void Dispose() { }
@@ -592,11 +595,21 @@ static class ScreenSetupCheck
         {
             foreach (var key in keys)
             {
-                Thread.Sleep(120);
+                Rest();
                 Later(ScreenFlow.QuietMs + 20);
                 Pads.Press(key);
             }
+            Rest();
+        }
+
+        /// <summary>Until the display's thread has taken what was pressed and
+        /// has the next page up, which takes a slow machine longer: the round
+        /// that takes a press ends before the third look after it.</summary>
+        void Rest()
+        {
+            int rounds = Pads.Rounds;
             Thread.Sleep(120);
+            if (Pads.Held) SpinWait.SpinUntil(() => Pads.Rounds >= rounds + 3, 5000);
         }
 
         public IScreen NewScreen(ScreenWish wish)
