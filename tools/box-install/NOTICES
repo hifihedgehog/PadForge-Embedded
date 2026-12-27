@@ -2,20 +2,20 @@ PadForge Embedded: notices
 
 LICENSE, beside this file, is PadForge's license with its third-party
 notices, the same file PadForge carries inside PadForge.exe, unchanged from
-the PadForge source this program is built from. The box runs PadForge's
-code, and LICENSE's entries cover the libraries the box ships with it,
+the PadForge source this program is built from. The Pi runs PadForge's
+code, and LICENSE's entries cover the libraries that ship with it here,
 SteamKit2, Vosk, SDL3, HIDMaestro, Bouncy Castle, CommunityToolkit.Mvvm,
 Concentus, NAudio, Nefarius.Utilities.DeviceManagement, protobuf-net,
 ZstdSharp, the MCP C# SDK, the Microsoft.Extensions abstractions, the
 MinGW-w64 runtime and the .NET runtime among them. The full license texts
 follow its list.
 
-Where LICENSE says a library ships inside PadForge.exe, the box ships it as a
+Where LICENSE says a library ships inside PadForge.exe, it ships here as a
 file of its own in the program's folder. The .NET SDK compiled each .NET
 library ahead for ARM64 when the program was built, those below too. That
 adds machine code to the library's file and changes none of its own code.
 
-The box's build changes lines of some of PadForge's files as it compiles
+The build changes lines of some of PadForge's files as it compiles
 them, all of them in December 2026. In the program's source, model/lines.json
 holds the changed lines of the program with the file each one is in, and
 build.sh beside the folder model holds those of PadForge's Engine, in
@@ -25,11 +25,11 @@ HidReportChannel.cs, HidppHaptics.cs, HidppUnits.cs, OpenRgbRegistrations.cs,
 DirectBackends.cs, PlayStationEffectWriter.cs, AnalogKeyboardHid.cs and
 RongYuanRoutes.cs.
 
-The box also ships the parts below, which LICENSE does not name.
+PadForge Embedded also ships the parts below, which LICENSE does not name.
 
 Tmds.DBus.Protocol
   https://github.com/tmds/Tmds.DBus
-  The D-Bus client through which the box talks to BlueZ, unmodified, as
+  The D-Bus client through which the Pi talks to BlueZ, unmodified, as
   Tmds.DBus.Protocol.dll in the program's folder.
   Copyright 2006 Alp Toker, 2010 Other Contributors, 2016 Tom Deseyn
   Licensed under the MIT License. Its license with its copyright lines is
@@ -38,9 +38,9 @@ Tmds.DBus.Protocol
 
 Raw Gadget
   https://github.com/xairy/raw-gadget
-  The kernel module through which the box presents its USB devices. The
+  The kernel module through which the Pi presents its USB devices. The
   board builds it from its source, which ships unmodified in the payload's
-  src/raw-gadget and in /usr/src on the box.
+  src/raw-gadget and in /usr/src on the Pi.
   Copyright (c) 2020 Google, Inc.
   Author: Andrey Konovalov
   Licensed under the GNU General Public License version 2, whose text is in
@@ -48,7 +48,7 @@ Raw Gadget
 
 SkiaSharp and Skia
   https://github.com/mono/SkiaSharp
-  The picture decoder and drawing under PadForge's pictures on the box,
+  The picture decoder and drawing under PadForge's pictures on the Pi,
   unmodified, as SkiaSharp.dll and libSkiaSharp.so in the program's folder.
   libSkiaSharp.so is Google's Skia with SkiaSharp's C layer, built for
   Linux by the SkiaSharp project.
@@ -76,7 +76,7 @@ HarfBuzzSharp and HarfBuzz
 
 Selawik
   https://github.com/microsoft/Selawik
-  The font the box draws device screen text in where PadForge names Segoe
+  The font the Pi draws device screen text in where PadForge names Segoe
   UI, and the text on its own display, unmodified, as fonts/selawk.ttf and
   fonts/selawkb.ttf in the program's folder, from the project's release
   1.01.
@@ -88,7 +88,7 @@ Selawik
 
 Noto Emoji
   https://fonts.google.com/noto/specimen/Noto+Emoji
-  The font the box draws the emoji of menus and shift layers in on its own
+  The font the Pi draws the emoji of menus and shift layers in on its own
   display, version 3.006, unmodified, as fonts/NotoEmoji-Regular.ttf in the
   program's folder.
   Copyright 2013-2026 Google LLC
@@ -106,7 +106,7 @@ The .NET runtime for Linux
 
 The HTTP listener
   https://github.com/dotnet/dotnet
-  BoxHttpListener.dll in the program's folder, which serves the box's page
+  BoxHttpListener.dll in the program's folder, which serves the Pi's page
   and PadForge's web pages. It is the .NET runtime's System.Net.HttpListener
   for Linux, built from the source of the runtime above, unchanged but for
   one file, HttpListener.Certificates.cs, which is the program's own, for
@@ -174,7 +174,7 @@ The page's drawings, models, icons and fonts
 
 The card image
   An image written to a card also holds Debian 13 and Raspberry Pi's
-  packages for it. /usr/share/doc on the box has a folder for each package,
+  packages for it. /usr/share/doc on the Pi has a folder for each package,
   whose file copyright gives its authors and license, and
   /usr/share/common-licenses has the full texts.
 
@@ -229,7 +229,7 @@ Source code
   Affero General Public License (HallJoy) and the GNU Lesser General Public
   License (x360ce).
 
-  Raw Gadget's source is on the box in /usr/src and in the download.
+  Raw Gadget's source is on the Pi in /usr/src and in the download.
 
   Each release at https://github.com/hifihedgehog/PadForge-Embedded/releases
   also has, beside the program and the image:

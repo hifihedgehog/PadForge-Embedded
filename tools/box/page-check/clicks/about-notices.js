@@ -9,7 +9,8 @@
 // - The mouse drawing and the Aurebesh font are among them, in PadForge's
 //   names (Strings.resx 5502 and 5837) with their licenses' chips, and so
 //   is Chromium, whose key table the page carries.
-// - The notices give the address of the program's source above the entries.
+// - The notices give the address of the program's source above the entries,
+//   and call the Pi by its name. "The box" is a name in the source alone.
 (async function () {
     "use strict";
     var B = window.BoxClick;
@@ -20,6 +21,8 @@
     try {
         var doc = new DOMParser().parseFromString(await (await fetch("/notices.html")).text(), "text/html");
         var entries = texts(doc, "h2:not(.not-a-credit)");
+        var boxed = texts(doc, "h1, h2, p").filter(function (t) { return /\b(the|this) box\b|\bbox's\b/i.test(t); });
+        if (boxed.length) throw new Error(boxed.length + " of the notices call the Pi the box, the first: " + boxed[0].slice(0, 100));
         await B.waitFor(function () { return texts(document, "#page-about .about-credit-name").length > 0; }, 15000, "About's credits");
         var rows = texts(document, "#page-about .about-credit-name");
         var gone = entries.filter(function (n) { return rows.indexOf(n) < 0; });
