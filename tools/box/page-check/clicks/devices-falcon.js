@@ -303,7 +303,7 @@
             throw new Error(e.message + ", they read " + names());
         });
         // PadForge numbers a raw button by its place in the state, from 0
-        // (DevicesViewModel.cs 1141-1151).
+        // (DevicesViewModel.cs 1143-1153).
         check(text(cells().map(function (c) { return c.textContent; })) === text(["0", "1", "2", "3"]), "the buttons are not 0 to 3");
         check(v.IsFalconDevice === true && onPage("Handle"), "the handle is not shown");
         // Half the stand-in's eight seconds are the buttons' turns.

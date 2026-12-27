@@ -2,9 +2,9 @@
 // device row's X (Views/DevicesPage.xaml 472-478, RemoveDevice_Click,
 // DevicesPage.xaml.cs 577-594), Unassign on the X of a device's pill under
 // Driven by (Views/PadPage.xaml 2799-2806, UnassignDevice_Click and
-// AskToUnassign, PadPage.xaml.cs 2666-2687) and Save Current Setup Here in
+// AskToUnassign, PadPage.xaml.cs 2667-2688) and Save Current Setup Here in
 // a profile card's More (Views/ProfilesPage.xaml 376-378, OnSaveSetupHere,
-// MainWindow.xaml.cs 7166-7188). Each handler calls ConfirmDialog.Show,
+// MainWindow.xaml.cs 7176-7198). Each handler calls ConfirmDialog.Show,
 // whose action stands in the danger look unless the caller asks for
 // another (ConfirmDialog.xaml 22, ConfirmDialog.xaml.cs 56-57). The page
 // asks each question itself (BoxDialogWindow.ask, pages/profiles.js
@@ -18,9 +18,9 @@
 // listed as skipped, with no record, and have a run of their own (yes,
 // below). Replace runs on a profile the run
 // makes through New Profile (OnNewProfile and CreateEmptyProfile,
-// MainWindow.xaml.cs 7068-7089), which is neither the default nor in force
+// MainWindow.xaml.cs 7078-7099), which is neither the default nor in force
 // (ShowsSaveHere, SettingsViewModel.cs 2706). The live setup goes into it
-// (MainWindow.xaml.cs 7183-7187), and the run deletes it at the end,
+// (MainWindow.xaml.cs 7193-7197), and the run deletes it at the end,
 // whatever happened before. A new profile holds no slot, so the run
 // records Save Current Setup Here only on a box with a slot, where the
 // card can show the change.

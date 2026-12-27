@@ -408,7 +408,7 @@
         check(getComputedStyle(p.ground).backgroundColor.replace(/[^0-9,]/g, "") === [1, 3, 5].map(function (i) { return parseInt(str(d.PictureGroundFill).substr(i, 2), 16); }).join(), "the picture's ground is not the box's");
         out.notes.push("the banded PNG drew 2352 by 480, its pixel at 1742, 200 reading " + first.got.join(" ") + " for the green band toned to " + toned(GREEN, d).join(" ") + ", with both fades half clear at their middles, and gave the colors " + colors.join(" "));
 
-        // The markup's rooms and sizes (47-124, Dialogs.xaml 68-71).
+        // The markup's rooms and sizes (47-124, Dialogs.xaml 68-71 at 068605b91).
         is(box(p.file).left - box(p.game).right, 8, "the room after From a Steam Game");
         is(box(p.none).left - box(p.file).right, 8, "the room after From a File");
         is(box(p.sources).height, 30, "the buttons' line");
@@ -536,7 +536,7 @@
         await B.waitFor(function () { return d.BaseBoxSelectedIndex === 1 - base0; }, 8000, other + " picked");
         var toneOther = await shows(o, GREEN, "the picture on " + other);
         // Under the light look the dialog's card lets its window's ground
-        // through (Dialogs.xaml 595-597), which hides the page behind it.
+        // through (Dialogs.xaml 597-599), which hides the page behind it.
         await until(function () { check(/^rgb\(/.test(getComputedStyle(o.f).backgroundColor), "the dialog's ground is clear"); }, 5000, other);
         await colorsAre(o, colors, other);
         await B.comboPick(p.base, function (x) { return x.textContent !== other; }, "Base");

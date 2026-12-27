@@ -568,7 +568,7 @@ namespace System.Windows
         public List<Window> Windows { get; } = new();
         /// <summary>WPF's GetResourceStream for PadForge's Resource files,
         /// which only the web controller reads on the box
-        /// (WebControllerServer.cs 2410-2461). The box carries the 2D models
+        /// (WebControllerServer.cs 2404-2455). The box carries the 2D models
         /// in the art folder beside its page, under img/ by their paths
         /// (PageServer.AssetsRoot, tools/box-install/payload.sh), and the
         /// others it needs in its own assembly as PadForge.Resource.PATH

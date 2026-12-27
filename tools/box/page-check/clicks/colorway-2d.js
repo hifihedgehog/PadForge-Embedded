@@ -22,7 +22,7 @@
     var out = B.result("Views/ControllerModel2DView.xaml");
     var switched = false;
     // The box's 2D/3D choice, PadForge's Use2DControllerView, which the
-    // 2D/3D button flips (PadPage.xaml.cs 824-830).
+    // 2D/3D button flips (PadPage.xaml.cs 825-831).
     function view2D() { var r = M.root(), s = r && r.Main && r.Main.Settings; return !!(s && s.Use2DControllerView === true); }
     // Controller2DColorways.cs 67-78.
     var IDS = ["Robot", "Carbon", "ElectricVolt", "ShockBlue", "PulseRed", "DeepPink"];

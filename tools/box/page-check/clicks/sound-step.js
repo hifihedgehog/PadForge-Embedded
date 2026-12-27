@@ -1,7 +1,7 @@
 // Plays a Play Sound step through PadForge's macro engine on a box
 // (InputManager.Step4b.EvaluateMacros.cs), for a run that listens on the
 // box's sound output. The engine runs a slot's macros only while a device
-// is online (InputManager.cs 2436-2526, BeginIdlePoll), so the run makes an
+// is online (InputManager.cs 2436-2526 at 068605b91, BeginIdlePoll), so the run makes an
 // Xbox controller holding the Series pad that
 // tools/linux-probe/uinput-series.c makes, as Add a Controller's tiles make one
 // (MainWindow.xaml.cs 6297-6314), makes a

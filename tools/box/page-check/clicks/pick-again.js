@@ -9,7 +9,7 @@
 // - The gyro's Aim Engage Button and its Record. The page is told of a
 //   gyroscope that the pad has not got, so the card shows.
 // - A macro trigger's Record and Add from List, whose pick stands in the
-//   trigger afterwards (StopRecordingBeforeTriggerEdit, MacroItem.cs 1718).
+//   trigger afterwards (StopRecordingBeforeTriggerEdit, MacroItem.cs 1738).
 // The gyro's Record and those of the triggers' routing are marked, so that a
 // key that is recorded clicks nothing (web/shell/recording.js).
 // The run needs a box that lists no controller and one connected Xbox pad that

@@ -29,14 +29,14 @@ public sealed partial class PageRoot
 {
     /// <summary>The packages each card lists, as RefreshSoundPackages and
     /// RefreshIconPackages hand them to the cards' lists (PadPage.xaml.cs
-    /// 3116-3121 and 3179-3184).</summary>
+    /// 3117-3122 and 3180-3185).</summary>
     public IReadOnlyList<SoundPackageManager.PackageRef> SoundPackages => SoundPackageManager.Packages;
     public IReadOnlyList<IconPackageManager.PackageRef> IconPackages => IconPackageManager.Packages;
 
     partial void WirePackages()
     {
         // The page's lists follow each registry, as PadPage's do
-        // (PadPage.xaml.cs 556-561, 3110-3121 and 3173-3184).
+        // (PadPage.xaml.cs 557-562, 3111-3122 and 3174-3185).
         SoundPackageManager.RegistryChanged += (_, _) => Raise(nameof(SoundPackages));
         IconPackageManager.RegistryChanged += (_, _) => Raise(nameof(IconPackages));
     }
@@ -158,7 +158,7 @@ public sealed partial class PageRoot
     /// macro, a profile and a copied setting can all name the same file, so a
     /// file stays while its name stands anywhere in the settings file. When
     /// that file is not there or was not read, or a copy of one that was not
-    /// read lies beside it (SettingsService.cs 659-667), nothing goes.
+    /// read lies beside it (SettingsService.cs 663-671), nothing goes.
     /// </summary>
     internal static void SweepKept(string folder, string settings, Action<string> log) =>
         Sweep(folder, _ => true, settings, "pictures, icons and sounds", log);

@@ -5,7 +5,7 @@
 /* The device and the count (37-50): a FlexLinePanel 16 apart and 8 between
    lines, each part in the middle of its line. The device's label stands 4
    before its name, which is SemiBold and trimmed with an ellipsis (43-46).
-   The count is a DialogNote (Dialogs.xaml 147-151), 13 in the tertiary
+   The count is a DialogNote (Dialogs.xaml 147-151 at 068605b91), 13 in the tertiary
    text, on one line, its two numbers in tabular figures (48-49). */
 .mk-dialog .mk-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
 .mk-dialog .mk-device { display: flex; align-items: center; min-width: 0; max-width: 100%; }
@@ -30,7 +30,7 @@
    lines, each line 44 tall at the least with its buttons in its middle.
    Start is DialogPrimaryButton and the others DialogButton, each 36 tall at
    the least with 16 at its sides, corners 6 and its words at 14
-   (Dialogs.xaml 32-49). */
+   (Dialogs.xaml 32-49 at 068605b91). */
 .mk-dialog .mk-steps { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin-top: 10px; }
 .mk-dialog .mk-steps > .ui-button.mk-step { min-height: 36px; margin: 4px 0; padding: 0 16px; border-radius: 6px; font-size: 14px; }
 
@@ -43,14 +43,14 @@
    secondary text, gone while it says nothing. */
 .mk-dialog .mk-note { margin-top: 6px; color: var(--TextFillColorSecondaryBrush); font-size: 13px; overflow-wrap: break-word; }
 
-/* The foot (19-31): DialogFootPanel (Dialogs.xaml 27-31), whose parts stand
+/* The foot (19-31): DialogFootPanel (Dialogs.xaml 27-31 at 068605b91), whose parts stand
    in the middle of their line. Export, Import and Forget All lead it (AtEnd
    False, 66), and Close stands against its end (FlexLinePanel.AtEnd,
    EndsApart, Controls/FlexLinePanel.cs 227-251). */
 .mk-dialog .pr-dlg-foot { align-items: center; }
 .mk-dialog .pr-dlg-foot > .mk-close { margin-inline-start: auto; }
 /* The quiet buttons, DialogQuietButton on QuietPlainButton (Dialogs.xaml
-   59-67, App.xaml 947-958): 36 tall at the least with 16 at their sides,
+   59-67 at 068605b91, App.xaml 947-958): 36 tall at the least with 16 at their sides,
    corners 6 and words at 14 in the secondary text on no fill or line, the
    button's hover fill under the pointer and the pressed fill and words
    while pressed (wpfui Button.xaml 186-206). Forget All is

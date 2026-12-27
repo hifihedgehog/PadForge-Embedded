@@ -3,7 +3,7 @@
 // - The list offers each preset under PadForge's name for it.
 // - A click on the item sends the slot's ProfileId, which the box keeps.
 // - The picture is the art PadForge has for the preset in 2D and in 3D
-//   (ResolveAssetFolders, HMaestroProfileCatalog.cs 905-988), and for a
+//   (ResolveAssetFolders, HMaestroProfileCatalog.cs 1026-1109), and for a
 //   preset without art of its own the schematic of its sticks and buttons.
 // - No line of the page says that the box refuses the preset.
 // It makes the slots it needs over the page's own calls and deletes them at

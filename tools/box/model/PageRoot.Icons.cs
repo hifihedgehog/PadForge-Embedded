@@ -25,7 +25,7 @@ public sealed partial class PageRoot
         gw.Only[typeof(ShiftActivatorDialog.EmojiCategory)] = new[] { "Name", "DisplayName", "Glyph" };
 
         // A cell's Choose Icon (PadPage.xaml 17090): MenuCellChooseIcon_Click
-        // (PadPage.xaml.cs 3233-3244) on the pad's own page, which opens the
+        // (PadPage.xaml.cs 3234-3245) on the pad's own page, which opens the
         // picker for the cell. No arg.
         Add(gw, typeof(MenuCellItem), "MenuCellChooseIcon_Click", (o, _, _) =>
         {
@@ -35,7 +35,7 @@ public sealed partial class PageRoot
             using (Popups.Arm(pad)) pad.MenusPage.MenuCellChooseIcon(cell);
         });
         // The Shift Layer window's icon button (ShiftActivatorDialog.xaml
-        // 96-97), which opens the picker for the layer's icon (1106-1115).
+        // 96-97 at 068605b91), which opens the picker for the layer's icon (1106-1115).
         // No arg.
         Add(gw, typeof(ShiftActivatorDialog), "IconPickerButton_Click", (o, _, _) =>
         {
@@ -122,7 +122,7 @@ public sealed partial class PageRoot
     /// <summary>Runs a call on a picker whose popup is open, for its pad,
     /// then tells the page what the pad's Shift Layer window holds, since a
     /// pick there sets the window's icon (ShiftActivatorDialog.xaml.cs
-    /// 1138-1147). A picker whose popup has closed takes no call: its
+    /// 1141-1150). A picker whose popup has closed takes no call: its
     /// buttons are gone.</summary>
     static void Picker(object target, Action<IconPicker> call)
     {

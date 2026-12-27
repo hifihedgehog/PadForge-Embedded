@@ -35,7 +35,7 @@
 // - A buffer shorter than two of Windows' 10 ms periods is made that long
 //   (PortAudio's pa_win_wasapi.c 1883 and 3462-3471 at 628552c), so the bass
 //   detector, which asks for 1 ms, is called every 10 ms, as PadForge's own
-//   note on it says (AudioBassDetector.cs 460-463).
+//   note on it says (AudioBassDetector.cs 460-463 at 068605b91).
 // - The card is given back when the last capture stops. NAudio keeps its audio
 //   client until Dispose, stopped.
 // - StartRecording after Dispose throws and opens nothing. NAudio's fails on
@@ -65,7 +65,7 @@ namespace PadForge
     /// ALSA device. The constructors are the two PadForge calls: an endpoint
     /// (AudioPassthroughService.PersonaOwnership.cs 231, VoiceMacroService.cs
     /// 895) and an endpoint with a buffer length (AudioBassDetector.cs
-    /// 466-467).</summary>
+    /// 518-519).</summary>
     public class WasapiCapture : IWaveIn
     {
         private readonly SynchronizationContext _syncContext;
@@ -213,7 +213,7 @@ namespace PadForge
     }
 
     /// <summary>NAudio's loopback capture, which hears what plays on a playback
-    /// endpoint. PadForge calls it with an endpoint (HapticToneService.cs 1572,
+    /// endpoint. PadForge calls it with an endpoint (HapticToneService.cs 1575,
     /// WiiSpeakerService.cs 513, AudioPassthroughService.cs 598).</summary>
     public class WasapiLoopbackCapture : WasapiCapture
     {

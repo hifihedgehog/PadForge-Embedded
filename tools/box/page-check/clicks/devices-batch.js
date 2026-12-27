@@ -437,7 +437,7 @@
             a = await chipLooks(slot, true, false, "the chip once all three are on, filled");
             // A lit chip takes its devices off, so it asks first, as the X on
             // the controller's page does (MayUnassign, DevicesViewModel.cs
-            // 1327-1334, and AskToUnassign, DevicesPage.xaml.cs 611-624).
+            // 1329-1336, and AskToUnassign, DevicesPage.xaml.cs 611-624).
             B.step("the filled chip, and Cancel");
             var question = async function (what) {
                 await press(a.el, "the filled chip " + what);

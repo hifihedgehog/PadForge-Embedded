@@ -1,5 +1,5 @@
 // What a mapping's row offers for its source (pages/pad-mappings.js,
-// SWITCHES and SHAPING, PadPage.xaml 1165-1266 and 1441-1471): the settings
+// SWITCHES and SHAPING, PadPage.xaml 1165-1266 and 1441-1471 at 068605b91): the settings
 // that the row reads from it, and no others (SourceSwitches.cs).
 // - A stick's axis that is read whole shows Deadzone Shape and Inner Deadzone
 //   beside its curve, and Bidirectional is dimmed.

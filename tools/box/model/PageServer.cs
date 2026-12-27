@@ -156,7 +156,7 @@ public sealed class PageServer
     /// <summary>How long a page whose queue was refused may hold the send in
     /// flight before its socket is aborted. PadForge gives a forwarded pad
     /// that stops answering the same 3 s (GamepadFreshness.DeadlineMs,
-    /// WebControllerServer.cs 2609).</summary>
+    /// WebControllerServer.cs 2603).</summary>
     const int StallMs = 3000;
 
     readonly Options _o;
@@ -1586,7 +1586,7 @@ public sealed class PageServer
             using var message = new MemoryStream();
             // A message over the cap stops being copied, is dropped whole at
             // its last frame, and the loop reads on, as PadForge's controller
-            // socket does (WebControllerServer.cs 1855-1884).
+            // socket does (WebControllerServer.cs 1849-1878).
             bool overflowed = false;
             long length = 0;
             try
@@ -1657,9 +1657,9 @@ public sealed class PageServer
         {
             // Disposal does not cancel, and CutStalled waits on this token
             // (as PadForge's deadline task does, WebControllerServer.cs
-            // 1933-1935). Canceled after the close, not before it, as
+            // 1927-1929). Canceled after the close, not before it, as
             // PadForge's picture page socket does (WebControllerServer.cs
-            // 2278-2288), whose receive task also reads on that token.
+            // 2272-2282), whose receive task also reads on that token.
             done.Cancel();
         }
     }
@@ -1670,7 +1670,7 @@ public sealed class PageServer
     /// until TCP gives up, and on a page that is still there but frozen,
     /// TCP never does. The token is canceled, which ends both loops, and the
     /// socket is aborted, as PadForge drops a socket it refuses
-    /// (WebControllerServer.cs 1739 and 1747).</summary>
+    /// (WebControllerServer.cs 1733 and 1741).</summary>
     async Task CutStalled(WebSocket ws, Outbox outbox, CancellationTokenSource done)
     {
         try

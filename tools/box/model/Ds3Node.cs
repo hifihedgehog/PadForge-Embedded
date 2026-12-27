@@ -8,7 +8,7 @@ namespace BoxModel
 {
     /// <summary>Where a DualShock 3 or a Navigation controller is on the box.
     /// PadForge's Ds3DirectService finds one by the interface its WinUSB
-    /// package registers (Ds3DirectService.cs 1745) and reads it through
+    /// package registers (Ds3DirectService.cs 1788) and reads it through
     /// winusb.dll. Linux drives both with hid-sony, and the hidraw node beside
     /// its event node carries the pad's reports as the pad sent them, so the
     /// service gets the node's path (model/lines.json) and the shim answers

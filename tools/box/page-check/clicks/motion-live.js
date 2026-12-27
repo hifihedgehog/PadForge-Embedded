@@ -18,7 +18,7 @@
     var args = window.__boxClick || {};
     var out = B.result("Views/PadPage.xaml");
     var startHash = location.hash, pad = null, tabWas = null;
-    var GYRO = 8;   // TabGyro, PadPage.xaml.cs 1505-1523
+    var GYRO = 8;   // TabGyro, PadPage.xaml.cs 1506-1524
     var A = { name: "the leaning pose", roll: 30, pitch: 20, rates: [30, -60, 90], g: [-0.47, 0.81, -0.34] };
     var LEVEL = { name: "the level pose", roll: 0, pitch: 0, rates: [0, 0, 0], g: [0, 1, 0] };
 

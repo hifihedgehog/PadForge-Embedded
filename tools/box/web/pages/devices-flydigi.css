@@ -30,10 +30,10 @@
 /* The rows' labels (46-48 and 56-58): 50 wide at the least, 10 before the
    list, in the primary text. */
 .fs-dialog .fs-label { flex: none; min-width: 50px; margin-inline-end: 10px; color: var(--TextFillColorPrimaryBrush); }
-/* DialogSelect (Dialogs.xaml 180-186), which fills the row's rest
+/* DialogSelect (Dialogs.xaml 182-188), which fills the row's rest
    (SettingRow.Fills). */
 .fs-dialog .fs-select { flex: 1 1 auto; min-width: 0; }
-/* DialogNote (Dialogs.xaml 147-151): 13 in the tertiary text, wrapping,
+/* DialogNote (Dialogs.xaml 147-151 at 068605b91): 13 in the tertiary text, wrapping,
    with each note's margin (53, 78, 79 and 82-83). */
 .fs-dialog .fs-note { align-self: stretch; color: var(--TextFillColorTertiaryBrush); font-size: 13px; overflow-wrap: break-word; }
 .fs-dialog .fs-note:empty { display: none; }
@@ -43,7 +43,7 @@
 .fs-dialog .fs-status { margin-top: 6px; }
 /* Choose Picture (64-66), the profile's Choose Picture (71-72), 300 wide at
    the most with its words cut short (FlydigiScreenDialog.xaml.cs 69), and
-   Remove Profile Picture (73-75): each a DialogButton (Dialogs.xaml 32-40)
+   Remove Profile Picture (73-75): each a DialogButton (Dialogs.xaml 32-40 at 068605b91)
    at the left, 4 over and under. */
 .fs-dialog .ui-button.fs-choose-profile { max-width: 300px; }
 .fs-dialog .fs-choose-profile-text { display: block; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }

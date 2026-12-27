@@ -6,7 +6,7 @@
 // - The popup opens under the filter button, its top on the button's bottom
 //   and its left on the button's left. It is a Popup with Placement Bottom
 //   and no offset (PadPage.xaml 3158-3160), and its child, a FlyoutSurface
-//   Border, has no margin (App.xaml 1652-1657), so WPF puts the child's top
+//   Border, has no margin (App.xaml 1653-1658), so WPF puts the child's top
 //   left on the button's bottom left (wpf Popup.cs 2513-2514 and
 //   2372-2412). Where that would take it past the view's right edge, its
 //   right is on that edge (Popup.cs 2152-2154).
@@ -20,8 +20,8 @@
 //   a window whose bottom is near the button.
 // - The device's box (PadPage.xaml 3169-3170) writes its entry's IsShown,
 //   unchecked and then checked again, each read on a fresh connection
-//   (IsShown and OnPickerEntryToggled, PadViewModel.cs 1856-1860 and
-//   1840-1846).
+//   (IsShown and OnPickerEntryToggled, PadViewModel.cs 1862-1866 and
+//   1846-1852).
 // The controller is deleted at the end, whatever happened before. Run it
 // with the settings copied first and put back after, and the
 // test DualSense running. The notes name no device.
@@ -70,7 +70,7 @@
     }
 
     // Escape inside the popup closes it and gives the focus back to the
-    // button (DeviceFilterPopup_KeyDown, PadPage.xaml.cs 2408-2416).
+    // button (DeviceFilterPopup_KeyDown, PadPage.xaml.cs 2409-2417).
     async function shut(what) {
         await B.press(pop().querySelector("input[type=checkbox]"), "Escape", what + "'s first box");
         await B.waitFor(function () { return !shown(pop()); }, 2000, what + " to close");

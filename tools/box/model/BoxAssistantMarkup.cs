@@ -26,7 +26,7 @@ internal sealed class BoxMarkupView
     private static readonly XNamespace X = "http://schemas.microsoft.com/winfx/2006/xaml";
 
     /// <summary>The converters the pages name in their resources (App.xaml
-    /// 1745-1776, PadPage.xaml 34).</summary>
+    /// 1746-1777, PadPage.xaml 34).</summary>
     private static readonly Dictionary<string, IValueConverter> s_converters = new(StringComparer.Ordinal)
     {
         ["BoolToVisibilityConverter"] = new PadForge.Converters.BoolToVisibilityConverter(),

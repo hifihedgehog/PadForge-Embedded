@@ -25,7 +25,7 @@
     var out = B.result("Views/ControllerModelView.xaml");
     var switched = false;
     // The box's 2D/3D choice, PadForge's Use2DControllerView, which the
-    // 2D/3D button flips (PadPage.xaml.cs 824-830).
+    // 2D/3D button flips (PadPage.xaml.cs 825-831).
     function view2D() { var r = M.root(), s = r && r.Main && r.Main.Settings; return !!(s && s.Use2DControllerView === true); }
     var RESET = "Reset Colorway"; // Pad_ResetSection_Format and Pad_Colorway, Strings.resx 2146 and 3858
 

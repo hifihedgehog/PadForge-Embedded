@@ -6,7 +6,7 @@ reports in the descriptor (hid-pidff.c 27-36 and 1164-1172), and
 HIDMaestro's AddPidFfbBlock leaves them out and answers their reads anyway
 (HidDescriptorBuilder.cs 855-866, UsbipEmulatedDevice.Pid.cs 221-293).
 
-The order follows HMaestroFfbDecoder.cs 174-179: the type-specific report on
+The order follows HMaestroFfbDecoder.cs 174-179 at 068605b91: the type-specific report on
 block 0, Create New Effect as a feature write, the Block Load read, Set
 Effect on the new block, then Effect Operation. The report layouts are the
 presented descriptor's, as HMaestroFfbDecoder reads them: Set Effect

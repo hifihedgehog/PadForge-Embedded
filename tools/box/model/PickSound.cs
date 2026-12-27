@@ -18,7 +18,7 @@ namespace PadForge.ViewModels
 
         /// <summary>The Pick a Sound window the pad's page has open, which
         /// the page shows, or null while none is open. PadForge's pad page
-        /// shows it with ShowDialog (PadPage.xaml.cs 2998 and 3059).</summary>
+        /// shows it with ShowDialog (PadPage.xaml.cs 2999 and 3060).</summary>
         public Views.PickSoundDialog PickSoundDialog
         {
             get => _pickSoundDialog;

@@ -68,7 +68,7 @@ namespace PadForge
         /// <summary>MainWindow's Home page, x:Name HomePageView (MainWindow.xaml
         /// 453). The box has no view: its Home carries the waiting recording
         /// card, whose clicks the page's calls run, with the Dashboard view
-        /// model as its DataContext, as MainWindow.xaml.cs 346 sets Home's
+        /// model as its DataContext, as MainWindow.xaml.cs 347 sets Home's
         /// (MainWindow.Services.cs).</summary>
         internal readonly PadForge.Views.HomePage HomePageView = new();
 

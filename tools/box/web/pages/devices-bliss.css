@@ -1,9 +1,9 @@
 /* A Bliss-Box port's two dialogs (Views/BlissBoxPlayerDialog.xaml and
    DreamcastScreenDialog.xaml, pages/devices-bliss.js) in the shared window,
-   560 wide (Dialogs.xaml 682). */
+   560 wide (Dialogs.xaml 682 at 068605b91). */
 
 /* The port's line (BlissBoxPlayerDialog.xaml 31): a DialogFigureNote
-   (Dialogs.xaml 147-157), 13 in the tertiary text, wrapping, each digit as
+   (Dialogs.xaml 149-159), 13 in the tertiary text, wrapping, each digit as
    wide as the next, 8 over the row under it. */
 .bb-dialog .bb-figure-note {
     color: var(--TextFillColorTertiaryBrush);
@@ -14,7 +14,7 @@
 }
 .bb-dialog .bb-figure-note[hidden] { display: none; }
 /* The rows' labels in the primary text: Player, a DialogLabel (Dialogs.xaml
-   124-130) 120 wide and 12 before the list (BlissBoxPlayerDialog.xaml 33),
+   124-130 at 068605b91) 120 wide and 12 before the list (BlissBoxPlayerDialog.xaml 33),
    and Show, 50 wide at the least and 10 before the list
    (DreamcastScreenDialog.xaml 51-52). */
 .bb-dialog .bb-label { flex: none; color: var(--TextFillColorPrimaryBrush); overflow-wrap: break-word; }
@@ -50,13 +50,13 @@
 .bb-dreamcast .bb-column { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; }
 .bb-dreamcast .bb-column > .setting-row { align-self: stretch; }
 .bb-dreamcast .bb-column > .setting-row[hidden] { display: none; }
-/* The mode's hint (58): a DialogNote (Dialogs.xaml 147-151), 13 in the
+/* The mode's hint (58): a DialogNote (Dialogs.xaml 149-153), 13 in the
    tertiary text, wrapping, 4 over and 8 under. */
 .bb-dreamcast .bb-note { align-self: stretch; color: var(--TextFillColorTertiaryBrush); font-size: 13px; overflow-wrap: break-word; }
 .bb-dreamcast .bb-note:empty { display: none; }
 .bb-dreamcast .bb-hint { margin: 4px 0 8px; }
 /* Choose Picture (61-63) and the profile's two buttons (68-73), each a
-   DialogButton (Dialogs.xaml 32-40). The profile's stand at the left, 4
+   DialogButton (Dialogs.xaml 32-40 at 068605b91). The profile's stand at the left, 4
    over and under, and its Choose Picture is 300 wide at the most, its
    words cut short with an ellipsis (DreamcastScreenDialog.xaml.cs 45). */
 .bb-dreamcast .ui-button.bb-button { min-height: 36px; padding: 0 16px; border-radius: 6px; font-size: 14px; }

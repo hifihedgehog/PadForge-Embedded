@@ -979,8 +979,8 @@ EXPORT uint32_t timeEndPeriod(uint32_t period_ms)
 
 /* SetThreadExecutionState keeps a Windows PC awake or lets it sleep again.
    PadForge calls it with ES_CONTINUOUS alone, so the PC may sleep after SDL's
-   video start, and ignores what it returns (InputManager.cs 1352-1355 and
-   2718-2722). The box has no Windows power manager and does not sleep, so
+   video start, and ignores what it returns (InputManager.cs 1351-1354 and
+   2721-2725). The box has no Windows power manager and does not sleep, so
    the call keeps the thread's flags and changes nothing else. It returns the
    flags the thread had before, ES_CONTINUOUS until a call sets others. */
 EXPORT DWORD SetThreadExecutionState(DWORD flags)
@@ -1988,7 +1988,7 @@ EXPORT int GetSystemMetrics(int index)
 }
 
 /* The pointer's place, for the Source picker's Preview of a mouse family
-   (MouseFamilyPreview.cs 323-336), which takes a failed read as no pointer.
+   (MouseFamilyPreview.cs 326-339), which takes a failed read as no pointer.
    The box has no display and so no pointer, and the call fails as it does
    on Windows when the input desktop is not the caller's, with
    ERROR_ACCESS_DENIED (from memory). */
@@ -2000,7 +2000,7 @@ EXPORT BOOL GetCursorPos(POINT *point)
 }
 
 /* The pointer moved to a place on the screen, for the macro step Move Mouse
-   to Screen Position (CursorControlService.cs 49-59 and 286-290). The box
+   to Screen Position (CursorControlService.cs 49-59 and 289-293). The box
    has no pointer, and the place is on the screen of the computer it plugs
    into, whose size the box cannot learn, so the call fails as GetCursorPos
    does. */
@@ -6300,7 +6300,7 @@ static HANDLE open_hid_path(const WCHAR *name, DWORD access, int *taken)
 }
 
 /* CloseHandle for a hidraw node's descriptor, for the callers that hold
-   it as an IntPtr (SdlDeviceWrapper.cs 3445-3475, AudioPassthroughService's
+   it as an IntPtr (SdlDeviceWrapper.cs 3493-3523, AudioPassthroughService's
    jack watch): its pending reads end as canceled, as a close ends them on
    Windows, and the descriptor closes. Returns 1 when the handle was one. */
 static int close_hid_fd(HANDLE handle)
@@ -8667,7 +8667,7 @@ static void read_hid(uint64_t id)
    device (hDevice 0). PadForge turns the touchpad's mouse row to it
    (InputManager.Step1.UpdateDevices.cs 681-715), so that row is where a
    mapping finds the touchpad's click. The touchpad's own row has none
-   (MappingDisplayResolver.cs 2070-2077). The box has no such pointer, so
+   (MappingDisplayResolver.cs 2089-2096). The box has no such pointer, so
    this gives its mouse input, read from the kernel's event node for the
    touchpad.
 
@@ -9013,10 +9013,10 @@ static void pad_ticks(void)
 }
 
 /* The foreground window, for PadForge's foreground probe (InputService.cs
-   3008-3022) and the On-Screen Keyboard's layout (OskWindows.cs 108-113,
+   2988-3002) and the On-Screen Keyboard's layout (OskWindows.cs 108-113,
    KbmHidKeyMap.cs 512-521). The box has no window in front, so
    GetForegroundWindow returns NULL, as Windows does while no window has the
-   activation. PadForge then reads itself as behind (InputService.cs 3016) and
+   activation. PadForge then reads itself as behind (InputService.cs 2996) and
    asks for thread 0's layout. */
 EXPORT HANDLE GetForegroundWindow(void)
 {
@@ -9090,7 +9090,7 @@ EXPORT HANDLE GetKeyboardLayout(DWORD thread)
 /* GetKeyboardLayoutList: the user's layouts, which on the box are the one
    above. A count of 0 asks for the number alone. PadForge's recorder reads
    the list to tell which keys of an analog keyboard type a letter or a
-   digit (ProblemRecorderHost.cs 692), and an empty list would leave them
+   digit (ProblemRecorderHost.cs 743), and an empty list would leave them
    readable in a recording. */
 EXPORT int GetKeyboardLayoutList(int count, HANDLE *list)
 {
@@ -12722,7 +12722,7 @@ EXPORT BOOL PostThreadMessage(DWORD thread, uint32_t message, intptr_t wparam, i
 
 /* A macro's key step, a menu cell's key and a Text Block's Enter and Tab ask
    it for the key's scan code (InputManager.Step4b.EvaluateMacros.cs
-   8446-8451 and 8541-8546). */
+   8696-8701 and 8791-8796). */
 EXPORT DWORD MapVirtualKey(DWORD code, DWORD type)
 {
     return MapVirtualKeyW(code, type);
@@ -12784,7 +12784,7 @@ _Static_assert(sizeof(USB_INTERFACE_DESCRIPTOR) == 9, "USB_INTERFACE_DESCRIPTOR"
 _Static_assert(sizeof(WINUSB_PIPE_INFORMATION) == 12, "WINUSB_PIPE_INFORMATION");
 
 /* The interface handle. The node's descriptor stays the caller's, who closes
-   it after WinUsb_Free as on Windows (Ds3DirectService.cs 1344-1345). */
+   it after WinUsb_Free as on Windows (Ds3DirectService.cs 1385-1386). */
 struct winusb_pad
 {
     int fd;
@@ -12889,7 +12889,7 @@ EXPORT BOOL WinUsb_SetPipePolicy(HANDLE interface, uint8_t pipe, DWORD policy, D
 
 /* One input report, its ID first. With none within the pipe's timeout the
    read fails with ERROR_SEM_TIMEOUT, on which PadForge looks whether it
-   should stop and reads again (Ds3DirectService.cs 1118-1119). .NET's own
+   should stop and reads again (Ds3DirectService.cs 1159-1160). .NET's own
    signals end a wait early (EINTR), which reads as the same. A pad that is
    gone fails with ERROR_GEN_FAILURE, since hidraw answers EIO for it
    (hidraw.c, hidraw_read), and PadForge then lets it go. */

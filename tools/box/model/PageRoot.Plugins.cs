@@ -53,7 +53,7 @@ public sealed partial class PageRoot
                 }
             }
         });
-        // A pad of By Hand's (PluginSettingsView.xaml 273), which writes
+        // A pad of By Hand's (PluginSettingsView.xaml 274), which writes
         // both of its axes as one value (PluginSettingItems.cs 220-236). The
         // item's Value holds them as text, X then Y, each -100 to 100.
         // arg: { "x", "y" }.

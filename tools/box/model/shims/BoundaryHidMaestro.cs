@@ -2,8 +2,8 @@ extern alias hmcore;
 
 // HIDMaestro's context, at the box's edge. PadForge's Step 5 makes its
 // virtual controllers through HMContext (InputManager.Step5.VirtualDevices.cs
-// 2764-2841, HMaestroVirtualController.cs 571, KeyboardMouseVirtualController.cs
-// 296). On Windows a USB/IP controller is HIDMaestro's own emulated USB device,
+// 2764-2841, HMaestroVirtualController.cs 586, KeyboardMouseVirtualController.cs
+// 297). On Windows a USB/IP controller is HIDMaestro's own emulated USB device,
 // served by its USB/IP server and imported by usbip-win2's host controller,
 // which plugs it into Windows (UsbipBackend.CreateDevice). On the box the
 // device is the same HIDMaestro device, served to the gadget bridge
@@ -247,7 +247,7 @@ namespace HIDMaestro
         /// <summary>The profile the box puts on its cable for the one PadForge
         /// asks for: the USB model when the two share their main descriptor,
         /// so the frames PadForge builds from its own profile
-        /// (HMaestroVirtualController.cs 358-453) fit the controller's.
+        /// (HMaestroVirtualController.cs 358-453 at 068605b91) fit the controller's.
         /// Among HIDMaestro's profiles that holds for the four Xbox pairs
         /// alone. An Xbox pad's Bluetooth model would go out as the HID device
         /// the pad is over Bluetooth (PresentsBluetoothHid,
@@ -262,7 +262,7 @@ namespace HIDMaestro
         /// <summary>True when the box presents the USB model for a profile
         /// whose descriptor it does not share. Both build every input report
         /// from a state block (HMProfile.BuildsItsOwnReports), so PadForge
-        /// submits state alone (HMaestroVirtualController.cs 238-250), and
+        /// submits state alone (HMaestroVirtualController.cs 241-253), and
         /// the two blocks are the same, so a state fills the same bytes in
         /// both: the block is encoded from the state's own button bits and
         /// the six stick and trigger slots (HMController.cs 1219-1225). The
@@ -473,7 +473,7 @@ namespace HIDMaestro
         /// <summary>HMContext.Dispose (HMContext.cs 1423-1456): the live
         /// controllers go, then their ports. PadForge disposes its context
         /// only once the creates running in it have ended
-        /// (InputManager.Step5.VirtualDevices.cs 4375-4382), so no create is
+        /// (InputManager.Step5.VirtualDevices.cs 4376-4383), so no create is
         /// in flight here.</summary>
         public void Dispose()
         {

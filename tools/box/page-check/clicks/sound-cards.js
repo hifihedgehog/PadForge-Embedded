@@ -7,7 +7,7 @@
 // checks:
 // - The card's microphone comes as a row on Devices, drawn and online, where
 //   the box had none of it. PadForge walks its microphones again on Windows'
-//   endpoint notice (InputManager.Step1.UpdateDevices.cs 2981-3053) and else
+//   endpoint notice (InputManager.Step1.UpdateDevices.cs 2986-3058) and else
 //   once in 10 minutes, so a row that comes in seconds comes by the notice.
 // - Mute LED Mode at Follow Audio Device lists the card's two devices as the
 //   list opens, and one is picked (PadPage.xaml 12245-12277). The device's own
@@ -16,7 +16,7 @@
 //   and the status line reads Playing to and its name.
 // - With the card gone the line reads PadForge's words for a missing device
 //   in the caution color, and the row goes offline (RumbleAudioService.cs,
-//   ReconcileCore, PadPage.xaml.cs 2873-2879). The pick stays.
+//   ReconcileCore, PadPage.xaml.cs 2874-2880). The pick stays.
 // - With the card back the line reads Playing to its name again and the row
 //   is online.
 // The controller is deleted at the end, whatever happened before, and the

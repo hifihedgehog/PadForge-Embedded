@@ -11,7 +11,7 @@
 // for the Pi is the box's own build (tools/libvosk). Windows' speech
 // recognizer, PadForge's second engine, is not on the box. Each phrase the
 // dialog registers or removes goes through VoicePhraseRegistry, whose
-// RegistryChanged runs InputService's handler (InputService.cs 1038), which
+// RegistryChanged runs InputService's handler (InputService.cs 1042), which
 // rebuilds the microphones' objects and the pickers and saves the settings.
 using System.Collections;
 using System.ComponentModel;
@@ -56,7 +56,7 @@ namespace PadForge.Views
     {
         /// <summary>ShowDialog for the Voice Macros dialog (1111). The dialog
         /// loads as ShowDialog shows it, so its Loaded line runs
-        /// (RegisterVoicePhraseDialog.xaml.cs 91), and then the page shows it
+        /// (RegisterVoicePhraseDialog.xaml.cs 91 at 068605b91), and then the page shows it
         /// from the Devices view model. When it closes, its Closed runs, as in
         /// WPF, where the close raises Closed before ShowDialog returns
         /// (Window.cs 4391-4395 and 4560): first the dialog's own, which stops

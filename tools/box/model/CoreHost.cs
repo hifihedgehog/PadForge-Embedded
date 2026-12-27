@@ -168,7 +168,7 @@ public sealed class CoreHost
             _core.Start();
             WordRemoteLinkStopped();
             Strings.CultureChanged += WordRemoteLinkStopped;
-            // The Touch Controller's windows (MainWindow.xaml.cs 777).
+            // The Touch Controller's windows (MainWindow.xaml.cs 780).
             DisplayHost.Fingers.Join(_core.Input, _core.ViewModel);
             _core.SlotsClosingUp += FollowControllers;
             _root = new PageRoot(_core);
@@ -180,8 +180,8 @@ public sealed class CoreHost
             _flush = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(PassMs) };
             _flush.Tick += (_, _) => FlushAll();
             // MainWindow's always-on 5 s status lane, of which the box has
-            // the message line's decay (MainWindow.xaml.cs 3373-3378 and
-            // 3388-3393). The lane's other duties read Windows drivers.
+            // the message line's decay (MainWindow.xaml.cs 3377-3382 and
+            // 3392-3397). Its other duties read Windows drivers.
             var status = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(5) };
             status.Tick += (_, _) => _core.SweepStatusMessage();
             status.Start();

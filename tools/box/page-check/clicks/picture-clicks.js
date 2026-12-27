@@ -2,7 +2,7 @@
 // (web/flat-preview.js, ControllerModel2DView.xaml.cs 433-1275), the raw
 // picture of a custom Extended slot (web/schematic.js,
 // ControllerSchematicView.xaml.cs 270-816) and the Keyboard + Mouse picture
-// (web/kbm-preview.js, KBMPreviewView.xaml.cs 237-1049). The run makes each
+// (web/kbm-preview.js, KBMPreviewView.xaml.cs 237-1049 at 068605b91). The run makes each
 // controller with no device, as Add a Controller's tiles make one, with the
 // real mouse over the pictures, and deletes each at its end. args.part takes
 // one part alone: flat, touch, valve, raw or kbm. What it checks:

@@ -1,5 +1,5 @@
 // Checks the Shift Layer window's Flyout row (Views/ShiftActivatorDialog.xaml
-// 366-380) through the page on a box. The row sets how long the Shift Layer
+// 367-381) through the page on a box. The row sets how long the Shift Layer
 // Flyout shows a layer, on the display connected to the box. PadForge fills
 // it in InitFlyoutRow and shows it while the flyout is on under Extras,
 // Overlays (PadPage, LayerFlyoutIsOn), which it is unless the settings turn

@@ -100,7 +100,7 @@ namespace PadForge
 
     /// <summary>MainWindow.xaml.cs, PadForge's window, a view. The box makes
     /// one with no view, as Application.Current.MainWindow, whose DataContext
-    /// is the view model, as MainWindow.xaml.cs 338 sets it
+    /// is the view model, as MainWindow.xaml.cs 339 sets it
     /// (MainWindow.Services.cs). JoinNames is PadForge's own, copied from
     /// MainWindow.Automation.cs (lines.json).</summary>
     public partial class MainWindow : Window
@@ -117,7 +117,7 @@ namespace PadForge
         /// <summary>MainWindow.xaml.cs 57: the app's SettingsService, which
         /// pages and dialogs reach through Application.Current.MainWindow,
         /// the Extended card's Clone Device 1:1 among them (PadPage.xaml.cs
-        /// 6295-6298). It reads the services' own field, as PadForge's reads
+        /// 6318-6321). It reads the services' own field, as PadForge's reads
         /// the window's.</summary>
         public global::PadForge.Services.SettingsService SettingsService => Services?._settingsService;
     }

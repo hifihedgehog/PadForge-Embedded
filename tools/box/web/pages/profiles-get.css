@@ -1,6 +1,6 @@
 /* The Get Profiles dialog (Views/GetProfilesDialog.xaml,
    pages/profiles-get.js) in the shared window, Wide with the X
-   (Dialogs.xaml 644-648 and 687-692), at the size pages/profiles-get.js
+   (Dialogs.xaml 644-648 and 687-692 at 068605b91), at the size pages/profiles-get.js
    sets for the tab (SizeFor, GetProfilesDialog.xaml.cs 63-64), whatever
    the shared window's cap (ApplySize, 147-168). The body does not scroll
    (ScrollsBody, Dialogs.xaml 661-663): the tabs at its top and the tab's
@@ -11,13 +11,13 @@
 /* The tabs' line (63-65): 24 at its sides and 16 over it. */
 .gp-dialog .gp-head { flex: none; display: flex; flex-wrap: wrap; gap: 12px 16px; margin: 16px 24px 0; }
 .gp-dialog .gp-tabs { align-self: center; }
-/* DialogSegmentRadio (Dialogs.xaml 448-451): 30 tall at the least with 14
+/* DialogSegmentRadio (Dialogs.xaml 450-453): 30 tall at the least with 14
    at its sides. */
 .gp-dialog .gp-tabs > .segment { min-height: 30px; padding-inline-start: 14px; padding-inline-end: 14px; }
 .gp-dialog .gp-pane { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
 
 /* Starters (99-127): the list 12 in, its rows DialogOptionItem
-   (Dialogs.xaml 374-397) with StarterItem's 16 before the list's edge
+   (Dialogs.xaml 374-397 at 068605b91) with StarterItem's 16 before the list's edge
    while its bar shows (26-31). */
 .gp-dialog .gp-starters-body { margin: 12px; }
 .gp-dialog .gp-starters { flex: 1 1 auto; min-height: 0; overflow-x: hidden; overflow-y: auto; }
@@ -34,7 +34,7 @@
 .gp-dialog .gp-starter.picked { background: var(--EmberCardPickBrush); border-color: var(--EmberEdgeBrush); }
 .gp-dialog .gp-starter-line { display: flex; align-items: center; min-width: 0; }
 .gp-dialog .gp-starter-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; font-weight: 600; }
-/* DialogTag (Dialogs.xaml 443) on PillChip (App.xaml 1140) on ChipSteel
+/* DialogTag (Dialogs.xaml 445) on PillChip (App.xaml 1141) on ChipSteel
    (ControllerIcons.xaml 91-101): a pill 22 tall at the least, corners 11,
    9 at its sides, the raised fill inside the pill line, its words 12 in
    the secondary text, 10 after the name. */
@@ -129,7 +129,7 @@
 .gp-dialog .gp-chip[aria-pressed="true"] { border-color: var(--EmberBrush); background: var(--EmberCardPickBrush); color: var(--EmberHotBrush); }
 .gp-dialog .gp-sort-mark { margin-inline-start: 5px; font-size: 9px; opacity: 0.7; }
 
-/* A config's tags (520-551), PillChip (App.xaml 1140) on ChipSteel
+/* A config's tags (520-551), PillChip (App.xaml 1140 at 068605b91) on ChipSteel
    (ControllerIcons.xaml 91-101), 6 before each: the Steam Deck's cold,
    and Legacy in the wait gold. */
 .gp-dialog .gp-config-line { display: flex; align-items: center; min-width: 0; }
@@ -245,7 +245,7 @@
 .gp-dialog .gp-drop-kinds { margin-top: 6px; color: var(--TextFillColorTertiaryBrush); font-size: 13px; overflow-wrap: break-word; }
 .gp-dialog .gp-problem { flex: none; margin-top: 10px; color: var(--WaitBrush); font-size: 13px; overflow-wrap: break-word; }
 
-/* The foot (35-56): DialogFootPanel (Dialogs.xaml 27-31), its parts in
+/* The foot (35-56): DialogFootPanel (Dialogs.xaml 27-31 at 068605b91), its parts in
    the middle of their line, the note first, taking the room the buttons
    leave from a basis of 160 (DialogFootNote, 159-163), 13 in the tertiary
    text and wrapping, and the buttons against its end. */
