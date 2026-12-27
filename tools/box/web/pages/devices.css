@@ -306,7 +306,7 @@
 /* Short of room a name may use 10 of the 14 before the next one, and its
    words wrap. */
 .dv-card.narrow .dv-label-name { margin-inline-end: -10px; white-space: normal; overflow-wrap: anywhere; }
-.dv-card.narrow .dv-label-usedby { width: min-content; white-space: normal; }
+.dv-card.narrow .dv-label-usedby { width: min-content; white-space: normal; word-break: keep-all; }
 
 /* NoMatchLine (833-836): the board's small text, tertiary, wrapping, 18
    in, 16 from the end and 12 over the rest. */
@@ -702,7 +702,7 @@
    the line's middle. The type keeps its longest word whole, and the
    buttons go under it where they have no room beside it. */
 .dv-typeline-id { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; }
-.dv-idtype { flex: 1 1 min-content; color: var(--TextFillColorTertiaryBrush); overflow-wrap: break-word; }
+.dv-idtype { flex: 1 1 min-content; color: var(--TextFillColorTertiaryBrush); overflow-wrap: break-word; word-break: keep-all; }
 .dv-typeline-ends { display: flex; flex-wrap: wrap; gap: 8px 10px; max-width: 100%; }
 .dv-typeline-ends > .ui-button { max-width: 100%; min-height: 30px; padding: 0 11px; border-radius: 8px; font-size: 13px; }
 /* DeviceNotice and DeviceWarning (104-111): the small text, wrapping,

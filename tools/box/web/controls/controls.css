@@ -985,7 +985,7 @@ html[dir="rtl"] .ui-scrollbar { left: anchor(left); }
 .fold-summary { flex: none; font-family: var(--BodyFontFamily); font-size: 13px; line-height: normal; color: var(--fold-summary); }
 .fold-part.expanded > .fold-line > .fold-summary { display: none; }
 .fold-end { flex: 0 1000 auto; display: flex; align-items: center; min-width: min-content; }
-.fold-end > .reset-all { min-width: min-content; white-space: normal; }
+.fold-end > .reset-all { min-width: min-content; white-space: normal; word-break: keep-all; }
 .fold-card:not(.expanded) > .fold-line > .fold-end > [data-part="action"] { display: none; }
 
 /* FoldCard (FoldPart.cs 148-317; ControllerIcons.xaml 507-609): a part

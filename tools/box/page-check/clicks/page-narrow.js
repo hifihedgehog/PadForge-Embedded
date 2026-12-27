@@ -256,19 +256,21 @@
             seen[n] = true;
         });
         // A word that breaks into three pieces or more, each a few letters. A
-        // hyphen or a slash is a place to break at. Thai, Lao, Burmese, Khmer,
-        // Japanese and Chinese have no spaces between words, and a browser
-        // knows by itself where theirs end.
+        // hyphen or a slash is a place to break at. Thai, Lao, Burmese and
+        // Khmer have no spaces between words, and a browser knows by itself
+        // where theirs end. Japanese and Chinese break between any two signs,
+        // which reads well until a line holds a single one.
         list.forEach(function (p) {
             var node = Array.from(p.el.childNodes).filter(function (c) { return c.nodeType === 3 && c.nodeValue.trim(); })[0];
             if (!node || p.style.visibility === "hidden") return;
-            var words = /[^\s\-\u2010-\u2015\/\u0E00-\u0EFF\u1000-\u109F\u1780-\u17FF\u3040-\u30FF\u3400-\u9FFF]{4,}/g, m, range = document.createRange(), em = parseFloat(p.style.fontSize);
+            var words = /[^\s\-\u2010-\u2015\/\u0E00-\u0EFF\u1000-\u109F\u1780-\u17FF\u3040-\u30FF\u3400-\u9FFF]{4,}|[\u3040-\u30FF\u3400-\u9FFF]{3,}/g, m, range = document.createRange(), em = parseFloat(p.style.fontSize);
             while ((m = words.exec(node.nodeValue))) {
+                var signs = /[\u3040-\u30FF\u3400-\u9FFF]/.test(m[0]);
                 range.setStart(node, m.index);
                 range.setEnd(node, m.index + m[0].length);
                 var rows = {}, widest = 0;
                 Array.from(range.getClientRects()).forEach(function (l) { rows[Math.round(l.top)] = true; widest = Math.max(widest, l.width); });
-                if (Object.keys(rows).length < 3 || widest > 4 * em) continue;
+                if (Object.keys(rows).length < 3 || widest > 4 * em || signs && m[0].length / Object.keys(rows).length >= 2) continue;
                 var w = name(p.el) + " breaks a word into " + Object.keys(rows).length;
                 if (!seen[name(p.el)]) found.push(w);
                 seen[name(p.el)] = true;
