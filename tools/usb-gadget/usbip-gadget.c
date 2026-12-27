@@ -1279,7 +1279,7 @@ static struct {
    one back every ten minutes. The next report with a line tells how many went
    without. PadForge keeps such reports out of its own diagnostics too, since a
    rumble pushed out the lines they are kept for
-   (HMaestroVirtualController.cs 2186-2189). */
+   (HMaestroVirtualController.cs 2181-2184). */
 #define OUT_LINES 200
 #define OUT_BACK_NS 600000000000LL
 struct out_lines {

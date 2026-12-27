@@ -400,7 +400,7 @@ public sealed partial class PageRoot : INotifyPropertyChanged
         Add(gw, typeof(PadViewModel), "StopMapAll", (o, _, _) => ((PadViewModel)o).StopMapAll());
         // A Force Feedback motor's Test: LeftMotor_Click and RightMotor_Click
         // (PadPage.xaml.cs 4587-4597) run FireTestLeftMotor and
-        // FireTestRightMotor (PadViewModel.cs 9019 and 9023), and
+        // FireTestRightMotor (PadViewModel.cs 9018 and 9022), and
         // MainWindow's handlers send that motor's test through
         // SendTestMotor (MainWindow.xaml.cs 1065-1074, in
         // MainWindowServices). No arg.
@@ -426,7 +426,7 @@ public sealed partial class PageRoot : INotifyPropertyChanged
         Add(gw, typeof(PadViewModel), "RefreshAudioGroup", (o, _, _) => ((PadViewModel)o).RefreshAudioGroup());
         // The Mirror Source picker, each time its list opens (PadPage.xaml
         // 12848): MirrorSource_DropDownOpened (PadPage.xaml.cs 2710-2713)
-        // runs RefreshMirrorSources (PadViewModel.cs 7390-7451), which makes
+        // runs RefreshMirrorSources (PadViewModel.cs 7389-7450), which makes
         // the list again in place and keeps the picked Id. No arg.
         Add(gw, typeof(PadViewModel), "RefreshMirrorSources", (o, _, _) => ((PadViewModel)o).RefreshMirrorSources());
         // The Bass Shakers group's lists, read again as its section comes on
@@ -434,14 +434,14 @@ public sealed partial class PageRoot : INotifyPropertyChanged
         // RefreshBassShakersGroup when Rumble & Haptics opens on another of
         // its groups and the slot has this one (PadPage.xaml.cs 4753-4756),
         // which reads the output devices and the voices' rows again
-        // (PadViewModel.cs 8984-8988). The page asks for it each time the
+        // (PadViewModel.cs 8983-8987). The page asks for it each time the
         // section comes on the page for a slot with the group
         // (pages/pad-rumble.js). No arg.
         Add(gw, typeof(PadViewModel), "RefreshBassShakersGroup", (o, _, _) => ((PadViewModel)o).RefreshBassShakersGroup());
         // The Output Device picker, each time its list opens (PadPage.xaml
         // 8602): RumbleAudioEndpoint_DropDownOpened (PadPage.xaml.cs
         // 2717-2718) runs RefreshRumbleAudioEndpoints (PadViewModel.cs
-        // 8053-8106), which makes the list again in place and keeps the
+        // 8052-8105), which makes the list again in place and keeps the
         // picked Id. No arg.
         Add(gw, typeof(PadViewModel), "RefreshRumbleAudioEndpoints", (o, _, _) => ((PadViewModel)o).RefreshRumbleAudioEndpoints());
         // The Mappings list's head cells change width (PadPage.xaml 3857-3861):

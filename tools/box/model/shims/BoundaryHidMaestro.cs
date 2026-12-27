@@ -2,7 +2,7 @@ extern alias hmcore;
 
 // HIDMaestro's context, at the box's edge. PadForge's Step 5 makes its
 // virtual controllers through HMContext (InputManager.Step5.VirtualDevices.cs
-// 2764-2841, HMaestroVirtualController.cs 586, KeyboardMouseVirtualController.cs
+// 2764-2841, HMaestroVirtualController.cs 582, KeyboardMouseVirtualController.cs
 // 297). On Windows a USB/IP controller is HIDMaestro's own emulated USB device,
 // served by its USB/IP server and imported by usbip-win2's host controller,
 // which plugs it into Windows (UsbipBackend.CreateDevice). On the box the
@@ -130,7 +130,7 @@ namespace HIDMaestro
             && issue.JsonPath.StartsWith("$.valueSources", StringComparison.Ordinal);
 
         /// <summary>The embedded catalog file behind a label
-        /// (ControllerProfile.cs 2933-2969) without the registry roots of its
+        /// (ControllerProfile.cs 2813-2849) without the registry roots of its
         /// value sources, or null when it has none.</summary>
         private static string WithoutRegistryRoots(string label)
         {
@@ -262,12 +262,12 @@ namespace HIDMaestro
         /// <summary>True when the box presents the USB model for a profile
         /// whose descriptor it does not share. Both build every input report
         /// from a state block (HMProfile.BuildsItsOwnReports), so PadForge
-        /// submits state alone (HMaestroVirtualController.cs 241-253), and
+        /// submits state alone (HMaestroVirtualController.cs 239-251), and
         /// the two blocks are the same, so a state fills the same bytes in
         /// both: the block is encoded from the state's own button bits and
-        /// the six stick and trigger slots (HMController.cs 1219-1225). The
+        /// the six stick and trigger slots (HMController.cs 1198-1204). The
         /// controller takes those slots from the profile asked for and
-        /// encodes by the form it presents (HMController.cs 754-798, from
+        /// encodes by the form it presents (HMController.cs 750-777, from
         /// HIDMaestro 0547a949, whose case is this one: switch-pro's right
         /// stick is on Rx and Ry, switch-pro-usb's on Z and Rz). Among
         /// HIDMaestro's profiles that holds for six Nintendo pairs, the
@@ -473,7 +473,7 @@ namespace HIDMaestro
         /// <summary>HMContext.Dispose (HMContext.cs 1423-1456): the live
         /// controllers go, then their ports. PadForge disposes its context
         /// only once the creates running in it have ended
-        /// (InputManager.Step5.VirtualDevices.cs 4376-4383), so no create is
+        /// (InputManager.Step5.VirtualDevices.cs 4375-4382), so no create is
         /// in flight here.</summary>
         public void Dispose()
         {
@@ -555,7 +555,7 @@ namespace HIDMaestro
         public static extern ref UsbipEmulatedDevice DeviceOf(UsbipServer.Connection c);
 
         /// <summary>HMController's constructor for a controller made without
-        /// a lease (HMController.cs 723-725). The lease's index and identity
+        /// a lease (HMController.cs 719-721). The lease's index and identity
         /// are the box port's, so the controller's own Slot and Lease stay
         /// unset. Neither is read outside HIDMaestro, and its teardown
         /// disposes a lease only when there is one (HMContext.cs

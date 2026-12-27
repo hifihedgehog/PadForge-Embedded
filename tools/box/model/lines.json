@@ -3959,78 +3959,78 @@
     "parts": [
       {
         "first": 1,
-        "last": 1222
+        "last": 1221
       },
       {
         "text": "                // The box presents a model for an empty pick (KbmDefaults.cs).\n                var caps = KbmDeviceCatalog.CapsOf(BoxModel.KbmDefaults.Keyboard(_kbmConfig?.KeyboardDevice));"
       },
       {
-        "first": 1224,
-        "last": 1243
+        "first": 1223,
+        "last": 1242
       },
       {
         "text": "                var caps = KbmDeviceCatalog.CapsOf(BoxModel.KbmDefaults.Mouse(_kbmConfig?.MouseDevice));"
       },
       {
-        "first": 1245,
-        "last": 6905
+        "first": 1244,
+        "last": 6904
       },
       {
         "text": "            // The box reads a hidraw node's own bus (shims/BoundaryHidWrite.cs).\n            => !(PadForge.Common.Input.BoundaryHidWrite.BusOf(ud.DevicePath) is int bus ? bus == PadForge.Common.Input.BoundaryHidWrite.BUS_BLUETOOTH\n                : (ud.DevicePath ?? \"\").IndexOf(\"{00001124\", StringComparison.OrdinalIgnoreCase) >= 0)"
       },
       {
-        "first": 6907,
-        "last": 6940
+        "first": 6906,
+        "last": 6939
       },
       {
         "text": "                // The box reads a hidraw node's own bus (shims/BoundaryHidWrite.cs).\n                return PadForge.Common.Input.BoundaryHidWrite.BusOf(ud.DevicePath) is int bus ? bus == PadForge.Common.Input.BoundaryHidWrite.BUS_BLUETOOTH\n                    : (ud.DevicePath ?? \"\").IndexOf(\"{00001124\", StringComparison.OrdinalIgnoreCase) >= 0;"
       },
       {
-        "first": 6942,
-        "last": 7249
+        "first": 6941,
+        "last": 7248
       },
       {
         "text": "        // The box runs FPS Mouse alone (the setter below).\n        private string _pointerMode = \"FpsMouse\";"
       },
       {
-        "first": 7251,
-        "last": 7257
+        "first": 7250,
+        "last": 7256
       },
       {
         "text": "            // Mouse and the two border modes place the cursor on the PC's\n            // screen, which the box does not see. They are left out,\n            // so the box holds FpsMouse whatever it is given: a setting\n            // brought from a PC, either reset (7075, 7101) or a Set Pointer\n            // Mode step (InputService.cs 910).\n            set => SetProperty(ref _pointerMode, \"FpsMouse\");"
       },
       {
-        "first": 7259,
-        "last": 7410
+        "first": 7258,
+        "last": 7409
       },
       {
         "text": "                        // A list of the box's own outputs whose sound can be taken off\n                        // (shims/BoundaryAudioEndpoints.cs). Windows gives every\n                        // output a loopback.\n                        using (dev)\n                            if (dev.LoopbackPcm != null) desired.Add(new MirrorSourceOption { Id = dev.ID, Name = dev.FriendlyName });"
       },
       {
-        "first": 7413,
-        "last": 10428
+        "first": 7412,
+        "last": 10427
       }
     ],
     "check": {
       "16": "namespace PadForge.ViewModels",
-      "1223": "var caps = KbmDeviceCatalog.CapsOf(_kbmConfig?.KeyboardDevice);",
-      "1244": "var caps = KbmDeviceCatalog.CapsOf(_kbmConfig?.MouseDevice);",
-      "6905": "private static bool IsUsbDs4WithAudio(PadForge.Engine.Data.UserDevice ud)",
-      "6906": "=> (ud.DevicePath ?? \"\").IndexOf(\"{00001124\", StringComparison.OrdinalIgnoreCase) < 0",
-      "6907": "&& !PadForge.Common.Input.RemoteLinkOutputRouter.IsPeerPath(ud.DevicePath)",
-      "6940": "if ((ushort)ud.ProdId != 0x0CE6 && (ushort)ud.ProdId != 0x0DF2) return false;",
-      "6941": "return (ud.DevicePath ?? \"\").IndexOf(\"{00001124\", StringComparison.OrdinalIgnoreCase) >= 0;",
-      "7250": "private string _pointerMode = \"Mouse\";",
-      "7255": "public string PointerMode",
-      "7257": "get => _pointerMode;",
-      "7258": "set => SetProperty(ref _pointerMode, string.IsNullOrEmpty(value) ? \"Mouse\" : value);",
-      "7323": "_resetPointerModeCommand ??= new RelayCommand(() => PointerMode = \"Mouse\");",
-      "7349": "PointerMode = \"Mouse\";",
-      "10428": "}"
+      "1222": "var caps = KbmDeviceCatalog.CapsOf(_kbmConfig?.KeyboardDevice);",
+      "1243": "var caps = KbmDeviceCatalog.CapsOf(_kbmConfig?.MouseDevice);",
+      "6904": "private static bool IsUsbDs4WithAudio(PadForge.Engine.Data.UserDevice ud)",
+      "6905": "=> (ud.DevicePath ?? \"\").IndexOf(\"{00001124\", StringComparison.OrdinalIgnoreCase) < 0",
+      "6906": "&& !PadForge.Common.Input.RemoteLinkOutputRouter.IsPeerPath(ud.DevicePath)",
+      "6939": "if ((ushort)ud.ProdId != 0x0CE6 && (ushort)ud.ProdId != 0x0DF2) return false;",
+      "6940": "return (ud.DevicePath ?? \"\").IndexOf(\"{00001124\", StringComparison.OrdinalIgnoreCase) >= 0;",
+      "7249": "private string _pointerMode = \"Mouse\";",
+      "7254": "public string PointerMode",
+      "7256": "get => _pointerMode;",
+      "7257": "set => SetProperty(ref _pointerMode, string.IsNullOrEmpty(value) ? \"Mouse\" : value);",
+      "7322": "_resetPointerModeCommand ??= new RelayCommand(() => PointerMode = \"Mouse\");",
+      "7348": "PointerMode = \"Mouse\";",
+      "10427": "}"
     },
     "prefix": "",
     "suffix": "",
-    "sha": "80f0ce8c3bffed55",
+    "sha": "f550abdd878d0ab7",
     "left": "f91e5205e4f49df6"
   },
   {
@@ -10267,7 +10267,7 @@
       },
       {
         "first": 554,
-        "last": 4502
+        "last": 4501
       }
     ],
     "check": {
@@ -10276,11 +10276,11 @@
       "552": "return new KbmBuild(cfg.KeyboardEnabled ? cfg.KeyboardDevice : null,",
       "553": "cfg.MouseEnabled ? cfg.MouseDevice : null);",
       "556": "private KbmBuild CaptureKbmBuild(int padIndex) => DesiredKbmBuild(padIndex);",
-      "4502": "}"
+      "4501": "}"
     },
     "prefix": "",
     "suffix": "",
-    "sha": "0aecd86f972a34ed",
+    "sha": "74deaf5aa9219774",
     "left": "a4b70b6d750318e6"
   },
   {
