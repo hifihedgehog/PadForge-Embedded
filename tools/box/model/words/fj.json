@@ -81,7 +81,7 @@
   "FlydigiScreen_Note_Apex4": "Semata na controller ena cable. Me baleta na vakauta, e veisautaka na PadForge me Xbox mode ka taura mai na Xbox driver ni Linux, ka qai vakalesuya ruarua.",
   "FlydigiScreen_Apex4Confirm": "Ena veisautaka na PadForge na controller ki na Xbox mode, taura mai na Xbox driver ni Linux me baleta na vakauta, ka qai vakalesuya ka veisautaka tale ki na DInput mode. Kauta tani taumada na plug ni Xbox 360 controller tale kece. Vakauta ena gauna oqo?",
   "FlydigiScreen_Step_Binding": "Tauri tiko na controller mai vua na Linux\u2026",
-  "FlydigiScreen_Fail_BindFailed": "E sega ni vakatara na Linux me taura na PadForge na controller, sa koya e sega ni vakauti e dua na ka. Veisautaka tale ki na DInput mode ena kena switch.",
+  "FlydigiScreen_Fail_BindFailed": "E sega ni vakatara na Linux me taura na PadForge na controller, sa koya e sega ni vakauti e dua na ka.",
   "Box_SetUp_Title": "Vakarautaka na Wi-Fi",
   "Box_SetUp_Lead": "Digitaka na network e sema kina na PadForge.",
   "Box_SetUp_None": "E sega ni kunei e dua na Wi-Fi network. Tosoya na iyaya e cakacaka tiko kina na PadForge me voleka cake ki na nomu router, ka tekivutaka tale na iyaya.",

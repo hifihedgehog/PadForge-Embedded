@@ -214,7 +214,6 @@
         Pad_ResetWheel: "Reset Wheel", // 4204
         Pad_RightMotorLabel: "Right Motor", // 3693
         Pad_RightTrigger: "Right Trigger", // 1995
-        Pad_RumbleAudio_BluetoothHint: "Bluetooth audio devices add noticeable latency.", // 5310
         Pad_RumbleAudio_Card_Desc: "Works with Xbox, DualShock 3, DualShock 4 / DualSense, and Nintendo Switch Pro virtual controllers, plus Extended virtual controllers with force feedback, such as racing wheels. It also works with the Steam Deck Controller (Composite), the SInput Gamepad and the Joypad-OS Steam Input Gamepad. Game feedback and Test Rumble play through the audio output. Macro rumble stays on the controller.", // 5299
         Pad_RumbleAudio_ChannelMode: "Channel Mode", // 5311
         Pad_RumbleAudio_ChannelMode_Tooltip: "Mono plays every voice on all speaker channels. Controller Stereo splits them like the controller: low motor and left trigger on the left channel, high motor and right trigger on the right.", // 5312

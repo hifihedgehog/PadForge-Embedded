@@ -94,7 +94,7 @@
   "FlydigiScreen_Note_Apex4": "Huza kontorola ukoresheje umugozi. Mu kohereza, PadForge iyishyira mu buryo bwa Xbox kandi ikayikura kuri driver ya Xbox ya Linux, hanyuma ikabisubiza byombi uko byari.",
   "FlydigiScreen_Apex4Confirm": "PadForge izashyira kontorola mu buryo bwa Xbox, iyikure kuri driver ya Xbox ya Linux mu kohereza, hanyuma iyisubizeyo kandi iyisubize mu buryo bwa DInput. Banza ucomokore izindi kontorola zose za Xbox 360. Ohereza nonaha?",
   "FlydigiScreen_Step_Binding": "Irakura kontorola kuri Linux\u2026",
-  "FlydigiScreen_Fail_BindFailed": "Linux ntiyemereye PadForge gufata kontorola, bityo nta cyoherejwe. Yisubize mu buryo bwa DInput ukoresheje switch yayo.",
+  "FlydigiScreen_Fail_BindFailed": "Linux ntiyemereye PadForge gufata kontorola, bityo nta cyoherejwe.",
   "Box_SetUp_Title": "Tegura Wi-Fi",
   "Box_SetUp_Lead": "Hitamo umuyoboro PadForge yihuza na wo.",
   "Box_SetUp_None": "Nta miyoboro ya Wi-Fi yabonetse. Igiza igikoresho PadForge ikoreraho hafi ya router yawe, maze wongere ugitangize.",

@@ -566,12 +566,16 @@ static class RoomCheck
     }
 
     /// <summary>A bridge that ends by itself is started again, soon at first
-    /// and once in a while from then on, until its port is unplugged. A script
-    /// that ends at once stands in for it.</summary>
+    /// and once in a while from then on, until its port is unplugged. From
+    /// then on it says nothing twice, so a board without the bridge's driver
+    /// does not put the same lines on its card each minute. A script that ends
+    /// at once, after gadget-run's lines for such a board, stands in for
+    /// it.</summary>
     static void TheBridgeStartsAgain()
     {
         string folder = Directory.CreateTempSubdirectory("room-check").FullName, runs = Path.Combine(folder, "runs"), script = Path.Combine(folder, "run.sh");
-        File.WriteAllText(script, "echo run >> " + runs + "\n");
+        File.WriteAllText(script, "echo run >> " + runs + "\necho gadget-run: socket, uptime $(cut -d' ' -f1 /proc/uptime)\n"
+            + "echo gadget-run: no USB device controller under /sys/class/udc\n");
         var lines = new System.Collections.Concurrent.ConcurrentQueue<string>();
         var port = new BoxModel.BoxGadget(script, null, lines.Enqueue, false) { RestartMs = 20, RestartLateMs = 600 };
         int Runs() => File.Exists(runs) ? File.ReadAllLines(runs).Length : 0;
@@ -580,6 +584,7 @@ static class RoomCheck
             for (var until = DateTime.UtcNow.AddSeconds(seconds); !done() && DateTime.UtcNow < until;) Thread.Sleep(10);
             return done();
         }
+        port.LinkDown += (at, word) => port.Note("link down on port " + at + " (" + word + ")");
         port.Plug(0, "socket", BoxModel.CableRoom.Form(Ds4));
         Expect("a bridge that ends at once is started five times more at once", Within(20, () => Runs() >= 6), Runs() + " runs");
         var watch = System.Diagnostics.Stopwatch.StartNew();
@@ -587,6 +592,20 @@ static class RoomCheck
         Expect("and goes on being started, with longer waits", Runs() == 8 && watch.ElapsedMilliseconds > 900
             && lines.Count(l => l.EndsWith("Starting it again.")) == 5 && lines.Any(l => l.EndsWith("Starting it again in a minute.")),
             Runs() + " runs, the last two in " + watch.ElapsedMilliseconds + " ms");
+        // The five quick starts say everything, and the ones after them
+        // together once more at most.
+        string[] starts = { "gadget-run: socket", "gadget-run: no USB", "box-gadget: link down on port 0 (exit)" };
+        string Said() => string.Join(", ", starts.Select(s => lines.Count(l => l.StartsWith(s))).Append(lines.Count(l => l.EndsWith("in a minute."))));
+        bool Once(int rounds) => starts.All(s => lines.Count(l => l.StartsWith(s)) is var n && n >= 5 * rounds && n <= 6 * rounds)
+            && lines.Count(l => l.EndsWith("in a minute.")) == rounds;
+        Within(20, () => Runs() >= 10);
+        Expect("and what it says each time is told once from then on", Once(1), Said());
+        port.Unplug(0);
+        Thread.Sleep(200);
+        int first = Runs();
+        port.Plug(0, "socket", BoxModel.CableRoom.Form(Ds4));
+        Within(20, () => Runs() >= first + 9);
+        Expect("and again after the next plug", Once(2), Said());
         port.Unplug(0);
         int then = Runs();
         Thread.Sleep(900);

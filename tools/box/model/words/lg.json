@@ -84,7 +84,7 @@
   "FlydigiScreen_Note_Apex4": "Yunga controller ne waya. Okusobola okusindika, PadForge egikyusa okugenda ku nkola ya Xbox n'egiggya ku driver ya Xbox eya Linux, olwo n'ebizzaawo byombi.",
   "FlydigiScreen_Apex4Confirm": "PadForge ejja kukyusa controller egende ku nkola ya Xbox, egiggye ku driver ya Xbox eya Linux okusobola okusindika, olwo egizzeeyo era egikyuse edde ku nkola ya DInput. Sooka oggyeko controller endala zonna eza Xbox 360. Okusindika kati?",
   "FlydigiScreen_Step_Binding": "Eggya controller ku Linux\u2026",
-  "FlydigiScreen_Fail_BindFailed": "Linux teyakkirizza PadForge kutwala controller, n'olwekyo tewali kisindikiddwa. Kozesa switch yaayo okugizza ku nkola ya DInput.",
+  "FlydigiScreen_Fail_BindFailed": "Linux teyakkirizza PadForge kutwala controller, n'olwekyo tewali kisindikiddwa.",
   "Box_SetUp_Title": "Teekateeka Wi-Fi",
   "Box_SetUp_Lead": "Londa omutimbagano PadForge gw'eneeyungako.",
   "Box_SetUp_None": "Tewali mutimbagano gwa Wi-Fi guzuuliddwa. Sembeza ekyuma PadForge kw'ekolera kumpi ne router yo, oddemu okitandike.",

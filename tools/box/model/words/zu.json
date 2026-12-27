@@ -121,7 +121,7 @@
   "FlydigiScreen_Note_Apex4": "Xhuma isilawuli ngekhebula. Ukuze kuthunyelwe, i-PadForge isishintshela kumodi ye-Xbox futhi isithatha kudrayiva ye-Xbox ye-Linux, bese ibuyisela kokubili.",
   "FlydigiScreen_Apex4Confirm": "I-PadForge izoshintshela isilawuli kumodi ye-Xbox, isithathe kudrayiva ye-Xbox ye-Linux ukuze kuthunyelwe, bese isibuyisela kuyo futhi isibuyisele kumodi ye-DInput. Qala ngokukhipha zonke ezinye izilawuli ze-Xbox 360. Thumela manje?",
   "FlydigiScreen_Step_Binding": "Isilawuli sithathwa ku-Linux\u2026",
-  "FlydigiScreen_Fail_BindFailed": "I-Linux ayivumelanga i-PadForge ukuthi ithathe isilawuli, ngakho akukho okuthunyelwe. Sibuyisele kumodi ye-DInput ngeswishi yaso.",
+  "FlydigiScreen_Fail_BindFailed": "I-Linux ayivumelanga i-PadForge ukuthi ithathe isilawuli, ngakho akukho okuthunyelwe.",
   "Box_SetUp_Title": "Setha i-Wi-Fi",
   "Box_SetUp_Lead": "Khetha inethiwekhi i-PadForge ezoxhuma kuyo.",
   "Box_SetUp_None": "Awekho amanethiwekhi e-Wi-Fi atholakele. Sondeza idivayisi i-PadForge esebenza kuyo kurutha yakho bese uyiqala kabusha.",

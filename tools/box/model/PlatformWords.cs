@@ -219,7 +219,7 @@ internal static class PlatformWords
         ["Extras_RemoteLink_PairHowTo"] = "Turn Remote Link on in PadForge on the other device. It shows here, and you compare a short code " +
             "on both screens.",
         ["RemoteLink_PairTitle"] = "Pair with Another Device?",
-        ["Import_Tr_RemoteTarget"] = "reWASD sent this controller to another device through an adapter. PadForge plays it on " +
+        ["Import_Tr_RemoteTarget"] = "reWASD sent this controller to another device through an adapter. PadForge uses it on " +
             "this device, and Remote Link sends it to another device running PadForge.",
         // Remote Link's other words for the device it pairs with (Strings.resx
         // 569, 571, 1122-1123, 4540, 5817, 5831, 5834, 5840 and 5843). It is a
@@ -386,8 +386,7 @@ internal static class PlatformWords
         ["FlydigiScreen_Apex4Confirm"] = "PadForge will switch the controller to Xbox mode, take it from Linux\u2019s Xbox driver for the send, then " +
             "give it back and switch it back to DInput mode. Unplug every other Xbox 360 controller first. Send now?",
         ["FlydigiScreen_Step_Binding"] = "Taking the controller from Linux\u2026",
-        ["FlydigiScreen_Fail_BindFailed"] = "Linux did not let PadForge take the controller, so nothing was sent. Switch it back to DInput mode " +
-            "with its own switch.",
+        ["FlydigiScreen_Fail_BindFailed"] = "Linux did not let PadForge take the controller, so nothing was sent.",
         // The words of what only the box has: the Wi-Fi
         // setup view and the first visit's view (web/setup.html and
         // web/first-visit.html), the page server's two refusals
@@ -842,8 +841,7 @@ internal static class PlatformWords
         // on. The box hears what a computer plays to a virtual PlayStation
         // controller, the one kind that takes sound.
         ["Pad_AudioTriggerRumble_Description"] = "Drive the trigger motors from the bass in the sound your computer plays to " +
-            "this virtual controller. Only a PlayStation virtual controller takes sound. Game-driven trigger force overrides " +
-            "while it\u2019s active.",
+            "this virtual controller. Only a PlayStation virtual controller takes sound.",
         ["Settings_AudioRumbleDesc"] = "Drive controller rumble from the bass in the sound your computer plays to this virtual " +
             "controller. Only a PlayStation virtual controller takes sound.",
         ["Pad_AudioRumble_FoldHint"] = "Rumble from the bass in your computer\u2019s sound",

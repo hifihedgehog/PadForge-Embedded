@@ -61,7 +61,7 @@
   "FlydigiScreen_Note_Apex4": "Fa cable ka controller no ho. S\u025b \u025bresoma a, PadForge sesa no k\u0254 Xbox mode na \u025bgye no fi Linux Xbox driver no nsam, na afei \u025bsan de abien no nyinaa k\u0254 s\u025bnea na \u025bte.",
   "FlydigiScreen_Apex4Confirm": "PadForge b\u025bsesa controller no ak\u0254 Xbox mode, na \u025bb\u025bgye no afi Linux Xbox driver no nsam ama soma no, na afei \u025bde no b\u025bsan ama na \u025bb\u025bsesa no ak\u0254 DInput mode bio. Di kan yi Xbox 360 controllers foforo nyinaa fi so. Soma seesei?",
   "FlydigiScreen_Step_Binding": "\u0190regye controller no afi Linux nsam\u2026",
-  "FlydigiScreen_Fail_BindFailed": "Linux amma PadForge kwan s\u025b \u025bgye controller no, enti w\u0254ansoma hwee. Fa ne ankasa switch sesa no k\u0254 DInput mode bio.",
+  "FlydigiScreen_Fail_BindFailed": "Linux amma PadForge kwan s\u025b \u025bgye controller no, enti w\u0254ansoma hwee.",
   "Box_SetUp_Title": "Siesie Wi-Fi",
   "Box_SetUp_Lead": "Paw network a PadForge b\u025bka ho.",
   "Box_SetUp_None": "W\u0254anhu Wi-Fi network biara. Fa device a PadForge y\u025b adwuma w\u0254 so no k\u0254b\u025bn wo router no, na san fi device no ase.",

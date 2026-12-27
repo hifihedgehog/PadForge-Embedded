@@ -90,7 +90,7 @@
   "FlydigiScreen_Note_Apex4": "Batanidza kontiroura netambo. Pakutumira, PadForge inoichinjira kumodhi ye-Xbox uye inoitora kubva kudhiraivha ye-Xbox yeLinux, yobva yadzorera zvese zviri zviviri.",
   "FlydigiScreen_Apex4Confirm": "PadForge ichachinjira kontiroura kumodhi ye-Xbox, yoitora kubva kudhiraivha ye-Xbox yeLinux pakutumira, yobva yaidzorera kwairi uye yoidzosera kumodhi ye-DInput. Tanga wabvisa dzimwe kontiroura dzese dze-Xbox 360. Tumira izvozvi?",
   "FlydigiScreen_Step_Binding": "Kutora kontiroura kubva kuLinux\u2026",
-  "FlydigiScreen_Fail_BindFailed": "Linux haina kubvumira PadForge kutora kontiroura, saka hapana chakatumirwa. Idzosere kumodhi ye-DInput neswichi yayo.",
+  "FlydigiScreen_Fail_BindFailed": "Linux haina kubvumira PadForge kutora kontiroura, saka hapana chakatumirwa.",
   "Box_SetUp_Title": "Gadzira Wi-Fi",
   "Box_SetUp_Lead": "Sarudza netiweki ichabatana nayo PadForge.",
   "Box_SetUp_None": "Hapana netiweki dzeWi-Fi dzawanikwa. Swededza mudziyo panoshanda PadForge pedyo nerouter yako, wozoutangazve.",

@@ -40,8 +40,8 @@
     var ENDS = {
         pull: "The screen stopped answering. Switch the controller off and on with its own switch and send again.",
         mute: "The screen stopped answering. Switch the controller off and on with its own switch and send again.",
-        gone: "The controller did not come back as an Xbox 360 controller, so nothing was sent. Switch it back to DInput mode with its own switch and send again.",
-        other: "The controller in Xbox mode did not answer as an Apex 4, so nothing was sent and Linux has it back. Switch it back to DInput mode with its own switch."
+        gone: "The controller did not come back as an Xbox 360 controller, so nothing was sent.",
+        other: "The controller in Xbox mode did not answer as an Apex 4, so nothing was sent and Linux has it back."
     };
     // An Apex 4 in DInput mode (SDL_hidapi_flydigi.c 145-160).
     var VID = 0x04B4, PID = 0x2412;

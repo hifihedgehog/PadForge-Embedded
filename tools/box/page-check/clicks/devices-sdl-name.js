@@ -43,7 +43,7 @@
         M.receive({ op: "change", id: el.boxRowView.row.$id, prop: "ShowMapKeyLights", value: true });
         check(el.boxRowView.row.ShowMapKeyLights === true, "the page did not take the change");
         await pick(el);
-        var card = await B.waitFor(function () {
+        await B.waitFor(function () {
             var c = vm.SdlMapping;
             return vm.SelectedDevice === el.boxRowView.row && c && c.ShowCard === true && c.ReadAsText ? c : null;
         }, 10000, "the card");

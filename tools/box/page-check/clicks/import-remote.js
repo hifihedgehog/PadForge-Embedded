@@ -19,7 +19,7 @@
     var TEXT = '{"schemaVersion":"3.0","config":{"appName":"x"},"devices":{"hardware":'
         + '[{"id":1,"name":"gamepad","convertToVirtual":true},{"id":11,"name":"keyboard"},{"id":23,"name":"mouse"}]'
         + ',"virtual":{"gamepads":[{"id":1,"type":"ds4","external":true}]}},"shifts":[],"masks":[],"mappings":[]}';
-    var BOX = "reWASD sent this controller to another device through an adapter. PadForge plays it on this device, "
+    var BOX = "reWASD sent this controller to another device through an adapter. PadForge uses it on this device, "
         + "and Remote Link sends it to another device running PadForge.";
     var R = String.fromCharCode(0x2019), NAMED = /\b(this|another|other)\s+PC\b/i;
     var opened = false;

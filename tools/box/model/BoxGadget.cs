@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Globalization;
 using System.IO;
+using System.Text.RegularExpressions;
 
 namespace BoxModel
 {
@@ -41,7 +42,7 @@ namespace BoxModel
     /// 264-270). The box has no such deletion, so it starts the bridge again
     /// after 1 s. One that ended five times in a row, never after a minute's
     /// run, is started once a minute from then on, for as long as its port is
-    /// plugged in.</para>
+    /// plugged in, and what it says each time is told once (Repeats).</para>
     ///
     /// <para>The port reports the computer's link to the device going down
     /// (<see cref="LinkDown"/>), where a real pad stops its motors: on the
@@ -66,6 +67,11 @@ namespace BoxModel
         // SteadyMs, and when it was started last.
         private int _ended;
         private long _started;
+        // What was told since it ended RestartLimit times in a row (Repeats),
+        // without the times in it.
+        private readonly HashSet<string> _told = new();
+        private const int ToldLimit = 500;
+        private static readonly Regex s_times = new(@"^\d+\.\d+ |(?<=, uptime )[\d.]+$");
         private Process _process;
         private Timer _restart;
         private int _generation;
@@ -121,8 +127,23 @@ namespace BoxModel
         {
             _script = script ?? throw new ArgumentNullException(nameof(script));
             _trace = trace;
-            _line = line ?? (_ => { });
+            _line = l => { if (!Repeats(l)) line?.Invoke(l); };
             _asRoot = asRoot;
+        }
+
+        /// <summary>Whether a line says once more what was told since the
+        /// bridge took to its long waits. A board without the bridge's driver
+        /// ends it at each start, and the same lines each minute would be as
+        /// many writes to the card. A bridge that has run for SteadyMs is told
+        /// in full again.</summary>
+        private bool Repeats(string line)
+        {
+            lock (_lock)
+            {
+                if (_ended < RestartLimit || _clock.ElapsedMilliseconds - _started >= SteadyMs) return false;
+                if (_told.Count >= ToldLimit) _told.Clear();
+                return !_told.Add(s_times.Replace(line, ""));
+            }
         }
 
         public int Ports => MaxPorts;
@@ -594,6 +615,7 @@ namespace BoxModel
                 // it ends the bridge before its port is unplugged, and that
                 // was counted as well.
                 _ended = 0;
+                _told.Clear();
                 p = _process;
                 _process = null;
             }
@@ -717,7 +739,11 @@ namespace BoxModel
             lock (_lock)
             {
                 if (_plugs.Count == 0 || generation != _generation || !ReferenceEquals(_process, p)) return;
-                if (_clock.ElapsedMilliseconds - _started >= SteadyMs) _ended = 0;
+                if (_clock.ElapsedMilliseconds - _started >= SteadyMs)
+                {
+                    _ended = 0;
+                    _told.Clear();
+                }
                 message = RestartLocked(generation)
                     ? "box-gadget: the bridge ended while its port was plugged in, five times in a row. Starting it again in a minute."
                     : "box-gadget: the bridge ended while its port was plugged in. Starting it again.";

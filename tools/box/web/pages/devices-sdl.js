@@ -237,7 +237,7 @@
     // with an ellipsis (53-61), and a screen reader says its ReadName (20).
     // The list picks one row at a time (SelectionMode Single, 49), and the
     // box holds the pick (FindListSelectedIndex), which the page draws.
-    function rowNode(v, item) {
+    function rowNode(item) {
         var name = str(item.Name), detail = str(item.Detail), node = h("div", "pr-cf-row sdl-pick");
         node.setAttribute("role", "option");
         node.setAttribute("aria-selected", "false");
@@ -257,7 +257,7 @@
         var d = v.obj, old = v.byId, byId = {}, rows = [];
         list(d.FindListItems).forEach(function (item, index) {
             if (!known(item)) return;
-            var node = old[item.$id] || rowNode(v, item);
+            var node = old[item.$id] || rowNode(item);
             byId[item.$id] = node;
             rows.push({ item: item, index: index, node: node });
         });

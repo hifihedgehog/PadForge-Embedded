@@ -1640,7 +1640,7 @@
                 return pickCurvePreset(src, item, o.curve, name);
             }),
             resetButton(src, item, o.command, o.tip)));
-        col.appendChild(h("div", "curve-axis-caption " + o.captionCls, o.caption));
+        col.appendChild(h("div", "curve-axis-caption", o.caption));
         var editor = curveEditor(src, item, o.props, { signed: true, chartHeight: 150, label: o.caption });
         editor.classList.add("stick-curve", o.editorCls);
         col.appendChild(editor);
@@ -1663,13 +1663,13 @@
         curves.appendChild(stickAxisCurve(src, item, {
             label: SW.Pad_SensitivityX, preset: "PresetNameX", curve: "SensitivityCurveX",
             command: "ResetSensitivityXCommand", tip: SW.Pad_ResetSensitivityX,
-            caption: SW.Pad_XAxis, captionCls: "x", editorCls: "x",
+            caption: SW.Pad_XAxis, editorCls: "x",
             props: { curve: "SensitivityCurveX", deadZone: "DeadZoneX", maxRange: "MaxRangeX", maxRangeNeg: "MaxRangeXNeg", live: "LiveInputX" }
         }));
         curves.appendChild(stickAxisCurve(src, item, {
             label: SW.Pad_SensitivityY, preset: "PresetNameY", curve: "SensitivityCurveY",
             command: "ResetSensitivityYCommand", tip: SW.Pad_ResetSensitivityY,
-            caption: SW.Pad_YAxis, captionCls: "y", editorCls: "y",
+            caption: SW.Pad_YAxis, editorCls: "y",
             props: { curve: "SensitivityCurveY", deadZone: "DeadZoneY", maxRange: "MaxRangeUp", maxRangeNeg: "MaxRangeDown", live: "LiveInputY" }
         }));
         curves.relayout();

@@ -91,7 +91,7 @@
   "FlydigiScreen_Note_Apex4": "Kontirolaa keebiliin walqabsiisi. Erguuf, PadForge gara haala Xbox'tti jijjiiree draayivarii Xbox kan Linux irraa fudhata, achiis lamaanuu deebisa.",
   "FlydigiScreen_Apex4Confirm": "PadForge kontirolaa gara haala Xbox'tti ni jijjiira, erguuf draayivarii Xbox kan Linux irraa ni fudhata, achiis draayivarichaaf deebisee gara haala DInput'tti ni deebisa. Dura kontirolaawwan Xbox 360 biroo hunda baasi. Amma ergitaa?",
   "FlydigiScreen_Step_Binding": "Kontirolaa Linux irraa fudhachaa jira\u2026",
-  "FlydigiScreen_Fail_BindFailed": "Linux akka PadForge kontirolaa fudhatu hin hayyamne, kanaaf homtuu hin ergamne. Swiichii mataa isaatiin gara haala DInput'tti deebisi.",
+  "FlydigiScreen_Fail_BindFailed": "Linux akka PadForge kontirolaa fudhatu hin hayyamne, kanaaf homtuu hin ergamne.",
   "Box_SetUp_Title": "Wi-Fi qopheessi",
   "Box_SetUp_Lead": "Networkii PadForge itti wal qunnamu filadhu.",
   "Box_SetUp_None": "Networkiin Wi-Fi hin argamne. Meeshaa PadForge irratti hojjetu gara raawutarii keetti dhiyeessiitii irra deebi'ii jalqabsiisi.",

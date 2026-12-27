@@ -391,8 +391,10 @@ namespace BoxModel
         {
             if (_input?.OnLinkDown(port) == true) return;
             int pad = PortLink.StopMotors(_services._inputService?.Engine, port);
-            s_line("box-gadget: link down on port " + port + " (" + word + "), "
-                + (pad >= 0 ? "pad " + pad + "'s motors set to zero" : "no controller on it"));
+            string said = "link down on port " + port + " (" + word + "), "
+                + (pad >= 0 ? "pad " + pad + "'s motors set to zero" : "no controller on it");
+            if (BoxPorts.Gadget is BoxGadget gadget) gadget.Note(said);
+            else s_line("box-gadget: " + said);
         }
 
         public Dispatcher Dispatcher => _dispatcher;

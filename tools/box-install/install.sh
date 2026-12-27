@@ -591,7 +591,9 @@ else
 fi
 # The page itself shows the code to whoever opens it, until it is used once
 # (PageServer.cs). The file is for root. Without step 7 nothing listens on
-# port 80.
-page="http://$(hostname).local"
-[ "$setup" = yes ] || page="$page:8088"
-say "PadForge's page is at $page. It shows its access code until the first use, and $H/box.json has it after that"
+# port 80. A root that does not run has a name of its own.
+if [ "$live" = yes ]; then
+    page="http://$(hostname).local"
+    [ "$setup" = yes ] || page="$page:8088"
+    say "PadForge's page is at $page. It shows its access code until the first use, and $H/box.json has it after that"
+fi

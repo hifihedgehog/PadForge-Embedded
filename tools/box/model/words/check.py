@@ -1,4 +1,4 @@
-"""check.py PADFORGE [TAG...]: holds the box's translated words to its own table.
+"""check.py PADFORGE [TAG...] [--stamp]: holds the box's translated words to its own table.
 
 PADFORGE is PadForge's source tree. Each file here holds the box's words in
 one of PadForge's languages, by the language's culture name, and stands beside
@@ -20,9 +20,13 @@ PadForge has a file for:
   calls the place where the picture comes "this PC" there (THIS_PC),
 - the file is written as json.dumps(d, indent=2, ensure_ascii=True) and a
   line end, in the table's order.
+And for the table: PadForge's own English for each of its keys is the one that
+the box's text was last held against. originals.txt has a mark of each, and
+--stamp writes them anew, once the box's text follows a changed one.
 Prints one line per fault and exits 1 if there is any.
 """
 import collections
+import hashlib
 import json
 import os
 import re
@@ -30,6 +34,7 @@ import sys
 import xml.etree.ElementTree as ET
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+ORIGINALS = os.path.join(HERE, "originals.txt")
 PLAY, PLAY_TITLE = "Remote Play", "Extras_RemotePlay_Title"
 THIS_PC = {("ja", "Box_Screen_End_Stopped_Line_Format"): "\u3053\u306e PC"}
 TOKEN = re.compile(r'"((?:[^"\\]|\\.)*)"')
@@ -69,7 +74,7 @@ def numbers(text):
 def main():
     root = os.path.join(sys.argv[1], "PadForge.App", "Resources", "Strings")
     english, box = strings(os.path.join(root, "Strings.resx")), table()
-    tags = sys.argv[2:] or sorted(f[8:-5] for f in os.listdir(root) if re.fullmatch(r"Strings\..+\.resx", f))
+    tags = [a for a in sys.argv[2:] if a != "--stamp"] or sorted(f[8:-5] for f in os.listdir(root) if re.fullmatch(r"Strings\..+\.resx", f))
     faults = files = 0
     watch = {}
     for key, value in english.items():
@@ -80,6 +85,15 @@ def main():
         nonlocal faults
         faults += 1
         print(tag, key, why)
+
+    marks = {k: hashlib.sha256(english[k].encode()).hexdigest()[:12] for k in box if k in english}
+    if "--stamp" in sys.argv:
+        with open(ORIGINALS, "w", encoding="ascii", newline="\n") as f:
+            f.writelines("%s %s\n" % entry for entry in marks.items())
+    with open(ORIGINALS, encoding="ascii") as f:
+        held = dict(line.split() for line in f)
+    for key in sorted(k for k in marks.keys() | held.keys() if marks.get(k) != held.get(k)):
+        fault("en", key, "stands for a text that PadForge changed: %s" % english.get(key))
 
     for tag in tags:
         path = os.path.join(HERE, tag + ".json")

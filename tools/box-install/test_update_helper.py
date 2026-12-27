@@ -499,6 +499,22 @@ check("the update goes on when apt fails", near(SOME, 100),
       {"did": [APT + SOME, SAID, "went on"], "exit": 0})
 
 
+# Its last lines name the page's address for a system that runs alone. An
+# install into a root runs on the machine that builds the image, whose name
+# the image does not have.
+TAIL = "say() { echo \"$*\"; }\nhostname() { echo there; }\nH=/state\n" + script[script.index("# The page itself shows the code"):]
+
+
+def told(live, setup):
+    r = subprocess.run(["sh", "-euc", TAIL], capture_output=True, text=True, env={"PATH": os.environ["PATH"], "live": live, "setup": setup})
+    return {"address": [w.rstrip(".") for w in r.stdout.split() if w.startswith("http")], "exit": r.returncode}
+
+
+check("an install names the page's address", told("yes", "yes"), {"address": ["http://there.local"], "exit": 0})
+check("with the port where nothing listens on 80", told("yes", "no"), {"address": ["http://there.local:8088"], "exit": 0})
+check("an install into a root names none", told("no", "yes"), {"address": [], "exit": 0})
+
+
 def rules(file):
     """What a file sets, without its comments, as one line."""
     with open(os.path.join(tree, file), encoding="utf-8") as f:

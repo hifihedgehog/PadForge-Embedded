@@ -87,7 +87,7 @@
   "FlydigiScreen_Note_Apex4": "Honoa te p\u016bwhakahaere m\u0101 te taura. M\u014d te tuku, ka huri a PadForge i a ia ki te aratau Xbox, ka tango i a ia i te taraiwa Xbox o Linux, k\u0101tahi ka whakahoki i ng\u0101 mea e rua.",
   "FlydigiScreen_Apex4Confirm": "Ka huri a PadForge i te p\u016bwhakahaere ki te aratau Xbox, ka tango i a ia i te taraiwa Xbox o Linux m\u014d te tuku, k\u0101tahi ka whakahoki i a ia, ka huri an\u014d ki te aratau DInput. Tangohia i te tuatahi ia p\u016bwhakahaere Xbox 360 k\u0113 atu. Me tuku in\u0101ianei?",
   "FlydigiScreen_Step_Binding": "Kei te tango i te p\u016bwhakahaere i a Linux\u2026",
-  "FlydigiScreen_Fail_BindFailed": "K\u0101ore a Linux i whakaae kia tango a PadForge i te p\u016bwhakahaere, n\u0101 reira k\u0101ore he mea i tukuna. Whakahokia ki te aratau DInput m\u0101 t\u014dna ake pana.",
+  "FlydigiScreen_Fail_BindFailed": "K\u0101ore a Linux i whakaae kia tango a PadForge i te p\u016bwhakahaere, n\u0101 reira k\u0101ore he mea i tukuna.",
   "Box_SetUp_Title": "Whakaritea te Wi-Fi",
   "Box_SetUp_Lead": "K\u014dwhiria te whatunga e t\u016bhono ai a PadForge.",
   "Box_SetUp_None": "K\u0101ore he whatunga Wi-Fi i kitea. Nekehia te p\u016brere e rere ana a PadForge i runga kia tata ake ki t\u014d pouara, ka t\u012bmata an\u014d i taua p\u016brere.",
