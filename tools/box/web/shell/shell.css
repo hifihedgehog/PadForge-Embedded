@@ -333,6 +333,15 @@ html.aurebesh {
 @media (resolution: 1.5dppx) { :root { --Hairline: 1.3334px; } }
 @media (resolution: 1.75dppx), (resolution: 3.5dppx) { :root { --Hairline: 1.1429px; } }
 
+/* The letters of these languages reach further above and below the line than
+   Latin ones. A line is as tall there as the font asks, and a name that is cut
+   at its side shows the whole height of its letters. */
+:root { --NameCut: hidden; }
+:root:is(:lang(my), :lang(km), :lang(lo), :lang(te), :lang(kn), :lang(ml), :lang(si), :lang(ta)) { --TallLine: normal; --TallHeight: auto; --TallLimit: none; --TallFoot: 3px; }
+@supports (overflow: clip visible) {
+    :root:is(:lang(my), :lang(km), :lang(lo), :lang(te), :lang(kn), :lang(ml), :lang(si), :lang(ta)) { --NameCut: clip visible; }
+}
+
 /* Ground */
 
 html, body {
@@ -341,7 +350,7 @@ html, body {
     overflow: hidden;
     background: var(--SteelWindowBrush);
     color: var(--TextFillColorPrimaryBrush);
-    font: 13px/1.33 var(--BodyFontFamily);
+    font: 13px/var(--TallLine, 1.33) var(--BodyFontFamily);
 }
 /* On Light PadForge collapses its steel ground (MainWindow.xaml 29-35 and
    MainWindow.xaml.cs 8061-8068), and the window's own ground shows under the
@@ -442,7 +451,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 }
 .tb-pill:hover { background: var(--SteelRaisedBrush); }
 .tb-pill-label { flex: none; margin-inline-end: 8px; color: var(--TextFillColorTertiaryBrush); }
-.tb-pill-name { max-width: 180px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.tb-pill-name { max-width: 180px; min-width: 0; overflow: var(--NameCut); white-space: nowrap; text-overflow: ellipsis; }
 .tb-pill-chevron {
     flex: none;
     margin-block: 1px 0; margin-inline: 8px 0;
@@ -513,14 +522,16 @@ html[data-theme="Light"] .tb-full:hover { background: rgba(0, 0, 0, 0.102); }
 .pf-switcher-row:active { background: var(--ButtonBackgroundPressed); }
 .pf-switcher-flame { flex: none; width: 11px; height: 13px; margin-inline-end: 6px; }
 .pf-switcher-flame > .flame { margin-inline-start: -1px; }
-.pf-switcher-name { max-width: 240px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.pf-switcher-name { max-width: 240px; min-width: 0; overflow: var(--NameCut); white-space: nowrap; text-overflow: ellipsis; }
 .pf-switcher-row.active .pf-switcher-name { color: var(--EmberHotBrush); }
 
-/* TitleSearchBox (Shell.xaml 80-92, MainWindow.xaml 95-112). */
+/* TitleSearchBox (Shell.xaml 80-92, MainWindow.xaml 95-112). Its words end
+   in an ellipsis where the name and the profile leave less. */
 .tb-search {
     display: flex;
     align-items: center;
     flex: 1 1 auto;
+    min-width: 0;
     max-width: 560px;
     height: 34px;
     margin: 0 16px;
@@ -538,7 +549,7 @@ html[data-theme="Light"] .tb-full:hover { background: rgba(0, 0, 0, 0.102); }
 .tb-search .tb-search-text {
     flex: 1 1 auto;
     min-width: 0;
-    overflow: hidden;
+    overflow: var(--NameCut);
     font-size: 14px;
     white-space: nowrap;
     text-overflow: ellipsis;
@@ -559,7 +570,7 @@ html[data-theme="Light"] .tb-full:hover { background: rgba(0, 0, 0, 0.102); }
     color: var(--TextFillColorSecondaryBrush);
     font-size: 12px;
     font-variant-numeric: tabular-nums;
-    line-height: 16px;
+    line-height: var(--TallLine, 16px);
 }
 
 /* A line icon on a 24 by 24 grid with round ends (Controls/DecorativeIcons.cs
@@ -609,7 +620,7 @@ html[data-theme="Light"] .tb-full:hover { background: rgba(0, 0, 0, 0.102); }
 .nav-item:hover { background: var(--NavigationViewItemBackgroundPointerOver); }
 .nav-item:active { background: var(--NavigationViewItemBackgroundPressed); }
 .nav-item .stroke-icon { flex: none; margin-inline-start: 14px; color: var(--TextFillColorTertiaryBrush); }
-.nav-item .nav-text { flex: 1 1 auto; min-width: 0; margin: 0 12px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.nav-item .nav-text { flex: 1 1 auto; min-width: 0; margin: 0 12px; overflow: var(--NameCut); white-space: nowrap; text-overflow: ellipsis; }
 .nav-item .pick-bar {
     position: absolute;
     inset-inline-start: 0;
@@ -628,7 +639,8 @@ html[data-theme="Light"] .tb-full:hover { background: rgba(0, 0, 0, 0.102); }
 /* The word over the controllers (MainWindow.xaml.cs 3886-3898). */
 .nav-label {
     margin: 14px 12px 6px;
-    overflow: hidden;
+    min-width: 0;
+    overflow: var(--NameCut);
     color: var(--TextFillColorTertiaryBrush);
     font-size: 12px;
     font-weight: 600;
@@ -831,7 +843,7 @@ html[data-theme="Light"] .tb-full:hover { background: rgba(0, 0, 0, 0.102); }
     font-size: 12px;
     font-variant-numeric: tabular-nums;
 }
-.slot-name { flex: 1 1 auto; min-width: 0; margin-inline-start: 6px; overflow: hidden; font-size: 13px; white-space: nowrap; text-overflow: ellipsis; }
+.slot-name { flex: 1 1 auto; min-width: 0; margin-inline-start: 6px; overflow: var(--NameCut); font-size: 13px; white-space: nowrap; text-overflow: ellipsis; }
 
 /* The flame (FlameOuterGeometry, App.xaml 270): ember while lit, gold while
    cooling, a tertiary outline while cold. Igniting, it flashes from full to
@@ -938,7 +950,7 @@ html[data-theme="Light"] .tb-full:hover { background: rgba(0, 0, 0, 0.102); }
 /* A breath falls to 0.62 over 2.4 seconds and rises again (Halo.cs 42-43). */
 @keyframes engine-breath { from { opacity: 1; } to { opacity: 0.62; } }
 .engine-text { position: relative; flex: 1 1 auto; min-width: 0; margin-block: 0 0; margin-inline: 12px 8px; }
-.engine-state, .engine-live { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.engine-state, .engine-live { min-width: 0; overflow: var(--NameCut); white-space: nowrap; text-overflow: ellipsis; }
 .engine-state { font-size: 14px; font-weight: 600; }
 .engine-live { margin-top: 1px; color: var(--TextFillColorTertiaryBrush); font-size: 12px; }
 .engine-rate { position: relative; flex: none; color: var(--TextFillColorDisabledBrush); font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -984,7 +996,7 @@ html[data-theme="Light"] .tb-full:hover { background: rgba(0, 0, 0, 0.102); }
 .page-title {
     margin: 0;
     color: var(--TextFillColorPrimaryBrush);
-    font: 600 28px/40.6px var(--DisplayFontFamily);
+    font: 600 28px/var(--TallLine, 40.6px) var(--DisplayFontFamily);
 }
 /* WPF stands the baseline of a line of set height at that height times the
    face's ascent over its line spacing (TextMetrics.cs 185-194): 2210 of
@@ -998,15 +1010,15 @@ html[data-theme="Light"] .tb-full:hover { background: rgba(0, 0, 0, 0.102); }
    it. Home's title sets no line height (HomePage.xaml 578-581, home.css),
    so these leave it alone. */
 .page-title:not(.home-title) { position: relative; }
-@media (resolution: 1dppx) { .page-title:not(.home-title) { top: 1.9391px; height: 41px; } }
-@media (resolution: 1.25dppx) { .page-title:not(.home-title) { top: 1.7391px; height: 40.8001px; } }
-@media (resolution: 1.5dppx) { .page-title:not(.home-title) { top: 1.6057px; height: 40.6667px; } }
-@media (resolution: 1.75dppx) { .page-title:not(.home-title) { top: 0.9391px; height: 40.5715px; } }
-@media (resolution: 2dppx) { .page-title:not(.home-title) { top: 1.4391px; height: 40.5px; } }
-@media (resolution: 2.25dppx) { .page-title:not(.home-title) { top: 1.3835px; height: 40.4445px; } }
-@media (resolution: 2.5dppx) { .page-title:not(.home-title) { top: 1.3391px; height: 40.8001px; } }
-@media (resolution: 3dppx) { .page-title:not(.home-title) { top: 1.2724px; height: 40.6667px; } }
-@media (resolution: 3.5dppx) { .page-title:not(.home-title) { top: 1.2248px; height: 40.5715px; } }
+@media (resolution: 1dppx) { .page-title:not(.home-title) { top: 1.9391px; height: var(--TallHeight, 41px); } }
+@media (resolution: 1.25dppx) { .page-title:not(.home-title) { top: 1.7391px; height: var(--TallHeight, 40.8001px); } }
+@media (resolution: 1.5dppx) { .page-title:not(.home-title) { top: 1.6057px; height: var(--TallHeight, 40.6667px); } }
+@media (resolution: 1.75dppx) { .page-title:not(.home-title) { top: 0.9391px; height: var(--TallHeight, 40.5715px); } }
+@media (resolution: 2dppx) { .page-title:not(.home-title) { top: 1.4391px; height: var(--TallHeight, 40.5px); } }
+@media (resolution: 2.25dppx) { .page-title:not(.home-title) { top: 1.3835px; height: var(--TallHeight, 40.4445px); } }
+@media (resolution: 2.5dppx) { .page-title:not(.home-title) { top: 1.3391px; height: var(--TallHeight, 40.8001px); } }
+@media (resolution: 3dppx) { .page-title:not(.home-title) { top: 1.2724px; height: var(--TallHeight, 40.6667px); } }
+@media (resolution: 3.5dppx) { .page-title:not(.home-title) { top: 1.2248px; height: var(--TallHeight, 40.5715px); } }
 
 /* The message line (MainWindow.xaml 407-440): over the page's lower left
    corner, never taking a row. A plain message fades after about five
@@ -1020,7 +1032,8 @@ html[data-theme="Light"] .tb-full:hover { background: rgba(0, 0, 0, 0.102); }
     z-index: 30;
     max-width: 720px;
     padding: 6px 12px;
-    overflow: hidden;
+    min-width: 0;
+    overflow: var(--NameCut);
     border: var(--Hairline) solid var(--SteelLineBrush);
     border-radius: 6px;
     background: var(--SteelRaisedBrush);
@@ -1113,10 +1126,10 @@ html[data-theme="Light"] .tb-full:hover { background: rgba(0, 0, 0, 0.102); }
 .search-results[data-ui-bar] .search-row { margin-inline-end: 16px; }
 .search-row.selected { background: var(--EmberCardPickBrush); border-color: var(--EmberEdgeBrush); }
 .search-row .sr-text { flex: 1 1 auto; min-width: 0; }
-.search-row .sr-title, .search-row .sr-where { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.search-row .sr-title { font-size: 14px; line-height: 20.3px; }
+.search-row .sr-title, .search-row .sr-where { min-width: 0; overflow: var(--NameCut); white-space: nowrap; text-overflow: ellipsis; }
+.search-row .sr-title { font-size: 14px; line-height: var(--TallLine, 20.3px); }
 .search-row .sr-qualifier { color: var(--TextFillColorSecondaryBrush); }
-.search-row .sr-where { color: var(--TextFillColorTertiaryBrush); font-size: 13px; line-height: 18.85px; }
+.search-row .sr-where { color: var(--TextFillColorTertiaryBrush); font-size: 13px; line-height: var(--TallLine, 18.85px); }
 .search-row .sr-value { flex: none; margin-inline-start: 12px; color: var(--TextFillColorSecondaryBrush); font-size: 12px; font-variant-numeric: tabular-nums; }
 /* A measured value reads in the cold color, a word such as On as plain text. */
 .search-row .sr-value.number { color: var(--ColdBrush); }
@@ -1144,9 +1157,9 @@ html[data-theme="Light"] .tb-full:hover { background: rgba(0, 0, 0, 0.102); }
 .rv-head { display: flex; align-items: flex-start; margin: 22px 24px 0; }
 .rv-titles { flex: 1 1 auto; min-width: 0; }
 .rv-titleline { display: flex; flex-wrap: wrap; align-items: flex-end; }
-.rv-title { margin-block: 0 0; margin-inline: 0 14px; color: var(--TextFillColorPrimaryBrush); font-size: 20px; font-weight: 600; line-height: 29px; }
-.rv-span { margin-bottom: 3px; color: var(--TextFillColorSecondaryBrush); font-size: 14px; line-height: 20px; }
-.rv-lead { margin-top: 6px; color: var(--TextFillColorSecondaryBrush); font-size: 14px; line-height: 20.3px; }
+.rv-title { margin-block: 0 0; margin-inline: 0 14px; color: var(--TextFillColorPrimaryBrush); font-size: 20px; font-weight: 600; line-height: var(--TallLine, 29px); }
+.rv-span { margin-bottom: 3px; color: var(--TextFillColorSecondaryBrush); font-size: 14px; line-height: var(--TallLine, 20px); }
+.rv-lead { margin-top: 6px; color: var(--TextFillColorSecondaryBrush); font-size: 14px; line-height: var(--TallLine, 20.3px); }
 .rv-head .quiet-close { flex: none; margin-inline-start: 16px; border-radius: 6px; }
 .rv-body { display: flex; align-items: flex-start; margin: 18px 24px 0; }
 .rv-left { flex: none; width: 330px; }
@@ -1218,14 +1231,14 @@ html[data-theme="Light"] .tb-full:hover { background: rgba(0, 0, 0, 0.102); }
 /* Add a Controller (Views/AddControllerView.xaml 93-181). */
 .addc-head { display: flex; align-items: flex-start; margin: 22px 24px 0; }
 .addc-head .addc-titles { flex: 1 1 auto; min-width: 0; }
-.addc-title { margin: 0; font-size: 20px; font-weight: 600; line-height: 29px; }
-.addc-sub { margin-top: 4px; color: var(--TextFillColorSecondaryBrush); font-size: 14px; line-height: 20.3px; }
+.addc-title { margin: 0; font-size: 20px; font-weight: 600; line-height: var(--TallLine, 29px); }
+.addc-sub { margin-top: 4px; color: var(--TextFillColorSecondaryBrush); font-size: 14px; line-height: var(--TallLine, 20.3px); }
 .addc-head .quiet-close { margin-inline-start: 16px; }
 /* The line when every slot is taken (AddControllerView.xaml 114-117). */
-.addc-full { margin-top: 8px; color: var(--TextFillColorPrimaryBrush); font-size: 14px; line-height: 20.3px; }
+.addc-full { margin-top: 8px; color: var(--TextFillColorPrimaryBrush); font-size: 14px; line-height: var(--TallLine, 20.3px); }
 .addc-section { margin: 20px 24px 0; }
 /* SectionTitle (App.xaml): the body face at 13, heavier, secondary. */
-.section-title { color: var(--TextFillColorSecondaryBrush); font-size: 13px; font-weight: 600; line-height: 18.85px; }
+.section-title { color: var(--TextFillColorSecondaryBrush); font-size: 13px; font-weight: 600; line-height: var(--TallLine, 18.85px); }
 .addc-driven { display: flex; flex-wrap: wrap; gap: 8px 24px; margin-top: 8px; }
 /* A choice under Driven By (AddControllerView.xaml 14-21): a radio 36 tall
    at the least, its words 2 after the radio's own 8 in the primary text
@@ -1276,11 +1289,11 @@ html[data-theme="Light"] .tb-full:hover { background: rgba(0, 0, 0, 0.102); }
 .type-tile.unavailable { cursor: not-allowed; }
 .type-tile.unavailable .tile-icon, .type-tile.unavailable .tile-name { opacity: 0.45; }
 .type-tile .tile-icon { color: var(--EmberHotBrush); }
-.type-tile .tile-name { margin-top: 6px; font-size: 16px; font-weight: 600; line-height: 23.2px; }
-.type-tile .tile-line { margin-top: 6px; color: var(--TextFillColorSecondaryBrush); font-size: 13px; line-height: 18.85px; }
+.type-tile .tile-name { margin-top: 6px; font-size: 16px; font-weight: 600; line-height: var(--TallLine, 23.2px); }
+.type-tile .tile-line { margin-top: 6px; color: var(--TextFillColorSecondaryBrush); font-size: 13px; line-height: var(--TallLine, 18.85px); }
 .addc-tiles.more .type-tile { padding: 14px; }
-.addc-tiles.more .tile-name { font-size: 14px; line-height: 20.3px; }
-.addc-foot { margin: 18px 24px 22px; color: var(--TextFillColorTertiaryBrush); font-size: 13px; line-height: 18.85px; }
+.addc-tiles.more .tile-name { font-size: 14px; line-height: var(--TallLine, 20.3px); }
+.addc-foot { margin: 18px 24px 22px; color: var(--TextFillColorTertiaryBrush); font-size: 13px; line-height: var(--TallLine, 18.85px); }
 
 /* A page narrower than 900, as a phone's or a tablet's upright, folds the
    pane (shell.js, setPane). The pane stands over the page in the time and on
@@ -1358,6 +1371,8 @@ html[data-theme="Light"] .tb-full:hover { background: rgba(0, 0, 0, 0.102); }
 
     .type-bar { flex-wrap: wrap; box-sizing: border-box; max-width: 100vw; }
     .page-column { margin-block: 16px 24px; }
+    /* A title that wraps is as tall as its lines. */
+    .page-title:not(.home-title) { height: auto; min-height: 41px; }
     .shell-dialog { padding: 0 12px; }
     .shell-dialog-frame { margin: 16px auto; }
     .message-line { box-sizing: border-box; max-width: calc(100% - 32px); white-space: normal; overflow-wrap: break-word; }

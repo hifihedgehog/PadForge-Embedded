@@ -89,7 +89,7 @@
     caret-color: var(--TextFillColorPrimaryBrush);
     font-family: inherit;
     font-size: 13px;
-    line-height: 1.33;
+    line-height: var(--TallLine, 1.33);
     font-variant-numeric: tabular-nums;
     text-align: end;
     field-sizing: content;

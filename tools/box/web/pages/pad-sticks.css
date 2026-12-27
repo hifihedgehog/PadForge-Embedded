@@ -27,7 +27,7 @@
     flex: 1 1 auto;
     min-width: 0;
     margin-block: 3px 0; margin-inline: 12px 0;
-    overflow: hidden;
+    overflow: var(--NameCut);
     color: var(--TextFillColorTertiaryBrush);
     font-size: 12px;
     font-variant-numeric: tabular-nums;
@@ -122,9 +122,10 @@
 /* The readings beside the radar (5372-5472): centered on the line. */
 .sticks-section .stick-readings { flex: 1 1 auto; align-self: center; min-width: 0; max-width: 440px; }
 
-/* The legend (5381-5420): the chips at the start, the peak at the end. */
-.sticks-section .stick-legend { display: flex; align-items: center; justify-content: space-between; }
-.sticks-section .stick-legend-chips { display: flex; align-items: center; }
+/* The legend (5381-5420): the chips at the start, the peak at the end, or
+   under the chips where a line is too short for both. */
+.sticks-section .stick-legend { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 2px 8px; }
+.sticks-section .stick-legend-chips { display: flex; flex-wrap: wrap; align-items: center; row-gap: 2px; }
 .sticks-section .legend-chip {
     display: inline-flex;
     align-items: center;
@@ -458,7 +459,7 @@ html[dir="rtl"] .sticks-section .both-marks { margin-right: 0; margin-left: 12px
     position: relative;
     min-width: 0;
     margin-block: 0 0; margin-inline: 9px 34px;
-    overflow: hidden;
+    overflow: var(--NameCut);
     color: var(--TextFillColorPrimaryBrush);
     font-size: 14px;
     white-space: nowrap;
@@ -477,7 +478,8 @@ html[dir="rtl"] .sticks-section .both-marks { margin-right: 0; margin-left: 12px
    follows, cut short with an ellipsis. */
 .sticks-section .mouse-device-line {
     margin-block: -4px 8px; margin-inline: 162px 12px;
-    overflow: hidden;
+    min-width: 0;
+    overflow: var(--NameCut);
     color: var(--TextFillColorSecondaryBrush);
     font-size: 12px;
     white-space: nowrap;

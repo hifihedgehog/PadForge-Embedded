@@ -32,7 +32,7 @@
     background: var(--ButtonBackground);
     color: var(--TextFillColorPrimaryBrush);
     font-size: 14px;
-    line-height: 20px;
+    line-height: var(--TallLine, 20px);
     white-space: nowrap;
     cursor: pointer;
     user-select: none;
@@ -175,7 +175,7 @@
     background: var(--ToggleButtonBackground);
     color: var(--ToggleButtonForeground);
     font-size: 14px;
-    line-height: 1.33;
+    line-height: var(--TallLine, 1.33);
     white-space: nowrap;
     cursor: pointer;
     user-select: none;
@@ -399,7 +399,7 @@
        screenshot of the Sticks section at a 1.5 scale, the word's ink sits
        on PadForge's rows under 1.33 and one device pixel lower under
        "normal". */
-    line-height: 1.33;
+    line-height: var(--TallLine, 1.33);
     text-align: start;
     cursor: pointer;
 }
@@ -412,7 +412,7 @@
    disabled rules still win. */
 .ui-combo:hover:where(:not(:focus-within):not(.open)) { background: var(--ComboBoxBackgroundPointerOver); }
 .ui-combo:disabled { border-color: var(--ComboBoxBorderBrushDisabled); background: var(--ComboBoxBackgroundDisabled); color: var(--ComboBoxForegroundDisabled); cursor: default; }
-.ui-combo-text { flex: 1 1 auto; min-width: 0; margin-inline-end: 8px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.ui-combo-text { flex: 1 1 auto; min-width: 0; margin-inline-end: 8px; overflow: var(--NameCut); white-space: nowrap; text-overflow: ellipsis; }
 .ui-combo-text.placeholder { color: var(--TextFillColorTertiaryBrush); }
 .ui-combo-chevron { flex: none; display: flex; margin-block: 0 0; margin-inline: 8px 10px; color: var(--ComboBoxDropDownGlyphForeground); }
 /* The chevron turns over 0.167 seconds at an even rate each way, as
@@ -478,9 +478,10 @@
     border-radius: var(--ControlCornerRadius);
     color: var(--ComboBoxForeground);
     font-size: 14px;
-    line-height: 20px;
+    line-height: var(--TallLine, 20px);
     white-space: nowrap;
-    overflow: hidden;
+    min-width: 0;
+    overflow: var(--NameCut);
     text-overflow: ellipsis;
     cursor: pointer;
 }
@@ -506,9 +507,10 @@
     color: var(--TextFillColorSecondaryBrush);
     font-size: 12px;
     font-weight: 600;
-    line-height: 16px;
+    line-height: var(--TallLine, 16px);
     white-space: nowrap;
-    overflow: hidden;
+    min-width: 0;
+    overflow: var(--NameCut);
     text-overflow: ellipsis;
 }
 .ui-combo-group > .ui-combo-item { margin-inline-start: 11px; }
@@ -645,7 +647,7 @@
     border-radius: var(--ControlCornerRadius);
     background: var(--SystemFillColorAttentionBackground);
     font-size: 14px;
-    line-height: 20px;
+    line-height: var(--TallLine, 20px);
 }
 .ui-infobar > .ui-symbol { margin-block: 2px 0; margin-inline: 0 14px; color: var(--AccentFillColorDefaultBrush); }
 .ui-infobar.success { background: var(--SystemFillColorSuccessBackground); }
@@ -963,12 +965,16 @@ html[dir="rtl"] .ui-scrollbar { left: anchor(left); }
 /* The line's words set no LineHeight (558-570, 645-653, 707-715,
    895-908), so WPF sets them on the face's own line spacing. So does
    "normal" here. With the page's 1.33 Chrome floors half the leading, and
-   at a 1.5 scale the words stood a device pixel higher than PadForge's. */
-.fold-header { flex: none; font-family: var(--BodyFontFamily); font-size: 14px; line-height: normal; }
+   at a 1.5 scale the words stood a device pixel higher than PadForge's.
+   Where a language's words need more than the line has, the end wraps
+   first and the title after it. The title's 1 at its end, taken back
+   there, is more than its share of what the end gives away, so its words
+   stay whole until the end has nothing left. */
+.fold-header { flex: 0 1 auto; min-width: 0; margin-inline-end: -1px; padding-inline-end: 1px; overflow-wrap: break-word; font-family: var(--BodyFontFamily); font-size: 14px; line-height: normal; }
 .fold-hint {
     flex: 1 1 0;
     min-width: 0;
-    overflow: hidden;
+    overflow: var(--NameCut);
     white-space: nowrap;
     text-overflow: ellipsis;
     color: var(--TextFillColorTertiaryBrush);
@@ -978,7 +984,8 @@ html[dir="rtl"] .ui-scrollbar { left: anchor(left); }
 }
 .fold-summary { flex: none; font-family: var(--BodyFontFamily); font-size: 13px; line-height: normal; color: var(--fold-summary); }
 .fold-part.expanded > .fold-line > .fold-summary { display: none; }
-.fold-end { flex: none; display: flex; align-items: center; }
+.fold-end { flex: 0 1000 auto; display: flex; align-items: center; min-width: min-content; }
+.fold-end > .reset-all { min-width: min-content; white-space: normal; }
 .fold-card:not(.expanded) > .fold-line > .fold-end > [data-part="action"] { display: none; }
 
 /* FoldCard (FoldPart.cs 148-317; ControllerIcons.xaml 507-609): a part
@@ -1226,11 +1233,19 @@ svg.kind-icon { display: inline-block; flex: none; align-self: center; vertical-
 .ui-color-picker .ui-color-bar { position: absolute; inset-inline-start: -2px; width: 28px; height: 3px; background: #fff; pointer-events: none; }
 
 /* A narrow page (shell/shell.css): a switch with more segments than fit
-   wraps them, and a fold's title gives way before the parts at its line's
-   end do. */
+   wraps them, and a button's words wrap once it is wider than its line.
+   An open folding line leaves the space around its hint to its title and
+   its Reset All. */
 @media (max-width: 640.98px) {
     .segment-track { flex-wrap: wrap; max-width: 100%; box-sizing: border-box; }
-    .fold-header { flex: 0 1 auto; min-width: 0; overflow-wrap: break-word; }
+    .ui-button:where(:not(.icon)) { min-width: fit-content; max-width: 100%; white-space: normal; }
+    .fold-part.expanded > .fold-line:has(> .fold-end > .reset-all) > .fold-hint { margin-inline: 0; text-indent: 10px; }
+    /* A part's title keeps its longest word whole. What stands at the line's
+       end then goes under it if it has no room beside it. */
+    .fold-line { flex-wrap: wrap; row-gap: 4px; padding-block: 6px; }
+    .fold-header { flex: 1000 1 min-content; max-width: max-content; }
+    .fold-end { flex: 100 1 min-content; max-width: max-content; }
+    .part-line > .fold-line > .fold-end { margin-inline-start: auto; }
     .ui-check { max-width: 100%; }
     .ui-check-bullet, .ui-check-text { min-width: 0; white-space: normal; overflow-wrap: break-word; }
     /* A row breaks where its parts at their least do not fit: the label at
@@ -1240,6 +1255,7 @@ svg.kind-icon { display: inline-block; flex: none; align-self: center; vertical-
     .setting-row { flex-wrap: wrap; row-gap: 4px; }
     .setting-row > * { max-width: 100%; }
     .setting-row > .dz-label { flex: 1 1 58px !important; width: auto !important; max-width: 150px; min-width: min-content; }
+    .setting-row > .dz-label.long-label { flex-basis: 100% !important; max-width: 100%; }
     .setting-row > .ui-slider:not([data-fills]) { flex: 100 1 60px; width: auto; min-width: 60px !important; max-width: var(--MaxWidth, none); }
     .setting-row > :is([data-fills], .ui-combo) { flex: 100 1 96px; width: auto; min-width: 0 !important; }
     /* A row whose parts stand at its end keeps them on one line, under its

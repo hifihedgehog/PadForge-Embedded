@@ -57,7 +57,7 @@
     box-shadow: none;
     color: var(--TextFillColorPrimaryBrush);
     font-size: 12px;
-    line-height: 1.33;
+    line-height: var(--TallLine, 1.33);
 }
 #page-extras .text-box.ex-mg-hex:hover:not(:focus):not(:disabled) {
     background: var(--SteelRaisedBrush);

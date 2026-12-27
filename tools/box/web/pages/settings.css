@@ -9,7 +9,8 @@
    the next line. The title takes what the line leaves (Grow 1). A part
    alone on a line narrower than its basis takes the line's width
    (Controls/FlexLinePanel.cs 130-160 and 166-235). Both stand at their
-   line's middle. */
+   line's middle. A language whose title does not fit beside the box has
+   the box under it (ours). */
 #page-settings .st-title-line {
     display: flex;
     flex-wrap: wrap;
@@ -19,7 +20,7 @@
 }
 #page-settings .st-title {
     flex: 1 1 200px;
-    min-width: 0;
+    min-width: fit-content;
     overflow: hidden;
     white-space: nowrap;
 }
@@ -58,6 +59,7 @@
     width: 190px;
 }
 #page-settings .st-groups {
+    container: st-cards / inline-size;
     flex: 999 1 480px;
     min-width: 0;
     max-width: 822px;
@@ -175,7 +177,7 @@
 #page-settings .st-card-title {
     flex: 0 1 auto;
     min-width: 0;
-    overflow: hidden;
+    overflow: var(--NameCut);
     color: var(--TextFillColorPrimaryBrush);
     font: 600 16px var(--BodyFontFamily);
     white-space: nowrap;
@@ -217,14 +219,21 @@
     margin-inline-end: 12px;
     overflow-wrap: break-word;
 }
+/* A number and its unit, on one line while the row has room for them and
+   the reset after them. */
+#page-settings .st-number-unit {
+    display: inline-flex;
+    align-items: center;
+    max-width: calc(100% - 44px);
+}
 /* DzPercent (104-108, App.xaml 1438-1442): 13 in the text color, 12 after
-   its number, on one line. */
+   its number. */
 #page-settings .st-unit {
-    flex: none;
+    min-width: 0;
     margin-inline-start: 12px;
+    overflow-wrap: break-word;
     color: var(--TextFillColorPrimaryBrush);
     font-size: 13px;
-    white-space: nowrap;
 }
 /* RowStatus (109-128): 13, 12 before the row's control, right-aligned,
    and it wraps. The polling rate's note is in the wait color (858-860). */
@@ -360,7 +369,7 @@
     border: 0;
     background: transparent;
     color: var(--EmberHotBrush);
-    font: 400 13px/18.85px var(--BodyFontFamily);
+    font: 400 13px/var(--TallLine, 18.85px) var(--BodyFontFamily);
     text-decoration: underline;
     cursor: pointer;
 }
@@ -537,10 +546,11 @@
 /* A line under the Controller Database row's More (705-712 and 731-738):
    a grid 20 in, 10 at its end and 12 over and under, its label in a
    column 270 wide, centered as DzLabel stands, and its column of words
-   and buttons 20 after that. */
+   and buttons 20 after that. In a narrow card the label gives way until
+   430 are left for them. */
 #page-settings .st-db-grid {
     display: grid;
-    grid-template-columns: 270px minmax(0, 1fr);
+    grid-template-columns: clamp(130px, calc(100% - 430px), 270px) minmax(0, 1fr);
     margin-block: 12px 12px; margin-inline: 20px 10px;
 }
 #page-settings .st-db-label {
@@ -580,12 +590,14 @@
     gap: 12px 12px;
     margin-top: 10px;
 }
+#page-settings .st-db-buttons > .ui-button { max-width: 100%; white-space: normal; }
 
 /* The Diagnostics card's rows (1923-2101). DiagnosticsLabel (83-87): the
-   label 290 wide, 20 before what follows it, wrapping. */
+   label 290 wide, 20 before what follows it, wrapping. In a narrow card it
+   gives way until 450 are left for the line and the button beside it. */
 #page-settings .st-diag-label {
     flex: none;
-    width: 290px;
+    width: clamp(130px, calc(100% - 450px), 290px);
     margin-inline-end: 20px;
 }
 /* The line beside the label (1925-1931, 1962-1964, 2077-2079): 10 over
@@ -834,7 +846,8 @@
 #page-settings .tg-name,
 #page-settings .tg-look,
 #page-settings .tg-fault {
-    overflow: hidden;
+    min-width: 0;
+    overflow: var(--NameCut);
     white-space: nowrap;
     text-overflow: ellipsis;
 }
@@ -1081,20 +1094,42 @@
     background: var(--EmberBrush);
 }
 
-/* A narrow page (shell/shell.css): a line's words and buttons stand under
-   its label. */
-@media (max-width: 640.98px) {
+/* Narrow cards, on a phone or beside the list of groups: a line's words and
+   buttons stand under its label. */
+@container st-cards (max-width: 560px) {
     #page-settings .st-db-grid { grid-template-columns: minmax(0, 1fr); row-gap: 4px; }
     #page-settings .st-db-label { align-self: start; }
     #page-settings .st-db-col { margin-inline-start: 0; }
     #page-settings .st-db-address { overflow-wrap: anywhere; }
     #page-settings .st-diag-label { flex: 1 1 150px; width: auto; margin-inline-end: 12px; }
     #page-settings .st-diag-side { flex: 1 1 100%; margin-inline-end: 0; }
+    /* What a switch is for stands under its label and the switch, and the
+       button that goes with the switch under that. */
+    #page-settings .setting-row:has(> .st-diag-side):has(> .switch-check-box) { flex-wrap: wrap; row-gap: 4px; }
+    #page-settings .setting-row:has(> .switch-check-box) > .st-diag-side { order: 5; }
+    #page-settings .setting-row > .st-diag-save { order: 6; margin-inline: auto 44px; }
+    #page-settings .setting-row:has(> .st-diag-side) > .ui-button:not(.icon, .quiet-reset) { margin-bottom: 10px; }
+    #page-settings .setting-row.st-diag-top { flex-wrap: wrap; }
     #page-settings .st-diag-top > .st-diag-label { flex-basis: 100%; }
     #page-settings .st-diag-parts { flex: 1 1 200px; }
-    #page-settings .st-part { margin-inline-end: 6px; }
+    /* The parts stand in pairs, and one whose words need more than its half
+       has the line to itself. */
+    #page-settings .st-part-grid { display: flex; flex-wrap: wrap; }
+    #page-settings .st-part { flex: 1 1 calc(50% - 6px); min-width: fit-content; margin-inline-end: 6px; }
     /* A card's title and a button's words wrap in a language whose words are
        longer than the card. */
     #page-settings .st-card-title { white-space: normal; overflow-wrap: break-word; }
-    #page-settings .ui-button:not(.icon) { max-width: 100%; white-space: normal; }
+    #page-settings .ui-button:not(.icon) { min-width: fit-content; max-width: 100%; white-space: normal; }
+    /* The rate's list stands under its label and a custom rate under the
+       list. A number or a button stands under its label where less than 96
+       is left for the label. A number holds the place of its reset open, so
+       the two never part. */
+    #page-settings .setting-row:has(> :is(.st-rate-list, .st-number-unit, .st-button:not(.st-by-reset))) { flex-wrap: wrap; justify-content: flex-end; row-gap: 4px; }
+    #page-settings .setting-row:has(> .st-rate-list) > .st-label { flex: 1 1 100%; }
+    #page-settings .setting-row:has(> .st-rate-list) > .ui-combo { flex: 100 1 96px; min-width: 0 !important; }
+    #page-settings .setting-row > .st-rate-custom:not([hidden]) { flex: 1 1 100%; order: 4; margin-inline-start: 0; }
+    #page-settings .setting-row:has(> :is(.st-number-unit, .st-button:not(.st-by-reset))) > .st-label { flex: 1 1 96px; min-width: 96px; }
+    #page-settings .setting-row > .st-number-unit { margin-inline-end: 44px; }
+    #page-settings .setting-row > .st-number-unit + .quiet-reset { margin-inline-start: -32px; }
+    #page-settings .setting-row > .st-button:not(.st-by-reset) { max-width: calc(100% - 44px); }
 }

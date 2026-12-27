@@ -79,7 +79,7 @@
 .motion-section .touch-surface { display: block; overflow: visible; }
 .motion-section .gyro-readings,
 .motion-section .touch-readings { min-width: 0; margin-inline-start: 18px; }
-.motion-section .gyro-rates { display: grid; grid-template-columns: auto minmax(40px, 1fr) auto; grid-auto-rows: 26px; align-items: center; }
+.motion-section .gyro-rates { display: grid; grid-template-columns: auto minmax(40px, 1fr) auto; grid-auto-rows: minmax(26px, auto); align-items: center; }
 .motion-section .rate-label { margin-inline-end: 12px; color: var(--TextFillColorTertiaryBrush); font-size: 13px; }
 .motion-section .center-bar { display: block; width: 100%; height: 12px; }
 
@@ -205,7 +205,7 @@
     position: relative;
     min-width: 0;
     margin-block: 0 0; margin-inline: 9px 34px;
-    overflow: hidden;
+    overflow: var(--NameCut);
     color: var(--TextFillColorPrimaryBrush);
     font-size: 14px;
     white-space: nowrap;
@@ -221,7 +221,8 @@
    cut short with an ellipsis. */
 .motion-section .device-line {
     margin-block: -4px 8px; margin-inline: 182px 12px;
-    overflow: hidden;
+    min-width: 0;
+    overflow: var(--NameCut);
     color: var(--TextFillColorSecondaryBrush);
     font-size: 12px;
     white-space: nowrap;
@@ -266,15 +267,18 @@
    under its row. */
 @media (max-width: 640.98px) {
     .motion-section .calibration-line, .motion-section .device-line, .motion-section .passthrough-line { margin-inline: 0; }
-    /* The rates beside the horizon, with less between them. */
-    .motion-section .gyro-readings { margin-inline-start: 10px; }
-    .motion-section .rate-label { margin-inline-end: 8px; }
+    /* The rates beside the horizon, with less between them. Where their
+       longest name has no room there, they stand under it. */
+    .motion-section .gyro-live { display: flex; flex-wrap: wrap; justify-content: center; column-gap: 10px; }
+    .motion-section .gyro-horizon { flex: none; }
+    .motion-section .gyro-readings { flex: 1 1 0; margin-inline-start: 0; }
+    .motion-section .rate-label { margin-inline-end: 8px; overflow-wrap: break-word; }
     .motion-section .gyro-rates { grid-template-columns: auto minmax(16px, 1fr) auto; }
     .motion-section .live-number.rate-number { min-width: 60px; margin-inline-start: 6px; }
     /* The accelerometer's line has the card's width under both. */
     .motion-section .gyro-readings:has(.gyro-rates) { display: contents; }
-    .motion-section .gyro-readings > .gyro-rates { margin-inline-start: 10px; }
-    .motion-section .gyro-rates + .live-accel { grid-column: 1 / -1; }
+    .motion-section .gyro-readings > .gyro-rates { flex: 1 1 min-content; }
+    .motion-section .gyro-rates + .live-accel { flex: 0 0 100%; }
     /* The touchpad's picture is wider than a phone's card with its readings
        beside it, so it takes the card's width and they stand under it. */
     .motion-section .touch-live { grid-template-columns: minmax(0, 1fr); }

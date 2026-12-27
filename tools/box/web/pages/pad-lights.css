@@ -194,9 +194,11 @@
 .lights-section .key-colors-layer-dot { flex: none; width: 8px; height: 8px; margin-inline-end: 6px; border-radius: 50%; }
 
 /* Other Lights (12455-12464): a horizontal StackPanel 8 over what follows,
-   the ComboBox centered on the words. */
-.lights-section .key-colors-others { display: flex; align-items: center; margin-bottom: 8px; }
-.lights-section .key-colors-others-slot { display: flex; align-items: center; }
+   the ComboBox centered on the words, or under them where the card has no
+   room beside them, and no wider than the card. */
+.lights-section .key-colors-others { display: flex; flex-wrap: wrap; align-items: center; row-gap: 4px; margin-bottom: 8px; }
+.lights-section .key-colors-others-slot { display: flex; align-items: center; min-width: 0; max-width: 100%; }
+.lights-section .key-colors-others-slot > .ui-combo { min-width: 0; }
 
 /* The card's color boxes (12465-12468, 12563-12565): at the left as wide
    as what they hold, the color Other Lights shows 12 over the picture and
@@ -328,9 +330,8 @@
 .lights-section .dz-label.dz-sub-label { width: 154px; margin-inline-start: 16px; color: var(--SubRowTextBrush); }
 /* Test and Stop All Sounds (13047-13054): plain Buttons padded 10 by 4,
    6 apart. */
-.lights-section .audio-test-row { display: flex; align-items: center; }
+.lights-section .audio-test-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .lights-section .ui-button.audio-test-button { padding: 4px 10px; }
-.lights-section .ui-button.audio-stop-all { margin-inline-start: 6px; }
 /* A crossfeed level's cutoff and feed after its name (13094-13139): the
    markup's own two spaces before them, in the tertiary color. */
 .crossfeed-spec { white-space: pre; color: var(--TextFillColorTertiaryBrush); }
@@ -415,7 +416,7 @@
     position: relative;
     min-width: 0;
     margin-block: 0 0; margin-inline: 9px 34px;
-    overflow: hidden;
+    overflow: var(--NameCut);
     color: var(--TextFillColorPrimaryBrush);
     font-size: 14px;
     white-space: nowrap;
@@ -430,7 +431,8 @@
    follows, cut short with an ellipsis. */
 .lights-section .audio-device-line {
     margin-block: -4px 8px; margin-inline: 182px 12px;
-    overflow: hidden;
+    min-width: 0;
+    overflow: var(--NameCut);
     color: var(--TextFillColorSecondaryBrush);
     font-size: 12px;
     white-space: nowrap;

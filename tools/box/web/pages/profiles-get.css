@@ -33,7 +33,7 @@
 .gp-dialog .gp-starter:hover { background: var(--SteelCardHoverBrush); }
 .gp-dialog .gp-starter.picked { background: var(--EmberCardPickBrush); border-color: var(--EmberEdgeBrush); }
 .gp-dialog .gp-starter-line { display: flex; align-items: center; min-width: 0; }
-.gp-dialog .gp-starter-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; font-weight: 600; }
+.gp-dialog .gp-starter-name { min-width: 0; overflow: var(--NameCut); text-overflow: ellipsis; white-space: nowrap; font-size: 14px; font-weight: 600; }
 /* DialogTag (Dialogs.xaml 445) on PillChip (App.xaml 1141) on ChipSteel
    (ControllerIcons.xaml 91-101): a pill 22 tall at the least, corners 11,
    9 at its sides, the raised fill inside the pill line, its words 12 in
@@ -65,7 +65,7 @@
 .gp-dialog .gp-flame { position: absolute; left: 11.5px; top: 11.5px; stroke: rgba(255, 255, 255, 0.545); }
 .gp-dialog .gp-cold-title { margin-top: 12px; font-size: 14px; font-weight: 600; text-align: center; }
 .gp-dialog .gp-cold-body { max-width: 320px; margin-top: 8px; color: var(--TextFillColorSecondaryBrush); font-size: 12px; text-align: center; overflow-wrap: break-word; }
-.gp-dialog .gp-cold-hosts { margin-top: 10px; color: var(--TextFillColorTertiaryBrush); font-size: 12px; line-height: 18px; text-align: start; }
+.gp-dialog .gp-cold-hosts { margin-top: 10px; color: var(--TextFillColorTertiaryBrush); font-size: 12px; line-height: var(--TallLine, 18px); text-align: start; }
 .gp-dialog .ui-button.gp-enable { min-width: 90px; margin-top: 14px; }
 
 /* Past the cold state (CommunityConfigsPanel.xaml 231-729): the games or a
@@ -94,8 +94,8 @@
 .gp-dialog .gp-games-head { flex: none; color: var(--TextFillColorTertiaryBrush); font-size: 13px; overflow-wrap: break-word; }
 .gp-dialog .gp-head-name { color: var(--TextFillColorPrimaryBrush); font-size: 15px; font-weight: 600; }
 .gp-dialog .gp-game-head { flex: none; display: flex; align-items: center; }
-.gp-dialog .gp-game-name { min-width: 48px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--TextFillColorPrimaryBrush); font-size: 15px; font-weight: 600; line-height: 20px; }
-.gp-dialog .gp-game-count { flex: none; margin-inline-start: 4px; color: var(--TextFillColorTertiaryBrush); font-size: 13px; line-height: 20px; }
+.gp-dialog .gp-game-name { min-width: 48px; overflow: var(--NameCut); text-overflow: ellipsis; white-space: nowrap; color: var(--TextFillColorPrimaryBrush); font-size: 15px; font-weight: 600; line-height: var(--TallLine, 20px); }
+.gp-dialog .gp-game-count { flex: none; margin-inline-start: 4px; color: var(--TextFillColorTertiaryBrush); font-size: 13px; line-height: var(--TallLine, 20px); }
 .gp-dialog .ui-button.gp-back { flex: none; min-height: 28px; margin-inline-start: auto; padding: 0 8px; border-color: transparent; background: transparent; color: var(--TextFillColorPrimaryBrush); font-size: 13px; }
 .gp-dialog .ui-button.gp-back:hover { background: var(--SteelRaisedBrush); }
 .gp-dialog .gp-back > .stroke-icon { margin-inline-end: 6px; }
@@ -109,8 +109,8 @@
 .gp-dialog .gp-pick:hover { border-color: var(--SteelLineBrush); }
 .gp-dialog .gp-pick.picked { border-color: var(--EmberBrush); background: var(--EmberCardPickBrush); }
 .gp-dialog .gp-pick:focus-visible { outline-offset: -2px; }
-.gp-dialog .gp-pick-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; font-weight: 600; }
-.gp-dialog .gp-pick-line { min-height: 1.33em; margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--TextFillColorTertiaryBrush); font-size: 13px; }
+.gp-dialog .gp-pick-name { min-width: 0; overflow: var(--NameCut); text-overflow: ellipsis; white-space: nowrap; font-size: 14px; font-weight: 600; }
+.gp-dialog .gp-pick-line { min-height: 1.33em; margin-top: 2px; min-width: 0; overflow: var(--NameCut); text-overflow: ellipsis; white-space: nowrap; color: var(--TextFillColorTertiaryBrush); font-size: 13px; }
 /* A game's cover (303-333), 30 by 45, corners 4. */
 .gp-dialog .gp-game { display: flex; align-items: center; }
 .gp-dialog .gp-cover { position: relative; flex: none; box-sizing: border-box; display: flex; align-items: center; justify-content: center; width: 30px; height: 45px; overflow: hidden; border: var(--Hairline) solid var(--SteelLineSoftBrush); border-radius: 4px; background: linear-gradient(149deg, #1C2430, #12161E); color: rgba(255, 255, 255, 0.545); font-size: 12px; }
@@ -137,7 +137,7 @@
 .gp-dialog .gp-tag { flex: none; box-sizing: border-box; display: inline-flex; align-items: center; min-height: 22px; margin-inline-start: 6px; padding: 0 9px; border: var(--Hairline) solid var(--SteelPillLineBrush); border-radius: 11px; background: var(--SteelRaisedBrush); color: var(--TextFillColorSecondaryBrush); font-size: 12px; white-space: nowrap; }
 .gp-dialog .gp-tag.cold { border-color: var(--InputChipEdgeBrush); color: var(--ColdBrush); }
 .gp-dialog .gp-tag.legacy { border-color: var(--WaitEdgeBrush); background: var(--WaitWellBrush); color: var(--WaitBrush); }
-.gp-dialog .gp-found { flex: none; min-height: 1.33em; margin-top: 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--TextFillColorTertiaryBrush); font-size: 12px; }
+.gp-dialog .gp-found { flex: none; min-height: 1.33em; margin-top: 6px; min-width: 0; overflow: var(--NameCut); text-overflow: ellipsis; white-space: nowrap; color: var(--TextFillColorTertiaryBrush); font-size: 12px; }
 .gp-dialog .gp-more { flex: none; margin-top: 6px; pointer-events: none; }
 
 /* What stands in the middle of a list's room (386-425, 519-545 and
@@ -191,7 +191,7 @@
 .gp-dialog .gp-lit { fill: var(--EmberCalloutColor); filter: drop-shadow(0 0 8.67px color-mix(in srgb, var(--EmberCalloutColor) 80%, transparent)); }
 .gp-dialog .gp-leader { stroke: #6E7A88; stroke-width: 1; }
 .gp-dialog .gp-tick { fill: var(--EmberCalloutColor); }
-.gp-dialog .gp-callout { position: absolute; overflow: hidden; transform: translateY(-50%); color: var(--TextFillColorSecondaryBrush); font-size: 12px; line-height: 16px; text-overflow: ellipsis; white-space: nowrap; pointer-events: none; }
+.gp-dialog .gp-callout { position: absolute; min-width: 0; overflow: var(--NameCut); transform: translateY(-50%); color: var(--TextFillColorSecondaryBrush); font-size: 12px; line-height: var(--TallLine, 16px); text-overflow: ellipsis; white-space: nowrap; pointer-events: none; }
 .gp-dialog .gp-stats { margin-top: 12px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
 .gp-dialog .gp-stat { box-sizing: border-box; min-width: 0; padding: 8px 12px; border: var(--Hairline) solid var(--SteelLineSoftBrush); border-radius: 8px; background: var(--SteelBandBrush); }
 .gp-dialog .gp-stat-num { color: var(--TextFillColorPrimaryBrush); font-family: var(--DisplayFontFamily); font-size: 18px; font-variant-numeric: tabular-nums; }
@@ -199,14 +199,14 @@
 .gp-dialog .gp-stats + div { margin-top: 12px; }
 /* The pane's three rows (194-235). */
 .gp-dialog .gp-band { display: flex; align-items: center; margin: 12px 0 4px; padding: 5px 9px; border: var(--Hairline) solid var(--EmberEdgeBrush); border-radius: 6px; background: var(--EmberCardPickBrush); }
-.gp-dialog .gp-band-name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--EmberHotBrush); font-size: 13px; font-weight: 600; }
+.gp-dialog .gp-band-name { flex: 1 1 auto; min-width: 0; overflow: var(--NameCut); text-overflow: ellipsis; white-space: nowrap; color: var(--EmberHotBrush); font-size: 13px; font-weight: 600; }
 .gp-dialog .gp-band-count { flex: none; margin-inline-start: 8px; color: var(--TextFillColorTertiaryBrush); font-size: 12px; }
 .gp-dialog .gp-control { display: flex; align-items: center; margin: 10px 0 4px; color: var(--TextFillColorTertiaryBrush); font-size: 12px; font-weight: 600; }
 .gp-dialog .gp-control > span { flex: none; margin-inline-end: 8px; }
 .gp-dialog .gp-control::after { content: ""; flex: 1 1 auto; height: 1px; background: var(--SteelLineSoftBrush); }
 .gp-dialog .gp-binding { display: flex; align-items: center; margin: 5px 0; font-size: 13px; }
 .gp-dialog .gp-dot { flex: none; width: 7px; height: 7px; margin-inline-end: 10px; border-radius: 50%; }
-.gp-dialog .gp-binding > span:not(.gp-dot) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gp-dialog .gp-binding > span:not(.gp-dot) { min-width: 0; overflow: var(--NameCut); text-overflow: ellipsis; white-space: nowrap; }
 .gp-dialog .gp-binding-source { flex: none; max-width: 240px; margin-inline-end: 10px; color: var(--ColdBrush); }
 .gp-dialog .gp-binding-target { flex: 1 1 0; min-width: 0; color: var(--TextFillColorPrimaryBrush); }
 .gp-dialog .gp-binding-reason { flex: none; max-width: 220px; margin-inline-start: 10px; color: var(--TextFillColorTertiaryBrush); font-size: 12px; }

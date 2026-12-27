@@ -64,7 +64,7 @@
 @media (resolution: 3.5dppx) { #page-devices { --dv-row: 62.8572px; --dv-line-name: 20.2858px; --dv-line-small: 18.8572px; --dv-rise-name: 0.4695px; --dv-rise-small: 0.7217px; --dv-rise-head: 0.9565px; --dv-chip: 26px; --dv-typemark: 13.1429px; --dv-chiptop: 5.1429px; --dv-chipmark: 1.4286px; } }
 
 /* DeviceSmall (92-96): the board's small text, 13 on 18.85. */
-.dv-small { position: relative; top: var(--dv-rise-small); font-size: 13px; line-height: 18.85px; }
+.dv-small { position: relative; top: var(--dv-rise-small); font-size: 13px; line-height: var(--TallLine, 18.85px); }
 
 /* The title row (616-647): a FlexLinePanel 36 from the sides and 26 from
    the top, 16 between its parts and 12 between its lines. A part keeps
@@ -83,7 +83,7 @@
 .dv-headrow > .dv-titles { flex: 1 1 200px; }
 /* DevicesSubtitle (623-631): the board's small text, tertiary, 2 under the
    title, one line. */
-.dv-count { height: var(--dv-line-small); margin-top: 2px; color: var(--TextFillColorTertiaryBrush); white-space: nowrap; }
+.dv-count { height: var(--TallHeight, var(--dv-line-small)); margin-top: 2px; color: var(--TextFillColorTertiaryBrush); white-space: nowrap; }
 /* Pair a Controller and Refresh (633-646): corners 8. Refresh is 38 wide
    at least with 10 at its sides. */
 .dv-headrow > .ui-button { border-radius: 8px; }
@@ -101,6 +101,9 @@
     margin: 16px var(--PageSide);
 }
 .dv-filters > * { flex: 0 1 auto; min-width: 0; }
+/* A switch that is wider than the whole row in a language with long words
+   takes a second line. */
+.dv-filters > .dv-segments { flex-wrap: wrap; }
 
 /* The search box (657-672), WPF-UI's TextBox (wpfui
    Controls/TextBox/TextBox.xaml 123-280 at 153baade): 320 wide unless the
@@ -300,6 +303,10 @@
 .dv-label-link.shown, .dv-label-battery.shown { display: block; }
 .dv-card.narrow .dv-label-link, .dv-card.narrow .dv-label-battery { display: none; }
 .dv-label-usedby { grid-column: 6; margin-inline-start: 14px; min-width: 104px; }
+/* Short of room a name may use 10 of the 14 before the next one, and its
+   words wrap. */
+.dv-card.narrow .dv-label-name { margin-inline-end: -10px; white-space: normal; overflow-wrap: anywhere; }
+.dv-card.narrow .dv-label-usedby { width: min-content; white-space: normal; }
 
 /* NoMatchLine (833-836): the board's small text, tertiary, wrapping, 18
    in, 16 from the end and 12 over the rest. */
@@ -415,18 +422,19 @@
 .dv-name {
     position: relative;
     top: var(--dv-rise-name);
-    height: var(--dv-line-name);
-    overflow: hidden;
+    height: var(--TallHeight, var(--dv-line-name));
+    min-width: 0;
+    overflow: var(--NameCut);
     color: var(--TextFillColorPrimaryBrush);
     font-size: 14px;
     font-weight: 600;
-    line-height: 20.3px;
+    line-height: var(--TallLine, 20.3px);
     white-space: nowrap;
     text-overflow: ellipsis;
 }
 .dv-row.offline .dv-name { color: var(--TextFillColorSecondaryBrush); }
 .dv-typeline { display: flex; align-items: center; }
-.dv-type { flex: none; height: var(--dv-line-small); color: var(--TextFillColorTertiaryBrush); white-space: nowrap; }
+.dv-type { flex: none; height: var(--TallHeight, var(--dv-line-small)); color: var(--TextFillColorTertiaryBrush); white-space: nowrap; }
 .dv-facts { display: none; flex: none; align-items: center; }
 .dv-card.narrow .dv-facts { display: flex; }
 .dv-facts > .dv-fact { margin-inline-start: 12px; }
@@ -575,7 +583,7 @@
     min-width: 0;
     max-width: 200px;
     margin-inline-start: 10px;
-    overflow: hidden;
+    overflow: var(--NameCut);
     color: var(--TextFillColorPrimaryBrush);
     font-size: 14px;
     font-weight: 600;
@@ -684,19 +692,19 @@
     font-family: var(--DisplayFontFamily);
     font-size: 20px;
     font-weight: 600;
-    line-height: 29px;
+    line-height: var(--TallLine, 29px);
     overflow-wrap: break-word;
 }
 /* The type line (1031-1076): the type in the star column, the board's
    small text, tertiary, wrapping, in the line's middle. Test Rumble, then
    Hide from List or Show in List in the last column, each 30 tall at least
    with 11 at its sides, 13, corners 8, 10 after what stands before it, in
-   the line's middle. */
-.dv-typeline-id { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; }
-.dv-idtype { grid-area: 1 / 1; color: var(--TextFillColorTertiaryBrush); overflow-wrap: break-word; }
-.dv-typeline-id > .ui-button { grid-row: 1; min-height: 30px; margin-inline-start: 10px; padding: 0 11px; border-radius: 8px; font-size: 13px; }
-.dv-typeline-id > .dv-rumble { grid-column: 2; }
-.dv-typeline-id > .dv-hide, .dv-typeline-id > .dv-show { grid-column: 3; }
+   the line's middle. The type keeps its longest word whole, and the
+   buttons go under it where they have no room beside it. */
+.dv-typeline-id { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; }
+.dv-idtype { flex: 1 1 min-content; color: var(--TextFillColorTertiaryBrush); overflow-wrap: break-word; }
+.dv-typeline-ends { display: flex; flex-wrap: wrap; gap: 8px 10px; max-width: 100%; }
+.dv-typeline-ends > .ui-button { max-width: 100%; min-height: 30px; padding: 0 11px; border-radius: 8px; font-size: 13px; }
 /* DeviceNotice and DeviceWarning (104-111): the small text, wrapping,
    secondary, 8 under what stands before it, or the text-safe ember. */
 .dv-notice { margin-top: 8px; color: var(--TextFillColorSecondaryBrush); overflow-wrap: break-word; }
@@ -866,7 +874,7 @@
     color: var(--TextFillColorPrimaryBrush);
     font-size: 15px;
     font-weight: 600;
-    line-height: var(--dv-line-title);
+    line-height: var(--TallLine, var(--dv-line-title));
 }
 /* DeviceLabel (556-561): 12, SemiBold, tertiary. */
 .dv-devlabel { color: var(--TextFillColorTertiaryBrush); font-size: 12px; font-weight: 600; line-height: normal; }
@@ -908,7 +916,7 @@
 .dv-triggers { flex: 1 1 130px; min-width: 0; }
 .dv-trigger { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
 .dv-trigger + .dv-trigger { margin-top: 12px; }
-.dv-trigger-name { grid-area: 1 / 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dv-trigger-name { grid-area: 1 / 1; min-width: 0; overflow: var(--NameCut); text-overflow: ellipsis; white-space: nowrap; }
 .dv-trigger-value {
     grid-area: 1 / 2;
     margin-inline-start: 8px;
@@ -952,7 +960,7 @@
     color: var(--TextFillColorSecondaryBrush);
     font-size: 13px;
     font-weight: 600;
-    line-height: var(--dv-line-small);
+    line-height: var(--TallLine, var(--dv-line-small));
 }
 .dv-rawpart { display: flex; flex-direction: column; margin-bottom: 8px; }
 .dv-wrap { display: flex; flex-wrap: wrap; }
@@ -987,7 +995,7 @@
 .dv-axisname {
     min-width: 56px;
     max-width: 160px;
-    overflow: hidden;
+    overflow: var(--NameCut);
     color: var(--TextFillColorTertiaryBrush);
     font-size: 13px;
     line-height: normal;
@@ -1006,7 +1014,7 @@
 .dv-namedname {
     flex: 1 1 auto;
     min-width: 0;
-    overflow: hidden;
+    overflow: var(--NameCut);
     color: var(--TextFillColorPrimaryBrush);
     font-size: 12px;
     line-height: normal;
@@ -1015,7 +1023,7 @@
 }
 .dv-namedrow.lit .dv-namedname { color: var(--ColdBrush); }
 .dv-nameduid { flex: none; margin-inline-start: 8px; color: var(--TextFillColorTertiaryBrush); font-size: 12px; font-variant-numeric: tabular-nums; line-height: normal; }
-.dv-handheldrows .dv-nameduid { max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dv-handheldrows .dv-nameduid { max-width: 220px; min-width: 0; overflow: var(--NameCut); text-overflow: ellipsis; white-space: nowrap; }
 .dv-namednone { margin-bottom: 4px; color: var(--TextFillColorTertiaryBrush); font-size: 13px; line-height: normal; }
 /* Consumer chips (1752-1760): corners 4, 2 around, 8 and 4 inside. */
 .dv-consumerchip { display: flex; align-items: center; justify-content: center; margin: 2px; padding: 4px 8px; border-radius: 4px; }
@@ -1027,7 +1035,7 @@
 .dv-depthchip { margin: 2px; padding: 4px 6px; border-radius: 4px; min-width: 84px; }
 .dv-blisschip { margin: 2px; padding: 4px 6px; border-radius: 4px; min-width: 142px; }
 .dv-depthrow { display: flex; align-items: center; }
-.dv-depthname { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dv-depthname { min-width: 0; overflow: var(--NameCut); text-overflow: ellipsis; white-space: nowrap; }
 .dv-depthchip .dv-depthname { flex: 1 1 auto; min-width: 0; }
 .dv-depthtext { flex: none; margin-inline-start: 4px; color: var(--ColdBrush); font-size: 12px; font-variant-numeric: tabular-nums; line-height: normal; }
 .dv-depthchip > .dv-activity { margin-top: 3px; }
@@ -1143,7 +1151,7 @@
     margin-inline-end: 12px;
     color: var(--TextFillColorPrimaryBrush);
     font-size: 14px;
-    line-height: var(--dv-line-name);
+    line-height: var(--TallLine, var(--dv-line-name));
     overflow-wrap: break-word;
 }
 .pad-kit .text-box.dv-number { width: 60px; min-height: 34px; margin-inline-end: 10px; padding: 0 10px; border-radius: 8px; text-align: end; }
@@ -1256,7 +1264,8 @@
 .dv-batch-name { display: grid; grid-template-columns: 22px minmax(0, 1fr); align-items: center; margin: 2px 0; }
 .dv-batch-name > .kind-icon { justify-self: start; color: var(--TextFillColorTertiaryBrush); }
 .dv-batch-nametext {
-    overflow: hidden;
+    min-width: 0;
+    overflow: var(--NameCut);
     color: var(--TextFillColorSecondaryBrush);
     font-size: 13px;
     line-height: normal;

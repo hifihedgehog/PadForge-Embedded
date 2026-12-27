@@ -7,7 +7,9 @@
 //   a bar 84 wide, wherever its cell has the room for them. Short of room
 //   the bar gives way first (ListTagPanel).
 // - In an open row no button, switch, box or picker of a source stands on
-//   another one.
+//   another one, and the source's picker is 140 wide at the least. The same
+//   with longer words for Record and Remove, as some languages have, though
+//   a phone's line may leave the picker less.
 // "shot" in --set names widths whose picture is kept.
 (async function () {
     "use strict";
@@ -15,7 +17,7 @@
     var args = window.__boxClick || {};
     var out = B.result("Views/PadPage.xaml");
     var startHash = location.hash, index = -1;
-    var WIDTHS = args.widths || [360, 412, 480, 640, 641, 768, 912, 1024, 1180, 1280, 1366, 1400, 1440, 1458, 1470, 1480, 1490, 1500, 1520, 1536,
+    var WIDTHS = args.widths || [360, 412, 480, 640, 641, 768, 912, 1024, 1060, 1080, 1100, 1112, 1130, 1150, 1180, 1280, 1366, 1400, 1440, 1458, 1470, 1480, 1490, 1500, 1520, 1536,
         1600, 1680, 1920, 2560];
 
     function list(v) { return Array.isArray(v) ? v.filter(Boolean) : []; }
@@ -59,6 +61,12 @@
         return bad;
     }
 
+    // The pickers of the open row's sources that are narrower than their 140.
+    function narrowPickers() {
+        return all(document.querySelector(".pm-details"), ".sl-own > .ui-combo").filter(function (p) { return shown(p) && rect(p).width < 139.5; })
+            .map(function (p) { return "a source's picker is " + rect(p).width.toFixed(0) + " wide"; });
+    }
+
     try {
         B.deadline(args.limitMs || 150000);
         var root = await B.waitFor(function () { var r = M.root(); return r && r.Live && r.Live.Engine && r.Live.Engine.FirstRunDeviceGuid && r; }, 30000, "a controller on the box");
@@ -82,7 +90,11 @@
             for (var i = 0; i < WIDTHS.length; i++) {
                 await B.viewSize(WIDTHS[i], 1000);
                 await B.sleep(220);
-                faults().forEach(function (f) { bad.push(WIDTHS[i] + " wide: " + f); });
+                var found = faults();
+                // The row lays itself out anew after the width has changed,
+                // which takes longer on a busy computer.
+                if (found.length) { await B.sleep(500); found = faults(); }
+                found.forEach(function (f) { bad.push(WIDTHS[i] + " wide: " + f); });
                 if (list(args.shot).indexOf(WIDTHS[i]) >= 0 && window.cdpShot) { window.cdpShot(JSON.stringify({ name: what + "-" + WIDTHS[i] })); await B.sleep(400); }
             }
             return bad;
@@ -101,10 +113,19 @@
         B.click(row.querySelector(".pm-chevron"), "a row's chevron");
         await B.waitFor(function () { return shown(document.querySelector(".pm-details")); }, 5000, "the open row");
         await B.sleep(400);
-        bad = await walk("open", overlaps);
+        bad = await walk("open", function () { return overlaps().concat(narrowPickers()); });
         out.notes.push("the open row at " + WIDTHS.length + " widths: " + (bad.length ? bad.length + " faults" : "nothing stands on anything"));
         if (bad.length) throw new Error(bad.slice(0, 6).join(", "));
-        out.records.push({ line: 1276, check: "in an open row no part of a source stands on another, at " + WIDTHS.length + " widths" });
+        out.records.push({ line: 1276, check: "in an open row no part of a source stands on another and its picker is 140 wide at the least, at " + WIDTHS.length + " widths" });
+
+        B.step("longer words for Record and Remove");
+        var words = all(document.querySelector(".pm-details"), ".sl-ownrecord > span:last-child, .sl-remove");
+        if (words.length < 2) throw new Error("the open row has no Record or no Remove");
+        words.forEach(function (w) { w.textContent = [w.textContent, w.textContent, w.textContent].join(" "); });
+        bad = await walk("record", function () { return overlaps().concat(innerWidth < 480 ? [] : narrowPickers()); });
+        out.notes.push("with longer words for Record and Remove: " + (bad.length ? bad.length + " faults" : "nothing stands on anything"));
+        if (bad.length) throw new Error("with longer words for Record and Remove " + bad.slice(0, 6).join(", "));
+        out.records.push({ line: 1276, check: "with longer words for Record and Remove no part of a source stands on another, and past a phone's width the picker keeps its 140" });
         out.ok = true;
     } catch (e) {
         out.error = String(e && e.message || e);

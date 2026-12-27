@@ -37,7 +37,11 @@
 // With "kinds" in --set, a list of controller types as CreateController
 // names them, the run then makes a controller of each and walks its sections
 // at each width. "only": "kinds" leaves the rest out, and "pages"
-// the pane's part.
+// the pane's part. With "scan", a list of widths, each place is measured at
+// each of them too: a layout that changes at one width can fail for a few
+// pixels beside it. With "device", a part of the name of a device that is
+// there, the controllers of "kinds" and the Devices page get that device in
+// place of the phone.
 // The run makes its controllers and deletes them, and puts the Web
 // Controller back. The notes give widths, counts and the page's own class
 // names only.
@@ -47,7 +51,7 @@
     var args = window.__boxClick || {};
     var out = B.result("shell/shell.js");
     var startHash = location.hash, made = -1, asked = null, holding = false;
-    var phone = null, phoneRow = null, phoneBeat = 0, web0 = null, PORT = args.port || 8081;
+    var phone = null, phoneRow = null, playing = null, phoneBeat = 0, web0 = null, PORT = args.port || 8081;
 
     // PadForge's words for the buttons that open the windows and leave them,
     // in the page's language.
@@ -69,7 +73,16 @@
     function open() { return $("tb-pane").getAttribute("aria-expanded") === "true"; }
     function name(el) {
         var c = typeof el.className === "string" ? el.className.trim().split(/\s+/).slice(0, 3).join(".") : "";
-        return el.tagName.toLowerCase() + (el.id ? "#" + el.id : "") + (c ? "." + c : "");
+        var said = "";
+        // A scan names the part it stands in as well, and the words.
+        if (args.scan && !el.matches(ROWS)) {
+            for (var p = el.parentElement, n = 0; p && n < 2 && !p.matches(ROWS); p = p.parentElement) {
+                var of = typeof p.className === "string" ? p.className.trim().split(/\s+/).slice(0, 2).join(".") : "";
+                if (of) { said += " in " + of; n++; }
+            }
+            said += " (" + el.textContent.trim().slice(0, 24) + ")";
+        }
+        return el.tagName.toLowerCase() + (el.id ? "#" + el.id : "") + (c ? "." + c : "") + said;
     }
 
     // A phone joins the Web Controller, turned a little and with a finger on
@@ -112,7 +125,7 @@
         }
     }
     async function create(type) {
-        M.invoke(M.root(), "CreateController", { Type: type, Device: String(phoneRow.InstanceGuid) });
+        M.invoke(M.root(), "CreateController", { Type: type, Device: String((playing || phoneRow).InstanceGuid) });
         await B.waitFor(function () { return S.navItems().length === 1; }, 10000, "the " + type + " controller in the pane");
         made = S.navItems()[0].PadIndex;
     }
@@ -123,21 +136,27 @@
         await B.waitFor(function () { return !S.navItemOf(pad); }, 10000, "the controller's delete");
         made = -1;
     }
-    // The controller's page, each section with its folds open.
+    // The controller's page, each section with its folds open. A device that
+    // has just come to the controller changes its sections, and their buttons
+    // are drawn anew then, so each is looked up by its words.
     async function walkSections(what) {
         await to("#/pad/" + (made + 1));
-        var sections = await B.waitFor(function () {
-            var s = Array.from(document.querySelectorAll("#page-pad .section-strip-button")).filter(function (b) { return b.getClientRects().length; });
-            return s.length && s;
-        }, 5000, "the controller's sections");
-        for (var s of sections) {
-            s.click();
-            await B.waitFor(function () { return s.getAttribute("aria-checked") === "true"; }, 3000, "a section");
-            await fits(what + "section " + s.textContent);
-            var strip = box(s.parentElement), at = box(s);
-            if (at.left < strip.left - 1 || at.right > strip.right + 1) faults.push(what + "the picked section's button " + s.textContent + " is cut off at " + innerWidth);
+        var sections = function () {
+            return Array.from(document.querySelectorAll("#page-pad .section-strip-button")).filter(function (b) { return b.getClientRects().length; });
+        };
+        var walked = [], next = function () { return sections().filter(function (b) { return walked.indexOf(b.textContent) < 0; })[0]; };
+        await B.waitFor(next, 5000, "the controller's sections");
+        while (next()) {
+            var words = next().textContent, now = function () { return sections().filter(function (b) { return b.textContent === words; })[0]; };
+            walked.push(words);
+            now().click();
+            await B.waitFor(function () { return !now() || now().getAttribute("aria-checked") === "true"; }, 3000, "the section " + words);
+            await fits(what + "section " + words);
+            if (!now()) continue;
+            var strip = box(now().parentElement), at = box(now());
+            if (at.left < strip.left - 1 || at.right > strip.right + 1) faults.push(what + "the picked section's button " + words + " is cut off at " + innerWidth);
         }
-        return sections;
+        return sections();
     }
 
     // A key on a part, wherever it stands: Escape goes to what has the focus.
@@ -211,18 +230,22 @@
         var found = [];
         each(ROWS, function (p) {
             if (!p.getClientRects().length || p.scrollWidth <= p.clientWidth + 1) return;
-            // The part that reaches furthest past a side, for the note.
+            // The part that reaches furthest past a side, for the note. One
+            // in a box that scrolls or cuts by itself makes nothing wider.
             var pr = box(p), far = 1, last = null;
             Array.prototype.forEach.call(p.querySelectorAll("*"), function (el) {
                 var r = box(el), by = Math.max(r.right - pr.right, pr.left - r.left);
-                if (r.width && by > far) { far = by; last = el; }
+                if (!r.width || by <= far) return;
+                for (var q = el.parentElement; q && q !== p; q = q.parentElement) if (getComputedStyle(q).overflowX !== "visible") return;
+                far = by;
+                last = el;
             });
             found.push(name(p) + " is " + p.scrollWidth + " wide in " + p.clientWidth + (last ? " by " + name(last) : ""));
         });
         return found;
     }
     // A sentence whose column is a word wide.
-    function squeezed() {
+    function squeezed(list) {
         var found = [], seen = {};
         each(".page:not([hidden]) *, [role=dialog] *", function (el) {
             if (el.children.length || el.textContent.trim().length < 30 || el.closest("svg, select, [aria-hidden=true]")) return;
@@ -231,6 +254,25 @@
             var n = name(el);
             if (!seen[n]) found.push(n + " has " + Math.round(r.width) + " pixels");
             seen[n] = true;
+        });
+        // A word that breaks into three pieces or more, each a few letters. A
+        // hyphen or a slash is a place to break at. Thai, Lao, Burmese, Khmer,
+        // Japanese and Chinese have no spaces between words, and a browser
+        // knows by itself where theirs end.
+        list.forEach(function (p) {
+            var node = Array.from(p.el.childNodes).filter(function (c) { return c.nodeType === 3 && c.nodeValue.trim(); })[0];
+            if (!node || p.style.visibility === "hidden") return;
+            var words = /[^\s\-\u2010-\u2015\/\u0E00-\u0EFF\u1000-\u109F\u1780-\u17FF\u3040-\u30FF\u3400-\u9FFF]{4,}/g, m, range = document.createRange(), em = parseFloat(p.style.fontSize);
+            while ((m = words.exec(node.nodeValue))) {
+                range.setStart(node, m.index);
+                range.setEnd(node, m.index + m[0].length);
+                var rows = {}, widest = 0;
+                Array.from(range.getClientRects()).forEach(function (l) { rows[Math.round(l.top)] = true; widest = Math.max(widest, l.width); });
+                if (Object.keys(rows).length < 3 || widest > 4 * em) continue;
+                var w = name(p.el) + " breaks a word into " + Object.keys(rows).length;
+                if (!seen[name(p.el)]) found.push(w);
+                seen[name(p.el)] = true;
+            }
         });
         return found;
     }
@@ -251,8 +293,12 @@
                 range.setEnd(own[own.length - 1], own[own.length - 1].length);
                 t = range.getBoundingClientRect();
                 // Words with an ellipsis end where their part does.
+                // Firefox gives a line the whole height of its font, which in
+                // some scripts is far more than its letters take.
+                var most = 1.5 * parseFloat(s.fontSize), cuts = s.overflowX !== "visible";
                 if (!control) lines = Array.from(range.getClientRects()).map(function (l) {
-                    return s.overflowX === "visible" ? l : { left: Math.max(r.left, l.left), right: Math.min(r.right, l.right), top: l.top, bottom: l.bottom };
+                    var more = Math.max(0, l.bottom - l.top - most) / 2;
+                    return { left: cuts ? Math.max(r.left, l.left) : l.left, right: cuts ? Math.min(r.right, l.right) : l.right, top: l.top + more, bottom: l.bottom - more };
                 });
             }
             if (r.width < 3 || r.height < 3) return;
@@ -286,10 +332,12 @@
     }
     // Under another language than English, the words that show in English
     // though the box has a translation for them (web/data/words.js). One word
-    // alone may be the language's own, as Start on a German pad is.
+    // alone may be the language's own, as Start on a German pad is. The texts
+    // that PadForge's own file for the language leaves in English under one
+    // name and translates under another are "kept" in --set.
     var english = null;
     function untranslated(list) {
-        var given = window.BoxStrings && window.BoxStrings.words, found = [], seen = {};
+        var given = window.BoxStrings && window.BoxStrings.words, kept = args.kept || [], found = [], seen = {};
         if (!given || /^en/.test(window.BoxStrings.tag)) return found;
         if (!english) {
             english = {};
@@ -301,7 +349,7 @@
         list.forEach(function (p) {
             if (!p.text) return;
             var words = p.el.textContent.trim(), key = english[window.BoxWords.mark(words)];
-            if (key && words.indexOf(" ") > 0 && !english.taken[words] && !seen[key]) found.push(key + " reads English in " + name(p.el));
+            if (key && words.indexOf(" ") > 0 && !english.taken[words] && kept.indexOf(words) < 0 && !seen[key]) found.push(key + " reads English in " + name(p.el));
             seen[key] = true;
         });
         return found;
@@ -353,14 +401,32 @@
             await B.sleep(350);
         }
     }
-    var faults = [], places = 0, pictures = 0;
+    var faults = [], places = 0, pictures = 0, scanned = {};
+    function look() { var shown = parts(); return wide().concat(lost(), squeezed(shown), cut(shown), over(shown), untranslated(shown)); }
     async function fits(what) {
         await B.sleep(500);
         await unfoldParts();
-        var shown = parts(), bad = wide().concat(lost(), squeezed(), cut(shown), over(shown), untranslated(shown));
+        var bad = look();
         places++;
         if (bad.length) faults.push(what + " at " + innerWidth + ": " + bad.slice(0, 6).join(", "));
         if (args.shots) { shot((++pictures + 1000) + "-" + innerWidth + "-" + what.toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 28)); await B.sleep(400); }
+        if (!args.scan) return;
+        var at = innerWidth, tall = innerHeight;
+        for (var w of args.scan) {
+            await B.viewSize(w, tall);
+            await B.sleep(120);
+            // The picture of a controller may need a moment to follow the
+            // new width: only what stays counts.
+            var found = look();
+            if (found.length) {
+                await B.sleep(500);
+                var still = look();
+                found = found.filter(function (f) { return still.indexOf(f) >= 0; });
+            }
+            found.forEach(function (f) { var k = what + ": " + f; (scanned[k] = scanned[k] || []).push(w); });
+        }
+        await B.viewSize(at, tall);
+        await B.sleep(200);
     }
 
     // A window by the button that opens it. It fits, and Cancel or Close
@@ -386,7 +452,14 @@
         await B.waitFor(function () { var r = M.root(); return r && r.Main && Array.isArray(r.Main.NavControllerItems) && r.Devices; }, 20000, "the graph");
         if (S.navItems().length) throw new Error("the box lists " + S.navItems().length + " controllers at the start: run this where it lists none");
         await B.focusPage(true);
-        await joinPhone();
+        if (args.device) {
+            var there = function () { return devices().filter(function (d) { return d && d.IsOnline === true; }); };
+            // Lights that no other device brings get a row of their own, more
+            // than a minute after they came.
+            for (var t0 = Date.now(); !playing && Date.now() - t0 < 80000; await B.sleep(200))
+                playing = there().filter(function (d) { return String(d.DeviceName).indexOf(args.device) >= 0; })[0];
+            if (!playing) throw new Error("no device is named " + args.device + ", only " + there().map(function (d) { return d.DeviceName; }).join(", "));
+        } else await joinPhone();
         if (args.only !== "kinds") await create("Xbox");
 
         if (!args.only) {
@@ -601,6 +674,28 @@
             await B.sleep(300);
             if (page.scrollTop) faults.push("the controller's page opened " + Math.round(page.scrollTop) + " down at " + widths[i]);
         }
+        var whose = args.device || String(phoneRow.DeviceName);
+        for (var dw of widths) {
+            B.step("the device's page");
+            await B.viewSize(dw, args.tall || 800);
+            await to("#/devices");
+            var ofIt = function (more) {
+                return Array.from(document.querySelectorAll("#page-devices .dv-row" + more)).filter(function (r) { return r.getClientRects().length && r.textContent.indexOf(whose) >= 0; })[0];
+            };
+            await B.waitFor(function () { return ofIt(""); }, 8000, "the device's row");
+            if (!ofIt(".selected")) {
+                ofIt("").scrollIntoView({ block: "center" });
+                await B.sleep(200);
+                B.reachable(ofIt("").querySelector(".dv-namecell"), "the device's row");
+                var on = box(ofIt("").querySelector(".dv-namecell"));
+                await B.mouse("mouseMoved", on.left + 20, on.top + on.height / 2, 0);
+                await B.mouse("mousePressed", on.left + 20, on.top + on.height / 2, 1);
+                await B.mouse("mouseReleased", on.left + 20, on.top + on.height / 2, 0);
+            }
+            await B.waitFor(function () { return ofIt(".selected"); }, 5000, "the picked device");
+            await B.sleep(600);
+            await fits("the device");
+        }
         for (var kind of args.kinds || []) {
             B.step("a " + kind + " controller");
             await remove();
@@ -610,6 +705,7 @@
                 await walkSections(kind + " ");
             }
         }
+        Object.keys(scanned).forEach(function (k) { faults.push(k + " at " + scanned[k].join(" ")); });
         if (faults.length) throw new Error(faults.join(" || "));
         out.notes.push(places + " places looked at, " + places / widths.length + " at each width");
         out.records.push({ line: 0, check: "under 900 pixels the pane folds behind its button and each way of closing it works, and at "

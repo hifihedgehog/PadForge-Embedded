@@ -54,16 +54,18 @@
 .rumble-section .peripheral-route { margin: 0 0 12px; color: var(--EmberTextBrush); overflow-wrap: break-word; }
 
 /* Motor Activity (6812-6885): the lines and Test Rumble 16 after them,
-   each centered down the well. The lines' columns are the name, the bars
+   each centered down the well, and Test Rumble under the lines where the
+   well is too narrow for both. The lines' columns are the name, the bars
    at least 40 wide and the number. Their rows are the title's, then 28
-   for each motor. */
-.rumble-section .motor-well { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+   for each motor, or what a name on two lines takes. */
+.rumble-section .motor-well { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; }
 .rumble-section .motor-lines {
     display: grid;
+    flex: 1 1 0;
     grid-template-columns: auto minmax(40px, 1fr) auto;
-    grid-template-rows: auto 28px 28px;
+    grid-template-rows: auto minmax(28px, auto) minmax(28px, auto);
     align-items: center;
-    min-width: 0;
+    min-width: min-content;
 }
 
 /* StatLabel (ControllerIcons.xaml 131-137): 12 SemiBold in the body face
@@ -90,7 +92,7 @@
     font-variant-numeric: tabular-nums;
     text-align: end;
 }
-.rumble-section .ui-button.motor-test { margin-inline-start: 16px; padding: 0 14px; }
+.rumble-section .ui-button.motor-test { flex: none; padding: 0 14px; }
 
 /* ActivityBar (App.xaml 1254-1275): 6 tall, the field fill inside a soft
    hairline, corners 3, the indicator 1 in with corners 2 in the bar's
@@ -223,7 +225,7 @@
     position: relative;
     min-width: 0;
     margin-block: 0 0; margin-inline: 9px 34px;
-    overflow: hidden;
+    overflow: var(--NameCut);
     color: var(--TextFillColorPrimaryBrush);
     font-size: 14px;
     line-height: normal;
@@ -242,7 +244,8 @@
    follows, cut short with an ellipsis. */
 .rumble-section .route-device-line {
     margin-block: -4px 8px; margin-inline: 182px 12px;
-    overflow: hidden;
+    min-width: 0;
+    overflow: var(--NameCut);
     color: var(--TextFillColorSecondaryBrush);
     font-size: 12px;
     white-space: nowrap;
@@ -475,7 +478,7 @@
 .rumble-section .centering-measures { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin-top: 8px; }
 :is(.rumble-section, .rt-dialog) .centering-measure { min-width: 0; margin-inline-end: 12px; }
 :is(.rumble-section, .rt-dialog) .centering-measure:last-child { margin-inline-end: 0; }
-:is(.rumble-section, .rt-dialog) :is(.centering-measure-name, .centering-measure-value) { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+:is(.rumble-section, .rt-dialog) :is(.centering-measure-name, .centering-measure-value) { min-width: 0; overflow: var(--NameCut); white-space: nowrap; text-overflow: ellipsis; }
 :is(.rumble-section, .rt-dialog) .centering-measure-name { color: var(--TextFillColorTertiaryBrush); font-size: 12px; }
 :is(.rumble-section, .rt-dialog) .centering-measure-value { color: var(--TextFillColorPrimaryBrush); font-variant-numeric: tabular-nums; }
 :is(.rumble-section, .rt-dialog) .centering-measure-figure { font-weight: 600; }
@@ -519,7 +522,7 @@
     flex: 1 1 0;
     min-width: 0;
     margin: 0 12px;
-    overflow: hidden;
+    overflow: var(--NameCut);
     white-space: nowrap;
     text-overflow: ellipsis;
     color: var(--TextFillColorTertiaryBrush);
@@ -614,12 +617,14 @@
 }
 .rumble-section .bass-status.caution { color: var(--SystemFillColorCaution); }
 /* The voices (8648): 4 under Response Curve. A voice's check box is 170 wide
-   with 12 after it, its words in the secondary text (8653-8657). Test
+   with 12 after it, its words in the secondary text (8653-8657), and a
+   longer language's words wrap in it. Test
    stands 12 after the unit (8667-8670), as Minimum Output's does, the
    meter 80 wide and 12 after its unit (8683-8686). */
 .rumble-section .bass-voices { margin-top: 4px; }
 .rumble-section .ui-check.bass-voice-check { flex: none; box-sizing: border-box; width: 170px; margin-inline-end: 12px; }
 .rumble-section .bass-voice-check .ui-check-text { color: var(--TextFillColorSecondaryBrush); }
+.rumble-section .bass-voice-check :is(.ui-check-bullet, .ui-check-text) { min-width: 0; white-space: normal; overflow-wrap: break-word; }
 .rumble-section .ui-button.quiet-plain.bass-test { flex: none; margin-inline-start: 12px; }
 .rumble-section .activity-bar.bass-meter { flex: none; width: 80px; margin-inline-start: 12px; }
 /* Check the Shakers (8694-8703): Frequency Sweep, a plain button 14 at its
@@ -634,9 +639,7 @@
 @media (max-width: 640.98px) {
     .rumble-section .route-device-line, .rumble-section .bass-status { margin-inline-start: 0; }
     /* Test Rumble under the motors, whose names may take two lines. */
-    .rumble-section .motor-well { grid-template-columns: minmax(0, 1fr); row-gap: 10px; }
-    .rumble-section .motor-well > .ui-button { justify-self: start; margin-inline-start: 0; }
-    .rumble-section .motor-lines { grid-template-rows: auto minmax(28px, auto) minmax(28px, auto); }
+    .rumble-section .motor-lines { flex-basis: 100%; }
     .rumble-section .ui-combo.route-picker { min-width: 0; }
     .rumble-section .picker-grid { flex: 1 1 auto; min-width: 0; }
     .rumble-section .constant-force-line { flex-wrap: wrap; margin-inline-start: 0; }

@@ -8,7 +8,7 @@
 
 /* Home's title sets no LineHeight (578-581), so it takes the face's own
    line, 1.33 of its size. Devices and About set 40.6. */
-.page-title.home-title { line-height: 1.33; }
+.page-title.home-title { line-height: var(--TallLine, 1.33); }
 
 /* The first page (FirstRunPanel, 475-573): at most 720 wide, centered in
    what is left inside 36 at each side, as WPF centers a stretched panel
@@ -25,20 +25,20 @@
 }
 .home-first-card.device .home-first-tile { color: var(--EmberHotBrush); }
 .home-first-text { flex: 1 1 auto; min-width: 0; margin: 0 14px; }
-.home-first-title { color: var(--TextFillColorPrimaryBrush); font-size: 14px; font-weight: 600; line-height: 20.3px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.home-first-line { color: var(--TextFillColorTertiaryBrush); font-size: 13px; line-height: 18.85px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.home-first-none { color: var(--TextFillColorTertiaryBrush); font-size: 13px; line-height: 18.85px; }
+.home-first-title { color: var(--TextFillColorPrimaryBrush); font-size: 14px; font-weight: 600; line-height: var(--TallLine, 20.3px); min-width: 0; overflow: var(--NameCut); white-space: nowrap; text-overflow: ellipsis; }
+.home-first-line { color: var(--TextFillColorTertiaryBrush); font-size: 13px; line-height: var(--TallLine, 18.85px); min-width: 0; overflow: var(--NameCut); white-space: nowrap; text-overflow: ellipsis; }
+.home-first-none { color: var(--TextFillColorTertiaryBrush); font-size: 13px; line-height: var(--TallLine, 18.85px); }
 .home-first-connected { flex: none; color: var(--EmberHotBrush); font-size: 13px; }
 .home-first-start { flex: none; padding: 0 14px; }
-.home-first-heading { margin: 36px 0 0; color: var(--TextFillColorPrimaryBrush); font-size: 30px; font-weight: 600; line-height: 43.5px; }
-.home-first-body { margin-top: 8px; color: var(--TextFillColorSecondaryBrush); font-size: 15px; line-height: 21.75px; }
+.home-first-heading { margin: 36px 0 0; color: var(--TextFillColorPrimaryBrush); font-size: 30px; font-weight: 600; line-height: var(--TallLine, 43.5px); }
+.home-first-body { margin-top: 8px; color: var(--TextFillColorSecondaryBrush); font-size: 15px; line-height: var(--TallLine, 21.75px); }
 /* Three tiles from 200 that wrap, a lone tile taking the row (541-552),
    each a TypeTileButton (FirstRunTypeTile, in the page's resources). */
 .home-first-types { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; margin-top: 24px; }
 .home-first-types .type-tile { padding: 20px; background: var(--CardBackgroundFillColorDefaultBrush); }
-.home-first-types .tile-name { margin-top: 8px; font-size: 17px; line-height: 24.65px; }
+.home-first-types .tile-name { margin-top: 8px; font-size: 17px; line-height: var(--TallLine, 24.65px); }
 .home-first-types .tile-line { margin-top: 8px; }
-.home-first-more { margin-top: 18px; color: var(--TextFillColorSecondaryBrush); font-size: 14px; line-height: 20.3px; }
+.home-first-more { margin-top: 18px; color: var(--TextFillColorSecondaryBrush); font-size: 14px; line-height: var(--TallLine, 20.3px); }
 /* A Hyperlink keeps WPF's underline. */
 .home-link,
 .home-extras-link { color: var(--EmberHotBrush); text-decoration: underline; cursor: pointer; }
@@ -46,7 +46,7 @@
     display: flex; flex-wrap: wrap; gap: 12px 32px;
     margin-top: 36px; padding-top: 20px;
     border-top: var(--Hairline) solid var(--SteelLineSoftBrush);
-    color: var(--TextFillColorTertiaryBrush); font-size: 13px; line-height: 18.85px;
+    color: var(--TextFillColorTertiaryBrush); font-size: 13px; line-height: var(--TallLine, 18.85px);
 }
 
 /* The engine's card (EngineCard, 591-805). */
@@ -112,8 +112,8 @@
 }
 .home-engine.running .home-engine-flame::after { opacity: 1; animation: engine-breath 2.4s ease-in-out 0.2s infinite alternate; }
 .home-engine-text { flex: 1 1 250px; min-width: 0; }
-.home-engine-status { color: var(--TextFillColorPrimaryBrush); font: 600 32px/36.8px var(--DisplayFontFamily); }
-.home-engine-hero { margin-top: 4px; color: var(--TextFillColorSecondaryBrush); font-size: 14px; line-height: 1.33; }
+.home-engine-status { color: var(--TextFillColorPrimaryBrush); font: 600 32px/var(--TallLine, 36.8px) var(--DisplayFontFamily); }
+.home-engine-hero { margin-top: 4px; color: var(--TextFillColorSecondaryBrush); font-size: 14px; line-height: var(--TallLine, 1.33); }
 .home-engine-stats { display: flex; flex-wrap: wrap; gap: 12px 36px; }
 /* A line of 31 whatever its runs (LineStackingStrategy BlockLineHeight),
    with the baseline where WPF puts it, at 31 times ascent over line
@@ -134,7 +134,7 @@
     background: var(--WaitWellBrush);
 }
 .home-offer > .stroke-icon { flex: none; color: var(--WaitBrush); }
-.home-offer-line { flex: 1 1 320px; min-width: 0; color: var(--TextFillColorPrimaryBrush); font-size: 14px; line-height: 1.33; }
+.home-offer-line { flex: 1 1 320px; min-width: 0; color: var(--TextFillColorPrimaryBrush); font-size: 14px; line-height: var(--TallLine, 1.33); }
 .home-offer-line b { font-weight: 600; }
 .home-offer .ui-button { padding: 0 14px; }
 .home-offer .ui-button.quiet { margin-inline-start: 4px; }
@@ -243,13 +243,13 @@
 .home-type-name { color: var(--TextFillColorPrimaryBrush); font-family: var(--DisplayFontFamily); font-weight: 600; }
 .home-card.cold .home-type-name { color: var(--SubRowTextBrush); }
 /* The number stands at the line's foot, 3 above it. */
-.home-type-num { flex: none; color: var(--TextFillColorSecondaryBrush); line-height: 1.33; font-variant-numeric: tabular-nums; }
+.home-type-num { flex: none; color: var(--TextFillColorSecondaryBrush); line-height: var(--TallLine, 1.33); font-variant-numeric: tabular-nums; }
 .home-name-block { flex: 1 1 auto; min-width: 0; }
 .home-name-line { display: flex; align-items: flex-end; min-width: 0; }
-.home-name-line .home-type-name { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.home-name-line .home-type-name { min-width: 0; overflow: var(--NameCut); white-space: nowrap; text-overflow: ellipsis; }
 /* MarqueeLabel (Controls/MarqueeLabel.cs): trimmed at rest. While it
    slides, the text runs whole and its ends fade over 5 percent. */
-.home-preset { position: relative; overflow: hidden; color: var(--TextFillColorTertiaryBrush); font-size: 13px; line-height: 1.33; white-space: nowrap; text-overflow: ellipsis; }
+.home-preset { position: relative; min-width: 0; overflow: var(--NameCut); color: var(--TextFillColorTertiaryBrush); font-size: 13px; line-height: var(--TallLine, 1.33); white-space: nowrap; text-overflow: ellipsis; }
 .home-preset.sliding { text-overflow: clip; -webkit-mask-image: linear-gradient(to right, transparent 0, #000 5%, #000 95%, transparent 100%); mask-image: linear-gradient(to right, transparent 0, #000 5%, #000 95%, transparent 100%); }
 .home-preset-run { display: inline-block; }
 .home-preset.slide-ltr { direction: ltr; }
@@ -277,7 +277,7 @@ button.home-power { margin: 0; }
 }
 .home-light.offline { background: transparent; box-shadow: inset 0 0 0 1px var(--SteelMarkBrush); }
 .home-light.sending { background: var(--EmberBrush); box-shadow: 0 0 10px color-mix(in srgb, var(--EmberColor) 90%, transparent); }
-.home-device-name { flex: 1 1 auto; min-width: 0; margin-inline-start: 6px; overflow: hidden; color: var(--TextFillColorPrimaryBrush); font-size: 13px; white-space: nowrap; text-overflow: ellipsis; }
+.home-device-name { flex: 1 1 auto; min-width: 0; margin-inline-start: 6px; overflow: var(--NameCut); color: var(--TextFillColorPrimaryBrush); font-size: 13px; white-space: nowrap; text-overflow: ellipsis; }
 .home-device-name.offline { color: var(--QuietGlyphBrush); }
 .home-device-kind { flex: none; margin-inline-start: 6px; color: var(--TextFillColorTertiaryBrush); }
 .home-device-note { flex: none; margin-inline-start: 8px; color: var(--TextFillColorTertiaryBrush); font-size: 12px; }
@@ -285,7 +285,7 @@ button.home-power { margin: 0; }
 .home-device-bt { flex: none; margin-inline-start: 6px; color: var(--TextFillColorTertiaryBrush); }
 .home-device-battery { flex: none; min-width: 34px; margin-inline-start: 6px; color: var(--ColdBrush); font-size: 12px; text-align: end; font-variant-numeric: tabular-nums; }
 .home-device-battery.low { color: var(--WaitBrush); }
-.home-none { color: var(--TextFillColorTertiaryBrush); font-size: 13px; line-height: 1.33; }
+.home-none { color: var(--TextFillColorTertiaryBrush); font-size: 13px; line-height: var(--TallLine, 1.33); }
 
 /* The stage chips (StageChipTemplate, ControllerIcons.xaml 321-377, with
    StageGlyphShape 295-312): 14 square, the quiet text at 0.65, ember at
@@ -299,7 +299,7 @@ button.home-power { margin: 0; }
 .home-card.detailed .home-card-head { display: flex; align-items: center; margin-block: 16px 0; margin-inline: 18px 12px; }
 .home-card.detailed .home-type-tile { width: 34px; height: 34px; }
 .home-card.detailed .home-name-block { margin: 0 12px; }
-.home-card.detailed .home-type-name { font-size: 18px; line-height: 24px; }
+.home-card.detailed .home-type-name { font-size: 18px; line-height: var(--TallLine, 24px); }
 .home-card.detailed .home-type-num { margin-block: 0 3px; margin-inline: 6px 0; font-size: 13px; }
 .home-card.detailed .home-close { margin-inline-start: 4px; }
 .home-card.detailed .home-card-body { display: flex; flex: 1 1 auto; flex-wrap: wrap; align-content: stretch; gap: 14px 18px; margin: 14px 18px 16px; }
@@ -316,7 +316,7 @@ button.home-power { margin: 0; }
 .home-driven .home-stat-label { margin: 0 0 6px; }
 .home-driven .home-device { margin-bottom: 6px; }
 .home-add-device { align-self: flex-start; min-height: 32px; margin-top: 8px; padding: 0 12px; font-size: 13px; }
-.home-wait-hint { margin: 4px 0 8px; color: var(--TextFillColorTertiaryBrush); font-size: 13px; line-height: 1.33; }
+.home-wait-hint { margin: 4px 0 8px; color: var(--TextFillColorTertiaryBrush); font-size: 13px; line-height: var(--TallLine, 1.33); }
 .home-card.detailed .home-card-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; margin-top: auto; padding-top: 8px; }
 .home-counts { margin-inline-start: auto; color: var(--TextFillColorTertiaryBrush); font-size: 12px; }
 
@@ -331,11 +331,11 @@ button.home-power { margin: 0; }
 .home-card.compact .home-card-head { display: flex; align-items: center; }
 .home-card.compact .home-type-tile { width: 30px; height: 30px; border-radius: 8px; }
 .home-card.compact .home-name-block { margin: 0 10px; }
-.home-card.compact .home-type-name { font-size: 16px; line-height: 22px; }
+.home-card.compact .home-type-name { font-size: 16px; line-height: var(--TallLine, 22px); }
 .home-card.compact .home-type-num { margin-block: 0 3px; margin-inline: 5px 0; font-size: 12px; }
 .home-card.compact .home-power.round { margin-inline-end: 6px; }
 .home-card.compact .home-first-device { margin-block: 8px 0; margin-inline: 0 6px; }
-.home-card.compact .home-none { margin-block: 8px 0; margin-inline: 0 6px; line-height: 24px; }
+.home-card.compact .home-none { margin-block: 8px 0; margin-inline: 0 6px; line-height: var(--TallLine, 24px); }
 .home-card.compact .home-card-foot { display: flex; align-items: center; margin-top: auto; padding-top: 8px; }
 .home-card.compact .home-close { width: 28px; height: 28px; margin-inline-start: auto; }
 
@@ -362,20 +362,21 @@ button.home-power { margin: 0; }
 
 /* Extras (1446-1575). */
 .home-extras-head { margin: 28px 0 12px; }
-.home-extras-intro { max-width: 560px; margin-top: 14px; color: var(--TextFillColorTertiaryBrush); font-size: 13px; line-height: 1.33; }
+.home-extras-intro { max-width: 560px; margin-top: 14px; color: var(--TextFillColorTertiaryBrush); font-size: 13px; line-height: var(--TallLine, 1.33); }
 .home-extras-open { min-height: 36px; margin-top: 12px; padding: 0 14px; }
 .home-extra-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 16px; }
-.home-extra-tile { display: flex; align-items: center; padding: 0; border-color: var(--CardStrokeColorDefaultBrush); }
+/* A button that would leave the words less than 90 goes under them. */
+.home-extra-tile { display: flex; flex-wrap: wrap; align-items: center; padding: 0; border-color: var(--CardStrokeColorDefaultBrush); }
 .home-extra-tile.lit { border-color: var(--EmberRingFaintBrush); }
-.home-extra-open { display: flex; flex: 1; align-items: center; gap: 14px; min-width: 0; margin: 0; padding: 14px 16px; border: 0; background: none; color: inherit; font: inherit; text-align: start; cursor: pointer; }
+.home-extra-open { display: flex; flex: 1 1 176px; align-items: center; gap: 14px; min-width: 0; margin: 0; padding: 14px 16px; border: 0; background: none; color: inherit; font: inherit; text-align: start; cursor: pointer; }
 .home-extra-square { display: flex; flex: none; align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: 10px; background: var(--SteelRaisedBrush); color: var(--TextFillColorTertiaryBrush); }
 .home-extra-tile.lit .home-extra-square { background: var(--EmberTintBrush); color: var(--EmberHotBrush); }
 .home-extra-words { min-width: 0; }
-.home-extra-title { overflow: hidden; color: var(--TextFillColorPrimaryBrush); font-size: 14px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.home-extra-title { min-width: 0; overflow: var(--NameCut); color: var(--TextFillColorPrimaryBrush); font-size: 14px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
 .home-extra-status { color: var(--TextFillColorSecondaryBrush); font-size: 13px; overflow-wrap: anywhere; }
 .home-extra-tile.lit .home-extra-status { color: var(--EmberHotBrush); font-weight: 600; }
 .home-extra-online { color: var(--TextFillColorTertiaryBrush); font-size: 13px; }
-.home-extra-action { flex: none; min-height: 36px; margin-inline-end: 16px; padding: 0 14px; }
+.home-extra-action { flex: none; min-height: 36px; margin-block: 10px; margin-inline: auto 16px; padding: 0 14px; }
 .home-extras-line { margin-top: 14px; color: var(--TextFillColorTertiaryBrush); font-size: 13px; }
 
 @media (prefers-reduced-motion: reduce) {

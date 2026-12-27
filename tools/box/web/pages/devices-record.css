@@ -56,7 +56,7 @@
 }
 .rd-dialog .rd-row:first-child { border-top: 0; }
 .rd-dialog .rd-row:hover { background: var(--SteelCardHoverBrush); }
-.rd-dialog .rd-row-name { flex: 1 1 0; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.rd-dialog .rd-row-name { flex: 1 1 0; min-width: 0; overflow: var(--NameCut); white-space: nowrap; text-overflow: ellipsis; }
 .rd-dialog .rd-row-note { flex: none; margin: 0 12px; color: var(--TextFillColorTertiaryBrush); font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 /* The theme's focus visual on a ListBoxItem (Aero2.NormalColor.xaml
    2240-2248), as pages/extras.css draws it: a black line, 1 on and 2 off, on

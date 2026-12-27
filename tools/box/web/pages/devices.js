@@ -1652,6 +1652,9 @@
         var row = S.h("div", "dv-typeline-id");
         c.type = S.h("div", "dv-small dv-idtype");
         row.appendChild(c.type);
+        // The buttons go under the type together where the words of the
+        // page's language leave no room beside it.
+        var ends = S.h("div", "dv-typeline-ends");
         // TestRumbleButton (1040-1050): the rumble line at 14 on a stroke of
         // 1.8, then its words. It rumbles the selected device
         // (IdentifyDevice_Click, xaml.cs 559-565).
@@ -1659,17 +1662,18 @@
             var r = selectedRow(m);
             if (r) model().invoke(m.vm, "IdentifyDevice", str(r.InstanceGuid));
         });
-        row.appendChild(c.rumble);
+        ends.appendChild(c.rumble);
         // HideFromListButton and ShowInListButton (1055-1075): the closed
         // eye and the open eye at 16, each its command.
         c.hide = cardButton(m, "dv-hide", UI.symbol("EyeOff24", 16), W.Devices_HideFromList, W.Devices_HideFromListTooltip, function () {
             if (m.vm) model().invoke(m.vm, "HideFromListCommand");
         });
-        row.appendChild(c.hide);
+        ends.appendChild(c.hide);
         c.show = cardButton(m, "dv-show", UI.symbol("Eye24", 16), W.Devices_ShowInList, null, function () {
             if (m.vm) model().invoke(m.vm, "ShowInListCommand");
         });
-        row.appendChild(c.show);
+        ends.appendChild(c.show);
+        row.appendChild(ends);
         return row;
     }
 
@@ -2056,7 +2060,7 @@
     function fitLines(el, lineHeight) {
         var px = window.devicePixelRatio || 1;
         var key = el.textContent + "|" + el.clientWidth + "|" + px;
-        if (el.boxFit === key || !el.getClientRects().length) return;
+        if (el.boxFit === key || !el.getClientRects().length || getComputedStyle(el).lineHeight === "normal") return;
         el.boxFit = key;
         el.style.height = "";
         var lines = Math.max(1, Math.round(el.getBoundingClientRect().height / lineHeight));

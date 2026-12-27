@@ -502,9 +502,10 @@
     // Words on a row
 
     // DzLabel, DzFirstLabel and EndsLabel (PadPage.xaml 4994-5017,
-    // 455-460): a row's label.
+    // 455-460): a row's label. One of more than 27 letters, as some
+    // languages have, stands over its row on a phone (controls.css).
     function rowLabel(cls, words, tip) {
-        var t = h("span", cls, words);
+        var t = h("span", cls + (words && words.length > 27 ? " long-label" : ""), words);
         if (tip) t.title = tip;
         return t;
     }

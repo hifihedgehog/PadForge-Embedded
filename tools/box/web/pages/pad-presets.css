@@ -36,7 +36,7 @@
    the id DialogFigureNote (Dialogs.xaml 147-157): 13 in the tertiary text,
    each digit as wide as the next. */
 .mp-name,
-.mp-id { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.mp-id { min-width: 0; overflow: var(--NameCut); white-space: nowrap; text-overflow: ellipsis; }
 .mp-id { color: var(--TextFillColorTertiaryBrush); font-size: 13px; font-variant-numeric: tabular-nums; }
 /* Why HIDMaestro left the preset out of the pickers (71-85): 13 in the
    wait brush, wrapping. */

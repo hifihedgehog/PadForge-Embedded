@@ -9,7 +9,7 @@
 #page-extras .ex-title {
     margin: 0;
     color: var(--TextFillColorPrimaryBrush);
-    font: 600 28px/40.6px var(--DisplayFontFamily);
+    font: 600 28px/var(--TallLine, 40.6px) var(--DisplayFontFamily);
     overflow-wrap: break-word;
 }
 /* ExtraSmall (81-84): CardDescription (ControllerIcons.xaml 255-261) on
@@ -18,7 +18,7 @@
 #page-extras .ex-small {
     margin: 0;
     color: var(--TextFillColorTertiaryBrush);
-    font: 400 13px/18.85px var(--BodyFontFamily);
+    font: 400 13px/var(--TallLine, 18.85px) var(--BodyFontFamily);
     overflow-wrap: break-word;
 }
 #page-extras .ex-subtitle {
@@ -132,7 +132,7 @@
     grid-column: 1 / 4;
     margin-top: 10px;
     color: var(--TextFillColorTertiaryBrush);
-    font: 400 13px/18.85px var(--BodyFontFamily);
+    font: 400 13px/var(--TallLine, 18.85px) var(--BodyFontFamily);
 }
 /* The foot, 30 tall at the least, 10 under the line, at the tile's foot:
    a dot of 7 while on, the word or the status at 13, and the action. */
@@ -176,8 +176,9 @@
     -webkit-line-clamp: 2;
     line-clamp: 2;
     min-width: 0;
-    max-height: 40px;
-    margin-block: -10px;
+    max-height: var(--TallLimit, 40px);
+    margin-block: -10px calc(-10px - var(--TallFoot, 0px));
+    padding-bottom: var(--TallFoot, 0px);
     overflow: hidden;
     color: var(--TextFillColorSecondaryBrush);
     font-size: 13px;
@@ -228,7 +229,7 @@
     border: 0;
     background: transparent;
     color: var(--EmberHotBrush);
-    font: 400 13px/18.85px var(--BodyFontFamily);
+    font: 400 13px/var(--TallLine, 18.85px) var(--BodyFontFamily);
     text-decoration: underline;
     cursor: pointer;
 }
@@ -237,7 +238,7 @@
 }
 #page-extras .ex-crumb-text {
     color: var(--TextFillColorTertiaryBrush);
-    font: 400 13px/18.85px var(--BodyFontFamily);
+    font: 400 13px/var(--TallLine, 18.85px) var(--BodyFontFamily);
 }
 #page-extras .ex-crumb-slash {
     margin: 0 4px;
@@ -321,7 +322,7 @@
 #page-extras .ex-card-title {
     margin: 0;
     color: var(--TextFillColorPrimaryBrush);
-    font: 600 16px/23.2px var(--BodyFontFamily);
+    font: 600 16px/var(--TallLine, 23.2px) var(--BodyFontFamily);
 }
 #page-extras .ex-connect-line {
     display: flex;
@@ -365,12 +366,12 @@
 #page-extras .ex-step-number {
     padding-inline-end: 5px;
     color: var(--TextFillColorPrimaryBrush);
-    font: 400 14px/20.3px var(--BodyFontFamily);
+    font: 400 14px/var(--TallLine, 20.3px) var(--BodyFontFamily);
     text-align: end;
 }
 #page-extras .ex-status-text {
     color: var(--TextFillColorPrimaryBrush);
-    font: 400 14px/20.3px var(--BodyFontFamily);
+    font: 400 14px/var(--TallLine, 20.3px) var(--BodyFontFamily);
     overflow-wrap: break-word;
 }
 /* The address and Copy Address, 10 apart, 16 under the steps (621-627).
@@ -421,7 +422,7 @@
 }
 #page-extras .ex-warn-text {
     color: var(--WaitBrush);
-    font: 400 14px/20.3px var(--BodyFontFamily);
+    font: 400 14px/var(--TallLine, 20.3px) var(--BodyFontFamily);
     overflow-wrap: break-word;
 }
 /* Phones (647-690): 14 under the title, a phone 32 tall at the least with
@@ -440,7 +441,8 @@
     margin-inline-end: 10px;
 }
 #page-extras .ex-phone-name {
-    overflow: hidden;
+    min-width: 0;
+    overflow: var(--NameCut);
     color: var(--TextFillColorPrimaryBrush);
     font: 600 14px var(--BodyFontFamily);
     text-overflow: ellipsis;
@@ -472,6 +474,9 @@
 #page-extras .ex-label.disabled {
     color: var(--TextFillColorDisabledBrush);
 }
+/* Game Telemetry's list of games is 320 wide (1104-1119), or what its label
+   and its reset leave of a narrower card. */
+#page-extras .ex-extra-page[data-key="GameTelemetry"] .setting-row > .ui-combo { min-width: min(320px, calc(100% - 304px)) !important; }
 #page-extras .ex-label {
     flex: none;
     width: 260px;
@@ -579,10 +584,14 @@
    rest (1411-1427). */
 #page-extras .ex-card-head {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
+    column-gap: 12px;
     margin-bottom: 4px;
 }
+/* What a long title leaves no room for goes under it, at the head's end. */
+#page-extras .ex-card-head > :last-child:not(:first-child) { margin-inline-start: auto; }
 #page-extras .ex-none {
     margin: 6px 0 4px;
 }
@@ -907,7 +916,7 @@
 }
 .tf-dialog .tf-item:hover { background: var(--SteelCardHoverBrush); }
 .tf-dialog .tf-item.picked { background: var(--EmberCardPickBrush); color: var(--TextFillColorPrimaryBrush); font-weight: 600; }
-.tf-dialog .tf-item-name { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.tf-dialog .tf-item-name { min-width: 0; overflow: var(--NameCut); white-space: nowrap; text-overflow: ellipsis; }
 /* The theme's focus visual on a ListBoxItem (Aero2.NormalColor.xaml
    2240-2248), as pages/profiles.css draws it, while the keyboard brought
    the focus there. */
@@ -991,7 +1000,7 @@
 .tf-dialog .tf-remove { grid-column: 8; }
 /* EditorSubHead (App.xaml 1050-1055): 12 SemiBold in the tertiary text,
    cut short with an ellipsis (178). */
-.tf-dialog .tf-subhead { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--TextFillColorTertiaryBrush); font-size: 12px; font-weight: 600; }
+.tf-dialog .tf-subhead { min-width: 0; overflow: var(--NameCut); white-space: nowrap; text-overflow: ellipsis; color: var(--TextFillColorTertiaryBrush); font-size: 12px; font-weight: 600; }
 /* A row's boxes (FieldBox, 46-48, on DialogTextBox, Dialogs.xaml 164-170):
    34 tall at the least with the text 12 in, corners 6, filling their
    columns. */
@@ -1060,7 +1069,7 @@
 .ks-dialog .ks-profile[hidden] { display: none; }
 .ks-dialog .ks-profile > .ui-button.ks-button { margin: 4px 0; }
 .ks-dialog .ui-button.ks-choose-profile { max-width: min(330px, 100%); }
-.ks-dialog .ks-choose-words { display: block; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.ks-dialog .ks-choose-words { display: block; min-width: 0; overflow: var(--NameCut); white-space: nowrap; text-overflow: ellipsis; }
 /* The pan (117-132): Pan 75 wide, X 9 wide with its letter at the end and
    6 after it, so the first box starts where the rows above start theirs,
    and Y 12 on and 6 before its box, both letters in the tertiary text.

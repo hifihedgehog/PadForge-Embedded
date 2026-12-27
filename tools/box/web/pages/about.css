@@ -53,6 +53,9 @@
    line, the doxology 12 under that and the invitation 6 under the
    doxology, both 14 in the primary color. */
 #page-about .about-verse { margin: 10px 0 0; color: var(--SubRowTextBrush); font-size: 14px; font-style: italic; overflow-wrap: break-word; }
+/* Arabic writes the verse with all of its vowel marks, and Khmer stands its
+   letters deep under the line. */
+#page-about .about-verse:is(:lang(ar), :lang(km)) { line-height: 1.75; }
 #page-about .about-verse-ref { margin: 6px 0 0; color: var(--TextFillColorTertiaryBrush); font-size: 12px; white-space: nowrap; overflow: hidden; }
 #page-about .about-doxology { margin: 12px 0 0; color: var(--TextFillColorPrimaryBrush); font-size: 14px; overflow-wrap: break-word; }
 #page-about .about-invite { margin: 6px 0 0; color: var(--TextFillColorPrimaryBrush); font-size: 14px; overflow-wrap: break-word; }
@@ -106,7 +109,8 @@
 #page-about .about-search-hint,
 #page-about .about-search-input { grid-area: 1 / 1; min-width: 0; font-size: 14px; }
 #page-about .about-search-hint {
-    overflow: hidden;
+    min-width: 0;
+    overflow: var(--NameCut);
     color: var(--TextFillColorTertiaryBrush);
     white-space: nowrap;
     text-overflow: ellipsis;

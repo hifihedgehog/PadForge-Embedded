@@ -14,7 +14,7 @@
 .pr-head { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 12px; }
 .pr-head > * { flex: 0 1 auto; min-width: 0; }
 .pr-head > .pr-titles { flex: 1 1 240px; }
-.pr-subtitle { margin-top: 2px; color: var(--TextFillColorTertiaryBrush); font-size: 13px; line-height: 18.85px; }
+.pr-subtitle { margin-top: 2px; color: var(--TextFillColorTertiaryBrush); font-size: 13px; line-height: var(--TallLine, 18.85px); }
 .pr-head-buttons { display: flex; align-items: flex-start; }
 .pr-new { margin-inline-start: 12px; }
 
@@ -133,9 +133,9 @@
 .pr-name {
     flex: 0 1 auto;
     min-width: 0;
-    overflow: hidden;
+    overflow: var(--NameCut);
     color: var(--TextFillColorPrimaryBrush);
-    font: 600 18px/26.1px var(--DisplayFontFamily);
+    font: 600 18px/var(--TallLine, 26.1px) var(--DisplayFontFamily);
     text-overflow: ellipsis;
     white-space: nowrap;
 }
@@ -150,7 +150,7 @@
     border-radius: 5px;
     color: var(--TextFillColorTertiaryBrush);
     font-size: 12px;
-    line-height: 15.95px;
+    line-height: var(--TallLine, 15.95px);
 }
 
 /* No controllers (479-482): NoSlotsChip (34-44), a pill 26 tall with
@@ -253,7 +253,7 @@
     flex: 0 1 auto;
     min-width: 0;
     margin-inline-start: 7px;
-    overflow: hidden;
+    overflow: var(--NameCut);
     color: var(--TextFillColorPrimaryBrush);
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -369,7 +369,7 @@
     border: 0;
     background: transparent;
     color: var(--EmberHotBrush);
-    font: 400 13px/18.85px var(--BodyFontFamily);
+    font: 400 13px/var(--TallLine, 18.85px) var(--BodyFontFamily);
     text-decoration: underline;
     cursor: pointer;
 }
@@ -390,7 +390,7 @@
 }
 .pr-starter:hover { border-color: var(--SteelLineBrush); background: var(--SteelCardHoverBrush); }
 .pr-starter:active { background: var(--SteelRaisedBrush); }
-.pr-starter-name { overflow: hidden; font-size: 14px; font-weight: 600; line-height: 20.3px; white-space: nowrap; text-overflow: ellipsis; }
+.pr-starter-name { min-width: 0; overflow: var(--NameCut); font-size: 14px; font-weight: 600; line-height: var(--TallLine, 20.3px); white-space: nowrap; text-overflow: ellipsis; }
 .pr-starter-tag {
     display: inline-block;
     margin-top: 6px;
@@ -399,9 +399,9 @@
     border-radius: 5px;
     color: var(--TextFillColorTertiaryBrush);
     font-size: 12px;
-    line-height: 15.95px;
+    line-height: var(--TallLine, 15.95px);
 }
-.pr-starter-description { margin-top: 6px; color: var(--TextFillColorTertiaryBrush); font-size: 13px; line-height: 18.85px; overflow-wrap: break-word; }
+.pr-starter-description { margin-top: 6px; color: var(--TextFillColorTertiaryBrush); font-size: 13px; line-height: var(--TallLine, 18.85px); overflow-wrap: break-word; }
 .pr-ways { display: flex; flex-wrap: wrap; gap: 16px; margin-top: 28px; }
 .pr-ways > * { flex: 1 1 calc((100% - (var(--cols, 1) - 1) * 16px) / var(--cols, 1) - 0.01px); box-sizing: border-box; min-width: 0; }
 /* A card of the row (637): CardBorder, 20 at its left, 16 over and
@@ -420,7 +420,7 @@
 
 /* The Shortcuts card's head (639-657): the title, and Reset All at the
    head's end, hanging 4 over and under the title's line. */
-.pr-way-head { display: flex; align-items: center; }
+.pr-way-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 .ui-button.pr-way-end { flex: none; margin-block: -4px -4px; margin-inline: auto 0; }
 
 /* The shortcuts (663-801): 4 under the head, and 5 into the room over Add
@@ -729,7 +729,7 @@
    in the tertiary text, each on one line cut short with an ellipsis. */
 .pr-cf-words { flex: 1 1 auto; min-width: 0; }
 .pr-cf-name,
-.pr-cf-detail { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.pr-cf-detail { min-width: 0; overflow: var(--NameCut); white-space: nowrap; text-overflow: ellipsis; }
 .pr-cf-detail { color: var(--TextFillColorTertiaryBrush); font-size: 13px; }
 /* The theme's focus visual on a ListBoxItem (Aero2.NormalColor.xaml
    2240-2248): a black line, 1 on and 2 off, on a rectangle 2 inside the
@@ -818,7 +818,7 @@
     flex: 1 1 auto;
     min-width: 0;
     margin-inline-start: 10px;
-    overflow: hidden;
+    overflow: var(--NameCut);
     color: var(--TextFillColorTertiaryBrush);
     font-size: 13px;
     text-overflow: ellipsis;

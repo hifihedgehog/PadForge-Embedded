@@ -83,7 +83,7 @@
         repeating-linear-gradient(180deg, #000 0 1px, transparent 1px 3px) right top / 1px 100% no-repeat;
 }
 .bp-dialog .bp-link + .bp-link.kb::after { top: calc(2px - var(--Hairline)); }
-.bp-dialog .bp-name { flex: 1 1 auto; min-width: 0; margin-inline-end: 12px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.bp-dialog .bp-name { flex: 1 1 auto; min-width: 0; margin-inline-end: 12px; overflow: var(--NameCut); white-space: nowrap; text-overflow: ellipsis; }
 /* An added DJI remote's address at 13 (PairDeviceDialog.xaml 210-211), and
    the DJI family's address row 4 under what is over it (122). */
 .bp-dialog .bp-address { font-size: 13px; }

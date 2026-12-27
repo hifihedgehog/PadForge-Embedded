@@ -2465,10 +2465,9 @@
         return row;
     }
 
-    // A setting's name in the cards' label column, 140 wide, cut at its end
-    // unless it wraps.
-    function outLabel(words, tip, wraps) {
-        var t = h("span", "pm-outlabel" + (wraps ? " pm-wraps" : ""), words);
+    // A setting's name in the cards' label column, 140 wide.
+    function outLabel(words, tip) {
+        var t = h("span", "pm-outlabel", words);
         if (tip) t.title = tip;
         return t;
     }
@@ -2682,7 +2681,7 @@
         src.watch(pad, "KeepAwakeEnabled", lit);
         var body = line.body;
         body.appendChild(outRow([
-            outLabel(MW.Pad_KeepAwake_Motion, MW.Pad_KeepAwake_Motion_Tooltip, true),
+            outLabel(MW.Pad_KeepAwake_Motion, MW.Pad_KeepAwake_Motion_Tooltip),
             Kit.switchCheck(src, pad, "KeepAwakeMotion", MW.Pad_KeepAwake_Motion, MW.Pad_KeepAwake_Motion_Tooltip),
             outReset(src, pad, "ResetKeepAwakeMotionCommand", MW.Pad_KeepAwake_Reset_Motion)
         ]));
@@ -5065,13 +5064,26 @@
     // SourceLinePanel's widths (Controls/SourceLinePanel.cs 51-86): a box
     // narrower than the columns at their widths, with Source at its least,
     // is narrow, and in it the device's column is 230.
-    var SL_LETTER = 30, SL_DEVICE = 262, SL_NARROW_DEVICE = 230, SL_MODE = 208, SL_LEAST = 240, SL_REMOVE = 84;
-    // What Source needs beside the switches: its picker at 140, Record, Clear
-    // and the space around them. In PadForge's 240 the picker is cut there.
-    var SL_PARTS = 288;
+    var SL_LETTER = 30, SL_DEVICE = 262, SL_NARROW_DEVICE = 230, SL_MODE = 208, SL_REMOVE = 84;
+    // Source's least on the line: its picker at 140, Record, Clear and the
+    // space around them. In PadForge's 240 the picker is cut there.
+    var SL_PICKER = 140, SL_PARTS = 288;
 
-    function narrowBelow(letters) {
-        return (letters ? SL_LETTER : 0) + SL_DEVICE + SL_MODE + SL_PARTS + 92 + 92 + 112 + SL_REMOVE;
+    // What Source and Remove need beside each other: those widths, or more
+    // where the page's language has a longer word for Record or Remove.
+    function lineNeeds(ed) {
+        function width(selector) {
+            var part = ed.linesEl ? ed.linesEl.querySelector(selector) : null;
+            return part ? Math.ceil(part.getBoundingClientRect().width) : 0;
+        }
+        return {
+            source: Math.max(SL_PARTS, SL_PICKER + 8 + width(".sl-ownrecord") + 8 + width(".sl-own > .pm-lineclear") + 12),
+            remove: Math.max(SL_REMOVE, width(".sl-remove") + 8)
+        };
+    }
+
+    function narrowBelow(letters, needs) {
+        return (letters ? SL_LETTER : 0) + SL_DEVICE + SL_MODE + needs.source + 92 + 92 + 112 + needs.remove;
     }
 
     // What a part of the body holds open: the box's listeners, its command
@@ -6249,16 +6261,17 @@
 
     // SourceBox's answer for its inner width (SourceLinePanel.cs 153-174,
     // 325-336): narrow under the columns' least, and in a narrow box Source
-    // takes a line of its own where the line would leave it under 240. The
-    // formula's letters open a column before Device.
+    // takes a line of its own where the line would leave it under its least.
+    // The formula's letters open a column before Device.
     function planBox(ed) {
-        var letters = ed.row.ShouldShowCustomExpression === true, w = ed.width;
-        var narrow = w > 0 && w < narrowBelow(letters);
+        var letters = ed.row.ShouldShowCustomExpression === true, w = ed.width, needs = lineNeeds(ed);
+        var narrow = w > 0 && w < narrowBelow(letters, needs);
         var under = (letters ? SL_LETTER : 0) + SL_NARROW_DEVICE;
-        var room = Math.max(under + SL_MODE, w - SL_REMOVE) - under - SL_MODE;
+        var room = Math.max(under + SL_MODE, w - needs.remove) - under - SL_MODE;
+        ed.box.style.setProperty("--sl-remove", needs.remove + "px");
         ed.box.classList.toggle("letters", letters);
         ed.box.classList.toggle("narrow", narrow);
-        ed.box.classList.toggle("srcoff", narrow && room < SL_LEAST);
+        ed.box.classList.toggle("srcoff", narrow && room < needs.source);
     }
 
     function buildEditor(r) {

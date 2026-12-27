@@ -293,9 +293,11 @@
         on.add(kit.switchCheck(m.src, item, "Enabled", W.Dashboard_EnableScreenOverlay),
             kit.settingReset(m.src, item, "ResetEnabledCommand", W.Dashboard_EnableScreenOverlay));
         card.appendChild(on);
-        var shows = P.row(m, W.Extras_ScreenOverlay_Shows), what = S.h("span", "ex-os-shows");
-        shows.add(what, pressButton(m, W.Dashboard_ScreenOverlayChoose, item, "ChooseCommand", true));
-        card.appendChild(shows);
+        // The button goes under the words where the row has no room for it.
+        var shows = P.row(m, W.Extras_ScreenOverlay_Shows), what = S.h("span", "ex-os-shows"), choice = S.h("div", "ex-os-place");
+        choice.appendChild(what);
+        choice.appendChild(pressButton(m, W.Dashboard_ScreenOverlayChoose, item, "ChooseCommand", true));
+        card.appendChild(shows.add(choice));
         function shown() { what.textContent = str(item.ShowsText); }
         m.src.watch(item, "ShowsText", shown);
         shown();

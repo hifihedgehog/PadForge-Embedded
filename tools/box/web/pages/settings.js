@@ -524,9 +524,14 @@
         return box;
     }
 
-    // A unit after its number (DzPercent, 104-108): 12 after it, on one
-    // line.
-    function unit(words) { return S.h("span", "st-unit", words); }
+    // A number box with its unit after it (DzPercent, 104-108). The two
+    // stay together where a row breaks (ours).
+    function withUnit(box, words) {
+        var both = S.h("span", "st-number-unit");
+        both.appendChild(box);
+        both.appendChild(S.h("span", "st-unit", words));
+        return both;
+    }
 
     // -- The General group (322-768) --
 
@@ -1441,9 +1446,9 @@
         engine.appendChild(pollingItem(m));
         var timeout = settingItem();
         var tr = row(m, W.Settings_HmInactivityTimeout);
-        tr.add(numberBox(m, "HmInactivityDestroyTimeoutSeconds", {
+        tr.add(withUnit(numberBox(m, "HmInactivityDestroyTimeoutSeconds", {
             min: 0, max: 3600, label: W.Settings_HmInactivityTimeout, tip: W.Settings_HmInactivityTimeoutTooltip
-        }), unit(W.Settings_SecondsZeroNever), reset(m, "HmInactivityDestroyTimeoutSeconds", W.Settings_HmInactivityTimeout));
+        }), W.Settings_SecondsZeroNever), reset(m, "HmInactivityDestroyTimeoutSeconds", W.Settings_HmInactivityTimeout));
         timeout.appendChild(tr);
         engine.appendChild(timeout);
         cards.push(engine);
@@ -1752,7 +1757,7 @@
         var threshold = settingItem();
         var tr = row(m, W.Settings_BatteryNotifyThreshold);
         var thresholdBox = numberBox(m, "BatteryNotifyThreshold", { min: 5, max: 50, label: W.Settings_BatteryNotifyThreshold });
-        tr.add(thresholdBox, unit("%"), reset(m, "BatteryNotifyThreshold", W.Settings_BatteryNotifyThreshold));
+        tr.add(withUnit(thresholdBox, "%"), reset(m, "BatteryNotifyThreshold", W.Settings_BatteryNotifyThreshold));
         threshold.appendChild(tr);
         c.appendChild(threshold);
 
@@ -1780,7 +1785,7 @@
         var repeat = settingItem();
         var rr = row(m, W.Settings_BatteryNotifyRepeat);
         var repeatBox = numberBox(m, "BatteryNotifyRepeatMinutes", { min: 0, max: 60, label: W.Settings_BatteryNotifyRepeat });
-        rr.add(repeatBox, unit(W.Common_MinutesZeroNever), reset(m, "BatteryNotifyRepeatMinutes", W.Settings_BatteryNotifyRepeat));
+        rr.add(withUnit(repeatBox, W.Common_MinutesZeroNever), reset(m, "BatteryNotifyRepeatMinutes", W.Settings_BatteryNotifyRepeat));
         repeat.appendChild(rr);
         more.body.appendChild(repeat);
         more.body.appendChild(switchItem(m, "BatteryNotifyFull", W.Settings_BatteryNotifyFull));

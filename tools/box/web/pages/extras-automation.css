@@ -19,7 +19,8 @@
 /* The lines the rows are made of: a name at 14 SemiBold, cut short, a line
    at 13 in the secondary color, which wraps. */
 #page-extras .au-name {
-    overflow: hidden;
+    min-width: 0;
+    overflow: var(--NameCut);
     color: var(--TextFillColorPrimaryBrush);
     font: 600 14px var(--BodyFontFamily);
     text-overflow: ellipsis;
@@ -227,7 +228,8 @@
 }
 #page-extras .au-call-program {
     margin-inline-end: 12px;
-    overflow: hidden;
+    min-width: 0;
+    overflow: var(--NameCut);
     color: var(--TextFillColorPrimaryBrush);
     text-overflow: ellipsis;
     white-space: nowrap;

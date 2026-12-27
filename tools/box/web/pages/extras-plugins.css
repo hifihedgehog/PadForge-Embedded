@@ -25,6 +25,8 @@
     grid-template-columns: minmax(0, 1fr) auto 30px;
     grid-template-rows: auto auto;
     align-content: center;
+    row-gap: 0;
+    padding-block: 0;
 }
 #page-extras .ex-pl-line > .fold-line > .fold-icon,
 #page-extras .ex-pl-line > .fold-line > .fold-hint {

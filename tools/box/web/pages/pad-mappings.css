@@ -83,7 +83,7 @@
 .pv-linedot { flex: none; width: 10px; height: 10px; margin-inline-end: 10px; border-radius: 50%; background: var(--EmberBrush); }
 .pv-lineglyph { flex: none; display: flex; width: 14px; height: 14px; margin-inline-end: 10px; color: var(--EmberBrush); }
 .pv-lineglyph > .ui-symbol { flex: none; margin-block: -1.344px 0; margin-inline: -1.344px 0; }
-.pv-linetext { flex: 1 1 auto; min-width: 0; overflow: hidden; color: var(--TextFillColorPrimaryBrush); white-space: nowrap; text-overflow: ellipsis; }
+.pv-linetext { flex: 1 1 auto; min-width: 0; overflow: var(--NameCut); color: var(--TextFillColorPrimaryBrush); white-space: nowrap; text-overflow: ellipsis; }
 .ui-button.pv-linestop { flex: none; min-height: 30px; margin-inline-start: 10px; padding: 0 14px; }
 
 /* The bar under the picture (PictureBar, 3737-3820). Its head is 48 tall
@@ -240,6 +240,9 @@
     box-sizing: border-box;
     display: flex;
     align-items: center;
+    /* Half the picture less the 8 at its side, so two long names that face
+       each other do not meet. The strip at the foot has the whole name. */
+    max-width: calc(50% - 10px);
     height: 20px;
     padding: 1px 6px;
     border: 1px solid var(--SteelLineSoftBrush);
@@ -250,7 +253,7 @@
     pointer-events: auto;
 }
 .pv-legend-chip[hidden] { display: none; }
-.pv-legend-words { font-size: 12px; font-variant-numeric: tabular-nums; color: var(--TextFillColorSecondaryBrush); }
+.pv-legend-words { min-width: 0; overflow: var(--NameCut); text-overflow: ellipsis; font-size: 12px; font-variant-numeric: tabular-nums; color: var(--TextFillColorSecondaryBrush); }
 .pv-legend-strip {
     position: absolute;
     z-index: 60;
@@ -568,7 +571,7 @@
     font-family: var(--BodyFontFamily);
     font-size: 12px;
     font-weight: 400;
-    line-height: 16px;
+    line-height: var(--TallLine, 16px);
     text-align: start;
 }
 .pm-tip-in { margin: 4px; overflow: hidden; }
@@ -595,7 +598,8 @@
 .pm-tip-detail {
     max-width: 300px;
     margin: 1px 0;
-    overflow: hidden;
+    min-width: 0;
+    overflow: var(--NameCut);
     text-overflow: ellipsis;
     color: var(--TextFillColorSecondaryBrush);
     font-variant-numeric: tabular-nums;
@@ -692,7 +696,7 @@ html[dir="rtl"] .pm-cells-in { transform: translateX(var(--pm-off, 0px)); }
 .pm-light.sending { background: var(--ColdBrush); }
 .pm-hcell.away .pm-light { border: 1px solid var(--SteelLineBrush); background: transparent; }
 .pm-hstack { flex: 1 1 auto; min-width: 0; }
-.pm-hname { overflow: hidden; color: var(--TextFillColorPrimaryBrush); font-size: 14px; font-weight: 600; white-space: nowrap; text-overflow: ellipsis; }
+.pm-hname { min-width: 0; overflow: var(--NameCut); color: var(--TextFillColorPrimaryBrush); font-size: 14px; font-weight: 600; white-space: nowrap; text-overflow: ellipsis; }
 .pm-hcell.away .pm-hname { color: var(--TextFillColorSecondaryBrush); font-weight: 400; }
 .pm-htype { display: flex; align-items: center; color: var(--TextFillColorTertiaryBrush); font-size: 12px; white-space: nowrap; }
 .pm-htype .ui-symbol, .pm-htype .shape-icon { margin-inline-end: 6px; }
@@ -825,10 +829,10 @@ html[dir="rtl"] .pm-cells-in { transform: translateX(var(--pm-off, 0px)); }
     background: var(--SteelRaisedBrush);
 }
 .pm-tag-word { flex: none; margin-inline-end: 6px; color: var(--TextFillColorSecondaryBrush); font-size: 12px; white-space: nowrap; }
-.pm-tag-text { min-width: 0; max-width: 190px; overflow: hidden; color: var(--TextFillColorPrimaryBrush); font-size: 14px; white-space: nowrap; text-overflow: ellipsis; }
+.pm-tag-text { min-width: 0; max-width: 190px; overflow: var(--NameCut); color: var(--TextFillColorPrimaryBrush); font-size: 14px; white-space: nowrap; text-overflow: ellipsis; }
 .pm-tag-dir { flex: none; margin-inline-start: 6px; color: var(--TextFillColorSecondaryBrush); font-size: 12px; font-weight: 600; white-space: nowrap; direction: ltr; }
 .pm-tag-level { flex: none; min-width: 38px; margin-inline-start: 8px; color: var(--ColdBrush); font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.pm-tag-mode { flex: 0 10 auto; min-width: 0; margin-inline-start: 8px; overflow: hidden; color: var(--TextFillColorSecondaryBrush); font-size: 13px; white-space: nowrap; text-overflow: ellipsis; }
+.pm-tag-mode { flex: 0 10 auto; min-width: 0; margin-inline-start: 8px; overflow: var(--NameCut); color: var(--TextFillColorSecondaryBrush); font-size: 13px; white-space: nowrap; text-overflow: ellipsis; }
 
 /* LevelBar (Controls/LevelBar.cs): 84 wide and 10 tall, a 4 tall track
    with round ends in the middle, the fill over it from the start or, on a
@@ -893,17 +897,19 @@ html[dir="rtl"] .pm-cells-in { transform: translateX(var(--pm-off, 0px)); }
    switches stand under the source from Mode's column on, each with its
    name and 24 after it, on a line 40 tall at the least, and Source takes a
    line of its own when the line would leave it under 240. What the source
-   is tuned by stands under all of it, from Mode's column on. */
-.pm-srcbox { --sl-letter: 0px; --sl-device: 262px; }
+   is tuned by stands under all of it, from Mode's column on. Where the page's
+   language has a longer word for Remove, its column is as wide as that
+   (lineNeeds in pad-mappings.js), and Device gives way in a narrow box. */
+.pm-srcbox { --sl-letter: 0px; --sl-device: 262px; --sl-remove: 84px; }
 .pm-srcbox.letters { --sl-letter: 30px; }
-.pm-srcbox.narrow { --sl-device: 230px; }
+.pm-srcbox.narrow { --sl-device: minmax(120px, 230px); }
 .pm-sl {
     display: grid;
-    grid-template-columns: [letter] var(--sl-letter) [device] var(--sl-device) [mode] 208px [source] minmax(0, 1fr) [invert] 92px [half] 92px [either] 112px [remove] 84px [end];
+    grid-template-columns: [letter] var(--sl-letter) [device] var(--sl-device) [mode] 208px [source] minmax(0, 1fr) [invert] 92px [half] 92px [either] 112px [remove] var(--sl-remove) [end];
     grid-template-rows: minmax(46px, auto);
 }
 .pm-sl.keys, .pm-srcbox.narrow .pm-sl {
-    grid-template-columns: [letter] var(--sl-letter) [device] var(--sl-device) [mode] 208px [source] minmax(0, 1fr) [invert] 0 [half] 0 [either] 0 [remove] 84px [end];
+    grid-template-columns: [letter] var(--sl-letter) [device] var(--sl-device) [mode] 208px [source] minmax(0, 1fr) [invert] 0 [half] 0 [either] 0 [remove] var(--sl-remove) [end];
 }
 .pm-sl-head { grid-template-rows: minmax(30px, auto); }
 .pm-srcline { border-top: var(--Hairline) solid var(--SteelLineSoftBrush); }
@@ -914,7 +920,7 @@ html[dir="rtl"] .pm-cells-in { transform: translateX(var(--pm-off, 0px)); }
     grid-row: 1;
     align-self: center;
     min-width: 0;
-    overflow: hidden;
+    overflow: var(--NameCut);
     color: var(--TextFillColorTertiaryBrush);
     font-size: 12px;
     font-weight: 600;
@@ -957,7 +963,7 @@ html[dir="rtl"] .pm-cells-in { transform: translateX(var(--pm-off, 0px)); }
     color: var(--TextFillColorPrimaryBrush);
     font-size: 13px;
     font-weight: 600;
-    line-height: 17px;
+    line-height: var(--TallLine, 17px);
 }
 .sl-device.away .sl-devname, .sl-device.unassigned .sl-devname { color: var(--TextFillColorSecondaryBrush); font-weight: 400; }
 .sl-away { color: var(--TextFillColorTertiaryBrush); font-size: 12px; }
@@ -973,7 +979,7 @@ html[dir="rtl"] .pm-cells-in { transform: translateX(var(--pm-off, 0px)); }
     color: var(--TextFillColorPrimaryBrush);
     font-size: 12px;
     font-weight: 600;
-    line-height: 16px;
+    line-height: var(--TallLine, 16px);
     white-space: nowrap;
 }
 .sl-dir { direction: ltr; unicode-bidi: isolate; }
@@ -991,17 +997,16 @@ html[dir="rtl"] .pm-cells-in { transform: translateX(var(--pm-off, 0px)); }
 .ui-combo.fixed { flex: none; }
 
 /* Source (1345-1439), 12 before the switches: the picker of inputs takes
-   what the line leaves and is 140 at the least, then Record and Clear, 8
-   apart. A mode that reads keys has its keys there instead, each with its
+   what the line leaves, then Record and Clear, 8 apart. SL_PARTS keeps 140
+   for it. A mode that reads keys has its keys there instead, each with its
    short name, its picker and its reset and 12 after it, then Record and
    Clear, on lines 36 tall at the least and 4 apart. */
 .sl-source { grid-column: source; grid-row: 1; align-self: center; display: flex; align-items: center; min-width: 0; margin-inline-end: 12px; }
 .pm-srcbox.srcoff .sl-source { grid-column: mode / end; grid-row: 2; align-self: stretch; min-height: 46px; }
 .sl-own { flex: 1 1 auto; display: flex; align-items: center; min-width: 0; }
-.sl-own > .ui-combo { flex: 1 1 auto; min-width: 140px; }
 /* A longer word for Record, as some languages have, takes the picker's room
-   and none of the switches'. */
-.pm-srcbox:not(.narrow) .sl-own > .ui-combo { min-width: 0; }
+   and none of what stands beside Source. */
+.sl-own > .ui-combo { flex: 1 1 auto; min-width: 0; }
 .sl-keys { flex: 1 1 auto; display: flex; flex-wrap: wrap; align-items: stretch; row-gap: 4px; min-width: 0; }
 .sl-keys > * { flex: 0 1 auto; display: flex; align-items: center; min-width: 0; max-width: 100%; min-height: 36px; }
 .sl-keygroup { margin-inline-end: 12px; }
@@ -1109,7 +1114,7 @@ html[dir="rtl"] .pm-cells-in { transform: translateX(var(--pm-off, 0px)); }
     caret-color: var(--TextFillColorPrimaryBrush);
     font-family: inherit;
     font-size: 13px;
-    line-height: 1.33;
+    line-height: var(--TallLine, 1.33);
     font-variant-numeric: tabular-nums;
     text-align: end;
     field-sizing: content;
@@ -1145,10 +1150,10 @@ html[dir="rtl"] .pm-cells-in { transform: translateX(var(--pm-off, 0px)); }
     min-width: 0;
     max-width: 260px;
     margin-block: 0 0; margin-inline: 9px 34px;
-    overflow: hidden;
+    overflow: var(--NameCut);
     color: var(--TextFillColorPrimaryBrush);
     font-size: 14px;
-    line-height: 1.33;
+    line-height: var(--TallLine, 1.33);
     white-space: nowrap;
     text-overflow: ellipsis;
     pointer-events: none;
@@ -1209,18 +1214,18 @@ html[dir="rtl"] .pm-cells-in { transform: translateX(var(--pm-off, 0px)); }
 /* A card's settings: rows that are horizontal StackPanels, 6 under the
    row before them (4665, 4933, 4947, 4961), their parts at their middles
    at the width each asks for, and cut where the card's settings end, as
-   WPF clips a panel wider than its slot. A setting's name is 140 wide,
-   cut at its end unless it wraps (4935), and a reset stands 8 after what
-   it resets (4690, 4943, 4957). The Deflection row's reset follows the
-   percent with no gap (4971). */
+   WPF clips a panel wider than its slot. A setting's name is 140 wide and
+   wraps: PadForge wraps one of them (4935) and cuts the others, which
+   some languages' words need. A reset stands 8 after what it resets
+   (4690, 4943, 4957). The Deflection row's reset follows the percent with
+   no gap (4971). */
 .pm-outrow { display: flex; align-items: center; margin-top: 6px; overflow-x: clip; }
 .pm-outrow > * { flex: none; }
-.pm-outlabel { width: 140px; overflow: hidden; white-space: nowrap; }
-.pm-outlabel.pm-wraps { white-space: normal; overflow-wrap: break-word; }
+.pm-outlabel { width: 140px; overflow-wrap: break-word; }
 .pm-outrow > .ui-button.pm-outreset { margin-inline-start: 8px; }
 
 /* The pairs (4697-4783, 4839-4891): 8 under the mode, their label at the
-   middle of a band 140 wide and as tall as a picker (34) at the row's top,
+   middle of a band 140 wide and at least as tall as a picker (34),
    then the pairs, on one line where they fit, and Add Pair under them at
    the left. PadForge cuts pairs past the card's end, which a browser as
    wide as a tablet would, so they go to the next line here. A pair
@@ -1230,8 +1235,8 @@ html[dir="rtl"] .pm-cells-in { transform: translateX(var(--pm-off, 0px)); }
    two TextBoxes, which stretch (WPF-UI's TextBox.xaml 43), are as tall as
    the remove button, 28. */
 .pm-pairsrow { display: flex; align-items: flex-start; margin-top: 8px; overflow-x: clip; }
-.pm-pairsband { flex: none; display: flex; align-items: center; width: 140px; height: 34px; }
-.pm-pairsband > span { min-width: 0; overflow: hidden; white-space: nowrap; }
+.pm-pairsband { flex: none; display: flex; align-items: center; width: 140px; min-height: 34px; }
+.pm-pairsband > span { min-width: 0; overflow-wrap: break-word; }
 .pm-pairs { flex: 0 1 auto; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; }
 .pm-pairwrap { display: flex; flex-wrap: wrap; }
 .pm-pair { flex: none; display: flex; align-items: center; margin-block: 0 6px; margin-inline: 0 8px; }
@@ -1335,7 +1340,7 @@ html[dir="rtl"] .pm-cells-in { transform: translateX(var(--pm-off, 0px)); }
    with round caps, in the steel line and in ember (770-786). */
 .pm-src-item { display: flex; align-items: flex-start; max-width: 460px; }
 .pm-src-words { flex: 1 1 auto; min-width: 0; }
-.pm-src-name { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.pm-src-name { min-width: 0; overflow: var(--NameCut); white-space: nowrap; text-overflow: ellipsis; }
 .pm-src-description { margin-top: 1px; color: var(--TextFillColorSecondaryBrush); font-size: 12px; line-height: normal; white-space: normal; overflow-wrap: break-word; }
 .pm-src-side { flex: none; margin-inline-start: 12px; }
 .ui-button.pm-src-preview { min-height: 28px; padding: 2px 12px; font-size: 13px; }
