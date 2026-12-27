@@ -511,6 +511,28 @@
         catch (e) { throw new Error(what + " reads " + JSON.stringify(input.value) + " after " + JSON.stringify(text) + " was typed, not " + JSON.stringify(want)); }
     }
 
+    // The real keyboard, through cdp.py's cdpType binding: the browser takes
+    // the key as input and does for it what it does under a hand, such as the
+    // click that Enter and Space give the button with the focus. how is
+    // "down" or "up", and name one of cdp.py's KEYS. Waits until the page has
+    // the event. A key that is an input of a recording ends at the page's
+    // first listener (shell/recording.js), and is heard as it ends.
+    async function key(how, name) {
+        if (typeof global.cdpType !== "function") throw new Error("cdp.py's typing binding is not on the page");
+        var type = how === "up" ? "keyup" : "keydown", stop = Event.prototype.stopImmediatePropagation, heard = false;
+        function on(e) { if (e.type === type && e.isTrusted && e.code === name) heard = true; }
+        Event.prototype.stopImmediatePropagation = function () { on(this); return stop.call(this); };
+        global.addEventListener(type, on, true);
+        try {
+            global.cdpType(JSON.stringify({ key: name, how: how }));
+            await waitFor(function () { return heard; }, HEARD_MS, "the page to hear " + name + " go " + how);
+        } finally {
+            global.removeEventListener(type, on, true);
+            Event.prototype.stopImmediatePropagation = stop;
+        }
+        await sleep(0);
+    }
+
     // The words a shared ComboBox's box shows.
     function comboShows(select) {
         var t = select && select.boxCombo && select.boxCombo.box.querySelector(".ui-combo-text");
@@ -779,7 +801,7 @@
 
     global.BoxClick = {
         sleep: sleep, deadline: deadline, step: step, waitFor: waitFor, reachable: reachable, click: click,
-        leave: leave, typeThenLeave: typeThenLeave, typeLive: typeLive, slide: slide, press: press, drag: drag, mouse: mouse, mouseDrag: mouseDrag,
+        leave: leave, typeThenLeave: typeThenLeave, typeLive: typeLive, slide: slide, press: press, key: key, drag: drag, mouse: mouse, mouseDrag: mouseDrag,
         dragHold: dragHold, dragEvent: dragEvent, focusPage: focusPage, comboPick: comboPick,
         openList: openList, listAtRest: listAtRest, pressChevron: pressChevron, editComboType: editComboType, editComboPick: editComboPick, comboShows: comboShows, toViewBottom: toViewBottom, viewSize: viewSize, touchScreen: touchScreen, touchDrag: touchDrag, hearFinger: hearFinger, typeKeys: typeKeys, fresh: fresh, listen: listen, tap: tap, holdKey: holdKey, asks: asks, result: result, fadesIn: fadesIn, section: section, ownOffer: ownOffer, dropRecording: dropRecording
     };

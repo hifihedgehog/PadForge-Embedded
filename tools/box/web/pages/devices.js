@@ -1999,7 +1999,7 @@
         drawPicture(m);
         setText(c.heading, str(r.DeviceName));
         setText(c.type, str(r.DeviceType));
-        c.rumble.hidden = r.HasRumble !== true;
+        c.rumble.hidden = r.CanTestRumble !== true;
         c.hide.hidden = !(vm.CanHidePicked === true && hasCommand(vm, "HideFromListCommand"));
         c.show.hidden = !(vm.CanShowPicked === true && hasCommand(vm, "ShowInListCommand"));
         c.notices.forEach(function (n) {

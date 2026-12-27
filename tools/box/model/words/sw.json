@@ -245,7 +245,6 @@
   "Box_Screen_End_Replaced_Line_Format": "Kifaa hiki kinaonyesha {0} kwenye ukurasa mwingine.",
   "Box_Screen_End_Off": "Remote Play Imezimwa",
   "Box_Screen_End_Off_Line_Format": "Iwashe katika PadForge kwenye {0}.",
-  "Box_Screen_End_Failed_Line_Format": "{0} haikuweza kusimba picha. Ikiwa ina toleo la N la Windows, sakinisha Media Feature Pack huko.",
   "Box_Screen_End_NoDecoder_Line": "Kisimbuaji cha video cha kifaa hiki kimeshindwa tena na tena. Kuanzisha upya kifaa kunaweza kusaidia.",
   "Box_Screen_End_NoHevc_Line_Format": "Kifaa hiki kinapokea video ya HEVC pekee, na {0} haikuweza kuisimba. Kadi za michoro za zamani haziwezi kuisimba. Kwenye toleo la N la Windows, sakinisha Media Feature Pack.",
   "Box_Screen_AskAgain": "Uliza Tena",

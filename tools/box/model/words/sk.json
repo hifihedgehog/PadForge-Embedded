@@ -245,7 +245,6 @@
   "Box_Screen_End_Replaced_Line_Format": "Toto zariadenie zobrazuje {0} na inej str\u00e1nke.",
   "Box_Screen_End_Off": "Hranie na dia\u013eku je vypnut\u00e9",
   "Box_Screen_End_Off_Line_Format": "Zapnite ho v programe PadForge na po\u010d\u00edta\u010di {0}.",
-  "Box_Screen_End_Failed_Line_Format": "Po\u010d\u00edta\u010d {0} nedok\u00e1zal zak\u00f3dova\u0165 obraz. Ak m\u00e1 vydanie N syst\u00e9mu Windows, nain\u0161talujte tam Media Feature Pack.",
   "Box_Screen_End_NoDecoder_Line": "Dekod\u00e9r videa tohto zariadenia opakovane zlyhal. Pom\u00f4c\u0165 m\u00f4\u017ee re\u0161tart zariadenia.",
   "Box_Screen_End_NoHevc_Line_Format": "Toto zariadenie prij\u00edma iba video HEVC a po\u010d\u00edta\u010d {0} ho nedok\u00e1zal zak\u00f3dova\u0165. Star\u0161ie grafick\u00e9 karty to nevedia. Vo vydan\u00ed N syst\u00e9mu Windows nain\u0161talujte Media Feature Pack.",
   "Box_Screen_AskAgain": "Sp\u00fdta\u0165 sa znova",

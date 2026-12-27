@@ -175,8 +175,8 @@
         Settings_RecordProblem_SaveLastMinute: "Save the Last 60 Seconds", // 1353
         Settings_RecordProblem_HideTypedKeys: "Write Typed Letters and Numbers as One Key", // 1354
         Settings_RecordProblem_HideTypedKeysTooltip: "A recording writes the letter and number keys that no " +
-            "mapping or macro reads as one key, each press at its own time. Every other key, and every key a " +
-            "mapping or macro reads, is written as pressed.",        // 1355
+            "mapping, macro or other setting reads as one key, each press at its own time. Every other key, " +
+            "and every key a mapping, macro or other setting reads, is written as pressed.", // 1355
         Settings_More_Diagnostics: "What to record, the last 60 seconds, typed letters", // 1356
         Settings_SaveSnapshot: "Save a Snapshot",                    // 1357
         Settings_SaveSnapshot_Hint: "PadForge, Windows, your devices and settings as they are now, through the " +

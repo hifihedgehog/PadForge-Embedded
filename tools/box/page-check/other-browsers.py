@@ -45,7 +45,7 @@ FIREFOX = "/usr/bin/firefox-esr"
 KEYS = {
     "ArrowLeft": (0xE012, "Left"), "ArrowUp": (0xE013, "Up"), "ArrowRight": (0xE014, "Right"), "ArrowDown": (0xE015, "Down"),
     "PageUp": (0xE00E, "Page_Up"), "PageDown": (0xE00F, "Page_Down"), "End": (0xE010, "End"), "Home": (0xE011, "Home"),
-    "Tab": (0xE004, "Tab"), "Enter": (0xE006, "Return"), "Escape": (0xE00C, "Escape"),
+    "Tab": (0xE004, "Tab"), "Enter": (0xE006, "Return"), "Escape": (0xE00C, "Escape"), "Space": (0x20, "space"),
     "Alt": (0xE00A, "Alt_L"), "Ctrl": (0xE009, "Control_L"), "Meta": (0xE03D, "Super_L"), "Shift": (0xE008, "Shift_L"),
 }
 MODIFIERS = {"Alt": 1, "Ctrl": 2, "Meta": 4, "Shift": 8}
@@ -216,6 +216,9 @@ class Browser:
         self.finger(kind, round(float(ev.get("x", 0))), round(float(ev.get("y", 0))))
 
     def call_cdpType(self, ev):
+        if ev.get("key") in KEYS:
+            self.keys([("up" if ev.get("how") == "up" else "down", ev["key"])])
+            return
         for letter in str(ev.get("text", "")):
             self.letter(letter)
 

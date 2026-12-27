@@ -226,7 +226,6 @@
   "Box_Screen_End_Replaced_Line_Format": "Ipakpakita daytoy a device ti {0} iti sabali a panid.",
   "Box_Screen_End_Off": "Nakaiddep ti Remote Play",
   "Box_Screen_End_Off_Line_Format": "Sindiam daytoy iti PadForge iti {0}.",
-  "Box_Screen_End_Failed_Line_Format": "Saan a na-encode ti {0} ti ladawan. No addaan daytoy iti N edition ti Windows, ikabil ti Media Feature Pack sadiay.",
   "Box_Screen_End_NoDecoder_Line": "Namin-adu a napaay ti video decoder daytoy a device. Mabalin a makatulong ti panangirugi manen iti device.",
   "Box_Screen_End_NoHevc_Line_Format": "HEVC a video laeng ti awaten daytoy a device, ket saan a na-encode ti {0} dayta. Saan a maaramid dagiti daan a graphics card dayta. Iti N edition ti Windows, ikabil ti Media Feature Pack.",
   "Box_Screen_AskAgain": "Agdawat manen",

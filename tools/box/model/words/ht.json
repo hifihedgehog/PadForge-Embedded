@@ -245,7 +245,6 @@
   "Box_Screen_End_Replaced_Line_Format": "Apar\u00e8y sa a montre {0} sou yon l\u00f2t paj.",
   "Box_Screen_End_Off": "Remote Play etenn",
   "Box_Screen_End_Off_Line_Format": "Aktive l nan PadForge sou {0}.",
-  "Box_Screen_End_Failed_Line_Format": "{0} pa t ka ankode imaj la. Si li gen yon edisyon N Windows, enstale Media Feature Pack sou li.",
   "Box_Screen_End_NoDecoder_Line": "Dekod\u00e8 videyo apar\u00e8y sa a echwe plizy\u00e8 fwa youn apre l\u00f2t. Redemare apar\u00e8y la ka ede.",
   "Box_Screen_End_NoHevc_Line_Format": "Apar\u00e8y sa a aksepte videyo HEVC s\u00e8lman, epi {0} pa t ka ankode li. Kat grafik ki pi ansyen yo pa ka f\u00e8 sa. Sou yon edisyon N Windows, enstale Media Feature Pack.",
   "Box_Screen_AskAgain": "Mande ank\u00f2",

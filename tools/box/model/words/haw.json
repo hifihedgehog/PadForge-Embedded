@@ -190,7 +190,6 @@
   "Box_Screen_End_Replaced_Line_Format": "H\u014d\u02bbike \u02bbia nei \u02bbo {0} e k\u0113ia h\u0101me\u02bba ma kekahi \u02bbao\u02bbao \u02bb\u0113 a\u02bbe.",
   "Box_Screen_End_Off": "Ua pio ka P\u0101\u02bbani mamao",
   "Box_Screen_End_Off_Line_Format": "E ho\u02bb\u0101 i\u0101 ia ma PadForge ma {0}.",
-  "Box_Screen_End_Failed_Line_Format": "\u02bbA\u02bbole i hiki i\u0101 {0} ke encode i ke ki\u02bbi. In\u0101 he mana N o Windows kona, e ho\u02bbokomo i\u0101 Media Feature Pack ma laila.",
   "Box_Screen_End_NoDecoder_Line": "Ua h\u0101\u02bbule pinepine ka decoder wiki\u014d o k\u0113ia h\u0101me\u02bba. Hiki i ka ho\u02bbomaka hou \u02bbana i ka h\u0101me\u02bba ke k\u014dkua.",
   "Box_Screen_End_NoHevc_Line_Format": "\u02bbAe wale n\u014d k\u0113ia h\u0101me\u02bba i ke wiki\u014d HEVC, a \u02bba\u02bbole i hiki i\u0101 {0} ke encode i\u0101 ia. \u02bbA\u02bbole hiki i n\u0101 k\u0101leka graphics kahiko ke encode i\u0101 ia. Ma kekahi mana N o Windows, e ho\u02bbokomo i\u0101 Media Feature Pack.",
   "Box_Screen_AskAgain": "Noi hou",

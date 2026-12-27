@@ -227,7 +227,6 @@
   "Box_Screen_End_Replaced_Line_Format": "Chipangizo ichi chikuonetsa {0} pa tsamba lina.",
   "Box_Screen_End_Off": "Kusewera patali kwazimitsidwa",
   "Box_Screen_End_Off_Line_Format": "Kuyatseni mu PadForge pa {0}.",
-  "Box_Screen_End_Failed_Line_Format": "{0} sinathe ku-encode chithunzi. Ngati ili ndi Windows ya mtundu wa N, ikani Media Feature Pack kumeneko.",
   "Box_Screen_End_NoDecoder_Line": "Decoder ya kanema ya chipangizo ichi yalephera mobwerezabwereza. Kuyambitsanso chipangizo kungathandize.",
   "Box_Screen_End_NoHevc_Line_Format": "Chipangizo ichi chimalandira kanema wa HEVC yekha, ndipo {0} sinathe kumu-encode. Ma graphics card akale sangathe kuchita zimenezi. Pa Windows ya mtundu wa N, ikani Media Feature Pack.",
   "Box_Screen_AskAgain": "Funsaninso",

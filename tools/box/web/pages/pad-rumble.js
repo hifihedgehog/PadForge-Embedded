@@ -1018,6 +1018,7 @@
         var icon = side + "TriggerRouteActivatorRecordButtonIcon", text = side + "TriggerRouteActivatorRecordButtonText";
         var b = h("button", "ui-button icon icon-hot route-record");
         b.type = "button";
+        b.setAttribute("data-records", "");
         var drawn = null;
         function draw() {
             var g = RECORD_GLYPHS[pad[icon]] || null;

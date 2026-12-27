@@ -455,28 +455,61 @@ static class PadsCheck
         StopIsNoInput();
     }
 
-    /// <summary>The click on Stop of a recording (RowsButton.cs). It is an
-    /// input only when it comes from a mouse of a linked PC, and it counts as
-    /// that click only while the page's pointer is on the button.</summary>
+    /// <summary>A recording and the page (RowsButton.cs,
+    /// PageRoot.Recording.cs). The click on Stop is an input only when it comes
+    /// from a mouse of a linked PC, and it counts as that click only while the
+    /// page's pointer is on the button. The page is asked for its pointer and
+    /// its keys only while a recording runs that can hear a linked PC's.</summary>
     static void StopIsNoInput()
     {
-        static CustomInputState Clicked()
+        static CustomInputState Buttons(bool left)
         {
             var state = new CustomInputState();
-            state.Buttons[0] = true;
+            state.Buttons[0] = left;
             return state;
         }
-        var own = Plug(new Pad(), InputDeviceType.Mouse);
-        own.InputState = Clicked();
-        RowsButton.Pointed = true;
-        Is("a click of a mouse at the box is recorded", !RecordedClick.IsOnAButtonOf(null));
-        var far = Plug(new RemotePeerDevice(new RemotePeerDeviceInfo { PeerFingerprintHex = new string('b', 64), PeerLocalDeviceId = "mouse", NumButtons = 5 }),
-            InputDeviceType.Mouse);
-        far.InputState = Clicked();
-        Is("a linked PC's click on Stop is not", RecordedClick.IsOnAButtonOf(null));
-        RowsButton.Pointed = false;
-        Is("its click anywhere else is", !RecordedClick.IsOnAButtonOf(null));
-        Unplug(own, far);
+        static UserDevice Linked(int type) => Plug(new RemotePeerDevice(new RemotePeerDeviceInfo
+            { PeerFingerprintHex = new string('b', 64), PeerLocalDeviceId = "d" + type, NumButtons = 5 }), type);
+        static string Asks() => (RecordingNow.Clicks ? "mouse" : "") + (RecordingNow.Keys ? "keys" : "");
+        int told = 0;
+        var changed = RecordingNow.Changed;
+        RecordingNow.Changed = () => told++;
+        UserDevice own = Plug(new Pad(), InputDeviceType.Mouse), typed = Plug(new Pad(), InputDeviceType.Keyboard);
+        own.InputState = Buttons(true);
+        using (new RecordedWheel([own, typed]))
+        {
+            Is("a recording of the box's own mouse and keyboard asks the page for nothing", Asks() + told, "0");
+            RowsButton.Pointed = true;
+            Is("a click of a mouse at the box is recorded", !RecordedClick.IsOnAButtonOf(null));
+        }
+        Is("the page's word goes with the recording", !RowsButton.Pointed);
+
+        UserDevice far = Linked(InputDeviceType.Mouse), farTyped = Linked(InputDeviceType.Keyboard);
+        far.InputState = Buttons(true);
+        Is("nothing is asked while nothing records", Asks() + told, "0");
+        using (new RecordedWheel([own, typed])) Is("a linked PC's mouse moves the page's pointer, whatever is recorded", Asks() + told, "mouse1");
+        Is("until the recording ends", Asks() + told, "2");
+        using (new RecordedWheel([farTyped, far], _ => false)) Is("a recording that hears no key asks for none", Asks(), "mouse");
+        var first = new RecordedWheel([far]);
+        using (new RecordedWheel([farTyped]))
+        {
+            first.Dispose();
+            Is("a linked PC's keyboard types into the page too", Asks(), "mousekeys");
+            bool[] held = new bool[5];
+            RowsButton.Pointed = true;
+            Is("a linked PC's click on Stop is not recorded", RecordedClick.IsOnAButtonOf(null) && RecordedClick.Is(far, RecordedClick.Button, null));
+            RecordedClick.TakeOut(far, held, far.InputState.Buttons, typed);
+            Is("  it counts as held", held[0]);
+            RecordedClick.TakeOut(far, held, Buttons(false).Buttons, typed);
+            Is("  until it is up", !held[0]);
+            RowsButton.Pointed = false;
+            RecordedClick.TakeOut(far, held, far.InputState.Buttons, typed);
+            Is("its click anywhere else is recorded", !held[0] && !RecordedClick.IsOnAButtonOf(null));
+        }
+        far.IsOnline = false;
+        using (new RecordedWheel([own])) Is("a mouse that has gone moves no pointer", Asks(), "");
+        RecordingNow.Changed = changed;
+        Unplug(own, typed, far, farTyped);
     }
 
     /// <summary>The box connects to every Bluetooth controller of some kinds

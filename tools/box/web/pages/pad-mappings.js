@@ -213,7 +213,7 @@
         Pad_Mapping_AddSource: "Add Source", // 2453
         Pad_Mapping_AddSource_Tooltip: "Add another physical input to this row", // 2454
         Pad_Mapping_AddOppositeDir: "+ Opposite Direction", // 2550
-        Pad_Mapping_AddOppositeDir_Tooltip: "Only the positive (+) direction of this stick axis is mapped. Click to add an inverted second source for the negative (−) direction.", // 2551
+        Pad_Mapping_AddOppositeDir_Tooltip: "Only one direction of this row is mapped. Click to add the same input again for the opposite direction.", // 2551
         Pad_Combine_Label: "Combine", // 2457
         Pad_Combine_Tooltip: "How to merge sources on this row.", // 2458
         Pad_Shift_NoInherit_Tooltip: "When checked, this layer’s target stays off instead of falling through to the Base row.", // 4081
@@ -2722,16 +2722,17 @@
         return el.tagName === "INPUT" && /^(text|search|number|password|email|url|tel)$/i.test(el.type);
     }
 
-    // PadPage_KeyDown (411-423): Escape on the page lets go of the picked
-    // control, not while a control records or Map All runs, and not from a
-    // box typed into. An Escape a control took first is its own.
+    // PadPage_KeyDown (416-424): Escape on the page lets go of the picked
+    // control, not while a control records or Map All runs, not by the key
+    // that was recorded, which can still be held (shell/recording.js), and
+    // not from a box typed into. An Escape a control took first is its own.
     function onPageKey(e) {
         if (e.key !== "Escape" || e.defaultPrevented || !sec || !sec.pad) return;
         var t = e.target;
         if (t !== document.body && !(t && t.closest && t.closest(".pad-page"))) return;
         if (typesText(t)) return;
         if (isList() || !rowOfTarget(sec.pad, sec.st.picked)) return;
-        if (sec.pad.IsMapAllActive === true || isText(sec.pad.CurrentRecordingTarget)) return;
+        if (global.BoxRecording.isInput(e) || sec.pad.IsMapAllActive === true || isText(sec.pad.CurrentRecordingTarget)) return;
         pick(null);
         e.preventDefault();
     }
@@ -5419,6 +5420,7 @@
         var b = h("button", "ui-button pm-record" + (cls ? " " + cls : ""));
         b.type = "button";
         b.setAttribute("data-ek", ek);
+        b.setAttribute("data-records", "");
         var word = h("span", null, MW.Common_Record);
         b.appendChild(h("span", "pm-record-mark"));
         b.appendChild(word);
@@ -5655,7 +5657,8 @@
             var s = placesOf(v, 3);
             return /\.\d\d0$/.test(s) ? s.slice(0, -1) : s;
         }
-        var places = { "0.00": 2, "0.0": 1, "0": 0 }[fmt];
+        if (fmt === "0.##") return placesOf(v, 2).replace(/\.?0+$/, "");
+        var places = { "0.00": 2, "0": 0 }[fmt];
         return places === undefined ? String(v) : placesOf(v, places);
     }
 
@@ -5876,7 +5879,7 @@
             box: { prop: "ParamReleaseTime", fmt: "0.00" }, reset: ["ResetSettingCommand", "ParamReleaseTime"] },
         { id: "Reset_MappingSourceItem_ParamReverseMultiplier_4296", flag: "IsRampedKind", word: "Pad_Mapping_Ramp_Reverse",
             slider: { prop: "ParamReverseMultiplier", min: 1, max: 10, small: 1, large: 1, tip: "Pad_Mapping_Ramp_Reverse_Tooltip" },
-            box: { prop: "ParamReverseMultiplier", fmt: "0.0" }, reset: ["ResetSettingCommand", "ParamReverseMultiplier"] },
+            box: { prop: "ParamReverseMultiplier", fmt: "0.##" }, reset: ["ResetSettingCommand", "ParamReverseMultiplier"] },
         { id: "Reset_MappingSourceItem_ParamAutocenter_4299", flag: "IsRampedKind", word: "Pad_Mapping_Ramp_Autocenter",
             sw: { prop: "ParamAutocenter", tip: "Pad_Mapping_Ramp_Autocenter_Tooltip" }, reset: ["ResetSettingCommand", "ParamAutocenter"] },
         { id: "KeyInvert", flag: "IsKeyInvertShown", word: "Pad_Invert", sw: { prop: "Invert" } }
@@ -5963,10 +5966,10 @@
             box: { prop: "ParamCurveExponent", fmt: "0.00" }, reset: ["ResetParamCurveExponentCommand"] },
         { id: "Reset_Mapping_ParamRangeOuter", flag: "IsShapingShown", word: "Mapping_SourceOuterRange", tip: "Mapping_SourceOuterRange_Tooltip",
             slider: { prop: "ParamRangeOuterPercent", min: 1, max: 100, small: 1, large: 5 },
-            box: { prop: "ParamRangeOuterPercent", fmt: "0" }, unit: PERCENT, reset: ["ResetParamRangeOuterCommand"] },
+            box: { prop: "ParamRangeOuterPercent", fmt: "0.##" }, unit: PERCENT, reset: ["ResetParamRangeOuterCommand"] },
         { id: "Reset_Mapping_ParamAntiDeadzone", flag: "IsShapingShown", word: "Mapping_SourceAntiDeadzone", tip: "Mapping_SourceAntiDeadzone_Tooltip",
             slider: { prop: "ParamAntiDeadzonePercent", min: 0, max: 99, small: 1, large: 5 },
-            box: { prop: "ParamAntiDeadzonePercent", fmt: "0" }, unit: PERCENT, reset: ["ResetParamAntiDeadzoneCommand"] },
+            box: { prop: "ParamAntiDeadzonePercent", fmt: "0.##" }, unit: PERCENT, reset: ["ResetParamAntiDeadzoneCommand"] },
         { id: "Reset_Mapping_ParamStickDeadZoneShape", flag: "IsDeadZoneShapingShown", word: "Mapping_SourceDeadZoneShape",
             tip: "Mapping_SourceDeadZoneShape_Tooltip",
             pick: { prop: "ParamStickDeadZoneShape", list: "ParamStickDeadZoneShapeChoices", min: 110, plain: true },
@@ -5974,7 +5977,7 @@
         { id: "Reset_Mapping_ParamStickDeadZoneInner", flag: "IsDeadZoneShapingShown", word: "Mapping_SourceInnerDeadzone",
             tip: "Mapping_SourceInnerDeadzone_Tooltip",
             slider: { prop: "ParamStickDeadZoneInnerPercent", min: 0, max: 99, small: 1, large: 5 },
-            box: { prop: "ParamStickDeadZoneInnerPercent", fmt: "0" }, unit: PERCENT, reset: ["ResetParamStickDeadZoneInnerCommand"] }
+            box: { prop: "ParamStickDeadZoneInnerPercent", fmt: "0.##" }, unit: PERCENT, reset: ["ResetParamStickDeadZoneInnerCommand"] }
     ];
 
     // Under the source, from Mode's column on (1481-1505): the settings of

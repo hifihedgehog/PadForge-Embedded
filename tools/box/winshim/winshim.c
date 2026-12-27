@@ -686,7 +686,7 @@ EXPORT HANDLE OpenThread(DWORD access, BOOL inherit, DWORD thread_id)
 
 /* CreateBoundaryDescriptorW, the first step of the private namespace
    HIDMaestro keeps its machine-wide mutexes in (AdminNamespace.cs 82-84 at
-   HIDMaestro 927e13db0). A controller's teardown takes one of them, the
+   HIDMaestro 554a12801). A controller's teardown takes one of them, the
    registry ledger's (HMContext.cs 1311, RegistryLedger.cs 1260, LedgerLock.cs
    95), to release records in the Windows registry that the box never writes.
    The box has no namespaces, so the call fails with NULL, as Wine's does
@@ -1298,7 +1298,7 @@ EXPORT BOOL SetFileInformationByHandle(HANDLE h, int info_class, const void *inf
    the same empty set, so destroying one frees nothing. The serial ports'
    class is the exception (the serial ports, below). HidD_GetHidGuid answers
    the HID interface class, 4d1e55b2-f16f-11cf-88cb-001111000030
-   (HIDMaestro DeviceManager.cs 396).
+   (HIDMaestro DeviceManager.cs 428).
 
    Pens are the exception. PadForge finds a pen tablet by walking the HID
    interface class (TabletNative.cs 83-117) and matches Raw Input's name of a

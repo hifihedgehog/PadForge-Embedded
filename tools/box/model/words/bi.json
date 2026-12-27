@@ -241,7 +241,6 @@
   "Box_Screen_End_Replaced_Line_Format": "Divaes ia i soem {0} long narafala pej.",
   "Box_Screen_End_Off": "Remote Play i of",
   "Box_Screen_End_Off_Line_Format": "Tanem i on long PadForge long {0}.",
-  "Box_Screen_End_Failed_Line_Format": "{0} i no save enkodem pikja. Sapos hem i gat wan N vesen blong Windows, instolem Media Feature Pack long hem.",
   "Box_Screen_End_NoDecoder_Line": "Video dekoda blong divaes ia i fel plante taem. Sapos yu statem bakegen divaes ia, maet i halpem.",
   "Box_Screen_End_NoHevc_Line_Format": "Divaes ia i akseptem HEVC video nomo, be {0} i no save enkodem. Ol olfala grafik kad oli no save enkodem. Long wan N vesen blong Windows, instolem Media Feature Pack.",
   "Box_Screen_AskAgain": "Askem bakegen",

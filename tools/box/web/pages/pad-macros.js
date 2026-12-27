@@ -1341,6 +1341,7 @@
     function recordButton(src, pad, obj, icon, text, command, arg) {
         var b = h("button", "ui-button macro-actions-record");
         b.type = "button";
+        b.setAttribute("data-records", "");
         el("span", "macro-actions-record-mark", null, b);
         var word = el("span", null, SW.Common_Record, b);
         function draw() {
@@ -2947,7 +2948,7 @@
         var record = recordButton(es, macro, macro, "RecordTriggerIcon", "RecordTriggerButtonText", "RecordTriggerCommand");
         record.classList.add("macros-record");
         record.title = SW.Macro_RecordHint;
-        inputs.appendChild(K.recordsUnder(es, record));
+        inputs.appendChild(record);
         inputs.appendChild(addFromList(es, pad, macro, after));
         // While it records (13756-13764): the hint at 12 in the secondary
         // color, then what the recorder has so far in SemiBold

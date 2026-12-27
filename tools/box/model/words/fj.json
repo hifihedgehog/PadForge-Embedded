@@ -201,7 +201,6 @@
   "Box_Screen_End_Replaced_Line_Format": "E vakaraitaka tiko na iyaya oqo na {0} ena dua tale na tabana.",
   "Box_Screen_End_Off": "Sa vakamatei na Remote Play",
   "Box_Screen_End_Off_Line_Format": "Vakacilava ena PadForge ena {0}.",
-  "Box_Screen_End_Failed_Line_Format": "E sega ni rawa ni encodetaka na iyaloyalo na {0}. Ke tu kina e dua na Windows N, vakacuruma kina na Media Feature Pack.",
   "Box_Screen_End_NoDecoder_Line": "E cala vakavuqa na decoder ni vidio ni iyaya oqo. E rawa ni veivuke na kena tekivutaki tale na iyaya.",
   "Box_Screen_End_NoHevc_Line_Format": "E ciqoma ga na vidio HEVC na iyaya oqo, ia e sega ni rawa ni encodetaka na vidio oya na {0}. E sega ni rawa ni encodetaka na vidio oya na graphics card makawa. Ena dua na Windows N, vakacuruma na Media Feature Pack.",
   "Box_Screen_AskAgain": "Taroga tale",

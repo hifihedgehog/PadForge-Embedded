@@ -208,7 +208,6 @@
   "Box_Screen_End_Replaced_Line_Format": "Kay dispositivoqa {0} nisqata wak paginapi rikuchichkan.",
   "Box_Screen_End_Off": "Remote Play wa\u00f1uchisqa kachkan",
   "Box_Screen_End_Off_Line_Format": "{0} nisqapi, PadForge ukhupi hap'ichiy.",
-  "Box_Screen_End_Failed_Line_Format": "{0} mana rikch'ayta codificayta atirqanchu. Windows N edici\u00f3nniyuq kaqtinqa, chaypi Media Feature Pack nisqata instalay.",
   "Box_Screen_End_NoDecoder_Line": "Kay dispositivopa video decodificadorninqa kuti kutita pantarqan. Dispositivota yapamanta qallarichiyqa yanapayta atin.",
   "Box_Screen_End_NoHevc_Line_Format": "Kay dispositivoqa HEVC videollata chaskin, ichaqa {0} mana chayta codificayta atirqanchu. \u00d1awpaq tarjeta gr\u00e1ficakunaqa mana chayta ruwayta atinkuchu. Windows N edici\u00f3npiqa, Media Feature Pack nisqata instalay.",
   "Box_Screen_AskAgain": "Yapamanta tapuy",

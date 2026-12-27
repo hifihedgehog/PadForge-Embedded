@@ -17,6 +17,8 @@
 // - The box sends the inputs anew within seconds of making the controller,
 //   often while the list is open. The open list is made again then, and
 //   Preview sends the entry the list holds at the press.
+// - The Record of the mouse gestures, in Sticks & Triggers, is marked, so that a
+//   key that is recorded clicks nothing (web/shell/recording.js).
 // The run deletes the controller at the end, whatever happened before.
 (async function () {
     "use strict";
@@ -24,12 +26,14 @@
     var args = window.__boxClick || {};
     var out = B.result("Views/PadPage.xaml");
     var startHash = location.hash, made = [], padId = null;
-    // PadForge's words (Strings.resx at bb59658c8, line by key).
+    // PadForge's words (Strings.resx at bb59658c8, line by key), and the box's
+    // own for the two that name the mouse, which is the one plugged into it
+    // (model/PlatformWords.cs, Mapping_Preview_Tooltip and _Moving).
     var W = {
         list: "List", // 396
         preview: "Preview", // 3449
-        previewTip: "Shows how this family follows your own mouse. Nothing is mapped until you pick it.", // 3450
-        moving: "Previewing. Move your mouse." // 3451
+        previewTip: "Shows how this family follows the mouse plugged into this device. Nothing is mapped until you pick it.",
+        moving: "Previewing. Move the mouse plugged into this device."
     };
 
     function list(v) { return Array.isArray(v) ? v : []; }
@@ -106,7 +110,7 @@
         var withPreview = all(pop, ".ui-combo-item").filter(function (it) { var b = it.querySelector(".pm-src-preview"); return b && !b.hidden; });
         if (!withPreview.length) throw new Error("no entry shows a Preview");
         var pb = one(withPreview[0], ".pm-src-preview", "the Preview");
-        if (pb.textContent !== W.preview || pb.title !== W.previewTip) throw new Error("the Preview reads otherwise");
+        if (pb.textContent !== W.preview || pb.title !== W.previewTip) throw new Error("the Preview reads " + JSON.stringify([pb.textContent, pb.title]));
         if (box.querySelector(".pm-src-description, .pm-src-preview")) throw new Error("the closed box shows more than a name");
         out.notes.push(described.length + " entries show a line under the name, " + withPreview.length + " a Preview");
 
@@ -128,7 +132,7 @@
         var gauge = one(item, ".pm-src-gauge", "the gauge");
         await B.waitFor(function () { return !gauge.hidden && shown(gauge) && pb.hidden; }, 4000, "the gauge in the Preview's place");
         var words = all(gauge, ".pm-src-gauge-words");
-        if (words[0].textContent !== W.moving) throw new Error("the gauge's first line reads otherwise");
+        if (words[0].textContent !== W.moving) throw new Error("the gauge's first line reads " + JSON.stringify(words[0].textContent));
         await B.waitFor(function () { return words[1].textContent !== "" && words[1].textContent === fp().Caption; }, 4000, "the box's words under the arc");
         var values = [];
         for (var k = 0; k < 12; k++) { values.push(fp().Value); await B.sleep(250); }
@@ -155,6 +159,13 @@
         await B.waitFor(function () { var f = fp(); return f && !f.Pinned; }, 6000, "the preview let go");
         var fr2 = await B.fresh();
         if (fr2.get(M.root().MouseFamilyPreview.$id, "Pinned")) throw new Error("a fresh connection still reads a pin");
+
+        // -- The mouse gestures' Record --
+        B.step("the mouse gestures");
+        await B.section(pi, "Sticks & Triggers");
+        var record = await B.waitFor(function () { return document.querySelector("#pad-section-host .mouse-record"); }, 8000, "the mouse gestures' Record");
+        if (!record.hasAttribute("data-records")) throw new Error("the mouse gestures' Record is not marked for the keys");
+        out.records.push({ line: 6568, check: "the mouse gestures' Record is marked for the keys" });
         out.records.push({ line: 765, check: "a mouse family's Preview keeps the Source picker's list open and its pick, and sends "
             + "MousePreview_Click once with the entry and its line. The box pins the entry, read on a fresh connection, and the "
             + "gauge stands in the Preview's place with its line, the arc and the box's words. Escape closes the list, which "

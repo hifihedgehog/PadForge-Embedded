@@ -245,7 +245,6 @@
   "Box_Screen_End_Replaced_Line_Format": "Kjo pajisje e shfaq {0} n\u00eb nj\u00eb faqe tjet\u00ebr.",
   "Box_Screen_End_Off": "Luajtja n\u00eb distanc\u00eb \u00ebsht\u00eb e fikur",
   "Box_Screen_End_Off_Line_Format": "Ndize te PadForge n\u00eb {0}.",
-  "Box_Screen_End_Failed_Line_Format": "{0} nuk mundi ta kodonte figur\u00ebn. N\u00ebse ka nj\u00eb edicion N t\u00eb Windows, instalo atje Media Feature Pack.",
   "Box_Screen_End_NoDecoder_Line": "Dekoduesi i videos i k\u00ebsaj pajisjeje d\u00ebshtoi vazhdimisht. Rinisja e pajisjes mund t\u00eb ndihmoj\u00eb.",
   "Box_Screen_End_NoHevc_Line_Format": "Kjo pajisje pranon vet\u00ebm video HEVC dhe {0} nuk mundi ta kodonte. Kartat grafike m\u00eb t\u00eb vjetra nuk mund ta b\u00ebjn\u00eb k\u00ebt\u00eb. N\u00eb nj\u00eb edicion N t\u00eb Windows, instalo Media Feature Pack.",
   "Box_Screen_AskAgain": "Pyet p\u00ebrs\u00ebri",

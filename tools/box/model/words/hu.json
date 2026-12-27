@@ -245,7 +245,6 @@
   "Box_Screen_End_Replaced_Line_Format": "Ez az eszk\u00f6z egy m\u00e1sik oldalon mutatja a k\u00f6vetkez\u0151t: {0}.",
   "Box_Screen_End_Off": "A T\u00e1voli j\u00e1t\u00e9k ki van kapcsolva",
   "Box_Screen_End_Off_Line_Format": "Kapcsolja be a(z) {0} g\u00e9pen fut\u00f3 PadForge-ban.",
-  "Box_Screen_End_Failed_Line_Format": "A(z) {0} nem tudta k\u00f3dolni a k\u00e9pet. Ha N kiad\u00e1s\u00fa Windows fut rajta, telep\u00edtse ott a Media Feature Pack csomagot.",
   "Box_Screen_End_NoDecoder_Line": "Ennek az eszk\u00f6znek a videodek\u00f3dere t\u00f6bbsz\u00f6r is hib\u00e1zott. Az eszk\u00f6z \u00fajraind\u00edt\u00e1sa seg\u00edthet.",
   "Box_Screen_End_NoHevc_Line_Format": "Ez az eszk\u00f6z csak HEVC-vide\u00f3t fogad, \u00e9s a(z) {0} nem tudott ilyet k\u00f3dolni. A r\u00e9gebbi videok\u00e1rty\u00e1k erre nem k\u00e9pesek. N kiad\u00e1s\u00fa Windows eset\u00e9n telep\u00edtse a Media Feature Pack csomagot.",
   "Box_Screen_AskAgain": "\u00dajrak\u00e9r\u00e9s",

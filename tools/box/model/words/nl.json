@@ -245,7 +245,6 @@
   "Box_Screen_End_Replaced_Line_Format": "Dit apparaat toont {0} op een andere pagina.",
   "Box_Screen_End_Off": "Remote Play staat uit",
   "Box_Screen_End_Off_Line_Format": "Zet Remote Play aan in PadForge op {0}.",
-  "Box_Screen_End_Failed_Line_Format": "{0} kon het beeld niet coderen. Als daar een N-editie van Windows op staat, installeer dan het Media Feature Pack op die pc.",
   "Box_Screen_End_NoDecoder_Line": "De videodecoder van dit apparaat is steeds opnieuw uitgevallen. Het apparaat opnieuw opstarten kan helpen.",
   "Box_Screen_End_NoHevc_Line_Format": "Dit apparaat neemt alleen HEVC-video aan, en {0} kon die niet coderen. Oudere grafische kaarten kunnen dat niet. Installeer op een N-editie van Windows het Media Feature Pack.",
   "Box_Screen_AskAgain": "Opnieuw vragen",

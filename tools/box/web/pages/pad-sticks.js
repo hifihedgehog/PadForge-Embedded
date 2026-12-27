@@ -1618,7 +1618,7 @@
         // The stick's own dead zone under either steering mode (5756-5767).
         steer.appendChild(showWhile(src, item, "IsSteeringActive", valueRow(src, item, {
             label: SW.Pad_Steering_StickDeadZone, tip: SW.Pad_Steering_StickDeadZone_Tooltip, prop: "SteerStickDeadZone",
-            min: 0, max: 90, unit: "%", format: function (v) { return fixed(v, 0); },
+            min: 0, max: 90, unit: "%",
             command: "ResetSteerStickDeadZoneCommand", resetTip: SW.Pad_Steering_Reset_StickDeadZone })));
 
         // Angle to axis (5769-5785).
@@ -2361,6 +2361,7 @@
     function recordButton(src, pad) {
         var b = h("button", "ui-button icon icon-hot mouse-record");
         b.type = "button";
+        b.setAttribute("data-records", "");
         var drawn = null;
         function draw() {
             var g = RECORD_GLYPHS[pad.MouseGestureCustomEngageRecordButtonIcon] || null;

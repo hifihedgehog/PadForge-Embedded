@@ -69,7 +69,7 @@
         About_Testimony: "An Invitation",                        // 1512
         About_TestimonyScripture: "\u201CAnd we talk of Christ, we rejoice in Christ, we preach of Christ, we prophesy of Christ, and we write according to our prophecies, that our children may know to what source they may look for a remission of their sins.\u201D", // 1513
         About_TestimonyRef: "2 Nephi 25:26",                     // 1514
-        About_TestimonyDoxology: "Glory, honor, and praise to the Lord Jesus Christ, the source of all truth and salvation, forever and ever.", // 1515
+        About_TestimonyDoxology: "Glory, honor, and praise to the Lord Jesus Christ, the source of all joy, truth, and salvation, forever and ever.", // 1515
         About_TestimonyInvite: "You are warmly invited to visit ComeUntoChrist.org and learn more about Him and The Church of Jesus Christ of Latter-day Saints.", // 1516
         Common_PadForge: "PadForge"                              // 127
     });

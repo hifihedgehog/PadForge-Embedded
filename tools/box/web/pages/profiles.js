@@ -2588,6 +2588,7 @@
         // the ember dot and Record, the dot a square and the word Stop
         // while its glyph is the stop glyph. LearnButtonText names it.
         var record = button("pr-sc-record", null);
+        record.setAttribute("data-records", "");
         el("span", "pr-sc-mark", null, record);
         var word = el("span", null, W.Common_Record, record);
         function drawRecord() {
@@ -2599,7 +2600,7 @@
         }
         drawRecord();
         src.watch(item, ["LearnButtonIcon", "LearnButtonText"], drawRecord);
-        combo.appendChild(Kit.recordsUnder(src, Kit.commandButton(src, record, item, "ShortcutLearn_Click")));
+        combo.appendChild(Kit.commandButton(src, record, item, "ShortcutLearn_Click"));
 
         // Clear (775-781): CardIconButton, named and tipped Clear, its
         // glyph CloseLineGeometry (Resources/Shell.xaml 22) at 16 stroked

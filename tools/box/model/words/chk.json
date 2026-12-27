@@ -179,7 +179,6 @@
   "Box_Screen_End_Replaced_Line_Format": "Ei device a pw\u00e1ri {0} won pwal e\u00fa page.",
   "Box_Screen_End_Off": "Remote Play a off",
   "Box_Screen_End_Off_Line_Format": "Kawora l\u00f3n PadForge won {0}.",
-  "Box_Screen_End_Failed_Line_Format": "{0} ese tongeni encode ewe sasing. Ika a wor e\u00fa N edition an Windows won, install ewe Media Feature Pack ikenan.",
   "Box_Screen_End_NoDecoder_Line": "Ewe video decoder an ei device a mw\u00e1\u00e1l f\u00e1n ch\u00f3mm\u00f3ng. Eli epwe \u00e1lillis ika ka poput\u00e1 sef\u00e1l ewe device.",
   "Box_Screen_End_NoHevc_Line_Format": "Ei device a ch\u00f6k etiwa HEVC video, nge {0} ese tongeni encode. Ekkewe graphics card mi chinnap rese tongeni f\u00e9ri. Won e\u00fa N edition an Windows, install ewe Media Feature Pack.",
   "Box_Screen_AskAgain": "Eis sef\u00e1l",

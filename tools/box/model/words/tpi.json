@@ -232,7 +232,6 @@
   "Box_Screen_End_Replaced_Line_Format": "Dispela masin i soim {0} long narapela pes.",
   "Box_Screen_End_Off": "Pilai longwe i of",
   "Box_Screen_End_Off_Line_Format": "Onim long PadForge long {0}.",
-  "Box_Screen_End_Failed_Line_Format": "{0} i no inap enkodim piksa. Sapos em i gat N edition bilong Windows, instolim Media Feature Pack long hap.",
   "Box_Screen_End_NoDecoder_Line": "Vidio dekoda bilong dispela masin i pundaun planti taim. Sapos yu statim gen masin, dispela inap helpim.",
   "Box_Screen_End_NoHevc_Line_Format": "Dispela masin i kisim HEVC vidio tasol, na {0} i no inap enkodim. Ol olpela grafiks kad i no inap enkodim. Long N edition bilong Windows, instolim Media Feature Pack.",
   "Box_Screen_AskAgain": "Askim gen",

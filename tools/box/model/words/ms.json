@@ -245,7 +245,6 @@
   "Box_Screen_End_Replaced_Line_Format": "Peranti ini menunjukkan {0} pada halaman lain.",
   "Box_Screen_End_Off": "Main Jarak Jauh Dimatikan",
   "Box_Screen_End_Off_Line_Format": "Hidupkannya dalam PadForge pada {0}.",
-  "Box_Screen_End_Failed_Line_Format": "{0} tidak dapat mengekod gambar. Jika ia mempunyai Windows edisi N, pasang Media Feature Pack di sana.",
   "Box_Screen_End_NoDecoder_Line": "Penyahkod video peranti ini gagal berulang kali. Memulakan semula peranti boleh membantu.",
   "Box_Screen_End_NoHevc_Line_Format": "Peranti ini hanya menerima video HEVC, dan {0} tidak dapat mengekodnya. Kad grafik yang lebih lama tidak dapat mengekodnya. Pada Windows edisi N, pasang Media Feature Pack.",
   "Box_Screen_AskAgain": "Tanya Lagi",

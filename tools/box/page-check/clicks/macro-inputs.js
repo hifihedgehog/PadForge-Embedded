@@ -122,6 +122,7 @@
         probe.remove();
         if (edge !== soft) throw new Error("the variable's edge is " + edge + " and not the soft line's " + soft);
         var record = recordOf(row());
+        if (!record.hasAttribute("data-records")) throw new Error("the variable's Record is not marked for the keys (web/shell/recording.js)");
         if (record.textContent !== W.record || record.title !== W.recordTrigger || record.getAttribute("aria-label") !== W.recordTrigger)
             throw new Error("Record reads " + JSON.stringify([record.textContent, record.title, record.getAttribute("aria-label")]));
         await realClick(record, "Record");

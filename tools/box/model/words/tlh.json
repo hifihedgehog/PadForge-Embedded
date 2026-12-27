@@ -245,7 +245,6 @@
   "Box_Screen_End_Replaced_Line_Format": "latlh tenwalDaq {0} 'angtaH janvam.",
   "Box_Screen_End_Off": "Remote Play chu'Ha'lu'",
   "Box_Screen_End_Off_Line_Format": "{0} De'wI'Daq, PadForge Dalo'taHvIS, yIchu'.",
-  "Box_Screen_End_Failed_Line_Format": "mIllogh ngoqmoHlaHbe'pu' {0}. Windows N Segh ghajchugh, pa' Media Feature Pack yIjom.",
   "Box_Screen_End_NoDecoder_Line": "pIj lujpu' janvam HaSta ngoqHa'moHwI'. jan Dataghqa'chugh, chaq Qapqa'.",
   "Box_Screen_End_NoHevc_Line_Format": "HEVC HaSta neH laj janvam, 'ej 'oH ngoqmoHlaHbe'pu' {0}. 'oH ngoqmoHlaHbe' mIllogh 'echletHommey ngo'. Windows N Segh Dalo'chugh, Media Feature Pack yIjom.",
   "Box_Screen_AskAgain": "yItlhobqa'",

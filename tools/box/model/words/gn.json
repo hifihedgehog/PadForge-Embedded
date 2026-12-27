@@ -188,7 +188,6 @@
   "Box_Screen_End_Replaced_Line_Format": "Ko mba'e'oka ohechauka {0} ambue kuatiarogu\u00e9pe.",
   "Box_Screen_End_Off": "Remote Play ogue",
   "Box_Screen_End_Off_Line_Format": "Emyendy up\u00e9va PadForge {0} pegua rehe.",
-  "Box_Screen_End_Failed_Line_Format": "{0} ndaikat\u00fai ocodifica ta'\u00e3nga. Oguerek\u00f3ramo Windows edici\u00f3n N, emohenda up\u00e9pe Media Feature Pack.",
   "Box_Screen_End_NoDecoder_Line": "Ko mba'e'oka decodificador de video ojavy jey jey. Emo\u00f1epyr\u0169 je\u00fdramo mba'e'oka, ikatu oipytyv\u00f5.",
   "Box_Screen_End_NoHevc_Line_Format": "Ko mba'e'oka omone\u0129 video HEVC a\u00f1oite, ha {0} ndaikat\u00fai ocodifica. Umi tarjeta gr\u00e1fica itujav\u00e9va ndaikat\u00fai ojapo. Windows edici\u00f3n N-pe, emohenda Media Feature Pack.",
   "Box_Screen_AskAgain": "Eporandu jey",

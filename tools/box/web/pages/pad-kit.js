@@ -551,23 +551,6 @@
         });
     }
 
-    // Record and Stop of a row that records inputs. The mouse that clicks
-    // them can be an input itself, that of a linked PC the page is open on, and
-    // its click on Stop is none to record. So the box hears whether a mouse
-    // points at the button (model/RowsButton.cs). A finger and a pen are no
-    // such input.
-    function recordsUnder(src, b) {
-        var on = false;
-        function tell(now) {
-            if (on === now) return;
-            on = now;
-            global.BoxShell.invoke(global.BoxShell.root(), "RowsButtonPointed", { on: now });
-        }
-        src.listen(b, "pointerenter", function (e) { if (e.pointerType === "mouse") tell(true); });
-        src.listen(b, "pointerleave", function () { tell(false); });
-        return b;
-    }
-
     // A Paste of PadForge's, run in the click. The box cannot read this
     // computer's clipboard. Where the browser offers
     // navigator.clipboard.readText (a page on https or localhost), the page
@@ -2098,7 +2081,7 @@
         // Words on a row
         rowLabel: rowLabel, unit: unit, description: description, stack: stack, chipSteel: chipSteel,
         // Buttons
-        commandButton: commandButton, recordsUnder: recordsUnder, endsRecording: endsRecording, pasteFromComputer: pasteFromComputer, resetButton: resetButton, settingReset: settingReset,
+        commandButton: commandButton, endsRecording: endsRecording, pasteFromComputer: pasteFromComputer, resetButton: resetButton, settingReset: settingReset,
         packageBody: packageBody,
         // Menus
         contextMenu: contextMenu, MENU_SEPARATOR: SEPARATOR,

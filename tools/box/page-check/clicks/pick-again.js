@@ -10,6 +10,8 @@
 //   gyroscope that the pad has not got, so the card shows.
 // - A macro trigger's Record and Add from List, whose pick stands in the
 //   trigger afterwards (StopRecordingBeforeTriggerEdit, MacroItem.cs 1718).
+// The gyro's Record and those of the triggers' routing are marked, so that a
+// key that is recorded clicks nothing (web/shell/recording.js).
 // The run needs a box that lists no controller and one connected Xbox pad that
 // nobody touches: the copy that tools/linux-probe/uinput-series.c makes. It
 // makes a controller holding that pad and deletes it at the end. The notes name
@@ -89,6 +91,11 @@
             function () { return B.comboPick(engage, function (o) { return o.index === 3; }, "the Aim Engage list"); });
         if (String((P().GyroAimEngageSelectedInput || {}).$id) !== engage.options[3].value) throw new Error("the Aim Engage Button changed its input");
         out.records.push({ line: 30, check: "the same with the gyro's Aim Engage Button" });
+        if (!button.hasAttribute("data-records")) throw new Error("the gyro's Record is not marked for the keys");
+        await B.section(pi, "Rumble & Haptics");
+        await B.waitFor(function () { return all("#pad-section-host .route-record").length === 2; }, 8000, "the Record of both triggers' routing");
+        if (!all("#pad-section-host .route-record").every(function (b) { return b.hasAttribute("data-records"); })) throw new Error("a Record of the triggers' routing is not marked for the keys");
+        out.records.push({ line: 416, check: "the gyro's Record and both of the triggers' routing are marked for the keys" });
 
         B.step("a macro's trigger");
         await B.section(pi, "Macros & Menus");

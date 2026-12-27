@@ -245,7 +245,6 @@
   "Box_Screen_End_Replaced_Line_Format": "Acest dispozitiv arat\u0103 {0} pe alt\u0103 pagin\u0103.",
   "Box_Screen_End_Off": "Remote Play este dezactivat",
   "Box_Screen_End_Off_Line_Format": "Activa\u021bi-l \u00een PadForge pe {0}.",
-  "Box_Screen_End_Failed_Line_Format": "{0} nu a putut codifica imaginea. Dac\u0103 are o edi\u021bie N de Windows, instala\u021bi acolo Media Feature Pack.",
   "Box_Screen_End_NoDecoder_Line": "Decodorul video al acestui dispozitiv a cedat de mai multe ori. Repornirea dispozitivului poate ajuta.",
   "Box_Screen_End_NoHevc_Line_Format": "Acest dispozitiv accept\u0103 doar video HEVC, iar {0} nu l-a putut codifica. Pl\u0103cile grafice mai vechi nu pot face acest lucru. Pe o edi\u021bie N de Windows, instala\u021bi Media Feature Pack.",
   "Box_Screen_AskAgain": "Solicitare din nou",

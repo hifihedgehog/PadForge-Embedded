@@ -245,7 +245,6 @@
   "Box_Screen_End_Replaced_Line_Format": "Denne enhed viser {0} p\u00e5 en anden side.",
   "Box_Screen_End_Off": "Remote Play er sl\u00e5et fra",
   "Box_Screen_End_Off_Line_Format": "Sl\u00e5 den til i PadForge p\u00e5 {0}.",
-  "Box_Screen_End_Failed_Line_Format": "{0} kunne ikke indkode billedet. Hvis den har en N-udgave af Windows, skal du installere Media Feature Pack d\u00e9r.",
   "Box_Screen_End_NoDecoder_Line": "Videodekoderen i denne enhed fejlede igen og igen. Det kan hj\u00e6lpe at genstarte enheden.",
   "Box_Screen_End_NoHevc_Line_Format": "Denne enhed tager kun imod HEVC-video, og {0} kunne ikke indkode den. Det kan \u00e6ldre grafikkort ikke. Installer Media Feature Pack p\u00e5 en N-udgave af Windows.",
   "Box_Screen_AskAgain": "Sp\u00f8rg igen",

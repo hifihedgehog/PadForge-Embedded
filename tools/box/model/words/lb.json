@@ -245,7 +245,6 @@
   "Box_Screen_End_Replaced_Line_Format": "D\u00ebsen Apparat weist {0} op enger anerer S\u00e4it.",
   "Box_Screen_End_Off": "Remote Play ass aus",
   "Box_Screen_End_Off_Line_Format": "Schalt et am PadForge op {0} un.",
-  "Box_Screen_End_Failed_Line_Format": "{0} konnt d'Bild net kod\u00e9ieren. Wann do eng N-Editioun vu Windows leeft, install\u00e9iert do de Media Feature Pack.",
   "Box_Screen_End_NoDecoder_Line": "De Videodecoder vun d\u00ebsem Apparat huet \u00ebmmer nees versot. En Neistart vum Apparat kann h\u00ebllefen.",
   "Box_Screen_End_NoHevc_Line_Format": "D\u00ebsen Apparat h\u00eblt n\u00ebmmen HEVC-Video un, an {0} konnt en net kod\u00e9ieren. Eeler Grafikkaarte k\u00ebnnen dat net. Bei enger N-Editioun vu Windows install\u00e9iert de Media Feature Pack.",
   "Box_Screen_AskAgain": "Nach eng K\u00e9ier froen",

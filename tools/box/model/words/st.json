@@ -226,7 +226,6 @@
   "Box_Screen_End_Replaced_Line_Format": "Sesebediswa sena se bontsha {0} leqepheng le leng.",
   "Box_Screen_End_Off": "Remote Play e timilwe",
   "Box_Screen_End_Off_Line_Format": "E bulele ho PadForge ho {0}.",
-  "Box_Screen_End_Failed_Line_Format": "{0} ha e a kgona ho encode setshwantsho. Haeba e na le Windows ya mofuta wa N, kenya Media Feature Pack moo.",
   "Box_Screen_End_NoDecoder_Line": "Decoder ya video ya sesebediswa sena e hlolehile kgafetsa. Ho qala sesebediswa hape ho ka thusa.",
   "Box_Screen_End_NoHevc_Line_Format": "Sesebediswa sena se amohela video ya HEVC feela, mme {0} ha e a kgona ho e encode. Di-graphics card tsa kgale ha di kgone ho etsa seo. Ho Windows ya mofuta wa N, kenya Media Feature Pack.",
   "Box_Screen_AskAgain": "Botsa hape",

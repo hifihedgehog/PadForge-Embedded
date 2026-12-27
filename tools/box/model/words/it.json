@@ -245,7 +245,6 @@
   "Box_Screen_End_Replaced_Line_Format": "Questo dispositivo mostra {0} su un'altra pagina.",
   "Box_Screen_End_Off": "Riproduzione remota \u00e8 disattivata",
   "Box_Screen_End_Off_Line_Format": "Attivala in PadForge su {0}.",
-  "Box_Screen_End_Failed_Line_Format": "{0} non \u00e8 riuscito a codificare l'immagine. Se ha un'edizione N di Windows, installa l\u00ec il Media Feature Pack.",
   "Box_Screen_End_NoDecoder_Line": "Il decodificatore video di questo dispositivo ha avuto errori ripetuti. Riavviare il dispositivo pu\u00f2 essere d'aiuto.",
   "Box_Screen_End_NoHevc_Line_Format": "Questo dispositivo accetta solo video HEVC e {0} non \u00e8 riuscito a codificarlo. Le schede grafiche meno recenti non possono farlo. Su un'edizione N di Windows, installa il Media Feature Pack.",
   "Box_Screen_AskAgain": "Chiedi di nuovo",

@@ -715,13 +715,13 @@
     // written, moved as the browser reports a move: to 37.25, then back to
     // the 100 its box (15995) left, so the reset (15996) is clicked from the
     // value the rows left. Each value is read on a fresh connection, with
-    // the box showing it as F0 (pages/pad-kit.js, fixedF): 37, then 100.
+    // the box showing it with two decimals at most (pages/pad-kit.js, upTo2).
     // 37.25 is exact as a float, MouseSensitivity's type (MacroItem.cs 6525 at bb59658c8).
     async function sensitivitySlider() {
         var what = "the Sensitivity slider (15991)", slider = pf(fields, 15991), box = pf(fields, 15995);
         var from = M.byId(action.$id).MouseSensitivity;
         if (from !== 100) throw new Error("MouseSensitivity reads " + text(from) + " before the slider moves, not the 100 its box left");
-        var moves = [[37.25, "37"], [100, "100"]];
+        var moves = [[37.25, "37.25"], [100, "100"]];
         for (var i = 0; i < moves.length; i++) {
             var v = moves[i][0], shows = moves[i][1];
             await B.slide(slider, v, what);
@@ -730,7 +730,7 @@
             var f = await B.fresh();
             if (f.get(action.$id, "MouseSensitivity") !== v) throw new Error("a fresh connection reads MouseSensitivity " + text(f.get(action.$id, "MouseSensitivity")) + ", not " + v);
         }
-        out.records.push({ line: 15991, check: "MouseSensitivity 100 to 37.25 and back to 100, each read on a fresh connection, and the box beside it shows 37, then 100" });
+        out.records.push({ line: 15991, check: "MouseSensitivity 100 to 37.25 and back to 100, each read on a fresh connection, and the box beside it shows 37.25, then 100" });
     }
 
     // A color picker's steps (controls/controls.js, kinds.ColorPickerControl).
@@ -944,7 +944,7 @@
     // The page has the focus for the run's focus events (B.focusPage). Each
     // value is read on a fresh connection.
     async function keyPicture(k, at, sw, caution) {
-        var picker = k.picker, name = "the key picture (" + at.picture + ")", focused = false;
+        var picker = k.picker, name = "the key picture (" + at.picture + ")", focused = false, says = null;
         try {
             await B.focusPage(true);
             focused = true;
@@ -1016,6 +1016,7 @@
             var frame = pic.querySelector(".key-lights-frame");
             if (!toggle || toggle.getAttribute("aria-pressed") !== "false") throw new Error("Select by Pressing Keys is missing or on as the step starts");
             if (shown(hint)) throw new Error("the line on picking by pressing keys shows while picking is off");
+            if (at.full) says = B.asks(["Focused"]);
             await mouseClick(toggle, "Select by Pressing Keys (" + at.toggle + ")");
             await waitValue(picker, "PickByPressing", true, "the picker's PickByPressing");
             await B.waitFor(function () {
@@ -1025,6 +1026,14 @@
             await readsBack(picker.$id, "PickByPressing", true, " after the switch was pressed");
             if (!/\. Ctrl\+Enter moves on\.$/.test(hint.textContent) || !/\. Ctrl\+Enter leaves the picture\.$/.test(toggle.title))
                 throw new Error("the line or the switch's tooltip names another way out of the picture");
+            // A keyboard at the box picks too, for five seconds after the page
+            // last said that the picture has the focus (model/KeyLights.cs,
+            // Focused). The page says so every two seconds.
+            if (at.full) {
+                var first = says.got.length;
+                if (!first) throw new Error("the page did not tell the box that the picture has the focus");
+                await B.waitFor(function () { return says.got.length > first; }, 3000, "the page to say again that the picture has the focus");
+            }
             function raise(type, code, keyCode, o) {
                 var e = new KeyboardEvent(type, Object.assign({ code: code, key: code, keyCode: keyCode, bubbles: true, cancelable: true, composed: true }, o || {}));
                 if (e.keyCode !== keyCode) throw new Error("the browser's KeyboardEvent carries no key code");
@@ -1074,6 +1083,9 @@
                 raise("keyup", "ControlLeft", 17, { key: "Control" });
                 await targets("", " after Tab with the Left Ctrl held");
                 await B.waitFor(function () { return !frame.classList.contains("picking"); }, 4000, "the frame to clear with the focus outside the picture");
+                var told = says.got.length;
+                await B.sleep(2200);
+                if (says.got.length !== told) throw new Error("the page says that the picture has the focus while " + at.next + " has it");
                 S.el.focus();
                 await B.waitFor(function () { return frame.classList.contains("picking"); }, 4000, "the frame with the focus in the picture again");
                 raise("keydown", "ControlLeft", 17, { key: "Control", ctrlKey: true });
@@ -1098,6 +1110,7 @@
                     + " then back to false by a second press, which hid the line"
             });
         } finally {
+            if (says) says.stop();
             if (focused) await B.focusPage(false);
         }
     }

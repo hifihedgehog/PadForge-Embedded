@@ -9,7 +9,8 @@
 //   bends in the half of the push whose range is cut and not in the other
 //   (5846-5847).
 // - Both of Keyboard + Mouse's stick cards, Mouse Movement and Scroll Wheel,
-//   have the steering rows, and Winding shows its own rows (5718-5790).
+//   have the steering rows, and Winding shows its own rows (5718-5790). The
+//   stick's dead zone among them shows two decimals at most.
 // It makes both controllers and deletes them. Run it where the box lists no
 // controller.
 (async function () {
@@ -18,7 +19,7 @@
     var out = B.result("Views/PadPage.xaml"), startHash = location.hash, focused = false;
     // PadForge's words (Strings.resx).
     var DOWN = "Min Range Y (Down)", UP = "Max Range Y (Up)", STEERING = "Steering", MODE = "Steering Mode",
-        WINDING = "Winding", OFF = "Off", RANGE = "Wind Range";
+        WINDING = "Winding", OFF = "Off", RANGE = "Wind Range", DEAD = "Stick Deadzone";
     function check(ok, why) { if (!ok) throw new Error(why); }
     function list(v) { return Array.isArray(v) ? v.filter(Boolean) : []; }
     function pads() { return list(M.root() && M.root().Pads); }
@@ -125,6 +126,11 @@
             await B.comboPick(picker, function (o) { return o.textContent === WINDING; }, MODE);
             await B.waitFor(function () { return item.SteeringModeIndex === 1; }, 5000, "Winding on card " + (i + 1));
             await B.waitFor(function () { return shown(card.querySelector(".more-row")) && Array.prototype.some.call(card.querySelectorAll(".dz-label"), function (l) { return l.textContent === RANGE && shown(l); }); }, 5000, "Winding's rows");
+            var dead = boxes(rowOf(card, DEAD))[0], at = item.SteerStickDeadZone;
+            M.set(item, "SteerStickDeadZone", 12.25);
+            try { await B.waitFor(function () { return dead.value === "12.25"; }, 5000, DEAD); }
+            catch (e) { throw new Error(DEAD + " reads " + dead.value + " for 12.25"); }
+            M.set(item, "SteerStickDeadZone", at);
             if (window.cdpShot && i === 0) { window.cdpShot(JSON.stringify({ name: "steering" })); await B.sleep(300); }
             await B.comboPick(picker, function (o) { return o.textContent === OFF; }, MODE);
             await B.waitFor(function () { return item.SteeringModeIndex === 0; }, 5000, "Off on card " + (i + 1));

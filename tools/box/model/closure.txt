@@ -430,7 +430,9 @@ PadForge.App/Common/Input/WheelCenteringWriter.cs
 PadForge.App/Common/Input/WheelRangeLimits.cs
 PadForge.App/Common/Input/WiiSpeakerService.cs
 PadForge.App/Common/Input/WinScard.cs
+PadForge.App/Common/Input/AutoMappedInputs.cs
 PadForge.App/Common/Input/RecordedKnobs.cs
+PadForge.App/Common/Input/RecordedWheel.cs
 PadForge.App/Common/Recording/RecordingCapture.cs
 PadForge.App/Common/Recording/RecordingTaps.cs
 PadForge.App/Common/SoundPackageManager.cs

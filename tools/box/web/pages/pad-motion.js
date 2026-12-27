@@ -1381,6 +1381,7 @@
         // EmberIconButtonHot (App.xaml 666-800), its tooltip the box's
         // words for it (PadViewModel.cs 4487-4489).
         var record = h("button", "ui-button icon icon-hot motion-record");
+        record.setAttribute("data-records", "");
         record.type = "button";
         var drawn = null;
         function drawRecord() {

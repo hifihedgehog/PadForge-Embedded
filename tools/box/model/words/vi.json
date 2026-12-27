@@ -245,7 +245,6 @@
   "Box_Screen_End_Replaced_Line_Format": "Thi\u1ebft b\u1ecb n\u00e0y \u0111ang hi\u1ec7n {0} tr\u00ean m\u1ed9t trang kh\u00e1c.",
   "Box_Screen_End_Off": "Ch\u01a1i t\u1eeb xa \u0111ang t\u1eaft",
   "Box_Screen_End_Off_Line_Format": "H\u00e3y b\u1eadt t\u00ednh n\u0103ng n\u00e0y trong PadForge tr\u00ean {0}.",
-  "Box_Screen_End_Failed_Line_Format": "{0} kh\u00f4ng m\u00e3 h\u00f3a \u0111\u01b0\u1ee3c h\u00ecnh \u1ea3nh. N\u1ebfu PC \u0111\u00f3 d\u00f9ng phi\u00ean b\u1ea3n N c\u1ee7a Windows, h\u00e3y c\u00e0i Media Feature Pack tr\u00ean PC \u0111\u00f3.",
   "Box_Screen_End_NoDecoder_Line": "B\u1ed9 gi\u1ea3i m\u00e3 video c\u1ee7a thi\u1ebft b\u1ecb n\u00e0y \u0111\u00e3 l\u1ed7i nhi\u1ec1u l\u1ea7n. Kh\u1edfi \u0111\u1ed9ng l\u1ea1i thi\u1ebft b\u1ecb c\u00f3 th\u1ec3 gi\u00fap \u00edch.",
   "Box_Screen_End_NoHevc_Line_Format": "Thi\u1ebft b\u1ecb n\u00e0y ch\u1ec9 nh\u1eadn video HEVC, nh\u01b0ng {0} kh\u00f4ng m\u00e3 h\u00f3a \u0111\u01b0\u1ee3c. C\u00e1c card \u0111\u1ed3 h\u1ecda c\u0169 h\u01a1n kh\u00f4ng m\u00e3 h\u00f3a \u0111\u01b0\u1ee3c video n\u00e0y. Tr\u00ean phi\u00ean b\u1ea3n N c\u1ee7a Windows, h\u00e3y c\u00e0i Media Feature Pack.",
   "Box_Screen_AskAgain": "H\u1ecfi l\u1ea1i",

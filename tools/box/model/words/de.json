@@ -245,7 +245,6 @@
   "Box_Screen_End_Replaced_Line_Format": "Dieses Ger\u00e4t zeigt {0} auf einer anderen Seite.",
   "Box_Screen_End_Off": "Remote Play ist aus",
   "Box_Screen_End_Off_Line_Format": "Schalten Sie es in PadForge auf {0} ein.",
-  "Box_Screen_End_Failed_Line_Format": "{0} konnte das Bild nicht kodieren. L\u00e4uft dort eine N-Edition von Windows, installieren Sie dort das Media Feature Pack.",
   "Box_Screen_End_NoDecoder_Line": "Der Videodecoder dieses Ger\u00e4ts ist immer wieder ausgefallen. Ein Neustart des Ger\u00e4ts kann helfen.",
   "Box_Screen_End_NoHevc_Line_Format": "Dieses Ger\u00e4t nimmt nur HEVC-Video an, und {0} konnte es nicht kodieren. \u00c4ltere Grafikkarten k\u00f6nnen das nicht. Installieren Sie auf einer N-Edition von Windows das Media Feature Pack.",
   "Box_Screen_AskAgain": "Erneut fragen",

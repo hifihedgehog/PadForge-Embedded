@@ -245,7 +245,6 @@
   "Box_Screen_End_Replaced_Line_Format": "Cet appareil affiche {0} sur une autre page.",
   "Box_Screen_End_Off": "La Lecture \u00e0 distance est d\u00e9sactiv\u00e9e",
   "Box_Screen_End_Off_Line_Format": "Activez-la dans PadForge sur {0}.",
-  "Box_Screen_End_Failed_Line_Format": "{0} n'a pas pu encoder l'image. S'il a une \u00e9dition N de Windows, installez-y le Media Feature Pack.",
   "Box_Screen_End_NoDecoder_Line": "Le d\u00e9codeur vid\u00e9o de cet appareil a \u00e9chou\u00e9 \u00e0 plusieurs reprises. Red\u00e9marrer l'appareil peut aider.",
   "Box_Screen_End_NoHevc_Line_Format": "Cet appareil n'accepte que la vid\u00e9o HEVC, et {0} n'a pas pu l'encoder. Les cartes graphiques plus anciennes n'en sont pas capables. Sur une \u00e9dition N de Windows, installez le Media Feature Pack.",
   "Box_Screen_AskAgain": "Redemander",

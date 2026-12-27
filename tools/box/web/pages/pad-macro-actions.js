@@ -745,6 +745,7 @@
             else b.removeAttribute("aria-label");
         }
         draw();
+        b.setAttribute("data-records", "");
         src.watch(a, ["SourceRecordIcon", "SourceRecordTooltip"], draw);
         return K.commandButton(src, b, a, "RecordSourceCommand");
     }
@@ -2482,7 +2483,7 @@
                     min: 1, max: 100, cls: "macro-actions-slider", label: SW.Macro_Sensitivity
                 }), 15991));
                 speed.appendChild(tag(K.valueEdit(src, a, "MouseSensitivity", {
-                    format: function (v) { return K.fixedF(v, 0); }, label: SW.Macro_Sensitivity
+                    format: K.upTo2, label: SW.Macro_Sensitivity
                 }), 15995));
                 speed.appendChild(settingReset(src, a, "MouseSensitivity", SW.Macro_Sensitivity, 15996));
                 var invert = el("div", "row-option-line", null, part);

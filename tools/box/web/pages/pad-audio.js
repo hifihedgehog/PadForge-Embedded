@@ -508,6 +508,7 @@
         var saved = el("span", "picker-words", null, grid);
         saved.setEnabled = function (on) { saved.classList.toggle("disabled", !on); };
         var record = h("button", "ui-button icon icon-hot audio-record");
+        record.setAttribute("data-records", "");
         record.type = "button";
         var drawn = null;
         function drawRecord() {

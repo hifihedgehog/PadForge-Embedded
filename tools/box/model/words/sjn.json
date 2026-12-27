@@ -245,7 +245,6 @@
   "Box_Screen_End_Replaced_Line_Format": "I garf hen tana {0} bo palt egel.",
   "Box_Screen_End_Off": "Remote Play lorn",
   "Box_Screen_End_Off_Line_Format": "Echuido hon mi PadForge bo {0}.",
-  "Box_Screen_End_Failed_Line_Format": "{0} \u00fa-deithant i em. Pi gar Windows N, panno Media Feature Pack ennas.",
   "Box_Screen_End_NoDecoder_Line": "I guru an m\u00ednem o i garf hen dewant ad a ad. Iestad i garf ad pol gresta.",
   "Box_Screen_End_NoHevc_Line_Format": "I garf hen nab m\u00ednem HEVC ero, a {0} \u00fa-deithant hon. Carf em iaur \u00fa-pol teitha hon. Bo Windows N, panno Media Feature Pack.",
   "Box_Screen_AskAgain": "Mabedo ad",

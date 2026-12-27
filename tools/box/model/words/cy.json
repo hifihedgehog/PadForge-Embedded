@@ -245,7 +245,6 @@
   "Box_Screen_End_Replaced_Line_Format": "Mae'r ddyfais hon yn dangos {0} ar dudalen arall.",
   "Box_Screen_End_Off": "Mae Chwarae o Bell wedi'i Ddiffodd",
   "Box_Screen_End_Off_Line_Format": "Trowch ef ymlaen yn PadForge ar {0}.",
-  "Box_Screen_End_Failed_Line_Format": "Ni allai {0} amgodio'r llun. Os oes ganddo rifyn N o Windows, gosodwch y Media Feature Pack yno.",
   "Box_Screen_End_NoDecoder_Line": "Methodd datgodiwr fideo'r ddyfais hon dro ar \u00f4l tro. Gall ailgychwyn y ddyfais helpu.",
   "Box_Screen_End_NoHevc_Line_Format": "Dim ond fideo HEVC y mae'r ddyfais hon yn ei dderbyn, ac ni allai {0} ei amgodio. Ni all cardiau graffeg h\u0177n wneud hynny. Ar rifyn N o Windows, gosodwch y Media Feature Pack.",
   "Box_Screen_AskAgain": "Gofyn Eto",

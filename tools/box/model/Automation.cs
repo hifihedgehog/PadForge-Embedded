@@ -91,6 +91,7 @@ namespace PadForge
         private AutomationEngineState ReadEngineState() => Core.Home.EngineState();
         private void StartEngine() => Core.Home.StartTheEngine();
         private void StopEngine() => Core.Home.StopTheEngine();
+        private bool _startAfterStop { set => Core.Home.StartsAfterStop = value; }
         private void RebuildControllerSection() => Core.Home.RebuildTheControllers();
 
         /// <summary>EnsureDriverStatusCurrent (MainWindow.xaml.cs 3435-3448)

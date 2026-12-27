@@ -245,7 +245,6 @@
   "Box_Screen_End_Replaced_Line_Format": "Ginapakita sang sini nga device ang {0} sa iban nga pahina.",
   "Box_Screen_End_Off": "Naka-off ang Remote Play",
   "Box_Screen_End_Off_Line_Format": "I-on ini sa PadForge sa {0}.",
-  "Box_Screen_End_Failed_Line_Format": "Wala maka-encode ang {0} sang laragway. Kon N edition sang Windows ang ara didto, i-install didto ang Media Feature Pack.",
   "Box_Screen_End_NoDecoder_Line": "Sulitsulit nga nagpalya ang video decoder sini nga device. Makabulig ang pag-restart sang device.",
   "Box_Screen_End_NoHevc_Line_Format": "HEVC nga video lang ang ginabaton sini nga device, kag wala maka-encode sini ang {0}. Indi makahimo sini ang mas daan nga mga graphics card. Sa N edition sang Windows, i-install ang Media Feature Pack.",
   "Box_Screen_AskAgain": "Mamangkot liwat",

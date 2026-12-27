@@ -152,6 +152,15 @@
         await B.leave(attack);
         await holds("ParamAttackTime", 0.5, "the typed 0,5", source.$id);
         rec(55, "a mapping's own decimal box takes a comma as the point too, and 0,5 is 0.5 on the box");
+        var back = document.querySelector('.pm-row.open .pm-details input.dz-value-edit[data-ek="Reset_MappingSourceItem_ParamReverseMultiplier_4296-box"]');
+        if (!shown(back)) throw new Error("the ramp has no box for the faster way back");
+        for (var i = 0; i < 2; i++) {
+            var to = [2.25, 2][i];
+            M.set(source, "ParamReverseMultiplier", to);
+            try { await B.waitFor(function () { return back.value === String(to); }, 5000, "the box"); }
+            catch (e) { throw new Error("the box reads " + JSON.stringify(back.value) + " for " + to); }
+        }
+        rec(5881, "the ramp's faster way back shows two decimals at most: 2.25, then 2");
         out.ok = true;
     } catch (e) {
         out.error = String(e && e.message || e);

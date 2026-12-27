@@ -237,7 +237,6 @@
   "Box_Screen_End_Replaced_Line_Format": "Mampiseho ny {0} amin'ny pejy hafa ity fitaovana ity.",
   "Box_Screen_End_Off": "Tsy mandeha ny Remote Play",
   "Box_Screen_End_Off_Line_Format": "Alefaso ao amin'ny PadForge ao amin'ny {0} izy.",
-  "Box_Screen_End_Failed_Line_Format": "Tsy afaka nanao encodage an'ny sary ny {0}. Raha \u00e9dition N an'ny Windows no ao aminy, dia apetraho any ny Media Feature Pack.",
   "Box_Screen_End_NoDecoder_Line": "Tsy nety imbetsaka ny d\u00e9codeur vid\u00e9o an'ity fitaovana ity. Mety hanampy ny fanombohana indray ny fitaovana.",
   "Box_Screen_End_NoHevc_Line_Format": "Vid\u00e9o HEVC ihany no raisin'ity fitaovana ity, ary tsy afaka nanao encodage an'izany ny {0}. Tsy afaka manao izany ny carte graphique tranainy kokoa. Amin'ny \u00e9dition N an'ny Windows, apetraho ny Media Feature Pack.",
   "Box_Screen_AskAgain": "Mangataha indray",

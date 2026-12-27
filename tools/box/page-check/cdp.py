@@ -68,9 +68,17 @@ EDGE = r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe"
 # action for the key, and the modifier bits Input.dispatchKeyEvent takes.
 KEYS = {
     "ArrowLeft": 37, "ArrowUp": 38, "ArrowRight": 39, "ArrowDown": 40, "PageUp": 33, "PageDown": 34,
-    "End": 35, "Home": 36, "Tab": 9, "Enter": 13, "Escape": 27, "Delete": 46,
+    "End": 35, "Home": 36, "Tab": 9, "Enter": 13, "Escape": 27, "Delete": 46, "Space": 32,
 }
+# What a key types, for the browser's own action.
+TYPED = {"Enter": "\r", "Space": " "}
 MODIFIERS = {"Alt": 1, "Ctrl": 2, "Meta": 4, "Shift": 8}
+
+
+def key_of(name, mods=0):
+    """What Input.dispatchKeyEvent takes for a key of KEYS."""
+    return {"key": " " if name == "Space" else name, "code": name, "windowsVirtualKeyCode": KEYS[name],
+            "nativeVirtualKeyCode": KEYS[name], "modifiers": mods}
 
 
 def main():
@@ -300,13 +308,19 @@ def main():
                 "deviceScaleFactor": 1, "mobile": False})
 
         # The page calls cdpType with {"text": T} to have each character of T
-        # typed as a key does, into the element with the focus. The reply is
-        # not waited for, as for the mouse.
+        # typed as a key does, into the element with the focus, or with
+        # {"key": K, "how": "down" or "up"} to have a key of KEYS pressed or
+        # let go. The reply is not waited for, as for the mouse.
         def typecall(payload):
             try:
                 ev = json.loads(payload)
             except ValueError:
                 print("cdpType: not JSON")
+                return
+            if ev.get("key") in KEYS:
+                text = TYPED.get(ev["key"]) if ev.get("how") != "up" else None
+                kind = "keyUp" if ev.get("how") == "up" else "keyDown" if text else "rawKeyDown"
+                send("Input.dispatchKeyEvent", dict(key_of(ev["key"]), type=kind, **({"text": text} if text else {})))
                 return
             for letter in str(ev.get("text", "")):
                 send("Input.dispatchKeyEvent", {"type": "keyDown", "key": letter, "text": letter, "unmodifiedText": letter})
@@ -397,8 +411,7 @@ def main():
                     return 2
                 for m in parts[:-1]:
                     mods |= MODIFIERS[m]
-                key = {"key": name, "code": name, "windowsVirtualKeyCode": KEYS[name],
-                       "nativeVirtualKeyCode": KEYS[name], "modifiers": mods}
+                key = key_of(name, mods)
                 pump(send("Input.dispatchKeyEvent", dict(key, type="rawKeyDown")))
                 pump(send("Input.dispatchKeyEvent", dict(key, type="keyUp")))
                 print("key", arg)

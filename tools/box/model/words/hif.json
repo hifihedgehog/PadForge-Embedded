@@ -236,7 +236,6 @@
   "Box_Screen_End_Replaced_Line_Format": "Ii device {0} ke dusra page pe dikhaawe hai.",
   "Box_Screen_End_Off": "Remote Play Off hai",
   "Box_Screen_End_Off_Line_Format": "{0} pe PadForge me uske On karo.",
-  "Box_Screen_End_Failed_Line_Format": "{0} picture encode nai kare sakis. Agar uspe Windows ke N edition hai, to wahan Media Feature Pack install karo.",
   "Box_Screen_End_NoDecoder_Line": "Ii device ke video decoder baar baar fail hoe gais. Device restart kare se madad mile sake hai.",
   "Box_Screen_End_NoHevc_Line_Format": "Ii device khaali HEVC video lewe hai, aur {0} uske encode nai kare sakis. Purana graphics card uske encode nai kare sake. Windows ke N edition pe Media Feature Pack install karo.",
   "Box_Screen_AskAgain": "Fir se pucho",

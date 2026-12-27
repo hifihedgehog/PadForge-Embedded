@@ -4202,11 +4202,30 @@
         rows.push({ deviceName: d.name, deviceGlyph: d.glyph, deviceKind: d.kind, sourceName: sourceName });
     }
 
-    // AppendAnnotationParamWire (439-446): a key's wire, under the
-    // controller the key reads.
+    // StripLegacyPrefix (SourceCoercion.cs 1873-1887): I and H before an
+    // axis say that it is inverted and that half of it counts. The names of
+    // the IR pointer's inputs begin with an I of their own (1861-1865).
+    function legacyPrefix(descriptor) {
+        var d = text(descriptor);
+        if (/^IH/i.test(d)) return { invert: true, half: true, input: d.slice(2) };
+        if (/^I\D/i.test(d) && !/^IR (?:Pointer |Brightness|Offscreen)/i.test(d)) return { invert: true, half: false, input: d.slice(1) };
+        if (/^H\D/i.test(d)) return { invert: false, half: true, input: d.slice(1) };
+        return { invert: false, half: false, input: d };
+    }
+
+    // What stands before the name of an axis that is inverted or halved.
+    function halfWords(invert, half) {
+        return invert ? (half ? WIRE_WORDS.Mapping_InvHalf : WIRE_WORDS.Mapping_Inv) + " " : half ? WIRE_WORDS.Mapping_Half + " " : "";
+    }
+
+    // AppendAnnotationParamWire (439-452): a key's wire, under the
+    // controller the key reads. A modifier recorded from an axis is the half
+    // that was pushed.
     function paramWire(rows, pad, descriptor, readDevice, choice) {
-        var name = text(choice && choice.DisplayName != null ? choice.DisplayName : descriptor).trim();
+        var read = legacyPrefix(descriptor);
+        var name = text(choice && choice.DisplayName != null ? choice.DisplayName : read.input).trim();
         if (!name) return;
+        name = halfWords(read.invert, read.half) + name;
         wire(rows, pad, readDevice, choice ? choice.DeviceLabel : null, name);
     }
 
@@ -4226,9 +4245,7 @@
         var input = src.SelectedInput;
         var name = text(input && input.DisplayName != null ? input.DisplayName : src.Descriptor).trim();
         if (!name) return;
-        if (src.Invert === true && src.HalfAxis === true) name = WIRE_WORDS.Mapping_InvHalf + " " + name;
-        else if (src.Invert === true) name = WIRE_WORDS.Mapping_Inv + " " + name;
-        else if (src.HalfAxis === true) name = WIRE_WORDS.Mapping_Half + " " + name;
+        name = halfWords(src.Invert === true, src.HalfAxis === true) + name;
         if (src.IsToggleKind === true) name = WIRE_WORDS.Pad_Mapping_Kind_Toggle + " " + name;
         else if (src.IsRapidTriggerKind === true) name = WIRE_WORDS.Pad_Mapping_Kind_RapidTrigger + " " + name;
         wire(rows, pad, src.DeviceGuid, src.DisplayDeviceLabel, name);

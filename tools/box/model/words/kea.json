@@ -242,7 +242,6 @@
   "Box_Screen_End_Replaced_Line_Format": "Es dispozitivu ta mostra {0} na otu p\u00e1jina.",
   "Box_Screen_End_Off": "Remote Play sta disligadu",
   "Box_Screen_End_Off_Line_Format": "Liga-l na PadForge na {0}.",
-  "Box_Screen_End_Failed_Line_Format": "{0} ka konsigi kodifika imajen. Si e ten un edison N di Windows, instala Media Feature Pack la.",
   "Box_Screen_End_NoDecoder_Line": "Dekodifikador di v\u00eddiu di es dispozitivu faia txeu b\u00eas. Rinisia dispozitivu podi djuda.",
   "Box_Screen_End_NoHevc_Line_Format": "Es dispozitivu ta seta s\u00f3 v\u00eddiu HEVC, i {0} ka konsigi kodifika-l. Plakas gr\u00e1fiku m\u00e1s antigu ka ta konsigi faze-l. Na un edison N di Windows, instala Media Feature Pack.",
   "Box_Screen_AskAgain": "Pergunta otu b\u00eas",

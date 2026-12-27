@@ -1,9 +1,8 @@
 // The saved inputs of a pad's cards in words. PadForge's picker of one input
 // shows the saved one in words while its list holds no item for it, as when
-// the input's device has left the slot: InputWordsConverter runs
-// MappingDisplayResolver.ResolveDescriptorText and falls back to the
-// descriptor (Converter/InputWordsConverter.cs). The page has no resolver, so
-// the box sends the words beside each descriptor.
+// the input's device has left the slot: InputWordsConverter reads
+// MappingDisplayResolver.PressedInputText (Converter/InputWordsConverter.cs).
+// The page has no resolver, so the box sends the words beside each descriptor.
 using System;
 using PadForge.Common;
 using PadForge.Engine;
@@ -27,8 +26,7 @@ namespace PadForge.ViewModels
         /// picked device's config keeps.</summary>
         public string AudioMirrorEngageButtonWords => WordsOf(DeviceConfig?.AudioMirrorEngageButton);
 
-        static string WordsOf(string descriptor) => string.IsNullOrEmpty(descriptor) ? ""
-            : MappingDisplayResolver.ResolveDescriptorText(descriptor, Array.Empty<DeviceObjectItem>(), padPrefixAlways: true) ?? descriptor;
+        static string WordsOf(string descriptor) => MappingDisplayResolver.PressedInputText(descriptor);
 
         bool _inputWordsWired;
 

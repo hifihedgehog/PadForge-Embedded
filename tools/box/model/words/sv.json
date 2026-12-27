@@ -245,7 +245,6 @@
   "Box_Screen_End_Replaced_Line_Format": "Den h\u00e4r enheten visar {0} p\u00e5 en annan sida.",
   "Box_Screen_End_Off": "Fj\u00e4rrspel \u00e4r av",
   "Box_Screen_End_Off_Line_Format": "Sl\u00e5 p\u00e5 det i PadForge p\u00e5 {0}.",
-  "Box_Screen_End_Failed_Line_Format": "{0} kunde inte koda bilden. Om den har en N-utg\u00e5va av Windows, installera Media Feature Pack d\u00e4r.",
   "Box_Screen_End_NoDecoder_Line": "Videoavkodaren i den h\u00e4r enheten har slutat fungera g\u00e5ng p\u00e5 g\u00e5ng. Det kan hj\u00e4lpa att starta om enheten.",
   "Box_Screen_End_NoHevc_Line_Format": "Den h\u00e4r enheten tar bara emot HEVC-video, och {0} kunde inte koda den. \u00c4ldre grafikkort kan inte g\u00f6ra det. Installera Media Feature Pack p\u00e5 en N-utg\u00e5va av Windows.",
   "Box_Screen_AskAgain": "Fr\u00e5ga igen",

@@ -198,7 +198,6 @@
   "Box_Screen_End_Replaced_Line_Format": "\u02bbOku fakah\u0101 \u02bbe he naunau ko \u02bbeni \u02bba e fakat\u0101t\u0101 mei he {0} \u02bbi ha peesi kehe.",
   "Box_Screen_End_Off": "Kuo t\u0101mate\u02bbi \u02bba e Va\u02bbinga mama\u02bbo",
   "Box_Screen_End_Off_Line_Format": "Faka\u02bb\u0101 ia \u02bbi he PadForge \u02bbi he {0}.",
-  "Box_Screen_End_Failed_Line_Format": "Na\u02bbe \u02bbikai lava \u02bbe he {0} \u02bbo encode \u02bba e fakat\u0101t\u0101. Kapau \u02bboku \u02bbi ai ha N edition \u02bbo Windows, fokotu\u02bbu \u02bba e Media Feature Pack \u02bbi ai.",
   "Box_Screen_End_NoDecoder_Line": "Na\u02bbe toutou ta\u02bbeng\u0101ue \u02bba e decoder viti\u014d \u02bbo e naunau ko \u02bbeni. \u02bbE lava ke tokoni hono toe kamata\u02bbi \u02bbo e naunau.",
   "Box_Screen_End_NoHevc_Line_Format": "\u02bbOku tali p\u0113 \u02bbe he naunau ko \u02bbeni \u02bba e viti\u014d HEVC, pea na\u02bbe \u02bbikai lava \u02bbe he {0} \u02bbo encode ia. \u02bbOku \u02bbikai lava \u02bbe he ngaahi graphics card motu\u02bba ange \u02bbo fai ia. \u02bbI ha N edition \u02bbo Windows, fokotu\u02bbu \u02bba e Media Feature Pack.",
   "Box_Screen_AskAgain": "Toe kole",

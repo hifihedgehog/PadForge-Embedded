@@ -245,7 +245,6 @@
   "Box_Screen_End_Replaced_Line_Format": "Este dispositivo muestra {0} en otra p\u00e1gina.",
   "Box_Screen_End_Off": "Uso a distancia est\u00e1 desactivado",
   "Box_Screen_End_Off_Line_Format": "Act\u00edvalo en PadForge en {0}.",
-  "Box_Screen_End_Failed_Line_Format": "{0} no pudo codificar la imagen. Si tiene una edici\u00f3n N de Windows, instala all\u00ed el Media Feature Pack.",
   "Box_Screen_End_NoDecoder_Line": "El decodificador de v\u00eddeo de este dispositivo ha fallado una y otra vez. Reiniciar el dispositivo puede ayudar.",
   "Box_Screen_End_NoHevc_Line_Format": "Este dispositivo solo admite v\u00eddeo HEVC, y {0} no pudo codificarlo. Las tarjetas gr\u00e1ficas m\u00e1s antiguas no pueden hacerlo. En una edici\u00f3n N de Windows, instala el Media Feature Pack.",
   "Box_Screen_AskAgain": "Volver a pedir",

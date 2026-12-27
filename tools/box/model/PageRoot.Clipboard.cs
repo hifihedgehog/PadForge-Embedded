@@ -55,7 +55,7 @@ public sealed partial class PageRoot
         {
             if (Transfers.TakePaste(StringOf(a, "token")) is string text) System.Windows.Clipboard.SetFromPage(text);
         });
-        // Whether a mouse points at a row's Record or Stop (RowsButton.cs).
+        // Whether a mouse points at what works a recording (RowsButton.cs).
         // arg: { "on": bool }.
         Add(gw, typeof(PageRoot), "RowsButtonPointed", (_, a, _) =>
             RowsButton.Pointed = a.TryGetProperty("on", out var on) && on.ValueKind == JsonValueKind.True);

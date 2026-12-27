@@ -181,7 +181,6 @@
   "Box_Screen_End_Replaced_Line_Format": "Device yi rekyer\u025b {0} w\u0254 page foforo so.",
   "Box_Screen_End_Off": "Remote Play adum",
   "Box_Screen_End_Off_Line_Format": "S\u0254 no w\u0254 PadForge mu w\u0254 {0} so.",
-  "Box_Screen_End_Failed_Line_Format": "{0} antumi an-encode mfonini no. S\u025b \u025bw\u0254 Windows N edition a, fa Media Feature Pack gu so w\u0254 h\u0254.",
   "Box_Screen_End_NoDecoder_Line": "Device yi video decoder adi nkogu mp\u025bn pii. S\u025b wosan fi device no ase a, ebetumi aboa.",
   "Box_Screen_End_NoHevc_Line_Format": "Device yi gye HEVC video nko ara, na {0} antumi an-encode bi. Graphics card dedaw ntumi ny\u025b saa. W\u0254 Windows N edition so no, fa Media Feature Pack gu so.",
   "Box_Screen_AskAgain": "Bisa bio",

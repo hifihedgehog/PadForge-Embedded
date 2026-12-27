@@ -130,7 +130,7 @@ namespace HIDMaestro
             && issue.JsonPath.StartsWith("$.valueSources", StringComparison.Ordinal);
 
         /// <summary>The embedded catalog file behind a label
-        /// (ControllerProfile.cs 2813-2849) without the registry roots of its
+        /// (ControllerProfile.cs 2933-2969) without the registry roots of its
         /// value sources, or null when it has none.</summary>
         private static string WithoutRegistryRoots(string label)
         {
@@ -265,9 +265,9 @@ namespace HIDMaestro
         /// submits state alone (HMaestroVirtualController.cs 238-250), and
         /// the two blocks are the same, so a state fills the same bytes in
         /// both: the block is encoded from the state's own button bits and
-        /// the six stick and trigger slots (HMController.cs 1198-1204). The
+        /// the six stick and trigger slots (HMController.cs 1219-1225). The
         /// controller takes those slots from the profile asked for and
-        /// encodes by the form it presents (HMController.cs 750-777, from
+        /// encodes by the form it presents (HMController.cs 754-798, from
         /// HIDMaestro 0547a949, whose case is this one: switch-pro's right
         /// stick is on Rx and Ry, switch-pro-usb's on Z and Rz). Among
         /// HIDMaestro's profiles that holds for six Nintendo pairs, the
@@ -555,7 +555,7 @@ namespace HIDMaestro
         public static extern ref UsbipEmulatedDevice DeviceOf(UsbipServer.Connection c);
 
         /// <summary>HMController's constructor for a controller made without
-        /// a lease (HMController.cs 719-721). The lease's index and identity
+        /// a lease (HMController.cs 723-725). The lease's index and identity
         /// are the box port's, so the controller's own Slot and Lease stay
         /// unset. Neither is read outside HIDMaestro, and its teardown
         /// disposes a lease only when there is one (HMContext.cs

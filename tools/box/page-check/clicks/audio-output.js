@@ -11,9 +11,10 @@
 //   (12681-12714).
 // - The section's opening asks the box to read the group's lists again
 //   (RefreshAudioGroup, PadViewModel.cs 8631-8651), which makes the Mirror
-//   Source list: System Default and then the render endpoints (7130-7191),
-//   which the box lists from ALSA's cards as its playback devices
-//   (model/shims/BoundaryAudioEndpoints.cs).
+//   Source list: System Default and then the render endpoints (7130-7191).
+//   The box offers those of ALSA's cards whose sound can be taken off again
+//   (model/shims/BoundaryAudioEndpoints.cs), a loopback card's, so the
+//   speaker of the test sound card stays off the list.
 // - Master Volume's box, its slider, whose value reaches the whole member
 //   as WPF's binding converts it, and its reset (7209-7228, 7307-7308).
 // - The mirror's switch, which enables Mirror Source's picker, and its
@@ -37,8 +38,9 @@
 //   and Test plays nothing there. sony-speaker.js runs pads that have one.
 // - The card's Reset All from changed values (7326-7358).
 // The controller is deleted at the end, whatever happened before. Run it
-// with the settings copied first and put back after, and the
-// test DualSense running. The notes name no device.
+// with the settings copied first and put back after, and with the test
+// DualSense and the test sound card (tools/linux-probe/usb-sound-card.py)
+// running. The notes name no device.
 (async function () {
     "use strict";
     var B = window.BoxClick, M = window.padforge && window.padforge.model, S = window.BoxShell;
@@ -82,10 +84,12 @@
     };
     var PATHS = ["Automatic", "StereoHeadset", "MonoHeadset", "HeadsetAndSpeaker", "SpeakerOnly", "FollowHeadphoneJack"];
     var GONE = "padforge-gone", OPEN_GONE = "padforge-gone-open";
-    // The box's playback devices in the Mirror Source list, each as "|",
-    // its Id, "=" and its name, as the list holds them after System Default
-    // (PadViewModel.cs 7146-7152). Read when the section opens and expected
-    // in each later list.
+    // The test sound card's one name and what the Ids of its endpoints hold.
+    var SOUND_CARD = "Test Sound:USB Audio", SOUND_CARD_ID = "CARD=Sound,";
+    // The box's outputs in the Mirror Source list, each as "|", its Id, "="
+    // and its name, as the list holds them after System Default
+    // (PadViewModel.cs 7146-7152). None where the box has no loopback card.
+    // Read when the section opens and expected in each later list.
     var ENDPOINTS = null, nEndpoints = 0;
 
     function list(v) { return Array.isArray(v) ? v : []; }
@@ -126,12 +130,13 @@
         }).join("|");
     }
     // The list's items between System Default and its last item: the
-    // box's playback devices, each a playback endpoint's Id with a name.
+    // box's outputs, each a playback endpoint's Id with a name. null while
+    // one of them is something else.
     function endpointsOf(opts) {
         var mid = opts.slice(1, -1);
-        return mid.length > 0 && mid.every(function (e) {
+        return mid.every(function (e) {
             return e && typeof e === "object" && String(e.Id).indexOf("playback:") === 0 && typeof e.Name === "string" && e.Name.length > 0;
-        }) && mid.map(function (e) { return "|" + e.Id + "=" + e.Name; }).join("");
+        }) ? mid.map(function (e) { return "|" + e.Id + "=" + e.Name; }).join("") : null;
     }
     async function sourcesAre(want, what) {
         await B.waitFor(function () { return sourcesText() === want; }, 6000, what);
@@ -177,6 +182,11 @@
         });
         out.notes.push("connected rows by the test DualSense's names: " + rows.length);
         if (rows.length !== 1) throw new Error(rows.length + " connected rows carry the test DualSense's names, not 1");
+        // The box lists the test sound card's microphone among the devices
+        // some seconds after the card is there.
+        await B.waitFor(function () {
+            return list(M.root().Devices.Devices).some(function (r) { return r && r.IsOnline === true && r.ProductName === SOUND_CARD; });
+        }, 20000, "the test sound card's microphone among the devices");
 
         B.step("making the controller");
         M.invoke(M.root(), "CreateController", { Type: "Xbox", Device: String(rows[0].InstanceGuid) });
@@ -251,14 +261,21 @@
         var noRoute = c.querySelector(":scope > .card-description");
         if (!noRoute || shown(noRoute)) throw new Error("the no-route line " + (noRoute ? "shows" : "is missing") + " for a device with a speaker");
         await B.waitFor(function () { return asked("RefreshAudioGroup") >= 1; }, 5000, "the section's RefreshAudioGroup");
-        ENDPOINTS = await B.waitFor(function () {
-            var t = sourcesText().split("|");
-            return t[0] === "=" + W.systemDefault && t[t.length - 1] === OPEN_GONE + "=" + W.unavailable && endpointsOf(list(P().MirrorSourceOptions));
-        }, 6000, "the list after the section opens");
+        try {
+            ENDPOINTS = (await B.waitFor(function () {
+                var t = sourcesText().split("|"), ends = endpointsOf(list(P().MirrorSourceOptions));
+                return t[0] === "=" + W.systemDefault && t[t.length - 1] === OPEN_GONE + "=" + W.unavailable && ends !== null && { ends: ends };
+            }, 6000, "the list after the section opens")).ends;
+        } catch (e) {
+            throw new Error(String(e && e.message || e) + ": it holds " + JSON.stringify(sourcesText()));
+        }
+        if (ENDPOINTS.indexOf(SOUND_CARD_ID) >= 0)
+            throw new Error("the list offers the test sound card's speaker, whose sound cannot be taken off again: " + ENDPOINTS);
         nEndpoints = ENDPOINTS.split("|").length - 1;
         await sourcesAre("=" + W.systemDefault + ENDPOINTS + "|" + OPEN_GONE + "=" + W.unavailable, "the list after the section opens");
         out.notes.push("the section's opening asked RefreshAudioGroup " + asked("RefreshAudioGroup") + " times, and the list came to "
-            + "hold System Default, " + nEndpoints + " playback devices and the saved source as (Unavailable Device)");
+            + "hold System Default, " + nEndpoints + " outputs with a loopback, the test sound card's speaker not among them, and the "
+            + "saved source as (Unavailable Device)");
         // Back to System Default for the card's own checks. The stale item
         // stays until the list is made again.
         M.set(P(), "SelectedMirrorSourceId", "");
@@ -380,8 +397,8 @@
         B.click(resetIn(swRow, W.mirrorReset, "the mirror"), "the mirror's reset");
         await holds(cfgId, ["AudioPassthroughEnabled"], [false], "the mirror off");
         rec(12748, "Mirror Source's picker asks the box for its list each time it opens: with a saved Id the box does not have, "
-            + "the list grows to System Default, the box's playback devices by name and (Unavailable Device), and the picker shows "
-            + "the last, picking System Default writes \"\", the next opening takes the stale item off and keeps the box's devices, "
+            + "the list grows to System Default, the box's outputs with a loopback by name and (Unavailable Device), and the picker "
+            + "shows the last, picking System Default writes \"\", the next opening takes the stale item off and keeps those outputs, "
             + "and the reset writes \"\". Read on a fresh connection");
 
         // -- Headphone Volume and the buffer --

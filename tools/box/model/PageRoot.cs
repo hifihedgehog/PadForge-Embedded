@@ -74,6 +74,10 @@ public sealed partial class PageRoot : INotifyPropertyChanged
     /// (PageRoot.Packages.cs).</summary>
     partial void WirePackages();
 
+    /// <summary>The page hears of a recording that takes a linked PC's mouse
+    /// or keys (PageRoot.Recording.cs).</summary>
+    partial void WireRecording();
+
     /// <summary>The Play Sound step's and the Pick a Sound window's calls,
     /// and whether Browse... opens the window (PageRoot.PickSound.cs).</summary>
     partial void ConfigurePickSound(GraphWriter gw);
@@ -240,6 +244,7 @@ public sealed partial class PageRoot : INotifyPropertyChanged
             if (e.PropertyName == nameof(MainViewModel.SelectedNavTag)) ShowPadPages();
         };
         WirePackages();
+        WireRecording();
         WirePickSound();
         // A pairing dialog shows on the Dashboard from here on, which the
         // page shows over any page (RemoteLinkPair.cs).

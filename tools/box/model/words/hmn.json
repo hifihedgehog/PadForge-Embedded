@@ -221,7 +221,6 @@
   "Box_Screen_End_Replaced_Line_Format": "Lub khoom siv no tab tom qhia {0} ntawm lwm nplooj.",
   "Box_Screen_End_Off": "Remote Play kaw lawm",
   "Box_Screen_End_Off_Line_Format": "Qhib nws hauv PadForge ntawm {0}.",
-  "Box_Screen_End_Failed_Line_Format": "{0} encode tsis tau cov duab. Yog nws siv Windows N edition, nruab Media Feature Pack rau ntawm qhov ntawd.",
   "Box_Screen_End_NoDecoder_Line": "Lub video decoder ntawm lub khoom siv no ua tsis tau haujlwm ntau zaus. Pib lub khoom siv no dua tej zaum yuav pab tau.",
   "Box_Screen_End_NoHevc_Line_Format": "Lub khoom siv no tsuas txais video HEVC xwb, tab sis {0} encode tsis tau. Cov graphics card qub ua tsis tau. Ntawm Windows N edition, nruab Media Feature Pack.",
   "Box_Screen_AskAgain": "Nug dua",

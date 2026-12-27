@@ -245,7 +245,6 @@
   "Box_Screen_End_Replaced_Line_Format": "To urz\u0105dzenie pokazuje {0} na innej stronie.",
   "Box_Screen_End_Off": "Gra zdalna jest wy\u0142\u0105czona",
   "Box_Screen_End_Off_Line_Format": "W\u0142\u0105cz j\u0105 w programie PadForge na komputerze {0}.",
-  "Box_Screen_End_Failed_Line_Format": "{0} nie mo\u017ce zakodowa\u0107 obrazu. Je\u015bli ma system Windows w wersji N, zainstaluj na nim Pakiet funkcji multimedialnych.",
   "Box_Screen_End_NoDecoder_Line": "Dekoder wideo tego urz\u0105dzenia raz po raz zawodzi\u0142. Mo\u017ce pom\u00f3c ponowne uruchomienie urz\u0105dzenia.",
   "Box_Screen_End_NoHevc_Line_Format": "To urz\u0105dzenie przyjmuje tylko wideo HEVC, a {0} nie mo\u017ce go zakodowa\u0107. Starsze karty graficzne tego nie potrafi\u0105. W systemie Windows w wersji N zainstaluj Pakiet funkcji multimedialnych.",
   "Box_Screen_AskAgain": "Zapytaj ponownie",

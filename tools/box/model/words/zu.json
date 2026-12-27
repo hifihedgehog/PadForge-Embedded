@@ -241,7 +241,6 @@
   "Box_Screen_End_Replaced_Line_Format": "Le divayisi ibonisa i-{0} kwelinye ikhasi.",
   "Box_Screen_End_Off": "Ukudlala ukude kuvaliwe",
   "Box_Screen_End_Off_Line_Format": "Kuvule ku-PadForge eku-{0}.",
-  "Box_Screen_End_Failed_Line_Format": "{0} ayikwazanga uku-encode isithombe. Uma inenguqulo N ye-Windows, faka i-Media Feature Pack lapho.",
   "Box_Screen_End_NoDecoder_Line": "I-decoder yevidiyo yale divayisi yehluleke ngokuphindaphindiwe. Ukuqala kabusha idivayisi kungasiza.",
   "Box_Screen_End_NoHevc_Line_Format": "Le divayisi yamukela ividiyo ye-HEVC kuphela, futhi i-{0} ayikwazanga ukuyi-encode. Amakhadi ezithombe amadala awakwazi ukwenza lokho. Kunguqulo N ye-Windows, faka i-Media Feature Pack.",
   "Box_Screen_AskAgain": "Buza futhi",

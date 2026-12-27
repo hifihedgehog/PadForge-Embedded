@@ -231,7 +231,6 @@
   "Box_Screen_End_Replaced_Line_Format": "\u1eb8\u0300r\u1ecd y\u00ec\u00ed \u0144 fi {0} h\u00e0n l\u00f3r\u00ed oj\u00fa \u00ecw\u00e9 m\u00edr\u00e0n.",
   "Box_Screen_End_Off": "Remote Play w\u00e0 n\u00ed p\u00edpa",
   "Box_Screen_End_Off_Line_Format": "T\u00e0n \u00e1n n\u00edn\u00fa PadForge l\u00f3r\u00ed {0}.",
-  "Box_Screen_End_Failed_Line_Format": "{0} k\u00f2 l\u00e8 encode \u00e0w\u00f2r\u00e1n n\u00e1\u00e0. B\u00ed \u00f3 b\u00e1 n\u00ed \u1eb9\u0300y\u00e0 N ti Windows, fi Media Feature Pack s\u00f3r\u00ed r\u1eb9\u0300.",
   "Box_Screen_End_NoDecoder_Line": "Decoder f\u00edd\u00ed\u00f2 \u1eb9\u0300r\u1ecd y\u00ec\u00ed k\u00f9n\u00e0 l\u00e9ral\u00e9ra. T\u00edt\u00fan \u1eb9\u0300r\u1ecd n\u00e1\u00e0 b\u1eb9\u0300r\u1eb9\u0300 l\u00e8 \u1e63\u00e8r\u00e0nw\u1ecd\u0301.",
   "Box_Screen_End_NoHevc_Line_Format": "F\u00edd\u00ed\u00f2 HEVC n\u00eckan ni \u1eb9\u0300r\u1ecd y\u00ec\u00ed \u0144 gb\u00e0, {0} k\u00f2 s\u00ec l\u00e8 encode r\u1eb9\u0300. \u00c0w\u1ecdn k\u00e1\u00e0d\u00ec \u00e0w\u00f2r\u00e1n \u00e0tij\u1ecd\u0301 k\u00f2 l\u00e8 \u1e63e \u00e9. L\u00f3r\u00ed \u1eb9\u0300y\u00e0 N ti Windows, fi Media Feature Pack s\u00f3r\u00ed PC n\u00e1\u00e0.",
   "Box_Screen_AskAgain": "T\u00fan b\u00e9\u00e8r\u00e8",

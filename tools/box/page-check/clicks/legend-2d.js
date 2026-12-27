@@ -16,9 +16,15 @@
 // - Hovering a chip shows the wiring strip with the output's name and an
 //   arrow, and a second later the chip's tooltip with the same wiring.
 //   Leaving it hides both.
+// - A key recorded from an axis reads as the half that was pushed: Half or
+//   Inverted Half before the axis, and the IR pointer keeps its own I
+//   (AppendAnnotationParamWire, 439-452). The run says such keys in the box's
+//   place.
 // - Clicking Y's chip picks Y's row and starts no recording.
 // - Tab reaches a chip, which shows its strip while it has the keyboard,
 //   and Enter picks its row.
+// - Escape lets the picked control go, and does not while a key is recorded
+//   (PadPage_KeyDown, 416-424). The run says the recording in the box's place.
 // - The toggle turns the legend off and on, and writes the pad's
 //   AnnotationOverlayEnabled each time, read on a fresh connection.
 // The notes give counts, steps and yes or no, never a device's name.
@@ -141,6 +147,39 @@
         await B.waitFor(function () { return !document.querySelector(".pm-tip-popup"); }, 4000, "the chip's tooltip to go");
         await B.waitFor(function () { return document.querySelector(".pv-legend-strip").hidden; }, 4000, "the strip to go");
 
+        // Keys recorded from an axis, on Y's chip.
+        var yRow = rowOf(pad, "ButtonY"), kindOf = yRow.PrimaryKindSource;
+        function says(obj, prop, value) { M.receive({ op: "change", id: obj.$id, prop: prop, value: value }); }
+        var was = [yRow.SourceDisplayText, yRow.IsPrimaryDescriptor, kindOf.UsesUpDownKeys, kindOf.ParamUp, kindOf.ParamDown];
+        async function keysRead(up, down, words) {
+            says(kindOf, "ParamUp", up);
+            says(kindOf, "ParamDown", down);
+            y = chipOf(yRow.TargetLabel);
+            var b = y.getBoundingClientRect();
+            await B.mouse("mouseMoved", b.left + b.width / 2, b.top + b.height / 2, 0);
+            await B.waitFor(function () { var s = document.querySelector(".pv-legend-strip"); return s && !s.hidden && shown(s); }, 4000, "the strip of the recorded keys");
+            var reads = Array.prototype.map.call(document.querySelectorAll(".pv-legend-strip .legend-detail-source"), function (l) { return l.textContent; });
+            if (reads.join("/") !== words.join("/")) throw new Error("the keys " + up + " and " + down + " do not read " + words.join(" and ") + ": " + reads.length + " lines");
+            await B.mouse("mouseMoved", layer.left + 4, layer.bottom - 4, 0);
+            await B.waitFor(function () { return document.querySelector(".pv-legend-strip").hidden; }, 4000, "the strip to go");
+        }
+        try {
+            says(yRow, "SourceDisplayText", "");
+            says(yRow, "IsPrimaryDescriptor", false);
+            says(kindOf, "UsesUpDownKeys", true);
+            await keysRead("HAxis 2", "IHAxis 3", ["Half Axis 2", "Inverted Half Axis 3"]);
+            await keysRead("IAxis 4", "IR Pointer X", ["Inverted Axis 4", "IR Pointer X"]);
+        } finally {
+            says(yRow, "SourceDisplayText", was[0]);
+            says(yRow, "IsPrimaryDescriptor", was[1]);
+            says(kindOf, "UsesUpDownKeys", was[2]);
+            says(kindOf, "ParamUp", was[3]);
+            says(kindOf, "ParamDown", was[4]);
+        }
+        out.notes.push("keys recorded from an axis read Half and Inverted Half before it, and the IR pointer keeps its name");
+        await B.sleep(300);
+        y = chipOf(yRow.TargetLabel);
+
         // The pick.
         var heard = B.asks(["ControllerElementRecordRequested"]);
         B.click(chipOf(rowOf(pad, "ButtonY").TargetLabel), "Y's chip");
@@ -161,10 +200,20 @@
         }, 3000, "the strip of the chip that has the keyboard");
         await B.press(key, "Enter", "A's chip");
         await B.waitFor(function () { var n = document.querySelector(".pv-pickedname"); return n && shown(n) && n.textContent === key.textContent; }, 4000, "A's row picked from the keyboard");
+        function escape() { key.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", code: "Escape", bubbles: true, cancelable: true })); }
+        function picked() { var n = document.querySelector(".pv-pickedname"); return shown(n) && n.textContent === key.textContent; }
+        says(M.root(), "RecordsKeys", true);
+        escape();
+        await B.sleep(400);
+        says(M.root(), "RecordsKeys", false);
+        if (!picked()) throw new Error("Escape let the picked control go while a key was recorded");
+        await B.sleep(100);
+        escape();
+        await B.waitFor(function () { return !picked(); }, 3000, "Escape to let the picked control go");
         document.activeElement.blur();
         await B.waitFor(function () { return document.querySelector(".pv-legend-strip").hidden; }, 3000, "the strip to go with the keyboard");
         await B.focusPage(false);
-        out.notes.push("from the keyboard: A's chip showed its strip and Enter picked its row");
+        out.notes.push("from the keyboard: A's chip showed its strip, Enter picked its row and Escape let it go, but not while a key was recorded");
         var legendCheck = "the 2D view's legend is on at first, its chips are the pad's rows with a source whose control the "
             + "layout places, named for their outputs, each column clear of overlaps and crossed leaders. A's chip lit ember and went dark "
             + "with the fixture's A, Left Stick X's stepped with the sweep, hovering Y's chip showed the wiring strip with Y and the arrow, "

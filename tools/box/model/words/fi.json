@@ -245,7 +245,6 @@
   "Box_Screen_End_Replaced_Line_Format": "T\u00e4m\u00e4 laite n\u00e4ytt\u00e4\u00e4 tietokonetta {0} toisella sivulla.",
   "Box_Screen_End_Off": "Et\u00e4peli on pois k\u00e4yt\u00f6st\u00e4",
   "Box_Screen_End_Off_Line_Format": "Ota se k\u00e4ytt\u00f6\u00f6n PadForge-sovelluksessa tietokoneella {0}.",
-  "Box_Screen_End_Failed_Line_Format": "{0} ei pystynyt koodaamaan kuvaa. Jos siin\u00e4 on Windowsin N-versio, asenna sinne Media Feature Pack.",
   "Box_Screen_End_NoDecoder_Line": "T\u00e4m\u00e4n laitteen videodekooderi ep\u00e4onnistui toistuvasti. Laitteen k\u00e4ynnist\u00e4minen uudelleen voi auttaa.",
   "Box_Screen_End_NoHevc_Line_Format": "T\u00e4m\u00e4 laite ottaa vastaan vain HEVC-videota, eik\u00e4 {0} pystynyt koodaamaan sit\u00e4. Vanhemmat n\u00e4yt\u00f6nohjaimet eiv\u00e4t pysty siihen. Jos k\u00e4yt\u00f6ss\u00e4 on Windowsin N-versio, asenna Media Feature Pack.",
   "Box_Screen_AskAgain": "Kysy uudelleen",

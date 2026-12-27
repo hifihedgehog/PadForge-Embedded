@@ -899,6 +899,9 @@
         };
         v.enter = function () { enterKey(v); };
         Win.frame(v, str(d.Title), { id: "sh-dlg", cls: "sh-dialog" });
+        // Enter and Escape are inputs anywhere in it while it records
+        // (ShiftActivatorDialog.xaml 10, shell/recording.js).
+        v.frame.setAttribute("data-records", "");
         function subtitle() { Win.subtitle(v, str(d.Subtitle)); }
         subtitle();
         src.watch(d, "Subtitle", subtitle);

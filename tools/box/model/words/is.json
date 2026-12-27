@@ -245,7 +245,6 @@
   "Box_Screen_End_Replaced_Line_Format": "\u00deetta t\u00e6ki s\u00fdnir {0} \u00e1 annarri s\u00ed\u00f0u.",
   "Box_Screen_End_Off": "Sl\u00f6kkt er \u00e1 Fjarspilun",
   "Box_Screen_End_Off_Line_Format": "Kveiktu \u00e1 henni \u00ed PadForge \u00e1 {0}.",
-  "Box_Screen_End_Failed_Line_Format": "{0} gat ekki k\u00f3\u00f0a\u00f0 myndina. Ef \u00fear er N-\u00fatg\u00e1fa af Windows skaltu setja upp Media Feature Pack \u00fear.",
   "Box_Screen_End_NoDecoder_Line": "Afk\u00f3\u00f0ari myndefnis \u00ed \u00feessu t\u00e6ki bila\u00f0i aftur og aftur. \u00dea\u00f0 getur hj\u00e1lpa\u00f0 a\u00f0 endurr\u00e6sa t\u00e6ki\u00f0.",
   "Box_Screen_End_NoHevc_Line_Format": "\u00deetta t\u00e6ki tekur a\u00f0eins vi\u00f0 HEVC-myndefni og {0} gat ekki k\u00f3\u00f0a\u00f0 \u00fea\u00f0. Eldri skj\u00e1kort geta \u00fea\u00f0 ekki. \u00c1 N-\u00fatg\u00e1fu af Windows skaltu setja upp Media Feature Pack.",
   "Box_Screen_AskAgain": "Spyrja aftur",

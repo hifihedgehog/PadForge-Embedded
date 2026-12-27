@@ -74,7 +74,7 @@ internal static class ScreenWords
     private static readonly string[] s_borrowed =
     [
         "Main_DeviceConnectedUnused_Format", "Common_Cancel", "Common_Close", "Common_Stop", "Common_Save", "Settings_Title", "Dashboard_WebAccessCode", "Home_Device_NotConnected", "Pad_Lighting_ScreenDisplay",
-        "Pad_Lighting_ScreenDisplayPrimary", "Pad_Lighting_ScreenDisplayItem", "TouchController_Arrange_Done", "Watch_Unsupported_Title_Format", "RemoteLink_DefaultPeerName", "RemoteLink_PasswordLabel", "RemoteLink_Connected", "RemoteLink_Offline",
+        "Pad_Lighting_ScreenDisplayPrimary", "Pad_Lighting_ScreenDisplayItem", "TouchController_Arrange_Done", "Watch_Unsupported_Title_Format", "Watch_Failed_Line_Format", "RemoteLink_DefaultPeerName", "RemoteLink_PasswordLabel", "RemoteLink_Connected", "RemoteLink_Offline",
         "Answer_Pair_Title", "Extras_RemoteLink_PairAnother", "Extras_RemoteLink_NoPaired", "Extras_RemoteLink_NoNearby", "Extras_RemoteLink_PairHowTo", "RemoteLink_PairedPeers",
         "RemoteLink_PairedPeersDescription", "RemoteLink_Revoke", "RemoteLink_PairTitle", "RemoteLink_PairPrompt", "RemoteLink_Identity", "RemoteLink_ConsentWarning",
         "RemoteLink_Pair", "RemoteLink_Reject", "RemoteLink_GamepadOnly", "RemoteLink_AllowAssignments", "Extras_RemotePlay_Control",
@@ -139,7 +139,8 @@ internal static class ScreenWords
     /// PadForge's own Remote Play page (WebAssets/js/play_client.js), which is
     /// English in every language. Where those are about a browser, they are the
     /// words of the window in which one PC watches another (Watch_ in
-    /// Strings.resx).</summary>
+    /// Strings.resx). A key that begins with Watch_ is that window's own, in
+    /// PadForge's translations.</summary>
     internal static readonly IReadOnlyDictionary<string, (string Title, string Line, string Button)> Ends = new Dictionary<string, (string, string, string)>
     {
         ["refused"] = ("End_Refused", "End_Refused_Line_Format", AskAgain),
@@ -155,7 +156,7 @@ internal static class ScreenWords
         ["lost"] = ("End_Lost", "End_Lost_Line_Format", TryAgain),
         ["replaced"] = ("End_Replaced", "End_Replaced_Line_Format", "PlayHere"),
         ["off"] = ("End_Off", "End_Off_Line_Format", TryAgain),
-        ["failed"] = ("End_NoPicture", "End_Failed_Line_Format", TryAgain),
+        ["failed"] = ("End_NoPicture", "Watch_Failed_Line_Format", TryAgain),
     };
 
     /// <summary>The same for the ends that the box itself has words for
@@ -178,7 +179,7 @@ internal static class ScreenWords
     internal static (string Title, string Line, string Button) End(string why, string pc, long left, long wait)
     {
         var (title, line, button) = Ends.TryGetValue(why ?? "", out var end) || OwnEnds.TryGetValue(why ?? "", out end) ? end : Ends["failed"];
-        return (title.StartsWith("Watch_", StringComparison.Ordinal) ? About(title, pc) : Own(title), why == "paused" ? Paused(left) : line.Length == 0 ? "" : OfPc(line, pc),
+        return (title.StartsWith("Watch_", StringComparison.Ordinal) ? About(title, pc) : Own(title), why == "paused" ? Paused(left) : line.Length == 0 ? "" : line.StartsWith("Watch_", StringComparison.Ordinal) ? About(line, pc) : OfPc(line, pc),
             wait <= 0 || button is not (AskAgain or TryAgain) ? Own(button) : Own(button + "_Wait_Format", Clock(wait)));
     }
 

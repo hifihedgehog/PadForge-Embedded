@@ -245,7 +245,6 @@
   "Box_Screen_End_Replaced_Line_Format": "Hierdie toestel wys {0} op 'n ander bladsy.",
   "Box_Screen_End_Off": "Afstandspel is af",
   "Box_Screen_End_Off_Line_Format": "Skakel dit aan in PadForge op {0}.",
-  "Box_Screen_End_Failed_Line_Format": "{0} kon nie die beeld enkodeer nie. As dit 'n N-uitgawe van Windows het, installeer die Media Feature Pack daar.",
   "Box_Screen_End_NoDecoder_Line": "Die videodekodeerder van hierdie toestel het keer op keer gefaal. Dit kan help om die toestel te herbegin.",
   "Box_Screen_End_NoHevc_Line_Format": "Hierdie toestel aanvaar net HEVC-video, en {0} kon dit nie enkodeer nie. Ouer grafikakaarte kan dit nie doen nie. Installeer die Media Feature Pack op 'n N-uitgawe van Windows.",
   "Box_Screen_AskAgain": "Vra weer",

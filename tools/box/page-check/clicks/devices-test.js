@@ -21,6 +21,8 @@
 //   (ShowNamedButtons, 1505, 1620 and 2220).
 // - The names scripts use stand under More as the box's ScriptControlNames,
 //   while the device has any (2350-2353).
+// - Test Rumble stands while the device has a rumble to test (CanTestRumble).
+//   The run says both in the box's place.
 // The notes name no device: they give counts and kinds only.
 (async function () {
     "use strict";
@@ -51,6 +53,13 @@
         if (!pick) throw new Error("no connected device to pick");
         if (vm.SelectedDevice !== pick) M.invoke(vm, "SetPicked", [pick]);
         await B.waitFor(function () { return vm.SelectedDevice === pick; }, 8000, "the pick");
+        var can = pick.CanTestRumble === true;
+        for (var t = 0; t < 3; t++) {
+            var now = [!can, can, can][t];
+            if (t < 2) M.receive({ op: "change", id: pick.$id, prop: "CanTestRumble", value: now });
+            await B.waitFor(function () { return shown(document.querySelector("#page-devices .dv-rumble")) === now; }, 4000,
+                "Test Rumble to " + (now ? "stand while the device has a rumble to test" : "go while it has none"));
+        }
         var card = await B.waitFor(function () {
             var c = document.querySelector("#page-devices .dv-test");
             return vm.ShowTestCard === true ? (shown(c) ? c : null) : (c && !shown(c) ? c : null);

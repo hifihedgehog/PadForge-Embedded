@@ -222,7 +222,6 @@
   "Box_Screen_End_Replaced_Line_Format": "Esi sixhobo sibonisa i-{0} kwelinye iphepha.",
   "Box_Screen_End_Off": "Ukudlala okukude kuvaliwe",
   "Box_Screen_End_Off_Line_Format": "Kuvule kwi-PadForge eku-{0}.",
-  "Box_Screen_End_Failed_Line_Format": "{0} ayikwazanga uku-encode umfanekiso. Ukuba inoshicilelo lwe-N lwe-Windows, faka i-Media Feature Pack apho.",
   "Box_Screen_End_NoDecoder_Line": "I-decoder yevidiyo yesi sixhobo isilele ngokuphindaphindiweyo. Ukuqalisa kwakhona isixhobo kunganceda.",
   "Box_Screen_End_NoHevc_Line_Format": "Esi sixhobo samkela ividiyo ye-HEVC kuphela, kwaye i-{0} ayikwazanga ukuyi-encode. Amakhadi emizobo amadala akakwazi ukwenza oko. Kushicilelo lwe-N lwe-Windows, faka i-Media Feature Pack.",
   "Box_Screen_AskAgain": "Buza kwakhona",

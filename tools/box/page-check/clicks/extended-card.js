@@ -106,9 +106,11 @@
         await typeIn(VID, "zz", "blur");
         await until("the override cleared", function () { return cfg().VendorId === 0; });
         check("zz over an override clears it and shows 0xBEEF", boxes[VID].value === "0xBEEF", boxes[VID].value);
-        // 3. "zz" again: 0 again, no change, no sync, so the box keeps zz.
+        // 3. "zz" again: 0 again, which stores nothing, and the card syncs after
+        // every entry (ExtendedOverride_Changed), so the box shows the preset's
+        // id once more.
         await typeIn(VID, "zz", "blur");
-        check("zz over no override stays in the box", cfg().VendorId === 0 && boxes[VID].value === "zz",
+        check("zz over no override gives way to 0xBEEF", cfg().VendorId === 0 && boxes[VID].value === "0xBEEF",
             [cfg().VendorId, boxes[VID].value]);
         // 4. The VID row's reset writes 0 and syncs the card (SettingResets.cs
         // 23 and 43).

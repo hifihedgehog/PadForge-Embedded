@@ -166,6 +166,7 @@
         await B.waitFor(function () { return shown(device) && device.textContent !== ""; }, 4000, "the input's device");
         var record = one(inputRow, ".audio-record", "Record");
         if (P().MirrorEngageRecordButtonIcon !== RECORD) throw new Error("Record starts as another glyph");
+        if (!record.hasAttribute("data-records")) throw new Error("Record is not marked for the keys (web/shell/recording.js)");
         B.click(record, "Record");
         await B.waitFor(function () { return P().MirrorEngageRecordButtonIcon === STOP; }, 5000, "the recording to start");
         B.click(record, "Record again");

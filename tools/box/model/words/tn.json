@@ -220,7 +220,6 @@
   "Box_Screen_End_Replaced_Line_Format": "Sedirisiwa se se bontsha {0} mo tsebeng e nngwe.",
   "Box_Screen_End_Off": "Motshameko wa kgakala o timilwe",
   "Box_Screen_End_Off_Line_Format": "O bulele mo PadForge mo go {0}.",
-  "Box_Screen_End_Failed_Line_Format": "{0} ga e a kgona go encode setshwantsho. Fa e na le kgatiso ya N ya Windows, tsenya Media Feature Pack koo.",
   "Box_Screen_End_NoDecoder_Line": "Decoder ya video ya sedirisiwa se e paletswe gangwe le gape. Go simolola sedirisiwa gape go ka thusa.",
   "Box_Screen_End_NoHevc_Line_Format": "Sedirisiwa se se amogela video ya HEVC fela, mme {0} ga e a kgona go e encode. Di-graphics card tsa bogologolo ga di kgone go dira seo. Mo kgatisong ya N ya Windows, tsenya Media Feature Pack.",
   "Box_Screen_AskAgain": "Botsa gape",

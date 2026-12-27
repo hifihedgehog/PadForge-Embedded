@@ -245,7 +245,6 @@
   "Box_Screen_End_Replaced_Line_Format": "Ovaj ure\u0111aj prikazuje {0} na drugoj stranici.",
   "Box_Screen_End_Off": "Igranje na daljinu je isklju\u010deno",
   "Box_Screen_End_Off_Line_Format": "Uklju\u010dite ga u programu PadForge na ra\u010dunalu {0}.",
-  "Box_Screen_End_Failed_Line_Format": "Ra\u010dunalo {0} nije moglo kodirati sliku. Ako ima izdanje N sustava Windows, ondje instalirajte Media Feature Pack.",
   "Box_Screen_End_NoDecoder_Line": "Dekoder videozapisa ovog ure\u0111aja vi\u0161e je puta zakazao. Ponovno pokretanje ure\u0111aja mo\u017ee pomo\u0107i.",
   "Box_Screen_End_NoHevc_Line_Format": "Ovaj ure\u0111aj prihva\u0107a samo HEVC videozapise, a ra\u010dunalo {0} nije ih moglo kodirati. Starije grafi\u010dke kartice to ne mogu. Na izdanju N sustava Windows instalirajte Media Feature Pack.",
   "Box_Screen_AskAgain": "Pitaj ponovno",

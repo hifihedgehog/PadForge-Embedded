@@ -245,7 +245,6 @@
   "Box_Screen_End_Replaced_Line_Format": "See seade n\u00e4itab arvutit {0} teisel lehel.",
   "Box_Screen_End_Off": "Kaugm\u00e4ng on v\u00e4lja l\u00fclitatud",
   "Box_Screen_End_Off_Line_Format": "L\u00fclitage see sisse PadForge'is arvutis {0}.",
-  "Box_Screen_End_Failed_Line_Format": "Arvuti {0} ei suutnud pilti kodeerida. Kui selles on Windowsi N-v\u00e4ljaanne, installige sinna Media Feature Pack.",
   "Box_Screen_End_NoDecoder_Line": "Selle seadme videodekooder t\u00f5rkus korduvalt. Abi v\u00f5ib olla seadme taask\u00e4ivitamisest.",
   "Box_Screen_End_NoHevc_Line_Format": "See seade v\u00f5tab vastu ainult HEVC-videot ja arvuti {0} ei suutnud seda kodeerida. Vanemad graafikakaardid seda ei suuda. Windowsi N-v\u00e4ljaande korral installige Media Feature Pack.",
   "Box_Screen_AskAgain": "K\u00fcsi uuesti",

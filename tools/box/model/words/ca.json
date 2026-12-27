@@ -245,7 +245,6 @@
   "Box_Screen_End_Replaced_Line_Format": "Aquest dispositiu mostra {0} en una altra p\u00e0gina.",
   "Box_Screen_End_Off": "El Joc remot est\u00e0 desactivat",
   "Box_Screen_End_Off_Line_Format": "Activa'l a PadForge a {0}.",
-  "Box_Screen_End_Failed_Line_Format": "{0} no ha pogut codificar la imatge. Si t\u00e9 una edici\u00f3 N de Windows, instal\u00b7la-hi el Media Feature Pack.",
   "Box_Screen_End_NoDecoder_Line": "El descodificador de v\u00eddeo d'aquest dispositiu ha fallat repetidament. Reiniciar el dispositiu pot ajudar.",
   "Box_Screen_End_NoHevc_Line_Format": "Aquest dispositiu nom\u00e9s accepta v\u00eddeo HEVC, i {0} no n'ha pogut codificar. Les targetes gr\u00e0fiques m\u00e9s antigues no poden fer-ho. En una edici\u00f3 N de Windows, instal\u00b7la el Media Feature Pack.",
   "Box_Screen_AskAgain": "Torna a demanar-ho",

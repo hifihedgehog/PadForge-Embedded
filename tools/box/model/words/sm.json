@@ -219,7 +219,6 @@
   "Box_Screen_End_Replaced_Line_Format": "O lo\u02bbo fa\u02bbaali e lenei masini {0} i se isi itulau.",
   "Box_Screen_End_Off": "Ua tape le Ta\u02bbalo Mamao",
   "Box_Screen_End_Off_Line_Format": "Fa\u02bbaola i le PadForge i {0}.",
-  "Box_Screen_End_Failed_Line_Format": "Na l\u0113 mafai e {0} ona encode le ata. Afai o lo\u02bbo i ai se lomiga N o Windows i lena PC, fa\u02bbapipi\u02bbi i ai le Media Feature Pack.",
   "Box_Screen_End_NoDecoder_Line": "Ua toe l\u0113 manuia so\u02bbo le decoder vitio a lenei masini. E ono fesoasoani le toe amataina o le masini.",
   "Box_Screen_End_NoHevc_Line_Format": "Na\u02bbo le vitio HEVC e talia e lenei masini, ma na l\u0113 mafai e {0} ona encode. E l\u0113 mafai e graphics card tuai ona fai. I se lomiga N o Windows, fa\u02bbapipi\u02bbi le Media Feature Pack.",
   "Box_Screen_AskAgain": "Toe fesili",

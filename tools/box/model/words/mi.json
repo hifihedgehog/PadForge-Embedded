@@ -207,7 +207,6 @@
   "Box_Screen_End_Replaced_Line_Format": "Kei te whakaatu t\u0113nei p\u016brere i a {0} i t\u0113tahi atu wh\u0101rangi.",
   "Box_Screen_End_Off": "Kua weto te P\u016brei mamao",
   "Box_Screen_End_Off_Line_Format": "Whakak\u0101hia i PadForge i {0}.",
-  "Box_Screen_End_Failed_Line_Format": "K\u0101ore i taea e {0} te whakawaehere i te pikitia. M\u0113n\u0101 he putanga N o Windows t\u014dna, t\u0101utahia te Media Feature Pack i reira.",
   "Box_Screen_End_NoDecoder_Line": "I rahua tonutia te wetewaehere ataata o t\u0113nei p\u016brere. T\u0113r\u0101 pea ka \u0101whina te t\u012bmata an\u014d i te p\u016brere.",
   "Box_Screen_End_NoHevc_Line_Format": "Ko te ataata HEVC anake ka whakaaetia e t\u0113nei p\u016brere, \u0101, k\u0101ore i taea e {0} te whakawaehere. K\u0101ore e taea e ng\u0101 k\u0101ri whakairoiro tawhito ake te whakawaehere i taua ataata. M\u0113n\u0101 he putanga N o Windows, t\u0101utahia te Media Feature Pack.",
   "Box_Screen_AskAgain": "P\u0101tai an\u014d",

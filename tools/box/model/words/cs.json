@@ -245,7 +245,6 @@
   "Box_Screen_End_Replaced_Line_Format": "Toto za\u0159\u00edzen\u00ed zobrazuje {0} na jin\u00e9 str\u00e1nce.",
   "Box_Screen_End_Off": "Remote Play je vypnuto",
   "Box_Screen_End_Off_Line_Format": "Zapn\u011bte ho v programu PadForge na po\u010d\u00edta\u010di {0}.",
-  "Box_Screen_End_Failed_Line_Format": "Po\u010d\u00edta\u010d {0} nedok\u00e1zal zak\u00f3dovat obraz. Pokud m\u00e1 edici Windows N, nainstalujte na n\u011bm sadu Media Feature Pack.",
   "Box_Screen_End_NoDecoder_Line": "Dekod\u00e9r videa tohoto za\u0159\u00edzen\u00ed opakovan\u011b selhal. Pomoci m\u016f\u017ee restart za\u0159\u00edzen\u00ed.",
   "Box_Screen_End_NoHevc_Line_Format": "Toto za\u0159\u00edzen\u00ed p\u0159ij\u00edm\u00e1 jen video HEVC a po\u010d\u00edta\u010d {0} ho nedok\u00e1zal zak\u00f3dovat. Star\u0161\u00ed grafick\u00e9 karty to neum\u011bj\u00ed. V edici Windows N nainstalujte sadu Media Feature Pack.",
   "Box_Screen_AskAgain": "Zeptat se znovu",

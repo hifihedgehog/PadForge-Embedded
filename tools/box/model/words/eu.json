@@ -245,7 +245,6 @@
   "Box_Screen_End_Replaced_Line_Format": "Gailu honek {0} ordenagailua beste orri batean erakusten du.",
   "Box_Screen_End_Off": "Urruneko jokoa desaktibatuta dago",
   "Box_Screen_End_Off_Line_Format": "Aktibatu {0} ordenagailuko PadForge-n.",
-  "Box_Screen_End_Failed_Line_Format": "{0} ordenagailuak ezin izan du irudia kodetu. Windows-en N edizio bat badu, instalatu han Media Feature Pack.",
   "Box_Screen_End_NoDecoder_Line": "Gailu honen bideo-deskodetzaileak behin eta berriz huts egin du. Gailua berrabiarazteak lagun dezake.",
   "Box_Screen_End_NoHevc_Line_Format": "Gailu honek HEVC bideoa bakarrik onartzen du, eta {0} ordenagailuak ezin izan du kodetu. Txartel grafiko zaharragoek ezin dute egin. Windows-en N edizio batean, instalatu Media Feature Pack.",
   "Box_Screen_AskAgain": "Galdetu berriro",

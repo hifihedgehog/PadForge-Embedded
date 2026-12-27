@@ -244,7 +244,6 @@
   "Box_Screen_End_Replaced_Line_Format": "Ginpapakita hini nga device an {0} ha iba nga pahina.",
   "Box_Screen_End_Off": "Sarado an Remote Play",
   "Box_Screen_End_Off_Line_Format": "Bukasa ini ha PadForge ha {0}.",
-  "Box_Screen_End_Failed_Line_Format": "Diri naka-encode an {0} han imahen. Kun N nga edisyon han Windows an aada hito, i-install didto an Media Feature Pack.",
   "Box_Screen_End_NoDecoder_Line": "Utro-utro nga napakyas an video decoder hini nga device. Makakabulig an pag-restart han device.",
   "Box_Screen_End_NoHevc_Line_Format": "HEVC nga video la an ginkakarawat hini nga device, ngan diri naka-encode an {0} hini. Diri nakakahimo hini an mas daan nga mga graphics card. Ha N nga edisyon han Windows, i-install an Media Feature Pack.",
   "Box_Screen_AskAgain": "Pakiana utro",

@@ -245,7 +245,6 @@
   "Box_Screen_End_Replaced_Line_Format": "\u0160is \u012frenginys rodo kompiuter\u012f {0} kitame puslapyje.",
   "Box_Screen_End_Off": "Nuotolinis \u017eaidimas i\u0161jungtas",
   "Box_Screen_End_Off_Line_Format": "\u012ejunkite j\u012f programoje \u201ePadForge\u201c kompiuteryje {0}.",
-  "Box_Screen_End_Failed_Line_Format": "{0} negal\u0117jo u\u017ekoduoti vaizdo. Jei jame yra \u201eWindows\u201c N leidimas, \u012fdiekite ten \u201eMedia Feature Pack\u201c.",
   "Box_Screen_End_NoDecoder_Line": "\u0160io \u012frenginio vaizdo dekoderis v\u0117l ir v\u0117l patyr\u0117 trikt\u012f. Gali pad\u0117ti \u012frenginio paleidimas i\u0161 naujo.",
   "Box_Screen_End_NoHevc_Line_Format": "\u0160is \u012frenginys priima tik HEVC vaizd\u0105, o {0} negal\u0117jo jo u\u017ekoduoti. Senesn\u0117s vaizdo plok\u0161t\u0117s to negali. Jei naudojate \u201eWindows\u201c N leidim\u0105, \u012fdiekite \u201eMedia Feature Pack\u201c.",
   "Box_Screen_AskAgain": "Klausti dar kart\u0105",
