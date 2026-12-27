@@ -63,7 +63,7 @@
     // HID usage the box names a light with (data/scan-keys.js).
     var KEY_A = ["KeyA", "a", 65, "04"], KEY_B = ["KeyB", "b", 66, "05"], ESC = ["Escape", "Escape", 27, "29"];
     var CTRL = ["ControlLeft", "Control", 17, "E0"], ALTGR = ["AltRight", "AltGraph", 18, "E6"];
-    var PRINT = ["PrintScreen", "PrintScreen", 44, "46"], TAB = ["Tab", "Tab", 9, "2B"];
+    var PRINT = ["PrintScreen", "PrintScreen", 44, "46"], TAB = ["Tab", "Tab", 9, "2B"], ALT = ["AltLeft", "Alt", 18, "E2"];
     var startHash = location.hash;
     var plainFetch = window.fetch, ownAnchorClick = HTMLAnchorElement.prototype.click, ownInputClick = HTMLInputElement.prototype.click;
     var offers = [], posts = [];
@@ -485,7 +485,7 @@
         var e2 = await exportNow("after Escape");
         check(e2.names[s0.address] === ESC[3] && othersKept(e2.names, base.names, s0.address), "Escape did not name light " + s0.address);
 
-        // -- Forget, AltGr, Print Screen, Ctrl+Tab --
+        // -- Forget, AltGr, Print Screen, Ctrl+Tab, Alt+Tab --
         // The light is named the first key again, which is not its own name,
         // so Forget shows a change: the first key light can be the key
         // Escape names.
@@ -528,15 +528,42 @@
         key("keyup", TAB, { ctrlKey: true });
         var e5 = await exportNow("after Ctrl+Tab");
         check(sameNames(e5.names, e4.names), "Ctrl+Tab named a light");
+        // Alt+Tab leaves the page, which then hears no key let go. The box
+        // forgets the Alt that waits, so the next key names the light.
+        B.step("Alt+Tab");
+        await pressStep(0, "StartButton_Click");
+        await litWhen(function (s) { return s.address === s0.address; }, "Start before Alt+Tab");
+        key("keydown", ALT, { altKey: true, location: 1 });
+        var left = B.asks(["Deactivated"]);
+        try {
+            window.dispatchEvent(new Event("blur"));
+        } finally {
+            left.stop();
+        }
+        check(left.got.length === 1 && left.got[0].id === d.$id, "a page that was left told the box so " + left.got.length + " times");
+        await stroke(k1);
+        await stopped("the key " + k1[0] + " to name the light after Alt+Tab");
+        var e8 = await exportNow("after Alt+Tab");
+        check(e8.names[s0.address] === k1[3], k1[0] + " after Alt+Tab named light " + s0.address + " " + e8.names[s0.address] + ", not " + k1[3]);
         out.records.push({ line: 1, file: DLG, check: "while the dialog listens every key names the lit light: A, then Escape, which leaves the "
             + "dialog open, the Right Alt of AltGr with its Left Ctrl dropped, and Print Screen on its release, each read in the export after "
-            + "it. A key held down names nothing, and Ctrl+Tab ends the listening without a name" });
+            + "it. A key held down names nothing, Ctrl+Tab ends the listening without a name, and an Alt that is down as the page is left "
+            + "names nothing" });
 
         // -- A click on a light, and Stop --
+        // The picture holds its lights in the order of their keys, so a name
+        // moves a light and those after it. The place of the one to click is
+        // read anew.
         B.step("a click on a light");
-        await press(pageLights(dialogEl())[s1.index], "light " + s1.address);
-        var s6 = await litWhen(function (s) { return s.address === s1.address; }, "the click to light that key light");
-        check(s6.index === s1.index, "the click lit another light");
+        await pressStep(0, "StartButton_Click");
+        await litWhen(function (s) { return s.address === s0.address; }, "Start before the click");
+        await pressStep(2, "SkipButton_Click");
+        var s9 = await litWhen(function (s) { return s.address === s1.address; }, "Skip before the click");
+        await pressStep(4, "StopButton_Click");
+        await stopped("Stop before the click");
+        await press(pageLights(dialogEl())[s9.index], "light " + s9.address);
+        var s6 = await litWhen(function (s) { return s.address === s9.address; }, "the click to light that key light");
+        check(s6.index === s9.index, "the click lit another light");
         await pressStep(4, "StopButton_Click");
         await stopped("Stop to end the listening");
         fr = await B.fresh();
