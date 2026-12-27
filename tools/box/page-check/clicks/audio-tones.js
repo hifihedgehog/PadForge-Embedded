@@ -15,6 +15,8 @@
 //   to AudioMirrorEngageButton and shows its device under the row, its
 //   reset empties it and the words read Unassigned, and Record starts a
 //   recording, whose glyph turns to Stop, and a second press cancels it.
+//   A picked input's name begins where Unassigned does and where the words
+//   of the box above do.
 // - High Tones writes Fold, Tone Limit shows then and writes a typed 600,
 //   and the resets put 800 and Off back, which hides Tone Limit.
 // - Play DualSense Haptics on This Controller writes on, Haptics Gain shows
@@ -66,6 +68,12 @@
         })[0];
         if (!r) throw new Error("no row " + label);
         return r;
+    }
+    // How far into its box a text begins.
+    function starts(text, box) {
+        var r = document.createRange();
+        r.selectNodeContents(text);
+        return r.getBoundingClientRect().left - box.getBoundingClientRect().left;
     }
     // A fold that is still opening moves the rows below it, so the click
     // waits until the part has stood still for 200 ms.
@@ -157,13 +165,19 @@
         if (!shown(inputRow)) throw new Error("Engage Input is hidden in Input mode");
         var picker = one(inputRow, "select", "the input picker");
         if (!picker.options.length) throw new Error("the input picker lists no input");
-        var first = picker.options[0].textContent;
+        var box = picker.boxCombo.box, unassigned = starts(one(inputRow, ".picker-words", "Unassigned over the picker"), box);
         await B.comboPick(picker, function (o) { return o === picker.options[0]; }, "Engage Input");
         await B.waitFor(function () { return typeof C().AudioMirrorEngageButton === "string" && C().AudioMirrorEngageButton !== ""; }, 8000, "the input written");
         var f = await B.fresh();
         if (!f.get(cfgId, "AudioMirrorEngageButton")) throw new Error("a fresh connection reads no engage input");
         var device = one(inputRow.parentNode, ".audio-device-line", "the device line");
         await B.waitFor(function () { return shown(device) && device.textContent !== ""; }, 4000, "the input's device");
+        await B.waitFor(function () { return B.comboShows(picker); }, 4000, "the picked input's name");
+        var name = starts(one(box, ".ui-combo-text", "the picked input's name"), box);
+        var above = starts(one(mode.boxCombo.box, ".ui-combo-text", "the mode's words"), mode.boxCombo.box);
+        if (Math.abs(name - unassigned) > 0.6 || Math.abs(name - above) > 0.6)
+            throw new Error("the picked input's name begins " + name.toFixed(1) + " into its box, Unassigned " + unassigned.toFixed(1)
+                + " and the words of the box above " + above.toFixed(1));
         var record = one(inputRow, ".audio-record", "Record");
         if (P().MirrorEngageRecordButtonIcon !== RECORD) throw new Error("Record starts as another glyph");
         if (!record.hasAttribute("data-records")) throw new Error("Record is not marked for the keys (web/shell/recording.js)");
@@ -179,7 +193,8 @@
         }, 4000, "Unassigned over the picker");
         out.notes.push("Engage Input picked its list's first input of " + picker.options.length);
         rec(12804, "Engage Input shows in Input mode: a pick writes the input to AudioMirrorEngageButton and shows its device, Record "
-            + "starts a recording and a second press cancels it, and the reset empties the input, which reads Unassigned. Read on a fresh connection");
+            + "starts a recording and a second press cancels it, and the reset empties the input, which reads Unassigned. Read on a fresh connection. "
+            + "The picked input's name begins where Unassigned does");
         B.click(one(engage, ".quiet-reset", "Play Mirrored Audio's reset"), "Play Mirrored Audio's reset");
         await holds(C, "AudioMirrorEngageMode", "Always", "the engage mode put back");
         await B.waitFor(function () { return !shown(release) && !shown(inputRow); }, 3000, "Release Delay and Engage Input to hide");

@@ -20,7 +20,7 @@
 //   Leaving it hides both.
 // - Clicking Y's chip picks Y's row and starts no recording.
 // - Tab reaches a chip, which shows its strip while it has the keyboard,
-//   and Enter picks its row.
+//   and Enter picks its row. It stays there as the names are drawn anew.
 // - A drag that turns the model hides the legend while it moves, and the
 //   legend comes back when it ends (SetAnnotationsDragHidden, 920-935).
 // - The toggle turns the legend off and on, and writes the pad's
@@ -163,10 +163,24 @@
         }, 3000, "the strip of the chip that has the keyboard");
         await B.press(key, "Enter", "A's chip");
         await B.waitFor(function () { var n = document.querySelector(".pv-pickedname"); return n && shown(n) && n.textContent === key.textContent; }, 4000, "A's row picked from the keyboard");
+        // The names are drawn anew when a row loses or gains its source. The
+        // keyboard stays on the chip of the control it was on.
+        var other = rowOf(pad, "ButtonY");
+        function sourcedNow(has) { M.receive({ op: "change", id: other.$id, prop: "HasAnySource", value: has }); }
+        function onA() { return document.activeElement === chipOf(rowOf(pad, "ButtonA").TargetLabel); }
+        sourcedNow(false);
+        var stayed;
+        try {
+            await B.waitFor(function () { return !chipOf(other.TargetLabel); }, 3000, "Y's chip to go");
+            stayed = onA();
+        } finally { sourcedNow(true); }
+        await B.waitFor(function () { return !!chipOf(other.TargetLabel); }, 3000, "Y's chip to come back");
+        if (!stayed || !onA()) throw new Error("the keyboard left A's chip as the names were drawn anew");
+        key = chipOf(rowOf(pad, "ButtonA").TargetLabel);
         document.activeElement.blur();
         await B.waitFor(function () { return document.querySelector(".pv-legend-strip").hidden; }, 3000, "the strip to go with the keyboard");
         await B.focusPage(false);
-        out.notes.push("from the keyboard: A's chip showed its strip and Enter picked its row");
+        out.notes.push("from the keyboard: A's chip showed its strip, Enter picked its row, and the keyboard stayed on it as the names were drawn anew");
         var legendCheck = "the 3D view's legend is on at first, its chips are the pad's rows with a source whose control the "
             + "model has, named for their outputs, each column clear of overlaps and crossed leaders. A's chip lit ember and went dark "
             + "with the fixture's A, Left Stick X's stepped with the sweep, hovering Y's chip showed the wiring strip with Y and the arrow, "

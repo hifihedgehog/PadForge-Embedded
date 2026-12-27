@@ -189,6 +189,8 @@
         check(sel[0].selectedIndex === 0 && B.comboShows(sel[0]) === SOURCES[0], "Show does not show " + SOURCES[0]);
         var labels = Array.prototype.map.call(d.querySelectorAll(".fs-label"), function (l) { return l.textContent; });
         check(same(labels, [SHOW, FIT]), "the rows' labels are not Show and Fit");
+        var body = q(".fs-body", d);
+        check(body.scrollWidth <= body.clientWidth, "the window cuts " + (body.scrollWidth - body.clientWidth) + " of its rows' width");
         check(words(d, ".fs-hint") === HINT_PICTURE, "the hint is not Chosen Picture's");
         check(shown(sel[1].closest(".setting-row")) && same(items(sel[1]), FITS) && sel[1].selectedIndex === 0,
             "the fit's row does not show PadForge's three fits with Fill the Screen picked");
@@ -204,6 +206,7 @@
             + "tipped with PadForge's tooltip, while the row's ShowFlydigiScreen and the view model's ShowDeviceTools hold, and another row's "
             + "card shows none. Its click sends FlydigiScreen_Click, the box holds the Controller Screen dialog as the settings' and the page "
             + "shows it, titled Controller Screen with PadForge's line under the title" });
+        out.records.push({ line: 26, file: DLG, check: "the window is wide enough for the picture and the rows beside it" });
         out.records.push({ line: 79, file: DLG, check: "the note under the size line reads PadForge's words for a pad that uploads over its cable" });
 
         await pickName(d);
