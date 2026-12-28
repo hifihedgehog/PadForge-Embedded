@@ -394,6 +394,19 @@
 .pr-rate-tag { margin-inline-start: 8px; padding: 0 6px; border-radius: 4px; background: var(--EmberTintBrush); color: var(--EmberHotBrush); font-size: 12px; }
 .pr-rate-hz { min-width: 72px; margin-inline-start: 16px; color: var(--TextFillColorSecondaryBrush); text-align: end; }
 .pr-rate-ms { min-width: 66px; margin-inline-start: 8px; color: var(--TextFillColorSecondaryBrush); text-align: end; }
+/* A closed box narrower than its entry takes the room its two columns have
+   to spare first and then cuts the name. */
+.ui-combo-text .pr-rate-view { display: flex; }
+.ui-combo-text .pr-rate-words { flex: 1 1 auto; overflow: hidden; }
+.ui-combo-text .pr-rate-words > :first-child { min-width: 0; overflow: var(--NameCut); text-overflow: ellipsis; }
+.ui-combo-text :is(.pr-rate-hz, .pr-rate-ms) { flex: 0 1000 auto; min-width: min-content; }
+.ui-combo-text .pr-rate-hz { width: 72px; }
+.ui-combo-text .pr-rate-ms { width: 66px; }
+/* An entry with no rate of its own keeps no room for one, and a closed box
+   whose row has little room leaves out the tag, which the line under the
+   row says too (controls/controls.css, Folds). */
+.pr-rate-view > :empty { display: none; }
+.setting-row.tag-out > .ui-combo .pr-rate-tag { display: none; }
 /* A line between groups (PollingRateChoiceItem, 14-25): an item 2 over
    and under and 4 at its sides at no least height, a line of 1 across it
    in the soft steel line. */
@@ -480,10 +493,8 @@
    end of its own line. The Polling Rate list's closed box gives its name
    the room its columns keep in the open list. */
 @media (max-width: 640.98px) {
-    .ui-combo-text .pr-rate-view { column-gap: 8px; grid-template-columns: minmax(0, 1fr) auto auto; }
-    .ui-combo-text .pr-rate-words { overflow: hidden; }
-    .ui-combo-text .pr-rate-words > :first-child { min-width: 0; overflow: var(--NameCut); text-overflow: ellipsis; }
-    .ui-combo-text :is(.pr-rate-hz, .pr-rate-ms) { min-width: 0; margin-inline-start: 0; }
+    .ui-combo-text .pr-rate-view { column-gap: 8px; }
+    .ui-combo-text :is(.pr-rate-hz, .pr-rate-ms) { width: auto; margin-inline-start: 0; }
     .pad-kit .card-head { flex-wrap: wrap; row-gap: 6px; }
     .pad-kit .hero-card-title { flex: 0 1 auto; white-space: normal; }
     .pad-kit .card-head > .reset-all:last-child { margin-inline-start: auto; }

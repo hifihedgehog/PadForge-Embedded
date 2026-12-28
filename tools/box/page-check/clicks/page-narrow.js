@@ -42,6 +42,11 @@
 // pixels beside it. With "device", a part of the name of a device that is
 // there, the controllers of "kinds" and the Devices page get that device in
 // place of the phone.
+// Some rows have parts that only a choice brings, so for the run Settings
+// keeps the last 60 seconds, which shows Save the Last 60 Seconds, has a
+// custom polling rate, and drives a Novint Falcon, whose row then says that
+// there is no library. New Profile stands with More open and Custom Rate
+// picked.
 // The run makes its controllers and deletes them, and puts the Web
 // Controller back. The notes give widths, counts and the page's own class
 // names only.
@@ -50,7 +55,7 @@
     var B = window.BoxClick, M = window.padforge && window.padforge.model, S = window.BoxShell;
     var args = window.__boxClick || {};
     var out = B.result("shell/shell.js");
-    var startHash = location.hash, made = -1, asked = null, holding = false;
+    var startHash = location.hash, made = -1, asked = null, holding = false, chosen = [];
     var phone = null, phoneRow = null, playing = null, phoneBeat = 0, web0 = null, PORT = args.port || 8081;
 
     // PadForge's words for the buttons that open the windows and leave them,
@@ -244,13 +249,24 @@
         });
         return found;
     }
-    // A sentence whose column is a word wide.
+    // A switch that fell under its label. A row with nothing else but a reset
+    // is one line at any width.
+    function fallen() {
+        var found = [];
+        each(".page:not([hidden]) .setting-row:not(.folded, .label-over)", function (row) {
+            var shown = Array.from(row.children).filter(function (el) { return el.getClientRects().length; });
+            if (shown.length < 2 || shown.length > 3 || !shown[1].matches(".switch-check-box")) return;
+            if (box(shown[1]).top >= box(shown[0]).bottom - 1) found.push("the switch of " + shown[0].textContent.trim().slice(0, 40) + " stands under it");
+        });
+        return found;
+    }
+    // A sentence whose column is a word wide, or two with many lines.
     function squeezed(list) {
         var found = [], seen = {};
         each(".page:not([hidden]) *, [role=dialog] *", function (el) {
             if (el.children.length || el.textContent.trim().length < 30 || el.closest("svg, select, [aria-hidden=true]")) return;
             var r = box(el), s = getComputedStyle(el);
-            if (r.width < 2 || r.width >= 90 || s.visibility === "hidden" || r.height < 5 * (parseFloat(s.lineHeight) || 1.3 * parseFloat(s.fontSize))) return;
+            if (r.width < 2 || r.width >= 150 || s.visibility === "hidden" || r.height < (r.width < 90 ? 5 : 9) * (parseFloat(s.lineHeight) || 1.3 * parseFloat(s.fontSize))) return;
             var n = name(el);
             if (!seen[n]) found.push(n + " has " + Math.round(r.width) + " pixels");
             seen[n] = true;
@@ -404,7 +420,7 @@
         }
     }
     var faults = [], places = 0, pictures = 0, scanned = {};
-    function look() { var shown = parts(); return wide().concat(lost(), squeezed(shown), cut(shown), over(shown), untranslated(shown)); }
+    function look() { var shown = parts(); return wide().concat(lost(), fallen(), squeezed(shown), cut(shown), over(shown), untranslated(shown)); }
     async function fits(what) {
         await B.sleep(500);
         await unfoldParts();
@@ -433,9 +449,26 @@
 
     // A window by the button that opens it. It fits, and Cancel or Close
     // leaves no change.
-    async function windowFits(opener, cls, what) {
+    // Settings on the box, and a choice there for the run.
+    function settings() { return M.root().Main.Settings; }
+    async function choose(what, value) {
+        if (settings()[what] === value) return;
+        chosen.push([what, settings()[what]]);
+        M.set(settings(), what, value);
+        await B.waitFor(function () { return settings()[what] === value; }, 8000, what + " to be taken");
+    }
+    // New Profile with More open and the last entry of its polling list,
+    // Custom Rate, picked.
+    async function ownRate(w) {
+        var more = w.querySelector(".pr-dlg-more-toggle"), list = w.querySelector("select.pr-rate-select");
+        if (more.getAttribute("aria-expanded") !== "true") B.click(more, "More of New Profile");
+        await B.comboPick(list, function (o) { return o.index === list.options.length - 1; }, "the polling list");
+        await B.waitFor(function () { return w.querySelector(".pr-rate-custom").getClientRects().length; }, 3000, "the custom rate");
+    }
+    async function windowFits(opener, cls, what, first) {
         B.click(await B.waitFor(opener, 5000, "the button of " + what), what);
         var w = await B.waitFor(function () { return document.querySelector(".pr-dialog" + cls); }, 5000, what);
+        if (first) await first(w);
         await fits(what);
         var r = box(w);
         if (r.left < -1 || r.top < -1 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1) faults.push(what + " runs out of the window at " + innerWidth);
@@ -454,6 +487,12 @@
         await B.waitFor(function () { var r = M.root(); return r && r.Main && Array.isArray(r.Main.NavControllerItems) && r.Devices; }, 20000, "the graph");
         if (S.navItems().length) throw new Error("the box lists " + S.navItems().length + " controllers at the start: run this where it lists none");
         await B.focusPage(true);
+        if (args.only !== "kinds") {
+            var own = settings().PollingRateChoices.filter(function (c) { return c && c.IsCustom === true; })[0];
+            await choose("ProblemRecordingKeepLastMinute", true);
+            await choose("SelectedPollingRateChoice", own);
+            await choose("NovintFalconEnabled", true);
+        }
         if (args.device) {
             var there = function () { return devices().filter(function (d) { return d && d.IsOnline === true; }); };
             // Lights that no other device brings get a row of their own, more
@@ -622,7 +661,7 @@
                 await fits(page);
             }
             await to("#/profiles");
-            await windowFits(button("#page-profiles", W.Profiles_New), "", "New Profile");
+            await windowFits(button("#page-profiles", W.Profiles_New), "", "New Profile", ownRate);
             await windowFits(button("#page-profiles", W.GetProfiles_Title), ".gp-dialog", "Get Profiles");
             await to("#/extras");
             for (var extra of Array.from(document.querySelectorAll("#page-extras .ex-tile")).map(function (t) { return t.getAttribute("data-key"); })) {
@@ -726,6 +765,7 @@
             if (M.root() && M.root().Devices) M.invoke(M.root().Devices, "SetPicked", null);
             await remove();
             await leavePhone();
+            chosen.forEach(function (was) { M.set(settings(), was[0], was[1]); });
             await B.viewSize();
             location.hash = startHash;
             await B.focusPage(false);

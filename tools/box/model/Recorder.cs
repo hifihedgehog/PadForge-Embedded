@@ -31,7 +31,7 @@ namespace PadForge.Views
 {
     public partial class SettingsPage
     {
-        /// <summary>Start or Stop Recording (SettingsPage.xaml 1949-1958).</summary>
+        /// <summary>Start or Stop Recording (SettingsPage.xaml 1953-1962).</summary>
         internal void RecordProblem() => RecordProblem_Click(this, new RoutedEventArgs());
 
         /// <summary>Save a Snapshot (SettingsPage.xaml 1962-1974).</summary>

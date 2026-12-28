@@ -889,16 +889,51 @@ html[dir="rtl"] .ui-scrollbar { left: anchor(left); }
    (FillLeast, 119, 311), and then the label wraps. --MinWidth raises that
    least. PadForge counts the part's side margins in its least: write
    their sum as --FillMargin as well. */
-:is(.setting-row[data-ends], [data-setting-row-ends] .setting-row:not([data-ends="false"])) > * { flex: none; }
-:is(.setting-row[data-ends], [data-setting-row-ends] .setting-row:not([data-ends="false"])) > :not([hidden], [data-dock="right"], .quiet-reset):not(:not([hidden], [data-dock="right"], .quiet-reset) ~ *) { flex: 1 1 auto; min-width: 0; order: -2; }
-:is(.setting-row[data-ends], [data-setting-row-ends] .setting-row:not([data-ends="false"])) > [data-aside] { order: -1; }
-:is(.setting-row[data-ends], [data-setting-row-ends] .setting-row:not([data-ends="false"])) > [data-fills] {
+.setting-row:is([data-ends], [data-setting-row-ends] *):not([data-ends="false"]) > * { flex: none; }
+.setting-row:is([data-ends], [data-setting-row-ends] *):not([data-ends="false"]) > :not([hidden], [data-dock="right"], .quiet-reset):not(:not([hidden], [data-dock="right"], .quiet-reset) ~ *) { flex: 1 1 auto; min-width: 0; order: -2; }
+.setting-row:is([data-ends], [data-setting-row-ends] *):not([data-ends="false"]) > [data-aside] { order: -1; }
+.setting-row:is([data-ends], [data-setting-row-ends] *):not([data-ends="false"]) > [data-fills] {
     flex: 0 1000000000 auto;
     width: var(--MaxWidth, auto);
     max-width: var(--MaxWidth, none);
     min-width: calc-size(max-content, max(var(--MinWidth, 0px), min(var(--MaxWidth, size), 96px - var(--FillMargin, 0px))));
 }
-:is(.setting-row[data-ends], [data-setting-row-ends] .setting-row:not([data-ends="false"])):has(> :not([hidden], [data-dock="right"], .quiet-reset) ~ :not([hidden], [data-dock="right"], .quiet-reset)) > :is([data-dock="right"], .quiet-reset):not([hidden]):not(:has(~ :is([data-dock="right"], .quiet-reset):not([hidden]))) { margin-inline-start: 12px; }
+.setting-row:is([data-ends], [data-setting-row-ends] *):not([data-ends="false"]):has(> :not([hidden], [data-dock="right"], .quiet-reset) ~ :not([hidden], [data-dock="right"], .quiet-reset)) > :is([data-dock="right"], .quiet-reset):not([hidden]):not(:has(~ :is([data-dock="right"], .quiet-reset):not([hidden]))) { margin-inline-start: 12px; }
+
+/* Folds (SettingRow.cs 63-76 at d4599970c): a row with a part marked
+   data-folds goes to more than one line when its parts have no room on one.
+   pages/pad-kit.js (foldingRow) decides as PadForge's panel does, and gives the row its
+   classes and the sizes a line is laid out with. folded: the marked parts
+   stand on a line under the others. label-over: the label has a line to
+   itself. measuring: every part has the width it asks for, while the row
+   reads them. --FoldColumns are the label's column and one for each
+   control, --FoldRow is the line of the controls and --FoldSecond the one
+   of the marked parts. The controls' line and the label's are as tall as a
+   row (--FoldLine). */
+.setting-row[data-folding] { flex-wrap: nowrap; row-gap: 0; }
+.setting-row.measuring > * { flex: none !important; }
+.setting-row.measuring > :is([data-fills], .ui-combo) { width: max-content !important; max-width: none !important; }
+.setting-row.measuring > [data-fills] { min-width: 0 !important; }
+/* Words that could go down keep 160 on the first line (--FoldKeep), and the
+   label beside them wraps (FoldLeast, 319-334). */
+.setting-row[data-folding]:not(.folded, .measuring) > [data-fills][data-folds] { min-width: var(--FoldKeep, 0px) !important; }
+.setting-row:is(.folded, .label-over) {
+    display: grid;
+    grid-template-columns: var(--FoldColumns);
+}
+.setting-row:is(.folded, .label-over)::before { content: ""; grid-area: var(--FoldRow) / 1; height: var(--FoldLine); }
+.setting-row.label-over::after { content: ""; grid-area: 1 / 1; height: var(--FoldLine); }
+.setting-row:is(.folded, .label-over) > * { grid-row: var(--FoldRow); }
+.setting-row:is(.folded, .label-over) > :first-child { grid-area: 1 / 1; min-width: 0; }
+.setting-row.label-over > :first-child { grid-column-end: -1; }
+.setting-row:is(.folded, .label-over) > .quiet-reset { margin-inline-start: var(--FoldGap) !important; }
+/* The second line: a part that fills runs from the row's start to what
+   stands after it. One that does not ends where the controls do and starts
+   under the control over it, or further left when it needs more room. The
+   margin over the words kept them off the row's edge. --FoldDrop is what
+   stays of it under the label, whatever margin a page gave them. */
+.setting-row.folded > [data-folds] { grid-area: var(--FoldSecond) / 1 / auto / -1; justify-self: end; min-width: var(--FoldUnder); min-height: var(--FoldLine); margin-inline-end: var(--FoldPast); }
+.setting-row.folded > [data-folds][data-fills] { justify-self: start; width: calc(100% - var(--FoldRest)); min-width: 0; min-height: 0; margin-top: var(--FoldDrop) !important; }
 
 /* CardBorder (ControllerIcons.xaml 204-219): a card's flat fill inside one
    hairline lit along its top 3 (EmberTheme.cs 611-630, --CardEdgeBrush in
@@ -1252,16 +1287,17 @@ svg.kind-icon { display: inline-block; flex: none; align-self: center; vertical-
        its longest word, a slider at 60, a list and a part that fills at 96.
        Each grows from there into the room its line leaves, the label last.
        The pages' own widths for a label are for a wider page. */
-    .setting-row { flex-wrap: wrap; row-gap: 4px; }
+    .setting-row:not([data-folding]) { flex-wrap: wrap; row-gap: 4px; }
     .setting-row > * { max-width: 100%; }
     .setting-row > .dz-label { flex: 1 1 58px !important; width: auto !important; max-width: 150px; min-width: min-content; }
     .setting-row > .dz-label.long-label { flex-basis: 100% !important; max-width: 100%; }
     .setting-row > .ui-slider:not([data-fills]) { flex: 100 1 60px; width: auto; min-width: 60px !important; max-width: var(--MaxWidth, none); }
-    .setting-row > :is([data-fills], .ui-combo) { flex: 100 1 96px; width: auto; min-width: 0 !important; }
+    .setting-row:not([data-folding]) > :is([data-fills], .ui-combo) { flex: 100 1 96px; width: auto; }
+    .setting-row > :is([data-fills], .ui-combo) { min-width: 0 !important; }
     /* A row whose parts stand at its end keeps them on one line, under its
        label where one of them fills. */
-    :is(.setting-row[data-ends], [data-setting-row-ends] .setting-row:not([data-ends="false"])) { justify-content: flex-end; }
-    :is(.setting-row[data-ends], [data-setting-row-ends] .setting-row:not([data-ends="false"])):not(:has(> :is([data-fills], .ui-combo):not([hidden]))) { flex-wrap: nowrap; }
-    :is(.setting-row[data-ends], [data-setting-row-ends] .setting-row:not([data-ends="false"])) > :is([data-fills], .ui-combo) { flex: 100 1 96px; width: auto; }
-    :is(.setting-row[data-ends], [data-setting-row-ends] .setting-row:not([data-ends="false"])):has(> :is([data-fills], .ui-combo):not([hidden])) > :not([hidden], [data-dock="right"], .quiet-reset):not(:not([hidden], [data-dock="right"], .quiet-reset) ~ *) { flex: 1 1 100%; }
+    .setting-row:is([data-ends], [data-setting-row-ends] *):not([data-ends="false"]) { justify-content: flex-end; }
+    .setting-row:is([data-ends], [data-setting-row-ends] *):not([data-ends="false"]):not(:has(> :is([data-fills], .ui-combo):not([hidden]))) { flex-wrap: nowrap; }
+    .setting-row:is([data-ends], [data-setting-row-ends] *):not([data-ends="false"]):not([data-folding]) > :is([data-fills], .ui-combo) { flex: 100 1 96px; width: auto; }
+    .setting-row:is([data-ends], [data-setting-row-ends] *):not([data-ends="false"]):not([data-folding]):has(> :is([data-fills], .ui-combo):not([hidden])) > :not([hidden], [data-dock="right"], .quiet-reset):not(:not([hidden], [data-dock="right"], .quiet-reset) ~ *) { flex: 1 1 100%; }
 }

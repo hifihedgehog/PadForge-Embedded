@@ -827,14 +827,12 @@
 .pr-dlg-more-site { padding-top: 8px; }
 
 /* The Polling Rate row (ProfileDialog.xaml 88-112), a SettingRow 44 tall
-   at the least with no part that gives way: its parts stand from the left
-   at their own widths and its reset at the row's end (SettingRow.cs
-   387-466). With Custom rate picked the parts run under the reset and on
-   past the body's edge, where the body cuts them off, as they do in
-   PadForge's dialog 560 wide. */
-.setting-row.pr-rate-row { position: relative; width: 100%; }
+   at the least: its label, its list in the room before the reset, and the
+   custom rate, which goes under the list where the row has no room for it
+   (controls/controls.css, Folds). */
+.setting-row.pr-rate-row { width: 100%; }
 .setting-row.pr-rate-row > * { flex: none; }
-.setting-row.pr-rate-row > .quiet-reset { position: absolute; top: 0; inset-inline-end: 0; bottom: 0; margin: auto 0; }
+.setting-row.pr-rate-row > .ui-combo { flex: 1 1 0; }
 /* PollingCustomPanel (97-110): 10 after the list, the box, Hz 8 after it
    and, 8 after that, the time between two passes in the secondary text. */
 .pr-rate-custom { display: inline-flex; align-items: center; margin-inline-start: 10px; white-space: nowrap; }
@@ -883,13 +881,10 @@
 .pr-rate-box > :is(.ui-spin, .ui-clear) { margin-top: 5px; }
 
 /* A narrow page (shell/shell.css): the head's two buttons wrap where a
-   language's words do not fit beside each other, a dialog's label leaves
-   its control more of the row, and the Polling Rate row's reset stands
-   after its list as every row's does. */
+   language's words do not fit beside each other, and a dialog's label
+   leaves its control more of the row. */
 @media (max-width: 640.98px) {
     .pr-head-buttons { flex-wrap: wrap; gap: 8px 12px; }
     .pr-new { margin-inline-start: 0; }
     .pr-dialog .pr-dlg-label { width: 110px; }
-    .setting-row.pr-rate-row > .ui-combo { flex: 1 1 96px; }
-    .setting-row.pr-rate-row > .quiet-reset { position: static; margin: 0; }
 }

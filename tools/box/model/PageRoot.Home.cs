@@ -51,7 +51,7 @@ public sealed partial class PageRoot
 
     /// <summary>A whole number an arg names. InputService checks the slots
     /// and the place itself (SwapSlots and MoveSlot, InputService.cs
-    /// 24357-24371 and 24390-24407), so the page's arg is checked here for
+    /// 24396-24410 and 24429-24446), so the page's arg is checked here for
     /// its shape only, and a call with a bad one does nothing.</summary>
     static bool TryInt(JsonElement a, string name, out int value)
     {

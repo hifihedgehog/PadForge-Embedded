@@ -1575,6 +1575,7 @@
         // the time between two passes 8 after that in the secondary text
         // (PollingRateMsConverter over the box's text and value).
         var custom = S.h("span", "st-rate-custom");
+        custom.setAttribute("data-folds", "");
         var ms = S.h("span", "st-rate-ms");
         var number = numberBox(m, "PollingRateCustomHz", {
             min: Kit.RATE_LEAST, max: Kit.RATE_MOST, label: W.Settings_PollingRateCustomBox, cls: "st-rate-box",
@@ -1601,6 +1602,7 @@
         var note = S.h("span", "st-row-status st-wait");
         note.setAttribute("data-fills", "");
         note.setAttribute("data-aside", "");
+        note.setAttribute("data-folds", "");
         function noteShown() {
             note.textContent = str(vm.PollingOverrideNote);
             note.hidden = !str(vm.PollingOverrideNote);
@@ -1963,9 +1965,13 @@
         label.title = W.Settings_Falcon_Desc;
         r.add(label);
         var sw = m.kit.switchCheck(m.src, vm, "NovintFalconEnabled", W.Settings_Falcon, W.Settings_FalconTooltip);
+        // The words for no library are longer here than PadForge's (NoSdk in
+        // model/PlatformWords.cs), and go under the switch where the row has
+        // no room for them.
         var status = S.h("span", "st-row-status st-row-lines");
         status.setAttribute("data-fills", "");
         status.setAttribute("data-aside", "");
+        status.setAttribute("data-folds", "");
         status.setAttribute("aria-live", "polite");
         function statusShown() {
             status.textContent = str(vm.FalconStatus);
@@ -2161,7 +2167,9 @@
         var r = m.kit.settingRow({ minHeight: 44 });
         r.setAttribute("data-ends", "false");
         r.style.setProperty("--SettingRow-Reach", "100%");
-        r.add(m.kit.rowLabel("st-label st-diag-label", label));
+        var words = m.kit.rowLabel("st-label st-diag-label", label);
+        words.setAttribute("data-column", "310");
+        r.add(words);
         return r;
     }
 
@@ -2172,6 +2180,7 @@
         var side = S.h("div", "st-diag-side");
         side.setAttribute("data-fills", "");
         side.setAttribute("data-aside", "");
+        side.setAttribute("data-folds", "");
         if (words) side.appendChild(S.h("div", "st-diag-hint", words));
         return side;
     }
@@ -2288,6 +2297,8 @@
         r.classList.add("st-diag-top");
         var parts = S.h("div", "st-diag-parts");
         parts.setAttribute("data-fills", "");
+        parts.setAttribute("data-folds", "");
+        parts.setAttribute("data-least", "400");
         var grid = S.h("div", "st-part-grid");
         grid.setAttribute("role", "group");
         grid.setAttribute("aria-label", W.Settings_RecordProblem_WhatToRecord);

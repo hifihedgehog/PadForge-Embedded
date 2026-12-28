@@ -386,14 +386,37 @@
             await boxReads("SelectedPollingRateChoice", level, "after picking a level", sameRef);
             var custom = list(vm().PollingRateChoices).filter(function (c) { return c && c.IsCustom; })[0];
             if (!custom) throw new Error("the list holds no Custom Rate");
+            // Custom Rate picked by another browser while this page shows
+            // another group: the row takes its lines when it shows again.
+            var box = numberOf(W.CustomBox), row = rateList().closest(".setting-row");
+            function rateHolds(at) {
+                return B.rowHolds(row, [".st-label", ".ui-combo", ".st-rate-box", ".st-rate-ms", ".quiet-reset"].map(function (sel) { return q(sel, row); }), "Polling Rate at " + at);
+            }
+            B.click(button("Hardware"), "Hardware's button");
+            await B.waitFor(function () { return !shows(row); }, 3000, "Input's group to close");
+            ownSet.call(M, vm(), "SelectedPollingRateChoice", custom);
+            await boxReads("PollingRateIsCustom", true, "after another browser's pick");
+            B.click(button("Input"), "Input's button");
+            await B.waitFor(function () { return shows(box); }, 3000, "the custom box to show");
+            await rateHolds("the page's own width");
+            await B.comboPick(rateList(), function (o) { return list(vm().PollingRateChoices)[+o.value] === level; }, "Polling Rate");
+            await boxReads("PollingRateIsCustom", false, "after picking a level again");
             await B.comboPick(rateList(), function (o) { return list(vm().PollingRateChoices)[+o.value] === custom; }, "Polling Rate");
             await boxReads("PollingRateIsCustom", true, "after picking Custom Rate");
-            var box = numberOf(W.CustomBox);
             await B.waitFor(function () { return shows(box); }, 3000, "the custom box to show");
             await typeNumber(W.CustomBox, "PollingRateCustomHz", 750);
             await boxReads("PollingRateHz", 750, "after 750 in the custom box");
             var ms = q(".st-rate-ms"), msWords = ms ? ms.textContent : null;
             if (msWords !== Kit.rateInterval("750", 750, "ms")) throw new Error("the time between passes reads " + text(msWords));
+            for (var wide of [1024, 412, 320]) {
+                await B.viewSize(wide, 900);
+                await rateHolds(wide);
+                if (wide < 640 && q(".st-rate-box", row).getBoundingClientRect().top < q(".ui-combo", row).getBoundingClientRect().bottom - 1)
+                    throw new Error("Polling Rate at " + wide + ": the custom rate does not stand under its list");
+            }
+            await B.viewSize();
+            out.records.push({ line: 827, check: "Polling Rate with a custom rate, picked here and by another browser while Hardware's group shows: at the page's own width, 1024, 412 and 320 "
+                + "its label, list, box, interval and reset stand inside the row and clear of each other, as a fresh look of the row lays them, and at 412 and 320 the custom rate stands under the list" });
             B.click(resetOf(W.PollingRate), "Polling Rate's reset");
             await boxReads("PollingRateIsCustom", false, "after Polling Rate's reset");
             var hzReset = vm().PollingRateHz;

@@ -1215,6 +1215,7 @@
         select.boxItemView = function (o, i) { return Kit.rateView(choices[i]); };
 
         var custom = h("span", "pr-rate-custom");
+        custom.setAttribute("data-folds", "");
         var number = v.number = el("span", "pr-rate-box", null, custom);
         number.setAttribute("data-ui", "NumberBox");
         number.setAttribute("data-min", String(Kit.RATE_LEAST));

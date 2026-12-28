@@ -6,7 +6,9 @@
 // it and stores its rate (EditProfile, 7486-7516), and a profile that is
 // not in force is deleted without a load (DeleteListedProfile, 7111-7124),
 // so nothing here loads a profile. The test profile is deleted at the end,
-// whatever happened before. Its notes name no profile but the test's own.
+// whatever happened before. The polling row's parts are measured at four
+// widths of the page with Custom rate picked. Its notes name no profile but
+// the test's own.
 (async function () {
     "use strict";
     var B = window.BoxClick, M = window.padforge && window.padforge.model;
@@ -31,6 +33,13 @@
     function shown(n) { return !!n && n.getClientRects().length > 0 && !n.closest("[hidden]"); }
     function words(n) { return n ? n.textContent : null; }
     function deref(f, v) { return v && typeof v === "object" && v.$ref !== undefined ? f.obj(v.$ref) : v; }
+
+    // The polling row's parts: its label, the list, the custom rate's box,
+    // unit and interval, and the reset.
+    function rateParts() {
+        return [".pr-dlg-label", ".ui-combo", ".pr-rate-box", ".pr-rate-unit", ".pr-rate-custom > .pr-rate-interval", ".quiet-reset"]
+            .map(function (sel) { return part(".pr-rate-row " + sel, sel); });
+    }
 
     // The box's open dialog on a fresh connection, or null.
     async function boxDialog() {
@@ -169,6 +178,11 @@
         if (shown(custom)) throw new Error("the custom panel shows before Custom rate is picked");
         await B.comboPick(select, function (o) { return o.textContent === "Custom rate"; }, "the polling list");
         await B.waitFor(function () { return shown(custom); }, 2000, "the custom panel");
+        for (var wide of [1440, 900, 640, 360]) {
+            await B.viewSize(wide, 900);
+            await B.rowHolds(part(".pr-rate-row", "polling row"), rateParts(), "the polling row at " + wide);
+        }
+        await B.viewSize();
         var input = part(".pr-rate-box input", "custom box");
         // The clear button, which shows while the box has the keyboard and
         // holds text, empties it, and the interval goes with the text.
@@ -178,9 +192,7 @@
         input.dispatchEvent(new Event("input", { bubbles: true }));
         if (!shown(clear)) throw new Error("the custom box holds text and the keyboard and shows no clear button");
         if (words(part(".pr-rate-interval", "interval")) !== "1.29 ms") throw new Error("the interval does not follow the typed text");
-        // The row's reset stands over most of the button, as in PadForge's
-        // dialog 560 wide (pages/profiles.css), so the press is made on the
-        // button itself.
+        B.reachable(clear, "the clear button");
         clear.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true }));
         clear.click();
         if (input.value !== "" || shown(clear) || document.activeElement !== input) throw new Error("the clear button did not empty the custom box, or took the keyboard");

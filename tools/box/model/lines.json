@@ -2644,38 +2644,38 @@
     "source": "PadForge.App/Controls/SettingRow.cs",
     "parts": [
       {
-        "first": 2,
-        "last": 6
+        "first": 3,
+        "last": 8
       },
       {
         "text": "    /// <summary>One setting's row (#574), which the Shift Layer window's\n    /// lines show and hide. The page lays the row out.</summary>"
       },
       {
-        "first": 61,
-        "last": 62
+        "first": 78,
+        "last": 79
       },
       {
         "text": "        // 63-464: the row's layout, its Grow, Fills and reach, which the\n        // page's row does."
       },
       {
-        "first": 465,
-        "last": 466
+        "first": 725,
+        "last": 726
       }
     ],
     "check": {
-      "2": "using System.Windows;",
-      "3": "using System.Windows.Controls;",
-      "5": "namespace PadForge.Controls",
-      "6": "{",
-      "61": "public sealed class SettingRow : Panel",
-      "62": "{",
-      "465": "}",
-      "466": "}"
+      "3": "using System.Windows;",
+      "4": "using System.Windows.Controls;",
+      "7": "namespace PadForge.Controls",
+      "8": "{",
+      "78": "public sealed class SettingRow : Panel",
+      "79": "{",
+      "725": "}",
+      "726": "}"
     },
     "prefix": "",
     "suffix": "",
-    "sha": "889868b3ab4c3647",
-    "left": "3a31bd45827ef49b"
+    "sha": "f401e0f4e37950f6",
+    "left": "e6df75817d6542ec"
   },
   {
     "name": "DecorativeImage.Type.cs",
@@ -4053,7 +4053,7 @@
       },
       {
         "first": 14577,
-        "last": 24789
+        "last": 24828
       }
     ],
     "check": {
@@ -4084,7 +4084,7 @@
       "8025": "ps.IrSmoothing = (padVm.IrSmoothingPercent / 100.0).ToString(System.Globalization.CultureInfo.InvariantCulture);",
       "8026": "ps.PointerMode = string.IsNullOrEmpty(padVm.PointerMode) ? \"Mouse\" : padVm.PointerMode;",
       "8027": "ps.PointerFpsSpeed = padVm.PointerFpsSpeed.ToString(ic);",
-      "24789": "}",
+      "24828": "}",
       "1055": "// A window that watches another PC may give it this one's keyboard",
       "1058": "InputHookManager.Capture.HooksFree += OnHooksFree;",
       "2720": "PadForge.Services.RemotePlay.Watch.WatchCapture.TakeHooks = null;",
@@ -4093,7 +4093,7 @@
     },
     "prefix": "",
     "suffix": "",
-    "sha": "e3fa8eff70b0f74e",
+    "sha": "0fc40b5c664cbca2",
     "left": "3d4e389a65d755c8"
   },
   {

@@ -593,13 +593,14 @@
 #page-settings .st-db-buttons > .ui-button { max-width: 100%; white-space: normal; }
 
 /* The Diagnostics card's rows (1923-2101). DiagnosticsLabel (83-87): the
-   label 290 wide, 20 before what follows it, wrapping. In a narrow card it
-   gives way until 450 are left for the line and the button beside it. */
-#page-settings .st-diag-label {
-    flex: none;
-    width: clamp(130px, calc(100% - 450px), 290px);
-    margin-inline-end: 20px;
-}
+   label 290 wide, 20 before what follows it, wrapping. In a row of more
+   than one line it takes the room its line has (controls/controls.css,
+   Folds). */
+#page-settings .st-diag-label { margin-inline-end: 20px; }
+#page-settings .setting-row:not(.folded, .label-over, .measuring) > .st-diag-label { width: 290px; }
+/* On a phone the label of a row that never folds leaves the switch, the
+   reset and the gap between them their 104. */
+#page-settings .setting-row:not([data-folding]) > .st-diag-label { width: min(290px, 100% - 104px); }
 /* The line beside the label (1925-1931, 1962-1964, 2077-2079): 10 over
    and under and 12 before what follows, at 13 in the secondary color,
    wrapping. The recorder's status stands 6 under the hint in the text
@@ -619,10 +620,10 @@
     overflow-wrap: break-word;
 }
 /* Save the Last 60 Seconds (2080-2082): 12 before the switch. */
-#page-settings .st-diag-save {
-    flex: none;
-    margin-inline-end: 12px;
-}
+#page-settings .st-diag-save { margin-inline-end: 12px; }
+/* On a phone, where a button and what stands beside it can need more than
+   the whole row, its words wrap. */
+#page-settings .setting-row:is(.folded, .label-over) > .ui-button:not(.quiet-reset) { min-width: min-content; white-space: normal; }
 /* What to Record (2002-2072): the label at the top, 12 down, the parts 8
    over and 10 under, 12 before the reset, and the reset at the top, 10
    down. */
@@ -1101,17 +1102,6 @@
     #page-settings .st-db-label { align-self: start; }
     #page-settings .st-db-col { margin-inline-start: 0; }
     #page-settings .st-db-address { overflow-wrap: anywhere; }
-    #page-settings .st-diag-label { flex: 1 1 150px; width: auto; margin-inline-end: 12px; }
-    #page-settings .st-diag-side { flex: 1 1 100%; margin-inline-end: 0; }
-    /* What a switch is for stands under its label and the switch, and the
-       button that goes with the switch under that. */
-    #page-settings .setting-row:has(> .st-diag-side):has(> .switch-check-box) { flex-wrap: wrap; row-gap: 4px; }
-    #page-settings .setting-row:has(> .switch-check-box) > .st-diag-side { order: 5; }
-    #page-settings .setting-row > .st-diag-save { order: 6; margin-inline: auto 44px; }
-    #page-settings .setting-row:has(> .st-diag-side) > .ui-button:not(.icon, .quiet-reset) { margin-bottom: 10px; }
-    #page-settings .setting-row.st-diag-top { flex-wrap: wrap; }
-    #page-settings .st-diag-top > .st-diag-label { flex-basis: 100%; }
-    #page-settings .st-diag-parts { flex: 1 1 200px; }
     /* The parts stand in pairs, and one whose words need more than its half
        has the line to itself. */
     #page-settings .st-part-grid { display: flex; flex-wrap: wrap; }
@@ -1120,15 +1110,11 @@
        longer than the card. */
     #page-settings .st-card-title { white-space: normal; overflow-wrap: break-word; }
     #page-settings .ui-button:not(.icon) { min-width: fit-content; max-width: 100%; white-space: normal; }
-    /* The rate's list stands under its label and a custom rate under the
-       list. A number or a button stands under its label where less than 96
-       is left for the label. A number holds the place of its reset open, so
-       the two never part. */
-    #page-settings .setting-row:has(> :is(.st-rate-list, .st-number-unit, .st-button:not(.st-by-reset))) { flex-wrap: wrap; justify-content: flex-end; row-gap: 4px; }
-    #page-settings .setting-row:has(> .st-rate-list) > .st-label { flex: 1 1 100%; }
-    #page-settings .setting-row:has(> .st-rate-list) > .ui-combo { flex: 100 1 96px; min-width: 0 !important; }
-    #page-settings .setting-row > .st-rate-custom:not([hidden]) { flex: 1 1 100%; order: 4; margin-inline-start: 0; }
-    #page-settings .setting-row:has(> :is(.st-number-unit, .st-button:not(.st-by-reset))) > .st-label { flex: 1 1 96px; min-width: 96px; }
+    /* A number or a button stands under its label where less than 96 is left
+       for the label. A number holds the place of its reset open, so the two
+       never part. A row that folds has lines of its own. */
+    #page-settings .setting-row:not([data-folding]):has(> :is(.st-number-unit, .st-button:not(.st-by-reset))) { flex-wrap: wrap; justify-content: flex-end; row-gap: 4px; }
+    #page-settings .setting-row:not([data-folding]):has(> :is(.st-number-unit, .st-button:not(.st-by-reset))) > .st-label { flex: 1 1 96px; min-width: 96px; }
     #page-settings .setting-row > .st-number-unit { margin-inline-end: 44px; }
     #page-settings .setting-row > .st-number-unit + .quiet-reset { margin-inline-start: -32px; }
     #page-settings .setting-row > .st-button:not(.st-by-reset) { max-width: calc(100% - 44px); }

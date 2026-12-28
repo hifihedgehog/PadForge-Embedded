@@ -29,7 +29,7 @@ public sealed partial class PageRoot
 
     partial void ConfigureFalcon(GraphWriter gw)
     {
-        // Choose dhd64.dll... (SettingsPage.xaml 1298-1300), whose command
+        // Choose dhd64.dll... (SettingsPage.xaml 1302-1304), whose command
         // opens a file dialog and keeps the path of the file picked
         // (MainWindow.Falcon.cs 36-44). On the box the dialog answers with a
         // copy of the file the page posted, and Cancel without one. The page

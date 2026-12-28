@@ -67,6 +67,9 @@
     var MODES = ["Off", "Profile Name", "Profile Number", "Profile Picture", "Clock", "Play Time", "Chosen Picture", "Stopwatch",
         "Lightbar Color", "Offline Devices"];
     var OFF = 0, PROFILE = 3, CLOCK = 4, PICTURE = 6, LIGHTBAR = 8;
+    // The hidden zoom's box, whose text goes with the pan's
+    // (KeyboardScreenData.DefaultZoom).
+    var ZOOM = "100";
     var CHOOSE = "Choose Picture" + DOTS, CHOOSE_FOR = "Choose Picture for ", REMOVE = "Remove Profile Picture";
     var HINT_PICTURE = "The screen shows a picture you choose, at its own size. A picture larger than the screen shows a window of the screen"
         + R + "s size, which the Pan Keyboard Screen Picture macro moves.";
@@ -384,11 +387,12 @@
     function select(d) { return q("select.ks-select", d); }
     function rows(d) {
         var r = qa(".ks-column > .setting-row", d);
-        return { mode: r[0], picture: r[1], slot: r[2], pan: r[3], profile: q(".ks-profile", d) };
+        // The zoom is an overlay's alone and stays hidden for a keyboard.
+        return { mode: r[0], picture: r[1], slot: r[2], zoom: r[3], pan: r[4], profile: q(".ks-profile", d) };
     }
     function showing(d) {
         var r = rows(d);
-        return ["picture", "profile", "slot", "pan"].filter(function (k) { return shown(r[k]); }).join(" ");
+        return ["picture", "profile", "slot", "zoom", "pan"].filter(function (k) { return shown(r[k]); }).join(" ");
     }
     async function pickMode(d, n) {
         await B.comboPick(select(d), function (o) { return o.textContent === MODES[n]; }, SHOW);
@@ -401,7 +405,7 @@
         var fr = await B.fresh();
         check(!fr.get(vm().$id, "KeyboardScreenDialog"), "a fresh connection still reads the dialog after " + what);
     }
-    function pans(d) { return qa("input.ks-number", d); }
+    function pans(d) { return qa("input.ks-number", rows(d).pan); }
     async function panReads(d, x, y, what) {
         await B.waitFor(function () { return dlg().PanXBoxText === x && dlg().PanYBoxText === y; }, 8000, "the pan " + x + ", " + y + " " + what);
         await B.waitFor(function () { return pans(d)[0].value === x && pans(d)[1].value === y; }, 3000, "the boxes " + x + ", " + y + " " + what);
@@ -465,8 +469,8 @@
         await B.typeThenLeave(pans(d)[1], "5000", "Pan Y");
         await panReads(d, "37", "60", "at the picture's edge");
         heard.stop();
-        check(heard.got.length === 2 && text(heard.got[0].arg) === text({ x: "37", y: "0" }) && text(heard.got[1].arg) === text({ x: "37", y: "5000" }),
-            "the boxes sent " + heard.got.length + " calls, or other texts" + S);
+        check(heard.got.length === 2 && text(heard.got[0].arg) === text({ zoom: ZOOM, x: "37", y: "0" })
+            && text(heard.got[1].arg) === text({ zoom: ZOOM, x: "37", y: "5000" }), "the boxes sent " + heard.got.length + " calls, or other texts" + S);
         await previews(s, d, windowOf(s, p, 37, 60), "the window at the picture's edge" + S);
         await press(q('button[data-ui="SettingResetButton"]', pan), PAN + "'s reset");
         await panReads(d, "0", "0", "after the reset");
@@ -494,7 +498,7 @@
         await B.press(x, "Enter", "Pan X");
         await gone("Enter");
         heard.stop();
-        check(heard.got.length === 1 && text(heard.got[0].arg) === text({ x: "52", y: "0" }), "Enter sent " + text(heard.got.map(function (h) { return h.arg; })) + S);
+        check(heard.got.length === 1 && text(heard.got[0].arg) === text({ zoom: ZOOM, x: "52", y: "0" }), "Enter sent " + text(heard.got.map(function (h) { return h.arg; })) + S);
         await readsLine(s, r, "");
         out.notes.push(s.model + " frame 1 crc " + crc(frameOf(s, windowOf(s, p, 52, 0))));
         await B.sleep(1200);

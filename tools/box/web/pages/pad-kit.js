@@ -1763,7 +1763,8 @@
     // 393-406). The row picks that part when its parts go in, where
     // PadForge picks it at each measure and passes over a collapsed part,
     // so a part that fills and comes and goes in a row with a slider is
-    // not ported here.
+    // not ported here. A part marked data-folds makes the row one that
+    // folds (foldingRow, below).
     function settingRow(o) {
         o = o || {};
         var row = h("div", "setting-row");
@@ -1801,9 +1802,137 @@
                 if (part === flex) after = true;
             }
             if (value && !placed && value.parentNode === row) row.removeChild(value);
+            if (!row.hasAttribute("data-folding") && parts.some(function (p) { return p.hasAttribute("data-folds"); })) foldingRow(row);
             return row;
         };
         return row;
+    }
+
+    // A row with a part marked data-folds (SettingRow.Folds, 63-76 at
+    // d4599970c, as the numbers in here are): when its parts have no room on
+    // one line, the marked ones go to a line under the others. When even
+    // then the label has less than 160 beside the controls, it has a line to
+    // itself, its words come next, and the controls stand under them. A list
+    // that stays first leaves out its tag. The parts are read at the widths
+    // they ask for, and controls/controls.css (Folds) lays the lines out by
+    // the classes and sizes set here. On the label, data-column is the width
+    // it has on a row of one line, its margin with it (SettingRow.Column),
+    // and on a marked part data-least is the least it keeps (its MinWidth).
+    function foldingRow(row) {
+        var ROOM = 160, GAP = 12, seen = [], last = "";   // FoldRoom, EndGap
+        row.setAttribute("data-folding", "");
+        function read() {
+            row.classList.remove("folded", "label-over", "tag-out");
+            row.classList.add("measuring");
+            var parts = [];
+            Array.prototype.forEach.call(row.children, function (el) {
+                if (!el.getClientRects().length) return;
+                var look = getComputedStyle(el), docked = el.classList.contains("quiet-reset") || el.getAttribute("data-dock") === "right";
+                var margin = docked ? 0 : parseFloat(look.marginLeft) + parseFloat(look.marginRight);
+                parts.push({
+                    el: el, docked: docked, folds: !docked && el.hasAttribute("data-folds"), margin: margin, lift: parseFloat(look.marginTop),
+                    fills: el.hasAttribute("data-fills") || el.classList.contains("ui-combo"),
+                    width: el.offsetWidth + margin, column: +el.getAttribute("data-column") || 0, least: +el.getAttribute("data-least") || 0
+                });
+            });
+            // What a list needs: all but its tag.
+            row.classList.add("tag-out");
+            parts.forEach(function (p) { p.bare = p.fills && !p.folds ? p.el.offsetWidth + p.margin : p.width; });
+            row.classList.remove("tag-out", "measuring");
+            return parts;
+        }
+        // The least the part that gives way takes (FoldLeast, 319-334).
+        function leastOf(p) { return p.folds ? Math.max(p.least + p.margin, Math.min(ROOM + p.margin, p.width)) : p.bare; }
+        function sum(parts) { return parts.reduce(function (n, p) { return n + p.width; }, 0); }
+
+        // The widths the last look left the row and its parts with.
+        function widths() {
+            return [row].concat(Array.prototype.slice.call(row.children)).map(function (el) { return el.offsetWidth; }).join(" ");
+        }
+
+        // The row is looked at anew when its words or parts change, and when
+        // it or a part takes another width than the last look left, as the
+        // label does under the rules for a narrow page. One that is not
+        // shown is looked at once it is.
+        function layout() {
+            last = "";
+            if (!row.clientWidth) return;
+            arrange(row.clientWidth);
+            Array.prototype.forEach.call(row.children, function (el) {
+                if (seen.indexOf(el) >= 0) return;
+                seen.push(el);
+                sizer.observe(el);
+            });
+            last = widths();
+        }
+
+        function arrange(width) {
+            var parts = read(), label = parts[0], folded = false, over = false, bare = false;
+            var ends = row.matches('[data-ends]:not([data-ends="false"]), [data-setting-row-ends] *:not([data-ends="false"])');
+            var down = parts.filter(function (p) { return p.folds; }), docked = sum(parts.filter(function (p) { return p.docked; }));
+
+            // One line of the row (MeasureLine and MeasureEnds): what stands
+            // on it, whether its controls stand at its end, and whether its
+            // parts at their least have the room.
+            function line() {
+                var on = parts.filter(function (p) { return !(over && p === label) && !(folded && p.folds); });
+                var fills = on.filter(function (p) { return p.fills && !p.docked; });
+                var fill = fills.filter(function (p) { return !p.folds; })[0] || fills[0] || null;
+                var atEnd = ends || (folded && !fill), controls = on.filter(function (p) { return !p.docked && p !== label; });
+                var gap = atEnd && controls.length && docked ? GAP : 0;
+                var fixed = sum(controls.filter(function (p) { return p !== fill; })) + docked + gap;
+                var lead = over ? 0 : atEnd ? Math.min(label.width, ROOM + label.margin) : label.column || label.width;
+                bare = !!fill && !fill.folds && width - fixed - fill.width < lead - 0.5;
+                var need = lead + fixed + (!fill ? 0 : fill.folds || bare ? leastOf(fill) : fill.width);
+                return { fill: fill, atEnd: atEnd, gap: gap, controls: controls, fits: need <= width + 0.5 };
+            }
+            var now = line();
+            if (!now.fits && down.length) { folded = true; now = line(); }
+            if (!now.fits && now.atEnd) { over = true; now = line(); }
+            row.classList.toggle("folded", folded);
+            row.classList.toggle("label-over", over);
+            row.classList.toggle("tag-out", bare);
+            row.style.setProperty("--FoldKeep", (now.fill && now.fill.folds ? leastOf(now.fill) - now.fill.margin : 0) + "px");
+            if (!folded && !over) return;
+
+            // The columns: the label's takes the room, or on a row whose
+            // controls do not stand at its end the list does.
+            var grows = now.fill && !now.atEnd && !now.fill.folds;
+            var count = now.controls.length + parts.filter(function (p) { return p.docked; }).length;
+            // The second line (SecondLine, SecondEnd and ArrangeSecond):
+            // words that bring a margin over themselves are the label's and
+            // stand under it, and a control stands under the controls.
+            var words = down.some(function (p) { return p.lift > 0; }), past = ends ? docked + now.gap : 0;
+            var fill = down.filter(function (p) { return p.fills; })[0], others = sum(down.filter(function (p) { return p !== fill; }));
+            var list = now.controls[now.controls.length - 1];
+            var under = !list ? width : ends ? (bare && list === now.fill ? list.bare : list.width) - list.margin : width - label.width;
+            var sizes = {
+                "--FoldColumns": grows ? "auto minmax(0, 1fr)" + (count > 1 ? " repeat(" + (count - 1) + ", auto)" : "")
+                    : "minmax(0, 1fr)" + (count > 0 ? " repeat(" + count + ", auto)" : ""),
+                "--FoldLine": getComputedStyle(row).minHeight,
+                "--FoldRow": !over ? 1 : folded && words ? 3 : 2,
+                "--FoldSecond": over && !words ? 3 : 2,
+                "--FoldGap": now.gap + "px",
+                "--FoldPast": past + "px",
+                "--FoldUnder": (fill ? 0 : Math.min(under, width - past)) + "px",
+                "--FoldRest": (fill ? past + others + fill.margin : 0) + "px",
+                "--FoldDrop": "0px"
+            };
+            Object.keys(sizes).forEach(function (k) { row.style.setProperty(k, sizes[k]); });
+            if (!words) return;
+            // The margin over the words kept them off the row's edge. Under
+            // the label they move up into it by the room the label leaves
+            // under itself, and keep the rest.
+            var first = down.filter(function (p) { return p.lift > 0; })[0], look = getComputedStyle(label.el);
+            var room = first.el.getBoundingClientRect().top - row.getBoundingClientRect().top - label.el.offsetHeight - parseFloat(look.marginTop) - parseFloat(look.marginBottom);
+            row.style.setProperty("--FoldDrop", Math.max(0, first.lift - Math.floor(Math.max(0, room) / 2)) + "px");
+        }
+
+        var sizer = new ResizeObserver(function () { if (widths() !== last) layout(); });
+        sizer.observe(row);
+        new MutationObserver(layout).observe(row, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ["hidden"] });
+        row.addEventListener("input", layout);
+        if (document.fonts && document.fonts.ready) document.fonts.ready.then(layout);
     }
 
     // SettingRow.Fills on a control the page's upgrade replaces, as the

@@ -444,7 +444,7 @@ public sealed class GraphWriter
     /// <summary>A value written as a JSON string, number, bool or null.
     /// A culture is written as its name: the pages bind a culture only to
     /// match a language row and to set a row's Language (SettingsPage.xaml
-    /// 343-354), and its own members are the framework's formats.</summary>
+    /// 347-358), and its own members are the framework's formats.</summary>
     public static bool IsScalar(object v) =>
         v is null or string or bool or char or Enum or byte or sbyte or short or ushort or int or uint
             or long or ulong or decimal or float or double or Guid or DateTime or DateTimeOffset or TimeSpan

@@ -463,6 +463,39 @@
             + (cut ? "" : ", and its words are not cut short"));
     }
 
+    // Holds a row that folds when its parts have no room on one line
+    // (pages/pad-kit.js, foldingRow), once the page has drawn its width: each
+    // part stands inside the row and clear of the others, and a fresh look of
+    // the row, which an input event starts, leaves them where they are.
+    async function rowHolds(row, parts, what) {
+        await new Promise(function (resolve, reject) {
+            var left = 4, timer = setTimeout(function () { reject(new Error("the page draws no frames for " + what)); }, 5000);
+            (function next() {
+                if (left-- > 0) requestAnimationFrame(next);
+                else { clearTimeout(timer); resolve(); }
+            })();
+        });
+        function places() {
+            return parts.map(function (p) {
+                var r = p.getBoundingClientRect();
+                return [r.left, r.right, r.top, r.bottom].map(Math.round);
+            });
+        }
+        var room = row.getBoundingClientRect(), now = places();
+        now.forEach(function (r, i) {
+            var name = parts[i].className;
+            if (r[1] <= r[0] || r[0] < room.left - 1 || r[1] > room.right + 1 || r[2] < room.top - 1 || r[3] > room.bottom + 1)
+                throw new Error(what + ": " + name + " stands outside the row, " + r[0] + " to " + r[1] + " in " + Math.round(room.left) + " to " + Math.round(room.right));
+            now.slice(i + 1).forEach(function (q, k) {
+                if (Math.min(r[1], q[1]) - Math.max(r[0], q[0]) > 1 && Math.min(r[3], q[3]) - Math.max(r[2], q[2]) > 1)
+                    throw new Error(what + ": " + name + " stands on " + parts[i + 1 + k].className);
+            });
+        });
+        row.dispatchEvent(new Event("input"));
+        var then = places();
+        if (String(then) !== String(now)) throw new Error(what + " did not fold anew by itself, its parts stood at " + now.join(" | ") + " and belong at " + then.join(" | "));
+    }
+
     // Has the browser behave as one on a touch screen, or ends that (cdp.py
     // touchcall).
     async function touchScreen(on) {
@@ -826,6 +859,6 @@
         sleep: sleep, deadline: deadline, step: step, waitFor: waitFor, reachable: reachable, click: click,
         leave: leave, typeThenLeave: typeThenLeave, typeLive: typeLive, slide: slide, press: press, key: key, drag: drag, mouse: mouse, mouseDrag: mouseDrag,
         dragHold: dragHold, dragEvent: dragEvent, focusPage: focusPage, comboPick: comboPick,
-        openList: openList, listAtRest: listAtRest, pressChevron: pressChevron, editComboType: editComboType, editComboPick: editComboPick, comboShows: comboShows, toViewBottom: toViewBottom, viewSize: viewSize, cutOnPhone: cutOnPhone, touchScreen: touchScreen, touchDrag: touchDrag, hearFinger: hearFinger, typeKeys: typeKeys, fresh: fresh, listen: listen, tap: tap, holdKey: holdKey, asks: asks, result: result, fadesIn: fadesIn, section: section, ownOffer: ownOffer, dropRecording: dropRecording
+        openList: openList, listAtRest: listAtRest, pressChevron: pressChevron, editComboType: editComboType, editComboPick: editComboPick, comboShows: comboShows, toViewBottom: toViewBottom, viewSize: viewSize, cutOnPhone: cutOnPhone, rowHolds: rowHolds, touchScreen: touchScreen, touchDrag: touchDrag, hearFinger: hearFinger, typeKeys: typeKeys, fresh: fresh, listen: listen, tap: tap, holdKey: holdKey, asks: asks, result: result, fadesIn: fadesIn, section: section, ownOffer: ownOffer, dropRecording: dropRecording
     };
 })(window);

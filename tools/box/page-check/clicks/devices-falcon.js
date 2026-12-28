@@ -1,5 +1,5 @@
 // Drives a Novint Falcon on a box: Settings' Drive Novint Falcon with its
-// two buttons (Views/SettingsPage.xaml 1273-1309, pages/settings.js), the
+// two buttons (Views/SettingsPage.xaml 1277-1313, pages/settings.js), the
 // Falcon's row on the Devices page with its line, its handle, its axes and
 // its buttons, and Calibrate Reach (Views/DevicesPage.xaml 1098-1099,
 // 1464-1476 and 2823-2831, pages/devices.js).
@@ -39,6 +39,10 @@
 // leaves the switch on. After a restart of the box, { "sdk", "part": "kept" }
 // checks that the box opened the Falcon again by itself with the library
 // chosen and the reach measured, and turns the switch off.
+//
+// With { "part": "words" } and no SDK the run checks the row, its report and
+// the address of the download button on a box that has no library, and
+// chooses none.
 //
 // The switch must be off when the run starts, with no library chosen and no
 // force-dimension folder beside the box's program. It ends off with the page
@@ -186,6 +190,15 @@
                 + ". Remove the force-dimension folder beside the program and start the program again before this run");
         }
         await reports([NONE], true, "the words for no library after a look for one");
+        // On a narrower page they stand under the switch, never in a column
+        // too narrow to read.
+        var st = statusEl(), row = st.closest(".setting-row");
+        for (var wide of [1024, 700, 360]) {
+            await B.viewSize(wide, 900);
+            await B.rowHolds(row, [q(".st-label", row), switchOf(), st, q(".quiet-reset", row)], "the report's row at " + wide);
+            check(st.getBoundingClientRect().width >= 160, "the report has " + Math.round(st.getBoundingClientRect().width) + " pixels at " + wide);
+        }
+        await B.viewSize();
     }
     // The copy's path is in the box's own folder, wherever that is.
     function loadedLine() {
@@ -234,7 +247,7 @@
         check(text(qa("button", buttonsLine()).map(function (b) { return b.textContent; })) === text([CHOOSE, GET]), "the buttons are not Choose and Get");
         check(button(CHOOSE).title === CHOOSE_TIP && button(GET).title === GET_TIP, "a button's tooltip is not the box's");
         // The row's own margin of 2 and the panel's 2 (SettingsPage.xaml 21-23
-        // and 1296), and 12 after each button.
+        // and 1300), and 12 after each button.
         var row = q(".setting-row", item()).getBoundingClientRect(), first = button(CHOOSE).getBoundingClientRect(), second = button(GET).getBoundingClientRect();
         check(Math.abs(first.top - row.bottom - 4) < 1 && Math.abs(second.left - first.right - 12) < 1, "the buttons stand " + (first.top - row.bottom)
             + " under the row and " + (second.left - first.right) + " apart");
@@ -357,7 +370,8 @@
         } else out.notes.push("the box has no controller to put the Falcon on");
     }
 
-    async function whole() {
+    // The row with no library, and the address its button opens.
+    async function rowAlone() {
         await settingsRow();
 
         window.open = function (url, target, features) { window.__falconOpened = [url, target, features]; return null; };
@@ -365,6 +379,16 @@
         await B.waitFor(function () { return window.__falconOpened; }, 5000, "the download page's address");
         window.open = ownOpen;
         check(text(window.__falconOpened) === text([PAGE, "_blank", "noopener,noreferrer"]), "the address opened is " + text(window.__falconOpened));
+    }
+
+    async function words() {
+        await rowAlone();
+        await resetSwitch();
+        out.notes.push("the row, its report and the download page's address were read with no library, and none was chosen");
+    }
+
+    async function whole() {
+        await rowAlone();
 
         await choose(new File(["This is a text file.\n"], "box-click.txt", { type: "text/plain" }), "a text file");
         await reports([NO_LIBRARY], true, "the words for a file that is no library");
@@ -438,8 +462,8 @@
 
     try {
         if (!B || !M) throw new Error("the kit or the page's model is missing");
-        var parts = { leave: leave, kept: kept };
-        if (!args.sdk || (args.state && !CLOSED[args.state]) || (args.part && !parts[args.part]))
+        var parts = { leave: leave, kept: kept, words: words };
+        if ((!args.sdk && args.part !== "words") || (args.state && !CLOSED[args.state]) || (args.part && !parts[args.part]))
             throw new Error("--set-file gives no sdk, or --set names an unknown state or part");
         B.deadline(args.limitMs || 240000);
         await B.waitFor(function () { return vm() && devices(); }, 20000, "the graph");
