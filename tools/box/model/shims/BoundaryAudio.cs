@@ -57,8 +57,8 @@ namespace NAudio.Wave
 {
     /// <summary>NAudio's WASAPI player, over ALSA. The constructors are the
     /// two PadForge calls: Windows' default endpoint
-    /// (SoundMacroService.cs 465) and an endpoint of NAudio's list
-    /// (RumbleAudioService.cs 547, AudioPassthroughService.cs 3940). The
+    /// (SoundMacroService.cs 518) and an endpoint of NAudio's list
+    /// (RumbleAudioService.cs 547, AudioPassthroughService.cs 3957). The
     /// latency they give is not used: a shared stream has one buffer
     /// (AlsaOutput.LatencyMs).</summary>
     public class WasapiOut : IWavePlayer
@@ -231,7 +231,7 @@ namespace NAudio.Wave
         internal const int Rate = 48000;
 
         /// <summary>The buffer PadForge's endpoint players ask for
-        /// (RumbleAudioService.cs 547, AudioPassthroughService.cs 3940), the
+        /// (RumbleAudioService.cs 547, AudioPassthroughService.cs 3957), the
         /// shortest any player asks for.</summary>
         internal const int LatencyMs = 30;
 
@@ -861,7 +861,7 @@ namespace BoxModel
         /// <summary>Every endpoint of the list: its ID, its name, whether it
         /// captures, whether a loopback capture can hear it, the channels of
         /// its mix format and the container PadForge reads for it
-        /// (AudioPassthroughService.cs 4067).</summary>
+        /// (AudioPassthroughService.cs 4084).</summary>
         internal static System.Collections.Generic.List<(string Id, string Name, bool Capture, bool Loopback, int Channels, Guid Container)> Endpoints()
         {
             var all = new System.Collections.Generic.List<(string, string, bool, bool, int, Guid)>();

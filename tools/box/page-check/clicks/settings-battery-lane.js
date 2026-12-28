@@ -1,9 +1,9 @@
 // Checks that PadForge's battery walk runs on the box while no page is
 // connected. The walk runs every 5 s on PadForge's UI timer, which keeps it
-// even while the window cannot draw (InputService.cs 3648-3656,
+// even while the window cannot draw (InputService.cs 3626-3634,
 // InputService.UiPark.cs 16-21), and it writes Battery Alerts'
 // Notify at or Below to every device row as BatteryLowAt
-// (UpdateBatteryIndicators, InputService.cs 5720-5727), whether or not a
+// (UpdateBatteryIndicators, InputService.cs 5688-5695), whether or not a
 // device has a battery. The box's loop runs PadForge's timers with no page
 // (model/CoreHost.cs, Run).
 //

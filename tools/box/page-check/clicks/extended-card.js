@@ -157,8 +157,8 @@
         await B.sleep(500);
         check("Customize on shows the rows again", rowsShown() && !resetAll.disabled);
 
-        // 11. Force Feedback binds the config, and its reset sets it
-        // (SettingResets.cs 25).
+        // 11. Force Feedback binds the config, and its reset sets it to what
+        // the preset has (SettingResets.cs 25-43). Custom has it.
         var ffb = cfg().ForceFeedbackEnabled === true;
         await click(switches[1]);
         await until("Force Feedback flipped", function () { return cfg().ForceFeedbackEnabled === !ffb; });
@@ -166,6 +166,10 @@
         await click(resets[8]);
         await until("Force Feedback on", function () { return cfg().ForceFeedbackEnabled === true; });
         check("the Force Feedback reset turns it on", switches[1].checked === true);
+        var tipped = switches[1].closest("label"), label = switches[1].closest(".setting-row").querySelector(".pm-ext-label");
+        function tipOf(el) { return el.title || el.getAttribute("data-tip") || ""; }
+        check("the label and the switch say that a change gives the plain report",
+            /DirectInput force feedback/.test(tipOf(tipped)) && tipOf(label) === tipOf(tipped), [plain(tipOf(tipped)), plain(tipOf(label))]);
 
         // 12. Reset All: no name and no ids of the user's, no OEM override
         // and the preset's counts, shown again (ExtendedResetDefaults_Click).

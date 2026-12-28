@@ -17,11 +17,11 @@ public sealed partial class PageRoot
     /// <summary>The choices of the custom formats dialog's pickers
     /// (TelemetryChoices, CustomTelemetryFormatEditor.cs 289-336), which
     /// PadForge's markup reads as statics (CustomTelemetryFormatsDialog.xaml
-    /// 125, 143, 226 and 234).</summary>
+    /// 126, 144, 227 and 235).</summary>
     public TelemetryChoicesRoot TelemetryChoices { get; } = new();
 
     /// <summary>The entries of a macro variable's telemetry picker, which
-    /// PadForge's markup reads as a static (PadPage.xaml 14225-14229). The
+    /// PadForge's markup reads as a static (PadPage.xaml 14280-14284). The
     /// page writes the picked one back as the variable's
     /// TelemetryOption.</summary>
     public ObservableCollection<TelemetryChannelOption> TelemetryChannelOptions => PadForge.ViewModels.TelemetryChannelOptions.Items;

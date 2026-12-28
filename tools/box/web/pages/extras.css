@@ -1068,7 +1068,7 @@
 .ks-dialog .ks-profile { display: flex; flex-direction: column; align-items: flex-start; max-width: 100%; }
 .ks-dialog .ks-profile[hidden] { display: none; }
 .ks-dialog .ks-profile > .ui-button.ks-button { margin: 4px 0; }
-.ks-dialog .ui-button.ks-choose-profile { max-width: min(330px, 100%); }
+.ks-dialog .ui-button.ks-choose-profile { min-width: 0; max-width: min(330px, 100%); }
 .ks-dialog .ks-choose-words { display: block; min-width: 0; overflow: var(--NameCut); white-space: nowrap; text-overflow: ellipsis; }
 /* The pan (117-132): Pan 75 wide, X 9 wide with its letter at the end and
    6 after it, so the first box starts where the rows above start theirs,

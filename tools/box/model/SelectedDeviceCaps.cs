@@ -44,6 +44,7 @@ namespace PadForge.ViewModels
     {
         public bool hasAdaptiveTriggers { get; private set; }
         public FlydigiApexModel flydigiModel { get; private set; }
+        public bool gripsPlayTriggers { get; private set; }
         public bool hasLightbar { get; private set; }
         public bool lightbarIsDs4 { get; private set; }
         public bool hasIndicatorLeds { get; private set; }
@@ -80,7 +81,7 @@ namespace PadForge.ViewModels
         /// <summary>The record of the loop's locals, the route lines'
         /// routes, the hold offered and the Key Colors and LED Strips cards'
         /// visibility.</summary>
-        internal static SelectedDeviceCaps Of(bool hasAdaptiveTriggers, FlydigiApexModel flydigiModel,
+        internal static SelectedDeviceCaps Of(bool hasAdaptiveTriggers, FlydigiApexModel flydigiModel, bool gripsPlayTriggers,
             bool hasLightbar, bool lightbarIsDs4, bool hasIndicatorLeds, bool hasGuideLed, bool hasForceFeedback,
             bool hasGyro, bool hasGyroRate, bool hasMouse, bool hasIrPointer, bool hasImpulseTriggers,
             bool hasS2Mag, bool simulatesGyro, bool hasRumble, bool hasTouchpad, bool hasWheel,
@@ -91,6 +92,7 @@ namespace PadForge.ViewModels
             {
                 hasAdaptiveTriggers = hasAdaptiveTriggers,
                 flydigiModel = flydigiModel,
+                gripsPlayTriggers = gripsPlayTriggers,
                 hasLightbar = hasLightbar,
                 lightbarIsDs4 = lightbarIsDs4,
                 hasIndicatorLeds = hasIndicatorLeds,

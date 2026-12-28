@@ -3,8 +3,8 @@
    the box, and for the calls PadForge's code makes there. HIDMaestro.Core
    gets this library for kernel32.dll, advapi32.dll and cfgmgr32.dll, and
    PadForge's code for those and for user32.dll, winmm.dll, setupapi.dll,
-   hid.dll, winusb.dll, winscard.dll and shell32.dll (model/BoxCore.cs,
-   s_hmStandIns and s_standIns). Any other Windows library stays unresolved,
+   hid.dll, winusb.dll, winscard.dll, shell32.dll and avrt.dll
+   (model/BoxCore.cs, s_hmStandIns and s_standIns). Any other Windows library stays unresolved,
    so a call outside this set fails loudly instead of doing nothing.
 
    What each call stands in for, and the HIDMaestro code that makes it:
@@ -685,14 +685,16 @@ EXPORT HANDLE OpenThread(DWORD access, BOOL inherit, DWORD thread_id)
 }
 
 /* CreateBoundaryDescriptorW, the first step of the private namespace
-   HIDMaestro keeps its machine-wide mutexes in (AdminNamespace.cs 82-84 at
-   HIDMaestro 927e13db0). A controller's teardown takes one of them, the
-   registry ledger's (HMContext.cs 1311, RegistryLedger.cs 1260, LedgerLock.cs
-   95), to release records in the Windows registry that the box never writes.
+   HIDMaestro keeps its machine-wide objects in (AdminNamespace.cs 82-84 at
+   HIDMaestro e923c6de6). Two things ask for it on the box. A controller's
+   teardown takes a mutex to release its records in the Windows registry
+   (HMContext.cs 1414), and the box never writes any. The end of an import
+   asks whether a program is taking every HIDMaestro device off the machine
+   (UsbipServer.Plugout.cs 266, UsbipBackend.cs 883-893).
    The box has no namespaces, so the call fails with NULL, as Wine's does
    (dlls/kernelbase/security.c 918-922), here with ERROR_NOT_SUPPORTED.
-   HIDMaestro then ends the step with its own error (AdminNamespace.cs 83-84),
-   which the teardown catches (HMContext.cs 1311). */
+   HIDMaestro then ends the step with its own error (AdminNamespace.cs
+   83-84). The teardown catches it, and the import's end takes it for a no. */
 #define ERROR_NOT_SUPPORTED 50
 EXPORT HANDLE CreateBoundaryDescriptorW(const WCHAR *name, DWORD flags)
 {
@@ -977,10 +979,32 @@ EXPORT uint32_t timeEndPeriod(uint32_t period_ms)
     return 0;
 }
 
+/* AvSetMmThreadCharacteristicsW asks Windows' multimedia scheduler to keep
+   the calling thread on time, and AvRevertMmThreadCharacteristics ends that.
+   PadForge asks for it while it streams samples to a controller's grips
+   (HapticToneService.Triton.cs, Hurry). The box puts the thread ahead as
+   timeBeginPeriod does. The handle is only a yes. */
+EXPORT HANDLE AvSetMmThreadCharacteristicsW(const WCHAR *task, DWORD *index)
+{
+    (void)task;
+    (void)index;
+    run_ahead(1);
+    errno = 0;
+    return (HANDLE)(intptr_t)1;
+}
+
+EXPORT BOOL AvRevertMmThreadCharacteristics(HANDLE task)
+{
+    (void)task;
+    run_ahead(0);
+    errno = 0;
+    return 1;
+}
+
 /* SetThreadExecutionState keeps a Windows PC awake or lets it sleep again.
    PadForge calls it with ES_CONTINUOUS alone, so the PC may sleep after SDL's
-   video start, and ignores what it returns (InputManager.cs 1351-1354 and
-   2721-2725). The box has no Windows power manager and does not sleep, so
+   video start, and ignores what it returns (InputManager.cs 1397-1400 and
+   2767-2771). The box has no Windows power manager and does not sleep, so
    the call keeps the thread's flags and changes nothing else. It returns the
    flags the thread had before, ES_CONTINUOUS until a call sets others. */
 EXPORT DWORD SetThreadExecutionState(DWORD flags)
@@ -1298,7 +1322,7 @@ EXPORT BOOL SetFileInformationByHandle(HANDLE h, int info_class, const void *inf
    the same empty set, so destroying one frees nothing. The serial ports'
    class is the exception (the serial ports, below). HidD_GetHidGuid answers
    the HID interface class, 4d1e55b2-f16f-11cf-88cb-001111000030
-   (HIDMaestro DeviceManager.cs 396).
+   (HIDMaestro DeviceManager.cs 432).
 
    Pens are the exception. PadForge finds a pen tablet by walking the HID
    interface class (TabletNative.cs 83-117) and matches Raw Input's name of a
@@ -2000,7 +2024,7 @@ EXPORT BOOL GetCursorPos(POINT *point)
 }
 
 /* The pointer moved to a place on the screen, for the macro step Move Mouse
-   to Screen Position (CursorControlService.cs 49-59 and 289-293). The box
+   to Screen Position (CursorControlService.cs 49-59 and 311-315). The box
    has no pointer, and the place is on the screen of the computer it plugs
    into, whose size the box cannot learn, so the call fails as GetCursorPos
    does. */
@@ -4283,7 +4307,7 @@ static int pending_wait(int fd, OVERLAPPED *ov, DWORD ms)
    GetOverlappedResult or BoxWaitIo, which take the report on the caller's
    thread. With no OVERLAPPED the call waits for a report, and CancelIoEx
    from another thread ends that wait, as the headset jack watch uses it
-   (AudioPassthroughService.cs 1086-1103 and 5755-5772). ReadFile serves
+   (AudioPassthroughService.cs 1086-1103 and 5774-5791). ReadFile serves
    hidraw nodes, and the serial ports CreateFileW opened (port_read, below). */
 static int port_fd(HANDLE h);
 static BOOL port_read(int fd, void *buffer, DWORD length, DWORD *count, OVERLAPPED *ov);
@@ -4382,8 +4406,10 @@ EXPORT BOOL BoxWaitIo(HANDLE file, OVERLAPPED *ov, DWORD ms)
 /* GetOverlappedResult (Wine's dlls/kernelbase/file.c): a request still
    pending gives ERROR_IO_INCOMPLETE unless wait is set, and then the call
    waits for it to end. An ended request gives its count, and its error
-   from the status in Internal. Every request but a pending read ends
-   within its own call here. */
+   from the status in Internal. A read may be pending here, and a write that
+   BoxQueueWrite (below) was given. */
+static void queued_write_wait(int fd, OVERLAPPED *ov);
+
 EXPORT BOOL GetOverlappedResult(HANDLE file, OVERLAPPED *ov, DWORD *count, BOOL wait)
 {
     if (!ov) {
@@ -4396,7 +4422,9 @@ EXPORT BOOL GetOverlappedResult(HANDLE file, OVERLAPPED *ov, DWORD *count, BOOL 
     pthread_mutex_unlock(&io_lock);
     if (pending && wait)
         pending_wait(fd, ov, INFINITE);
-    else if (pending || (uint32_t)ov->Internal == STATUS_PENDING) {
+    else if (wait)
+        queued_write_wait(fd, ov);
+    if (wait ? !pending && (uint32_t)ov->Internal == STATUS_PENDING : pending || (uint32_t)ov->Internal == STATUS_PENDING) {
         errno = ERROR_IO_INCOMPLETE;
         return 0;
     }
@@ -4556,14 +4584,30 @@ EXPORT BOOL HidD_FlushQueue(HANDLE file)
     return !bad;
 }
 
+/* One report to a node, and the Win32 error of it. A descriptor opened for
+   reading only refuses a write with EBADF, where Windows answers
+   ERROR_ACCESS_DENIED. */
+static DWORD send_report(int fd, const uint8_t *report, uint16_t length)
+{
+    ssize_t n;
+    do
+        n = write(fd, report, length);
+    while (n < 0 && errno == EINTR);
+    return n >= 0 ? 0 : errno == EBADF ? ERROR_ACCESS_DENIED : hid_error(errno);
+}
+
+/* A report's turn in the queue of its node (below). */
+static int write_in_turn(int fd, const uint8_t *report, uint16_t length, DWORD *error);
+
 /* WriteFile on a hidraw node, as Windows' HID class answers it (device.c
    438-522): byte 0 names the output report, any byte for a device that
    numbers no reports, a buffer shorter than that report fails with
    ERROR_INVALID_PARAMETER, the report goes out at its own length, and the
    count is that length. A report with no ID goes to hidraw with 0 in byte
    0, which the kernel does not send (drivers/hid/usbhid/hid-core.c,
-   usbhid_output_report). The write ends within the call. A serial port's
-   write is port_write's (below). */
+   usbhid_output_report). The write ends within the call, behind those that
+   BoxQueueWrite (below) was given before. A serial port's write is
+   port_write's (below). */
 EXPORT BOOL WriteFile(HANDLE file, const void *buffer, DWORD length, DWORD *written, OVERLAPPED *ov)
 {
     if (written)
@@ -4598,19 +4642,287 @@ EXPORT BOOL WriteFile(HANDLE file, const void *buffer, DWORD length, DWORD *writ
     memcpy(out, buffer, want);
     if (!numbered)
         out[0] = 0;
-    ssize_t n;
-    do
-        n = write(fd, out, want);
-    while (n < 0 && errno == EINTR);
-    int e = errno;
+    DWORD error = 0;
+    if (!write_in_turn(fd, out, want, &error))
+        error = send_report(fd, out, want);
     free(out);
-    if (n < 0)
-        /* A descriptor opened for reading only refuses a write with EBADF,
-           where Windows answers ERROR_ACCESS_DENIED. */
-        return io_done(ov, e == EBADF ? ERROR_ACCESS_DENIED : hid_error(e), 0);
+    if (error)
+        return io_done(ov, error, 0);
     if (written)
         written[0] = want;
     return io_done(ov, 0, want);
+}
+
+/* ---- a stream's writes to a hidraw node ---- */
+
+/* hidraw sends one report a write, and the write ends when the device has
+   taken it: usbhid waits until the report has had its turn on the wire
+   (drivers/hid/usbhid/hid-core.c, usbhid_output_report, by way of
+   usb_interrupt_msg). A thread that writes report after report can come
+   back too late for every second turn. On Windows a 2026 Steam Controller's
+   Puck took about 250 reports a second that way, where it needs 258.
+
+   Two threads leave no gap: while one report is on the wire, the next one
+   waits behind it in the kernel. Two writes do not wait for each other,
+   since hidraw_write holds its lock for reading only (drivers/hid/hidraw.c).
+
+   The reports leave in the order they came in. A thread takes the next one
+   only when the thread before it waits for USB, which it does once its
+   report is in line (drivers/usb/core/message.c, usb_start_wait_urb:
+   usb_submit_urb, then the wait). That it sleeps says too little: while a
+   program opens a hidraw node, every write waits in hidraw_write before its
+   report has gone anywhere. */
+enum { WRITERS = 2 };
+
+struct queued_write
+{
+    OVERLAPPED *ov; /* the caller's, or NULL for a WriteFile that waits */
+    DWORD *end;     /* where that WriteFile looks for its end */
+    struct queued_write *next;
+    uint16_t length;
+    uint8_t report[];
+};
+
+struct write_queue
+{
+    int fd, own; /* the caller's number, and a duplicate of its descriptor */
+    int threads, closed;
+    const int *leaving; /* the thread whose report is on its way into the kernel */
+    pthread_cond_t work;
+    struct hid_layout layout;
+    struct queued_write *first, **last;
+    struct write_queue *next;
+};
+
+static pthread_mutex_t writes_lock = PTHREAD_MUTEX_INITIALIZER;
+static pthread_cond_t write_over = PTHREAD_COND_INITIALIZER;
+static struct write_queue *write_queues;
+
+/* Whether the thread behind this /proc/thread-self/wchan waits for USB: the
+   file has the name of the kernel's function that the thread sleeps in, and
+   0 while it runs. A kernel that names none gives 0 as well, and then each
+   report waits for the end of the one before it. */
+static int waits_for_usb(int wchan)
+{
+    char name[4];
+    return pread(wchan, name, sizeof name, 0) == sizeof name && !memcmp(name, "usb_", 4);
+}
+
+/* Under writes_lock: ends a queued write. It was pending, so its event is
+   set whatever its end, as Windows sets it. */
+static void write_ended(struct queued_write *w, DWORD error)
+{
+    if (w->ov) {
+        w->ov->InternalHigh = error ? 0 : w->length;
+        w->ov->Internal = status_of(error);
+        overlapped_event(w->ov, 1);
+    } else
+        w->end[0] = error;
+    free(w);
+    pthread_cond_broadcast(&write_over);
+}
+
+static void *write_reports(void *argument)
+{
+    struct write_queue *q = argument;
+    int wchan = open("/proc/thread-self/wchan", O_RDONLY | O_CLOEXEC);
+    pthread_setname_np(pthread_self(), "hid writes");
+    run_ahead(1);
+    pthread_mutex_lock(&writes_lock);
+    while (q->first || !q->closed) {
+        if (!q->first) {
+            pthread_cond_wait(&q->work, &writes_lock);
+            continue;
+        }
+        if (q->leaving && !waits_for_usb(q->leaving[0])) {
+            pthread_mutex_unlock(&writes_lock);
+            usleep(50);
+            pthread_mutex_lock(&writes_lock);
+            continue;
+        }
+        struct queued_write *w = q->first;
+        q->first = w->next;
+        if (!q->first)
+            q->last = &q->first;
+        q->leaving = &wchan;
+        pthread_mutex_unlock(&writes_lock);
+        DWORD error = send_report(q->own, w->report, w->length);
+        pthread_mutex_lock(&writes_lock);
+        if (q->leaving == &wchan)
+            q->leaving = NULL;
+        write_ended(w, error);
+    }
+    int last = !--q->threads;
+    pthread_mutex_unlock(&writes_lock);
+    if (wchan >= 0)
+        close(wchan);
+    if (last) {
+        close(q->own);
+        pthread_cond_destroy(&q->work);
+        free(q);
+    }
+    return NULL;
+}
+
+/* Under writes_lock: the queue of a caller's number, or NULL. */
+static struct write_queue *writes_of(int fd)
+{
+    struct write_queue *q = write_queues;
+    while (q && q->fd != fd)
+        q = q->next;
+    return q;
+}
+
+/* Under writes_lock: a queue for a caller's number, with its threads. NULL
+   with errno set to a Win32 error when it cannot be. */
+static struct write_queue *begin_writes(int fd)
+{
+    struct write_queue *q = calloc(1, sizeof *q);
+    if (!q || read_layout(fd, &q->layout) != 0) {
+        int e = q ? errno : ERROR_NOT_ENOUGH_MEMORY;
+        free(q);
+        errno = e;
+        return NULL;
+    }
+    q->fd = fd;
+    q->own = fcntl(fd, F_DUPFD_CLOEXEC, 0);
+    q->last = &q->first;
+    pthread_cond_init(&q->work, NULL);
+    for (int i = 0; q->own >= 0 && i < WRITERS; i++) {
+        pthread_t t;
+        if (pthread_create(&t, NULL, write_reports, q) != 0)
+            break;
+        pthread_detach(t);
+        q->threads++;
+    }
+    if (!q->threads) {
+        if (q->own >= 0)
+            close(q->own);
+        pthread_cond_destroy(&q->work);
+        free(q);
+        errno = ERROR_NOT_ENOUGH_MEMORY;
+        return NULL;
+    }
+    q->next = write_queues;
+    write_queues = q;
+    return q;
+}
+
+/* Under writes_lock: puts a report at the end of the line. NULL with no
+   memory for it. */
+static struct queued_write *put_in_line(struct write_queue *q, const uint8_t *report, uint16_t length, OVERLAPPED *ov, DWORD *end)
+{
+    struct queued_write *w = malloc(sizeof *w + length);
+    if (!w)
+        return NULL;
+    memcpy(w->report, report, length);
+    w->ov = ov;
+    w->end = end;
+    w->length = length;
+    w->next = NULL;
+    q->last[0] = w;
+    q->last = &w->next;
+    pthread_cond_signal(&q->work);
+    return w;
+}
+
+/* CloseHandle ends the writes of a node's number: those that have not left
+   end as canceled, and the threads end with the write they are in. */
+static void end_writes(int fd)
+{
+    pthread_mutex_lock(&writes_lock);
+    for (struct write_queue **p = &write_queues; *p; p = &(*p)->next) {
+        struct write_queue *q = *p;
+        if (q->fd != fd)
+            continue;
+        *p = q->next;
+        while (q->first) {
+            struct queued_write *w = q->first;
+            q->first = w->next;
+            write_ended(w, ERROR_OPERATION_ABORTED);
+        }
+        q->last = &q->first;
+        q->closed = 1;
+        pthread_cond_broadcast(&q->work);
+        break;
+    }
+    pthread_mutex_unlock(&writes_lock);
+}
+
+/* For a WriteFile while its node has a queue: the report takes its place
+   behind those that wait, and the call returns when it has left. Returns 0
+   for a node with no queue. */
+static int write_in_turn(int fd, const uint8_t *report, uint16_t length, DWORD *error)
+{
+    pthread_mutex_lock(&writes_lock);
+    struct write_queue *q = writes_of(fd);
+    if (q) {
+        DWORD end = ERROR_IO_PENDING;
+        if (!put_in_line(q, report, length, NULL, &end))
+            end = ERROR_NOT_ENOUGH_MEMORY;
+        while (end == ERROR_IO_PENDING)
+            pthread_cond_wait(&write_over, &writes_lock);
+        error[0] = end;
+    }
+    pthread_mutex_unlock(&writes_lock);
+    return q != NULL;
+}
+
+/* For GetOverlappedResult: until a write has left, if its node has a queue. */
+static void queued_write_wait(int fd, OVERLAPPED *ov)
+{
+    pthread_mutex_lock(&writes_lock);
+    if (writes_of(fd))
+        while ((uint32_t)ov->Internal == STATUS_PENDING)
+            pthread_cond_wait(&write_over, &writes_lock);
+    pthread_mutex_unlock(&writes_lock);
+}
+
+/* WriteFile with an OVERLAPPED, for a stream of reports: the write is
+   pending (ERROR_IO_PENDING) when the call returns, the report leaves
+   behind those before it, and then the OVERLAPPED's event is set.
+   model/lines.json puts it in place of WriteFile where PadForge streams
+   samples to a 2026 Steam Controller (TritonPcmSupport.cs, TrySubmit),
+   which counts the reports that are still on their way. WriteFile (above)
+   sends its report within the call. The checks are WriteFile's. */
+EXPORT BOOL BoxQueueWrite(HANDLE file, const void *buffer, DWORD length, OVERLAPPED *ov)
+{
+    int fd = hid_fd(file);
+    if (fd < 0 || !ov) {
+        errno = fd < 0 ? ERROR_INVALID_HANDLE : ERROR_INVALID_PARAMETER;
+        return 0;
+    }
+    overlapped_event(ov, 0);
+    if (!buffer || !length)
+        return io_done(ov, ERROR_INVALID_USER_BUFFER, 0);
+    const uint8_t *report = buffer;
+    DWORD error = 0;
+    pthread_mutex_lock(&writes_lock);
+    struct write_queue *q = writes_of(fd);
+    if (!q)
+        q = begin_writes(fd);
+    if (!q)
+        error = (DWORD)errno;
+    else {
+        int numbered;
+        uint16_t want = report_length(&q->layout, HID_OUT, report[0], &numbered);
+        struct queued_write *w = NULL;
+        if (!want || length < want)
+            error = ERROR_INVALID_PARAMETER;
+        else if (!(w = put_in_line(q, report, want, ov, NULL)))
+            error = ERROR_NOT_ENOUGH_MEMORY;
+        else {
+            if (!numbered)
+                w->report[0] = 0;
+            ov->InternalHigh = 0;
+            ov->Internal = STATUS_PENDING;
+        }
+    }
+    pthread_mutex_unlock(&writes_lock);
+    if (error)
+        return io_done(ov, error, 0);
+    errno = ERROR_IO_PENDING;
+    return 0;
 }
 
 /* A feature or input report asked for by GET_REPORT, at the length of the
@@ -6300,15 +6612,17 @@ static HANDLE open_hid_path(const WCHAR *name, DWORD access, int *taken)
 }
 
 /* CloseHandle for a hidraw node's descriptor, for the callers that hold
-   it as an IntPtr (SdlDeviceWrapper.cs 3493-3523, AudioPassthroughService's
-   jack watch): its pending reads end as canceled, as a close ends them on
-   Windows, and the descriptor closes. Returns 1 when the handle was one. */
+   it as an IntPtr (SdlDeviceWrapper.cs 3541-3571, AudioPassthroughService's
+   jack watch): its pending reads and writes end as canceled, as a close
+   ends them on Windows, and the descriptor closes. Returns 1 when the handle
+   was one. */
 static int close_hid_fd(HANDLE handle)
 {
     int fd = hid_fd(handle);
     if (fd < 0)
         return 0;
     cancel_reads(fd, NULL, 0);
+    end_writes(fd);
     close(fd);
     return 1;
 }
@@ -8665,9 +8979,9 @@ static void read_hid(uint64_t id)
 /* Windows moves the pointer with a precision touchpad and clicks with its
    presses and taps, and Raw Input carries that as mouse input with no
    device (hDevice 0). PadForge turns the touchpad's mouse row to it
-   (InputManager.Step1.UpdateDevices.cs 681-715), so that row is where a
+   (InputManager.Step1.UpdateDevices.cs 683-717), so that row is where a
    mapping finds the touchpad's click. The touchpad's own row has none
-   (MappingDisplayResolver.cs 2089-2096). The box has no such pointer, so
+   (MappingDisplayResolver.cs 1998-2005). The box has no such pointer, so
    this gives its mouse input, read from the kernel's event node for the
    touchpad.
 
@@ -9013,10 +9327,10 @@ static void pad_ticks(void)
 }
 
 /* The foreground window, for PadForge's foreground probe (InputService.cs
-   2988-3002) and the On-Screen Keyboard's layout (OskWindows.cs 108-113,
+   2962-2976) and the On-Screen Keyboard's layout (OskWindows.cs 108-113,
    KbmHidKeyMap.cs 512-521). The box has no window in front, so
    GetForegroundWindow returns NULL, as Windows does while no window has the
-   activation. PadForge then reads itself as behind (InputService.cs 2996) and
+   activation. PadForge then reads itself as behind (InputService.cs 2970) and
    asks for thread 0's layout. */
 EXPORT HANDLE GetForegroundWindow(void)
 {
@@ -12722,7 +13036,7 @@ EXPORT BOOL PostThreadMessage(DWORD thread, uint32_t message, intptr_t wparam, i
 
 /* A macro's key step, a menu cell's key and a Text Block's Enter and Tab ask
    it for the key's scan code (InputManager.Step4b.EvaluateMacros.cs
-   8696-8701 and 8791-8796). */
+   9004-9009 and 9099-9104). */
 EXPORT DWORD MapVirtualKey(DWORD code, DWORD type)
 {
     return MapVirtualKeyW(code, type);

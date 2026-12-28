@@ -1060,17 +1060,15 @@
             }
             if (e.button !== 0 || pressable(e.target, v.frame, v.body)) return;
             e.preventDefault();
+            // The color plate takes its press for itself, so a drag in its
+            // square or its strip follows the color and the dialog stays
+            // where it is (ColorPickerControl.xaml.cs, SvCanvas_MouseDown
+            // and HueCanvas_MouseDown).
+            if (e.target.closest(".ui-color-sv, .ui-color-strip")) return;
             // DragMove (Window.cs 244-253) runs the system's move loop, which
             // holds the mouse: nothing in the window sees the pointer move
             // until the release, which the loop keeps for itself. So the
             // drag takes every move at the window, ahead of everything else.
-            // A press that a control took without marking it handled, such
-            // as the color plate's (ColorPickerControl.xaml.cs 103-108),
-            // keeps the color at the press point. In PadForge the loop's end
-            // takes the plate's capture away (HwndMouseInputProvider.cs
-            // 720-735), and the plate's drag ends on the next move with the
-            // button up (110-119). The page lets the release through, so the
-            // plate's pointerup ends it at once, with the same color.
             var x0 = e.clientX, y0 = e.clientY, left = v.left, top = v.top;
             function hold(ev) { ev.stopImmediatePropagation(); }
             function move(ev) {

@@ -1,5 +1,5 @@
 // Checks that the two links at the foot of Home's first page (Views/HomePage.xaml
-// 475-573) lead where their words say, also after a controller was plugged in
+// 478-576) lead where their words say, also after a controller was plugged in
 // or taken away while the page showed. The page draws the part again then and
 // sets the new words on the nodes it has (pages/home.js, morph). Pair a
 // Bluetooth controller goes to Devices. Start from a ready-made profile opens

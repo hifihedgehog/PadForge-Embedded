@@ -1,5 +1,5 @@
 // Clicks the Mappings list's fold of the devices that are not connected
-// (pages/pad-mappings.js, layoutList and headCell, PadPage.xaml 2223-2235)
+// (pages/pad-mappings.js, layoutList and headCell, PadPage.xaml 2228-2240)
 // on a box. The run takes two test joysticks, tools/linux-probe/
 // uinput-joystick.c with the IDs 1209:0001 and 1209:0002, and
 // runs in two phases around a step of its operator's.
@@ -25,7 +25,7 @@
     var args = window.__boxClick || {};
     var out = B.result("Views/PadPage.xaml");
     var startHash = location.hash, made = [], focused = false, keep = false, sized = false;
-    var LIST = "List", FOLD = "1 not connected"; // Pad_View_List and Pad_List_NotConnected_Format, Strings.resx 396 and 2463
+    var LIST = "List", FOLD = "1 not connected"; // Pad_View_List and Pad_List_NotConnected_Format, Strings.resx 398 and 2469
 
     function list(v) { return Array.isArray(v) ? v : []; }
     function shown(el) { if (!el) return false; var r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0; }

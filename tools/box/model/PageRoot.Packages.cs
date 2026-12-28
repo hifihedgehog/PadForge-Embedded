@@ -1,10 +1,10 @@
-// The Sound Packages and Icon Packages cards (PadPage.xaml 13488-13525 and
-// 17490-17544): the registries they list, with Add, Create and Remove. On
+// The Sound Packages and Icon Packages cards (PadPage.xaml 13543-13580 and
+// 17545-17599): the registries they list, with Add, Create and Remove. On
 // Windows a package is a file the user keeps where they choose, and the
 // registry names its path (SoundPackageManager.cs 9-27). On the box the
 // user's file comes from the page, so the box keeps it beside the program,
 // the place PadForge's own words give for packages that stay portable
-// (Pad_Audio_Packages_Desc, Strings.resx 4458) and where it lands a
+// (Pad_Audio_Packages_Desc, Strings.resx 4468) and where it lands a
 // profile's bundled packages (ProfileTransfer.cs 264-279), and registers
 // it there. Create writes the new package there as well, registers it, and
 // hands the page a copy, as a save dialog's file goes to the page
@@ -29,14 +29,14 @@ public sealed partial class PageRoot
 {
     /// <summary>The packages each card lists, as RefreshSoundPackages and
     /// RefreshIconPackages hand them to the cards' lists (PadPage.xaml.cs
-    /// 3117-3122 and 3180-3185).</summary>
+    /// 3127-3132 and 3190-3195).</summary>
     public IReadOnlyList<SoundPackageManager.PackageRef> SoundPackages => SoundPackageManager.Packages;
     public IReadOnlyList<IconPackageManager.PackageRef> IconPackages => IconPackageManager.Packages;
 
     partial void WirePackages()
     {
         // The page's lists follow each registry, as PadPage's do
-        // (PadPage.xaml.cs 557-562, 3111-3122 and 3174-3185).
+        // (PadPage.xaml.cs 557-562, 3121-3132 and 3184-3195).
         SoundPackageManager.RegistryChanged += (_, _) => Raise(nameof(SoundPackages));
         IconPackageManager.RegistryChanged += (_, _) => Raise(nameof(IconPackages));
     }
@@ -100,7 +100,7 @@ public sealed partial class PageRoot
     }
 
     /// <summary>The folder the program runs from, PadForge's AppDir
-    /// (SoundPackageManager.cs 345 and IconPackageManager.cs 420).</summary>
+    /// (SoundPackageManager.cs 355 and IconPackageManager.cs 430).</summary>
     static string ProgramFolder => AppDomain.CurrentDomain.BaseDirectory;
 
     /// <summary>The folder in it for the pictures, icons and sounds that a
@@ -158,7 +158,7 @@ public sealed partial class PageRoot
     /// macro, a profile and a copied setting can all name the same file, so a
     /// file stays while its name stands anywhere in the settings file. When
     /// that file is not there or was not read, or a copy of one that was not
-    /// read lies beside it (SettingsService.cs 663-671), nothing goes.
+    /// read lies beside it (SettingsService.cs 764-772), nothing goes.
     /// </summary>
     internal static void SweepKept(string folder, string settings, Action<string> log) =>
         Sweep(folder, _ => true, settings, "pictures, icons and sounds", log);

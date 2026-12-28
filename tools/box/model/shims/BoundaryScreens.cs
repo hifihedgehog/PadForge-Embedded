@@ -71,7 +71,7 @@ namespace PadForge
 
         public static System.Threading.Tasks.Task OrphanSweepTask { get; private set; }
 
-        /// <summary>App.xaml.cs 34 and 526-532: the UI culture the process
+        /// <summary>App.xaml.cs 34 and 514-520: the UI culture the process
         /// started under, before the saved language applies. The box's host
         /// takes it at the same point, through
         /// <see cref="CaptureStartupUICulture"/>. The box has no display
@@ -84,14 +84,14 @@ namespace PadForge
 
         internal static void TakeDisplayLanguage(System.Globalization.CultureInfo culture) => StartupUICulture = culture;
 
-        /// <summary>The command line's switches (App.xaml.cs 209), which
-        /// App reads at its start (359). The box's PadForge starts with
+        /// <summary>The command line's switches (App.xaml.cs 206), which
+        /// App reads at its start (356). The box's PadForge starts with
         /// none.</summary>
         internal static PadForge.Common.CommandLineSwitches.Request StartupRequest { get; private set; } =
             PadForge.Common.CommandLineSwitches.Parse(Array.Empty<string>());
 
-        /// <summary>App.xaml.cs 202: the arguments the process started
-        /// with, which App keeps at its start (358) and the update
+        /// <summary>App.xaml.cs 199: the arguments the process started
+        /// with, which App keeps at its start (355) and the update
         /// controller reads (UpdateController.cs 85). The box's PadForge
         /// starts with none, and the box's update reads its own marker
         /// (BoxUpdates.LaunchArgs).</summary>
@@ -117,7 +117,7 @@ namespace PadForge
         /// <summary>MainWindow.xaml.cs 57: the app's SettingsService, which
         /// pages and dialogs reach through Application.Current.MainWindow,
         /// the Extended card's Clone Device 1:1 among them (PadPage.xaml.cs
-        /// 6318-6321). It reads the services' own field, as PadForge's reads
+        /// 6363-6366). It reads the services' own field, as PadForge's reads
         /// the window's.</summary>
         public global::PadForge.Services.SettingsService SettingsService => Services?._settingsService;
     }

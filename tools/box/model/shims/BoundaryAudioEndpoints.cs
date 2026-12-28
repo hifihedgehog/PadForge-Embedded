@@ -43,7 +43,7 @@
 // - The mix format is 32-bit floats at 48000 Hz, the format PadForge's own
 //   mixer runs at (SoundMacroService.cs 36-37), in the fewest channels the
 //   device takes, two at least. A DualSense's takes four and no fewer, which
-//   PadForge feeds as four (AudioPassthroughService.cs 3917-3932).
+//   PadForge feeds as four (AudioPassthroughService.cs 3934-3949).
 // - A loopback capture hears a playback endpoint only on the kernel's
 //   loopback card, snd-aloop, whose playback on one device is captured on the
 //   other device's substream of the same number (sound/drivers/aloop.c
@@ -64,8 +64,8 @@
 //   An answer it cannot read it would ask for with every effects pass.
 // - An endpoint's property store holds one property, its container
 //   (PKEY_Device_ContainerId), which PadForge matches with a pad's HID node's
-//   to find the pad's own speaker (AudioPassthroughService.cs 3865-3914 and
-//   4050-4096). BoxHidDevices gives both from the USB device above them.
+//   to find the pad's own speaker (AudioPassthroughService.cs 3882-3931 and
+//   4067-4113). BoxHidDevices gives both from the USB device above them.
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -84,7 +84,7 @@ namespace NAudio.CoreAudioApi
         private const int ENotFound = unchecked((int)0x80070490);
 
         /// <summary>Every endpoint listed is active, so a mask without Active,
-        /// such as AudioPassthroughService.cs 3887's, lists none.</summary>
+        /// such as AudioPassthroughService.cs 3898's, lists none.</summary>
         public MMDeviceCollection EnumerateAudioEndPoints(DataFlow dataFlow, DeviceState dwStateMask)
         {
             var list = new List<MMDevice>();
@@ -210,7 +210,7 @@ namespace NAudio.CoreAudioApi
     }
 
     /// <summary>The part of NAudio's audio client PadForge reads
-    /// (AudioPassthroughService.cs 3924).</summary>
+    /// (AudioPassthroughService.cs 3941).</summary>
     public class AudioClient : IDisposable
     {
         private readonly MMDevice _device;
@@ -386,7 +386,7 @@ namespace NAudio.CoreAudioApi
     public class PropertyStore
     {
         // PKEY_Device_ContainerId, as PadForge names it
-        // (AudioPassthroughService.cs 4076-4080).
+        // (AudioPassthroughService.cs 4093-4097).
         private static readonly PropertyKey s_containerId = new(new Guid("8C7ED206-3F8A-4827-B3AB-AE9E1FAEFC6C"), 2);
 
         private readonly PropertyStoreProperty _container;

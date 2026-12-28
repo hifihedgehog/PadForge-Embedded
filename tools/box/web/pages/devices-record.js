@@ -126,7 +126,8 @@
     // text search on o.words are the shared list's (controls/controls.js,
     // listKeys). The theme's focus visual shows on a row the keyboard brought
     // the focus to. o.lit names the item's member that lights its row while
-    // true.
+    // true. o.under names the member whose sentence stands under the row's name
+    // while it has one, which is read out with the row too.
     function rowList(v, o) {
         var frame = h("div", "pr-cf-list");
         var scroll = h("div", "rd-scroll");
@@ -149,7 +150,23 @@
             var node = h("div", "rd-row");
             node.setAttribute("role", "listitem");
             node.setAttribute("aria-label", o.name(item));
-            node.appendChild(h("span", "rd-row-name", o.name(item)));
+            var name = h("span", "rd-row-name", o.name(item));
+            if (o.under) {
+                var both = h("div", "rd-row-both"), under = h("span", "rd-row-under");
+                both.appendChild(name);
+                both.appendChild(under);
+                node.appendChild(both);
+                var tell = function (sentence) {
+                    under.textContent = str(sentence);
+                    under.hidden = under.textContent === "";
+                    if (under.hidden) node.removeAttribute("aria-description");
+                    else node.setAttribute("aria-description", under.textContent);
+                };
+                tell(item[o.under]);
+                rowsSrc.watch(item, o.under, tell);
+            } else {
+                node.appendChild(name);
+            }
             node.appendChild(h("span", "rd-row-note", o.note(item)));
             var remove = button("rd-quiet", W.Common_Remove, function () { o.remove(item); });
             node.appendChild(remove);
@@ -374,18 +391,28 @@
         // and Register, DialogPrimaryButton, 10 after them. Enter in either
         // box registers. A phrase that registers clears both boxes and gives
         // the phrase box the focus (RegisterVoicePhraseDialog.xaml.cs
-        // 199-204).
-        var pressed = false;
-        function registered(now) {
-            if (!pressed || str(now) !== "") return;
+        // 199-204). One that is refused stays in its box, which gets the
+        // focus too, as RegisterButton_Click gives it, unless the user has
+        // gone elsewhere since the press.
+        var pressed = false, from = null;
+        function focusPhrase() {
             pressed = false;
             phrase.focus({ preventScroll: true });
         }
+        function registered(now) {
+            if (pressed && str(now) === "") focusPhrase();
+        }
+        function answered() {
+            var at = document.activeElement;
+            if (pressed && (at === from || !at || at === document.body)) focusPhrase();
+            pressed = false;
+        }
         function press(name) {
+            from = document.activeElement;
             pressed = phrase.value.trim() !== "";
             call(name);
             named.readBack();
-            phrase.readBack(registered);
+            phrase.readBack(answered);
         }
         var line = h("div", "rd-phrase-row");
         var phrase = textBox(v, "PhraseBoxText", {
@@ -417,6 +444,10 @@
             // 52).
             words: function (p) { return str(p.Phrase); },
             lit: "IsActive",
+            // The sentence that names a word the speech model does not know,
+            // so the phrase is never heard (RegisterVoicePhraseDialog.xaml
+            // 100-115).
+            under: "Unheard",
             remove: function (p) {
                 call("RemoveButton_Click", p);
                 phrase.focus({ preventScroll: true });

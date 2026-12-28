@@ -1,11 +1,11 @@
 // The language of the pages the box serves before anyone has signed in: the
 // Wi-Fi setup view, the first visit's view and the page server's two
 // refusals (PageServer.cs). PadForge has no such page. Its window opens in
-// Windows' display language (App.xaml.cs 278-284), and the box has no
+// Windows' display language (App.xaml.cs 275-281), and the box has no
 // display, so these open in the language of the browser that asks, English
 // where PadForge's table of languages has no row for it
 // (LanguageCatalog.cs). A language picked in PadForge's settings comes
-// first, as a saved one comes before Windows' (App.xaml.cs 534-550).
+// first, as a saved one comes before Windows' (App.xaml.cs 522-538).
 //
 // The two views are files of their own (web/setup.html and
 // web/first-visit.html) that hold their English. The box puts the

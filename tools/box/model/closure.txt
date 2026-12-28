@@ -289,7 +289,8 @@ PadForge.App/Services/GameSenseClient.cs
 PadForge.App/Services/WebControllerBindingPool.cs
 PadForge.App/Services/ControllerDatabaseUpdater.cs
 PadForge.App/Common/Input/MidiBackendLegacy.cs
-PadForge.App/Common/Input/UserEffectsDispatcher.Flydigi.cs
+PadForge.App/Common/Input/UserEffectsDispatcher.TriggerEffectPads.cs
+PadForge.App/Common/Input/ITriggerEffectPad.cs
 PadForge.App/Common/Input/UserEffectsDispatcher.cs
 PadForge.App/Common/Recording/RecordingKinds.cs
 PadForge.App/Services/CursorControlService.cs
@@ -298,7 +299,6 @@ PadForge.App/Common/Input/Flydigi/FlydigiApexSession.cs
 PadForge.App/Common/Input/GameModEffects.cs
 PadForge.App/Common/Input/GameModProtocol.cs
 PadForge.App/Common/Input/GameModSender.cs
-PadForge.App/Common/Input/AudioBassDetector.cs
 PadForge.App/Common/Input/AudioPassthroughService.PersonaOwnership.cs
 PadForge.App/Common/Input/Peripherals/VendorStateNotice.cs
 PadForge.App/Common/Input/WmiEventRuntime.cs
@@ -307,7 +307,6 @@ PadForge.App/Services/VendorUsbDriverInstaller.cs
 PadForge.App/Common/Input/DeferredRemoteToneQueue.cs
 PadForge.App/Common/Input/Ds4SbcEncoder.cs
 PadForge.App/Common/Input/MirrorDsp.cs
-PadForge.App/Common/Input/TritonPcmSupport.cs
 PadForge.App/Common/Input/ScreenColor/ScreenColorSource.cs
 PadForge.App/Common/Input/ScreenColor/ScreenCaptureWorker.cs
 PadForge.App/Common/Input/ScreenColor/StreamedScreen.cs

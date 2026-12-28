@@ -13,7 +13,7 @@
 // goes out on the next Flush with the value it holds then, so the newest value
 // wins and a burst of changes is one message per member. The host calls Flush
 // after each message from the page (Receive does) and once per pass of
-// PadForge's UI timer (InputService.cs 40 and 2557-2562, 33 ms).
+// PadForge's UI timer (InputService.cs 40 and 2534-2539, 33 ms).
 //
 // Two filters, F1 and F2 below. F1: a scalar member whose value equals the
 // last value this connection sent for it is not sent again, except as the
@@ -611,7 +611,7 @@ public sealed class Connection : IDisposable
             // A holder forgotten (F2), or whose member was last sent with
             // another value, hears nothing more from this list. The record
             // is read here, not the holder's getter: a getter can change its
-            // list as it is read (MacroItem.cs 4718-4735 rebuilds an empty
+            // list as it is read (MacroItem.cs 4861-4878 rebuilds an empty
             // list, Clear first), and a read inside the list's own change
             // raises that change again, without end.
             if (_ids.Find(holderId) == null || !_policy.ContainsKey(holderId)

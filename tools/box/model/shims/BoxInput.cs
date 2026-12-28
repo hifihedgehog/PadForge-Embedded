@@ -346,6 +346,7 @@ namespace BoxModel
         private readonly KbmDeviceCaps _keyCaps, _mouseCaps;
         private readonly Func<(KeySet Keys, byte Buttons)> _latched;
         private readonly Action<string> _line;
+        private readonly Action _allUp;
         private readonly Thread _thread;
         private readonly AutoResetEvent _wake = new(false);
         private readonly ManualResetEventSlim _rested = new(false);
@@ -373,9 +374,10 @@ namespace BoxModel
 
         /// <summary><paramref name="latched"/> gives the keys and buttons a
         /// Toggle Key, a Toggle Mouse Button or a menu cell of PadForge's still
-        /// holds (<see cref="LetGoOfOrphans"/>).</summary>
+        /// holds (<see cref="LetGoOfOrphans"/>), and <paramref name="allUp"/>
+        /// hears that everything was let go, on the thread that sends.</summary>
         public BoxTyping(IKbmHidSink keyboard, KbmDeviceCaps keyCaps, string keyboardId, IKbmHidSink mouse, KbmDeviceCaps mouseCaps, string mouseId,
-            Func<(KeySet, byte)> latched, Action<string> line)
+            Func<(KeySet, byte)> latched, Action<string> line, Action allUp = null)
         {
             _keys = new WatchedSink(keyboard);
             _moves = new WatchedSink(mouse);
@@ -383,6 +385,7 @@ namespace BoxModel
             _mouseCaps = mouseCaps;
             _latched = latched;
             _line = line;
+            _allUp = allUp;
             // The box has no window whose layout a key follows, so each key
             // is the picked layout's.
             _keyboard = new KbmHidKeyboard(_keys, keyCaps, keyboardId, InputManager.MaxPads, LayoutKeys.UsageOf);
@@ -550,6 +553,7 @@ namespace BoxModel
             _keyboard.ReleaseAll();
             _mouse.SetButtons(0, KbmCause.AllOwn);
             _rested.Set();
+            _allUp?.Invoke();
         }
 
         private void Handle(in Item item)
@@ -897,6 +901,26 @@ namespace BoxModel
 
         private void LetGoOfOrphans() => Volatile.Read(ref _typing)?.LetGoOfOrphans();
 
+        /// <summary>Everything the pair held is up, since the computer lost it
+        /// or stopped reading it. A Toggle Key or a Toggle Mouse Button that
+        /// was on goes off with it, so that the next press holds its key again
+        /// and does not only turn the toggle off. Nothing goes down again by
+        /// itself: the computer may have just started and wait for a
+        /// password. On the thread that sends, so the model's thread turns
+        /// them off, as it does when a macro is turned off (MacroItem.cs,
+        /// ClearVolatileLatches).</summary>
+        private void AllUp() => _scan?.Dispatcher.BeginInvoke(new Action(() => TogglesOff(_engine())));
+
+        /// <summary>Turns off each toggle of a key or a mouse button in the
+        /// macros of <paramref name="engine"/>.</summary>
+        internal static void TogglesOff(InputManager engine)
+        {
+            foreach (var macros in engine?.MacroSnapshots ?? Array.Empty<MacroItem[]>())
+                foreach (var macro in macros ?? Array.Empty<MacroItem>())
+                    foreach (var action in macro?.Actions.ToArray() ?? Array.Empty<MacroAction>())
+                        if (action != null) action.KeyToggleLatched = action.MouseToggleLatched = false;
+        }
+
         /// <summary>The computer's link to <paramref name="port"/> went down.
         /// True when the port is the pair's, whose keys are then let go. Runs
         /// under the port's lock, so it only passes the word on.</summary>
@@ -1070,7 +1094,7 @@ namespace BoxModel
                 keyboard = context.CreateController(keys, s_keyboardKey);
                 mouse = context.CreateController(moves, s_mouseKey);
                 typing = new BoxTyping(new HMControllerSink(keyboard), KbmDeviceCaps.For(keys), KeyboardId,
-                    new HMControllerSink(mouse), KbmDeviceCaps.For(moves), MouseId, Latched, _line);
+                    new HMControllerSink(mouse), KbmDeviceCaps.For(moves), MouseId, Latched, _line, AllUp);
                 lock (_lock)
                     if (!_gone && !_closed)
                     {

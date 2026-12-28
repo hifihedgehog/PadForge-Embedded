@@ -1,10 +1,10 @@
 // Checks three of the confirms the page asks itself, on a box: Remove on a
-// device row's X (Views/DevicesPage.xaml 472-478, RemoveDevice_Click,
-// DevicesPage.xaml.cs 577-594), Unassign on the X of a device's pill under
-// Driven by (Views/PadPage.xaml 2799-2806, UnassignDevice_Click and
-// AskToUnassign, PadPage.xaml.cs 2667-2688) and Save Current Setup Here in
-// a profile card's More (Views/ProfilesPage.xaml 376-378, OnSaveSetupHere,
-// MainWindow.xaml.cs 7176-7198). Each handler calls ConfirmDialog.Show,
+// device row's X (Views/DevicesPage.xaml 475-481, RemoveDevice_Click,
+// DevicesPage.xaml.cs 583-600), Unassign on the X of a device's pill under
+// Driven by (Views/PadPage.xaml 2805-2812, UnassignDevice_Click and
+// AskToUnassign, PadPage.xaml.cs 2677-2698) and Save Current Setup Here in
+// a profile card's More (Views/ProfilesPage.xaml 377-379, OnSaveSetupHere,
+// MainWindow.xaml.cs 7184-7206). Each handler calls ConfirmDialog.Show,
 // whose action stands in the danger look unless the caller asks for
 // another (ConfirmDialog.xaml 22, ConfirmDialog.xaml.cs 56-57). The page
 // asks each question itself (BoxDialogWindow.ask, pages/profiles.js
@@ -18,9 +18,9 @@
 // listed as skipped, with no record, and have a run of their own (yes,
 // below). Replace runs on a profile the run
 // makes through New Profile (OnNewProfile and CreateEmptyProfile,
-// MainWindow.xaml.cs 7078-7099), which is neither the default nor in force
+// MainWindow.xaml.cs 7086-7107), which is neither the default nor in force
 // (ShowsSaveHere, SettingsViewModel.cs 2706). The live setup goes into it
-// (MainWindow.xaml.cs 7193-7197), and the run deletes it at the end,
+// (MainWindow.xaml.cs 7201-7205), and the run deletes it at the end,
 // whatever happened before. A new profile holds no slot, so the run
 // records Save Current Setup Here only on a box with a slot, where the
 // card can show the change.
@@ -29,7 +29,7 @@
 // the run gives the X or More the focus as the browser does at a press,
 // and checks that the keyboard is back on it once the confirm has gone. A
 // row's X is transparent until the pointer is on its row
-// (DevicesPage.xaml 307-321). A script cannot move the pointer, so the run
+// (DevicesPage.xaml 310-324). A script cannot move the pointer, so the run
 // clicks the X where it stands.
 //
 // With yes in the settings, the ProductName of a test device that is
@@ -240,7 +240,7 @@
         await B.waitFor(function () { return !q(".pr-menu-popup"); }, 2000, "the card's menu to close");
     }
 
-    // Remove (DevicesPage.xaml 472-478), on the first row of the main
+    // Remove (DevicesPage.xaml 475-481), on the first row of the main
     // list, else on the first row of a fold, which the run opens with a
     // click on its line.
     async function removeAsked() {
@@ -298,7 +298,7 @@
         out.skipped.push({ file: DEVICES, line: 469, why: "the run answers the confirm without its Remove, which would forget the device and its settings" });
     }
 
-    // Unassign (PadPage.xaml 2799-2806), on the first slot that lists a
+    // Unassign (PadPage.xaml 2805-2812), on the first slot that lists a
     // device with an InstanceGuid, since the page asks about no other
     // (pages/pad.js askToUnassign).
     async function unassignAsked() {
@@ -463,7 +463,7 @@
         });
     }
 
-    // Save Current Setup Here (ProfilesPage.xaml 376-378) on the run's own
+    // Save Current Setup Here (ProfilesPage.xaml 377-379) on the run's own
     // profile: the three answers that send nothing, then Replace.
     async function saveHereAsked() {
         B.step("Save Current Setup Here");

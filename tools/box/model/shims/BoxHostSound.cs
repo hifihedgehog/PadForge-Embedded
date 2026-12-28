@@ -1,9 +1,9 @@
 // The computer's sound, at the box's edge. On Windows the games run beside
 // PadForge, and it hears them through a loopback capture of the default
 // playback device: Audio Rumble, its trigger motors and the audio modes of
-// the light bar (AudioBassDetector.cs 516-533), and the mirror
-// (AudioPassthroughService.cs 510-600, HapticToneService.cs 1563-1575,
-// WiiSpeakerService.cs 500-513). The box's games run on the computer it plugs
+// the light bar (AudioBassDetector.cs 573-728), and the mirror
+// (AudioPassthroughService.cs 510-600, HapticToneService.cs 1590-1603,
+// WiiSpeakerService.cs 513-527). The box's games run on the computer it plugs
 // into, whose sound comes over the cable to the sound card of a presented
 // controller. HIDMaestro hands that out as the computer sends it
 // (HMAudioOutput.FramesReceived). This class makes one stereo stream of it at

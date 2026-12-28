@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Writes StockLooks.g.cs, the colors and brushes of the dictionaries that
 PadForge's App.xaml merges into the application's resources (App.xaml
-15-285): WPF UI's theme dictionary, Light or Dark, its controls dictionary,
+15-286): WPF UI's theme dictionary, Light or Dark, its controls dictionary,
 and PadForge's own after them. The box loads no XAML, so it takes them from
 this file (StockLooks.cs).
 
@@ -183,7 +183,7 @@ def main():
     follows["Controls"] = controls_follows
     dicts.append(controls)
 
-    # App.xaml's merged dictionaries after the two of WPF UI (App.xaml 16-285).
+    # App.xaml's merged dictionaries after the two of WPF UI (App.xaml 16-286).
     app_root = ET.parse(os.path.join(app, "App.xaml")).getroot()
     rd = app_root.find(P + "Application.Resources/" + P + "ResourceDictionary")
     app_merged = merged_of(rd)

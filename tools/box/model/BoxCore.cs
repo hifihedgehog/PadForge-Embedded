@@ -28,7 +28,7 @@ namespace BoxModel
         /// stand-in library answers (winshim.c). Any other Windows library stays
         /// unresolved, so a call into it fails loudly.</summary>
         static readonly string[] s_standIns = { "user32.dll", "kernel32.dll", "winmm.dll",
-            "setupapi.dll", "hid.dll", "winusb.dll", "cfgmgr32.dll", "winscard.dll", "shell32.dll", "advapi32.dll" };
+            "setupapi.dll", "hid.dll", "winusb.dll", "cfgmgr32.dll", "winscard.dll", "shell32.dll", "advapi32.dll", "avrt.dll" };
         /// <summary>The Windows libraries whose calls from HIDMaestro.Core the
         /// stand-in library answers.</summary>
         static readonly string[] s_hmStandIns = { "kernel32.dll", "advapi32.dll", "cfgmgr32.dll" };
@@ -234,8 +234,8 @@ namespace BoxModel
         /// names the serial number of each device that comes or goes
         /// (SDL_hidapijoystick.c 1187 and 1200), and that of a pad with
         /// Bluetooth is its address. PadForge's lines about a pad's radio have
-        /// it too (InputManager.Step2.UpdateInputStates.cs 818-845,
-        /// AudioPassthroughService.cs 3768, PsMoveDirectService.cs 748). People
+        /// it too (InputManager.Step2.UpdateInputStates.cs 821-848,
+        /// AudioPassthroughService.cs 3785, PsMoveDirectService.cs 748). People
         /// pass their log on when something fails, so it stays out.</summary>
         static readonly Regex s_private = new(
             @"(?<=\bserial=)[^\s,)]{4,}|(?<=\bserial )(?!none\b)[^\s,]+(?=,|$)|(?<=\baddress )[0-9A-F]{12}\b"
@@ -472,9 +472,11 @@ namespace BoxModel
         /// which MainWindow runs after it (MainWindow.xaml.cs 2704-2721 and
         /// 3287 at bb59658c8), the watch for what types or clicks on the computer the
         /// box plugs into (BoxInput), and the watch for controllers its USB
-        /// port left out (CableRoom).</summary>
+        /// port left out (CableRoom). The Apex 4 is asked for before the
+        /// engine too, since SDL claims it at its first scan.</summary>
         public void Start()
         {
+            BoxApex4.GiveBackBeforeSdl(ViewModel.Settings.FlydigiScreenBindings.ToArray());
             _services.Start();
             _services.GiveBackApex4();
             _input.Start();

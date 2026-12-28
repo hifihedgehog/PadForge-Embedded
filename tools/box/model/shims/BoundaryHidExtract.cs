@@ -7,7 +7,7 @@ extern alias hmcore;
 // opens each one, and builds a report descriptor back from the preparsed
 // data, since hid.dll hands no program the device's own
 // (HidDeviceEnumerator.cs 137-238 and HidDescriptorReconstructor.cs 101-528
-// at HIDMaestro 927e13db0). The kernel hands every program the descriptor in
+// at HIDMaestro e923c6de6). The kernel hands every program the descriptor in
 // the HID device's report_descriptor attribute, so the box rebuilds nothing.
 // Those are the bytes the kernel's own HID drivers and hidraw go by: the
 // device's, or the corrected ones where a kernel driver corrects its device's
@@ -15,7 +15,7 @@ extern alias hmcore;
 // at raspberrypi-linux c9052a6, which hid_open_report sets from the driver's
 // report_fixup). The box reads each device from sysfs and gives it to
 // HIDMaestro's own next step, FromDevice, which makes the profile of a device
-// read elsewhere (HMDeviceExtractor.cs 83-168). The profile's names, ids,
+// read elsewhere (HMDeviceExtractor.cs 83-171). The profile's names, ids,
 // kind, bus and device model are HIDMaestro's work from there on, and so is
 // its JSON (215-254). Only the members PadForge's code calls are declared.
 using System.Globalization;

@@ -17,7 +17,11 @@
 // comes by itself, and has the port after another start. A row mapped again:
 // the default slot is told which change of the pad's preset lets it on, and
 // that change alone brings it. Last, the pad unplugged: its slot's place on
-// the port stays free. Returns 0 when all of it holds, else 7.
+// the port stays free. Two runs of its own beside all this end with a key and
+// a mouse button held, one on an exception and one by Environment.Exit, and
+// each must let go of both first. Returns 0 when all of it holds, else 7.
+//
+// CoreCheck --kbm SDL_LIBRARY throw|exit is such a run by itself.
 using System.Buffers.Binary;
 using System.Diagnostics;
 using System.Globalization;
@@ -57,8 +61,12 @@ static class KbmCheck
         string winshim = Path.Combine(Path.GetDirectoryName(sdl), "libwinshim.so");
         s_settings = CoreCheck.SettingsOfItsOwn();
         BoxModel.BoxCore.Prepare(sdl, File.Exists(winshim) ? winshim : null, Console.WriteLine, _ => { });
-        var port = new KbmPort();
-        var core = new BoxModel.BoxCore(() => port, AppContext.BaseDirectory);
+        string how = args.Length > 2 ? args[2] : null;
+        var port = new KbmPort { Prints = how != null };
+        // The runs of Ending serve their devices at the same time, so the
+        // sockets lie beside the settings each run has of its own.
+        var core = new BoxModel.BoxCore(() => port, Path.GetDirectoryName(Path.GetFullPath(s_settings)));
+        var ends = how == null ? new[] { new Ending(sdl, "throw"), new Ending(sdl, "exit") } : Array.Empty<Ending>();
         try
         {
             core.Create();
@@ -66,7 +74,8 @@ static class KbmCheck
             core.Pump(TimeSpan.FromSeconds(1));
             core.Start();
             core.Pump(TimeSpan.FromSeconds(2));
-            Check(core, port);
+            if (how != null) EndWhileHeld(core, port, how);
+            else Check(core, port);
         }
         catch (Exception e)
         {
@@ -76,14 +85,90 @@ static class KbmCheck
         {
             core.Input.Stop();
         }
+        foreach (var end in ends) end.Judge();
         Console.WriteLine("RESULT " + (s_failed == 0 ? "all of it holds" : s_failed + " did not hold"));
         return s_failed == 0 ? 0 : 7;
     }
 
-    static void Check(BoxModel.BoxCore core, KbmPort port)
+    /// <summary>A run of this program that ends with Left Shift and the left
+    /// mouse button held. It has settings of its own, and its port prints
+    /// every report it reads.</summary>
+    sealed class Ending
+    {
+        readonly string _how, _folder = Directory.CreateTempSubdirectory("kbmcheck").FullName;
+        readonly Process _run;
+        readonly List<string> _said = new();
+
+        internal Ending(string sdl, string how)
+        {
+            _how = how;
+            var start = new ProcessStartInfo(Environment.ProcessPath) { RedirectStandardOutput = true, RedirectStandardError = true };
+            foreach (string arg in new[] { "--kbm", sdl, how }) start.ArgumentList.Add(arg);
+            start.Environment[PadForge.Services.SettingsService.BenchSettingsFileVariable] = Path.Combine(_folder, "PadForge.xml");
+            _run = new Process { StartInfo = start };
+            DataReceivedEventHandler take = (_, e) => { if (e.Data != null) lock (_said) _said.Add(e.Data); };
+            _run.OutputDataReceived += take;
+            _run.ErrorDataReceived += take;
+            _run.Start();
+            _run.BeginOutputReadLine();
+            _run.BeginErrorReadLine();
+        }
+
+        /// <summary>The last report of each of the two before the end began
+        /// holds its key or button, and the last one after it holds
+        /// none.</summary>
+        internal void Judge()
+        {
+            bool over = _run.WaitForExit(120_000);
+            if (!over) _run.Kill(true);
+            _run.WaitForExit();
+            string[] said;
+            lock (_said) said = _said.ToArray();
+            int at = Array.FindIndex(said, l => l.StartsWith("ENDS "));
+            var before = said.Take(at);
+            var after = said.Skip(at < 0 ? said.Length : at);
+            static string Last(IEnumerable<string> lines, string ids) => lines.LastOrDefault(l => l.StartsWith("REPORT " + ids + " "))?[17..] ?? "none";
+            static bool Up(string report) => report.Length > 4 && report.All(c => c == '0');
+            string key = Last(before, Keyboard), button = Last(before, Mouse), key2 = Last(after, Keyboard), button2 = Last(after, Mouse);
+            Expect("a program that ends " + (_how == "throw" ? "on an exception" : "by an exit") + " lets go of a held key and button",
+                over && _run.ExitCode == (_how == "throw" ? 134 : 3) && key.StartsWith("02") && button.StartsWith("01") && Up(key2) && Up(button2),
+                key + " and " + button + ", then " + key2 + " and " + button2 + ", exit " + _run.ExitCode);
+            if (at < 0) foreach (string line in said.TakeLast(12)) Console.WriteLine("  " + _how + ": " + line);
+            Directory.Delete(_folder, true);
+        }
+    }
+
+    /// <summary>What such a run does. It returns when the pad does not come
+    /// or the end does not.</summary>
+    static void EndWhileHeld(BoxModel.BoxCore core, KbmPort port, string how)
+    {
+        if (Plugged(core, out _, out _, out IntPtr stick) is not { } pad) return;
+        core.CreateController(VirtualControllerType.KeyboardMouse, pad.InstanceGuid);
+        // The new slot loads its device's rows in a turn of its own, after
+        // the one that made it.
+        core.Pump(TimeSpan.FromSeconds(1));
+        var vm = Slot(core.ViewModel, VirtualControllerType.KeyboardMouse);
+        Row(vm, "KbmKeyA0", "Button 0");
+        Row(vm, "KbmMBtn0", "Button 1");
+        core.Pump(TimeSpan.FromSeconds(60), () => port.Live().Length == 2);
+        core.Pump(TimeSpan.FromSeconds(2));
+        SDL.SDL_SetJoystickVirtualButton(stick, 0, true);
+        SDL.SDL_SetJoystickVirtualButton(stick, 1, true);
+        core.Pump(TimeSpan.FromSeconds(30), () => port.Shift(true) && port.Newest(Mouse) is [1, ..]);
+        core.Pump(TimeSpan.FromMilliseconds(300));
+        Console.WriteLine("ENDS by " + how + " at " + CoreCheck.Now());
+        if (how == "exit") Environment.Exit(3);
+        new Thread(() => throw new InvalidOperationException("the keyboard check's " + how)) { Name = "ends" }.Start();
+        core.Pump(TimeSpan.FromSeconds(10));
+        Expect("the run ends", false, "it goes on");
+    }
+
+    /// <summary>SDL's virtual pad made, opened and on the Devices list, or
+    /// null.</summary>
+    static UserDevice Plugged(BoxModel.BoxCore core, out SDL.SDL_VirtualJoystickDesc desc, out uint made, out IntPtr stick)
     {
         IntPtr name = Marshal.StringToCoTaskMemUTF8("Check Pad");
-        var desc = new SDL.SDL_VirtualJoystickDesc
+        desc = new SDL.SDL_VirtualJoystickDesc
         {
             version = (uint)Marshal.SizeOf<SDL.SDL_VirtualJoystickDesc>(),
             type = (ushort)SDL.SDL_JoystickType.SDL_JOYSTICK_TYPE_GAMEPAD,
@@ -93,17 +178,22 @@ static class KbmCheck
             nbuttons = 15,
             name = name,
         };
-        uint id = SDL.SDL_AttachVirtualJoystick(ref desc);
-        IntPtr stick = id == 0 ? IntPtr.Zero : SDL.SDL_OpenJoystick(id);
+        uint id = made = SDL.SDL_AttachVirtualJoystick(ref desc);
+        stick = id == 0 ? IntPtr.Zero : SDL.SDL_OpenJoystick(id);
         if (stick == IntPtr.Zero)
         {
             Expect("SDL's virtual pad", false, "id " + id + ", " + SDL.SDL_GetError());
-            return;
+            return null;
         }
         UserDevice pad = null;
         core.Pump(TimeSpan.FromSeconds(20), () => (pad = Pad(core.ViewModel)) != null);
         Expect("the pad reaches the Devices list", pad != null, "id " + id);
-        if (pad == null) return;
+        return pad;
+    }
+
+    static void Check(BoxModel.BoxCore core, KbmPort port)
+    {
+        if (Plugged(core, out var desc, out uint id, out IntPtr stick) is not { } pad) return;
 
         // A new slot, nothing picked.
         core.CreateController(VirtualControllerType.KeyboardMouse, pad.InstanceGuid);
@@ -436,12 +526,22 @@ sealed class KbmPort : BoxModel.IBoxGadget
         public string Ids;
         public byte[] Last = Array.Empty<byte>();
         public readonly List<byte[]> Reports = new();
+        public string Sound = "";
+        public byte[] Tell;
     }
 
     readonly object _lock = new();
     readonly SortedDictionary<int, Plugged> _ports = new();
     public int Plugs, Unplugs;
     public volatile string Refused;
+
+    /// <summary>Whether every report read is printed.</summary>
+    public bool Prints;
+
+    /// <summary>A device that did not go out at its own speed with its own
+    /// configuration, and how many did.</summary>
+    public volatile string Changed;
+    public volatile int Unchanged;
 
     /// <summary>The last device each profile asked the port for, taken or
     /// not.</summary>
@@ -450,6 +550,9 @@ sealed class KbmPort : BoxModel.IBoxGadget
     /// <summary>A profile the port turns away with any device on it or none,
     /// and how often it did.</summary>
     public volatile string Never;
+    /// <summary>What the computer sends a device before it reads it, for one
+    /// that reports nothing until then.</summary>
+    public readonly System.Collections.Concurrent.ConcurrentDictionary<string, byte[]> Hello = new();
     public int TurnedAway;
 
     public int Ports => 7;
@@ -473,10 +576,10 @@ sealed class KbmPort : BoxModel.IBoxGadget
             {
                 Refused = refusal;
                 // BoxGadget.Plug's own exception, whose constructor
-                // HIDMaestro keeps to itself (HMResourceInUseException.cs 39).
+                // HIDMaestro keeps to itself.
                 throw (Exception)typeof(HIDMaestro.HMResourceInUseException)
                     .GetConstructors(BindingFlags.Instance | BindingFlags.NonPublic).Single()
-                    .Invoke(new object[] { refusal, "the stand-in port", null });
+                    .Invoke(new object[] { refusal, "the stand-in port", null, null });
             }
             _ports[port] = p;
             Plugs++;
@@ -531,6 +634,31 @@ sealed class KbmPort : BoxModel.IBoxGadget
             foreach (var p in _ports.Values) p.Reports.Clear();
     }
 
+    /// <summary>What a device's sound card answered to a computer's sound and
+    /// to a recording, or nothing for a device without one.</summary>
+    public string Sound(string ids)
+    {
+        lock (_lock) return _ports.Values.FirstOrDefault(p => p.Ids == ids)?.Sound ?? "";
+    }
+
+    /// <summary>The computer sends a report to the device, before it reads
+    /// the next one.</summary>
+    public void Tell(string ids, byte[] report)
+    {
+        lock (_lock)
+            foreach (var p in _ports.Values.Where(p => p.Ids == ids)) p.Tell = report;
+    }
+
+    static void Write(Socket s, uint devid, ref uint seq, int ep, byte[] report)
+    {
+        var ask = new byte[48 + report.Length];
+        foreach (var (at, value) in new[] { (0, 1u), (4, seq++), (8, devid), (16, (uint)ep), (24, (uint)report.Length), (32, uint.MaxValue), (36, 1u) })
+            BinaryPrimitives.WriteUInt32BigEndian(ask.AsSpan(at), value);
+        report.CopyTo(ask, 48);
+        CheckGadget.Send(s, ask);
+        CheckGadget.Read(s, new byte[48]);
+    }
+
     List<byte[]> Reports(string ids)
     {
         lock (_lock) return _ports.Values.Where(p => p.Ids == ids).SelectMany(p => p.Reports).ToList();
@@ -543,6 +671,13 @@ sealed class KbmPort : BoxModel.IBoxGadget
         var r = Reports("03f0:354a").Select(b => b.Length == 8 && (b[0] & 0x02) != 0).ToList();
         int at = r.IndexOf(true);
         return held ? at >= 0 : at >= 0 && !r[^1];
+    }
+
+    /// <summary>The last report a device has sent, or none.</summary>
+    public byte[] Newest(string ids)
+    {
+        var r = Reports(ids);
+        return r.Count == 0 ? Array.Empty<byte>() : r[^1];
     }
 
     public string Last(string ids)
@@ -562,6 +697,61 @@ sealed class KbmPort : BoxModel.IBoxGadget
             y += BinaryPrimitives.ReadInt16LittleEndian(b.AsSpan(3));
         }
         return (x, y);
+    }
+
+    /// <summary>8 ms of sound to each isochronous endpoint of the
+    /// configuration <paramref name="c"/> and 8 ms from it, in two transfers
+    /// that are on their way at once, as the bridge sends them (usbip-gadget.c,
+    /// iso_out_carry and iso_in_carry). The answer to a transfer that the
+    /// device never gives is waited for three seconds.</summary>
+    static string PlayAndRecord(Socket s, uint devid, ref uint seq, byte[] c)
+    {
+        var said = new List<string>();
+        byte iface = 0, setting = 0;
+        for (int i = 0; i + 1 < c.Length && c[i] >= 2; i += c[i])
+        {
+            if (c[i + 1] == 4) (iface, setting) = (c[i + 2], c[i + 3]);
+            if (c[i + 1] != 5 || (c[i + 3] & 3) != 1) continue;
+            bool records = (c[i + 2] & 0x80) != 0;
+            // The packet has room for a frame more than a millisecond's sound.
+            int each = (c[i + 4] | (c[i + 5] & 7) << 8) & ~63, packets = records ? 4 : 1, length = 4 * each;
+            CheckGadget.Transfer(s, devid, ref seq, 0, false, new byte[] { 0x01, 0x0B, setting, 0x00, iface, 0x00, 0x00, 0x00 }, 0, 0);
+            uint first = seq;
+            for (int n = 0; n < 2; n++)
+            {
+                var ask = new byte[48 + (records ? 0 : length) + 16 * packets];
+                foreach (var (at, value) in new[] { (0, 1u), (4, seq++), (8, devid), (12, records ? 1u : 0u), (16, c[i + 2] & 0x0Fu),
+                    (20, records ? 0x202u : 2u), (24, (uint)length), (32, (uint)packets), (36, 1u) })
+                    BinaryPrimitives.WriteUInt32BigEndian(ask.AsSpan(at), value);
+                for (int k = 0, at = ask.Length - 16 * packets; k < packets; k++, at += 16)
+                {
+                    BinaryPrimitives.WriteUInt32BigEndian(ask.AsSpan(at), (uint)(k * each));
+                    BinaryPrimitives.WriteUInt32BigEndian(ask.AsSpan(at + 4), (uint)(length / packets));
+                }
+                CheckGadget.Send(s, ask);
+            }
+            s.ReceiveTimeout = 3000;
+            try
+            {
+                for (int n = 0; n < 2; n++)
+                {
+                    var head = new byte[48];
+                    CheckGadget.Read(s, head);
+                    uint Word(int at) => BinaryPrimitives.ReadUInt32BigEndian(head.AsSpan(at));
+                    int came = (int)Word(24);
+                    CheckGadget.Read(s, new byte[(records ? came : 0) + 16 * packets]);
+                    said.Add("0x" + c[i + 2].ToString("x2") + " " + (Word(0) == 3 && Word(4) == first + n && Word(32) == packets && Word(20) == 0
+                        ? came.ToString() : "answers " + Convert.ToHexString(head)));
+                }
+            }
+            catch (SocketException e) when (e.SocketErrorCode is SocketError.TimedOut or SocketError.WouldBlock)
+            {
+                said.Add("0x" + c[i + 2].ToString("x2") + " answers nothing");
+            }
+            s.ReceiveTimeout = 0;
+            CheckGadget.Transfer(s, devid, ref seq, 0, false, new byte[] { 0x01, 0x0B, 0x00, 0x00, iface, 0x00, 0x00, 0x00 }, 0, 0);
+        }
+        return string.Join(", ", said);
     }
 
     void Import(int port, string path, string busId, Plugged p)
@@ -598,8 +788,18 @@ sealed class KbmPort : BoxModel.IBoxGadget
             uint devid = BinaryPrimitives.ReadUInt32BigEndian(d.Span[288..]) << 16 | (BinaryPrimitives.ReadUInt32BigEndian(d.Span[292..]) & 0xffff);
             string ids = BinaryPrimitives.ReadUInt16BigEndian(d.Span[300..]).ToString("x4") + ":" + BinaryPrimitives.ReadUInt16BigEndian(d.Span[302..]).ToString("x4");
             uint seq = 1;
-            int ep = -1, size = 0, interval = 0;
+            int ep = -1, size = 0, interval = 0, told = 0;
             var c = p.Device.Configuration;
+            // The bridge sets the port to the speed the import names, and the
+            // computer polls by the intervals of the configuration that comes
+            // over this connection.
+            uint speed = BinaryPrimitives.ReadUInt32BigEndian(d.Span[296..]);
+            var served = CheckGadget.Transfer(s, devid, ref seq, 0, true,
+                new byte[] { 0x80, 0x06, 0x00, 0x02, 0x00, 0x00, (byte)c.Length, (byte)(c.Length >> 8) }, c.Length, 0).Data;
+            if ((speed == 3) == p.Device.HighSpeed && speed <= 3 && served.AsSpan().SequenceEqual(c))
+                Interlocked.Increment(ref Unchanged);
+            else
+                Changed = p.Device.ProfileId + ", speed " + speed + ", configuration " + Convert.ToHexString(served);
             for (int i = 0; i + 6 < c.Length && c[i] >= 2; i += c[i])
                 if (c[i + 1] == 5 && (c[i + 2] & 0x80) != 0 && (c[i + 3] & 3) == 3)
                 {
@@ -608,13 +808,19 @@ sealed class KbmPort : BoxModel.IBoxGadget
                     interval = c[i + 6];
                     break;
                 }
+            for (int i = 0; i + 6 < c.Length && c[i] >= 2; i += c[i])
+                if (c[i + 1] == 5 && (c[i + 2] & 0x80) == 0 && (c[i + 3] & 3) == 3 && told == 0) told = c[i + 2];
             CheckGadget.Transfer(s, devid, ref seq, 0, false, new byte[] { 0x00, 0x09, c[5], 0x00, 0x00, 0x00, 0x00, 0x00 }, 0, 0);
+            p.Sound = PlayAndRecord(s, devid, ref seq, c);
+            if (Hello.TryGetValue(ids, out var hello)) Write(s, devid, ref seq, told, hello);
             Console.WriteLine("IMPORT port " + port + " " + ids + ", endpoint 0x8" + ep.ToString("x") + " at " + CoreCheck.Now());
             lock (_lock) p.Ids = ids;
             while (true)
             {
+                if (Interlocked.Exchange(ref p.Tell, null) is { } report) Write(s, devid, ref seq, told, report);
                 var r = CheckGadget.Transfer(s, devid, ref seq, ep, true, null, size, interval);
                 if (r.Status != 0 || r.Data.Length == 0) continue;
+                if (Prints) Console.WriteLine("REPORT " + ids + " " + Convert.ToHexString(r.Data));
                 lock (_lock) p.Reports.Add(r.Data);
             }
         }

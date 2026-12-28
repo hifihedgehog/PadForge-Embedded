@@ -1,8 +1,8 @@
 // Drives a Novint Falcon on a box: Settings' Drive Novint Falcon with its
-// two buttons (Views/SettingsPage.xaml 1272-1308, pages/settings.js), the
+// two buttons (Views/SettingsPage.xaml 1273-1309, pages/settings.js), the
 // Falcon's row on the Devices page with its line, its handle, its axes and
-// its buttons, and Calibrate Reach (Views/DevicesPage.xaml 1095-1096,
-// 1461-1473 and 2820-2828, pages/devices.js).
+// its buttons, and Calibrate Reach (Views/DevicesPage.xaml 1098-1099,
+// 1464-1476 and 2823-2831, pages/devices.js).
 //
 // The test setup has no Falcon and no copy of Force Dimension's library, so the
 // run brings a stand-in for both: tools/linux-probe/dhd-standin.c, a library
@@ -234,7 +234,7 @@
         check(text(qa("button", buttonsLine()).map(function (b) { return b.textContent; })) === text([CHOOSE, GET]), "the buttons are not Choose and Get");
         check(button(CHOOSE).title === CHOOSE_TIP && button(GET).title === GET_TIP, "a button's tooltip is not the box's");
         // The row's own margin of 2 and the panel's 2 (SettingsPage.xaml 21-23
-        // and 1295), and 12 after each button.
+        // and 1296), and 12 after each button.
         var row = q(".setting-row", item()).getBoundingClientRect(), first = button(CHOOSE).getBoundingClientRect(), second = button(GET).getBoundingClientRect();
         check(Math.abs(first.top - row.bottom - 4) < 1 && Math.abs(second.left - first.right - 12) < 1, "the buttons stand " + (first.top - row.bottom)
             + " under the row and " + (second.left - first.right) + " apart");
@@ -303,7 +303,7 @@
             throw new Error(e.message + ", they read " + names());
         });
         // PadForge numbers a raw button by its place in the state, from 0
-        // (DevicesViewModel.cs 1143-1153).
+        // (DevicesViewModel.cs 1142-1152).
         check(text(cells().map(function (c) { return c.textContent; })) === text(["0", "1", "2", "3"]), "the buttons are not 0 to 3");
         check(v.IsFalconDevice === true && onPage("Handle"), "the handle is not shown");
         // Half the stand-in's eight seconds are the buttons' turns.

@@ -64,7 +64,7 @@
 .bb-dreamcast .bb-profile { display: flex; flex-direction: column; align-items: flex-start; max-width: 100%; }
 .bb-dreamcast .bb-profile[hidden] { display: none; }
 .bb-dreamcast .bb-profile > .ui-button.bb-button { margin: 4px 0; }
-.bb-dreamcast .ui-button.bb-choose-profile { max-width: 300px; }
+.bb-dreamcast .ui-button.bb-choose-profile { min-width: 0; max-width: min(300px, 100%); }
 .bb-dreamcast .bb-choose-profile-text { display: block; min-width: 0; overflow: var(--NameCut); white-space: nowrap; text-overflow: ellipsis; }
 
 /* A narrow page (shell/shell.css): the VMU over the rows. */

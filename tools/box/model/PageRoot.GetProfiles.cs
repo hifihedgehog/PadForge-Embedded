@@ -13,10 +13,10 @@ public sealed partial class PageRoot
 {
     partial void ConfigureGetProfiles(GraphWriter gw)
     {
-        // The drop tile on the Profiles page (ProfilesPage.xaml 263):
+        // The drop tile on the Profiles page (ProfilesPage.xaml 264):
         // DropTile_Click (ProfilesPage.xaml.cs 160-162), which opens Get
         // Profiles on Import a File through the settings' GetProfilesCommand.
-        // Get Profiles (217-219) and See All (538-539) run that command
+        // Get Profiles (218-220) and See All (539-540) run that command
         // with "Starters" from the page. No arg.
         Add(gw, typeof(ProfilesPage), "DropTile_Click", (_, _, _) => _core.ProfilesPageView.DropTile());
         // The dialog, which the page shows from Settings.GetProfilesDialog.

@@ -12,7 +12,7 @@ namespace BoxModel
     /// tears the slot's virtual controller down
     /// (InputManager.Step5.VirtualDevices.cs 4228-4254 at bb59658c8), and HIDMaestro
     /// returns only its ports' outputs to zero on a reset
-    /// (UsbipEmulatedDevice.Protocol.cs 81-101, HMPort.cs 358-363), which
+    /// (UsbipEmulatedDevice.Protocol.cs 81-101, HMPort.cs 363-368), which
     /// PadForge's handlers do not read (HMaestroVirtualController.cs 1703 and
     /// 1891). Without this, the slot keeps the last levels the computer sent,
     /// and PadForge keeps sending them to the real pad.

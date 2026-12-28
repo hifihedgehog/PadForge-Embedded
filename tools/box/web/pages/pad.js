@@ -398,7 +398,7 @@
             case 3: return !(isMidi || isVr) && !outputOnly;                               // 980
             case 4: return !(isMidi || isKbm || isVr || rawNoTriggers) && !outputOnly;     // 989-990
             case 5: return fact("hasForceFeedback") !== false;                             // 1242
-            case 6: return fact("hasAdaptiveTriggers") !== false;                          // 1266-1267
+            case 6: return anyOf("hasAdaptiveTriggers", "gripsPlayTriggers") !== false;    // 1278-1279
             case 7: return anyOf("hasLightbar", "hasGuideLed", "hasPeripheralLighting") !== false; // 1289-1291
             case 8: return fact("hasGyro") !== false;                                      // 1348-1349
             case 9: return fact("hasImpulseTriggers") !== false;                           // 1350-1351

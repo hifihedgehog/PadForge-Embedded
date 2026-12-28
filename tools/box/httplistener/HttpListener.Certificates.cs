@@ -52,7 +52,7 @@ namespace System.Net
         /// net/ipv4/inet_connection_sock.c).
         ///
         /// Nagle's algorithm is off, as HIDMaestro's USB/IP server has it on
-        /// each socket it accepts (UsbipServer.cs 178). With it on, the kernel
+        /// each socket it accepts (UsbipServer.cs 179). With it on, the kernel
         /// held each small message written while the last one was still
         /// unacknowledged. A computer acknowledged 45 to 55 ms later, so the
         /// second and later changes of one flush reached the page that late.

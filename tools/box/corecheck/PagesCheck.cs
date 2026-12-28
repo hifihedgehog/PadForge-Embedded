@@ -12,10 +12,11 @@
 // a pocket is sent nothing until it shows again. And where a key press points at
 // a light, one on a keyboard at the box counts, as one at the page's computer
 // does. What only a PC has stays off, whatever the settings file says that
-// somebody brought from there. The clock follows the browser that opened the
-// page last. And the box's log leaves out what PadForge writes with each press,
-// and has its lines again after a recording of a problem took them. Returns 0
-// when all of it holds, else 7.
+// somebody brought from there. A macro saved with 7.0.0 moves the pointer and
+// the sticks the way it did. The clock follows the browser that opened the page
+// last. And the box's log leaves out what PadForge writes with each press, and
+// has its lines again after a recording of a problem took them. Returns 0 when
+// all of it holds, else 7.
 #nullable disable
 using System.Collections.Concurrent;
 using System.Reflection;
@@ -127,6 +128,7 @@ static class PagesCheck
             s_core = Field<BoxCore>(s_host, "_core");
             s_root = Field<PageRoot>(s_host, "_root");
             WhatOnlyAPcHas();
+            StepsOfOldMacros();
             NoPageYet();
             SlotThatGoes();
             LastPage();
@@ -398,6 +400,7 @@ static class PagesCheck
         Is("  a tag read then runs its macros again", !NfcTagRegistry.RegistrationCaptureActive && On(() => Main.Devices.RegisterNfcTagDialog) == null);
         On(() => Main.Devices.RegisterNfcTagDialog?.PressClose());
         TagSource();
+        StrangePhrase();
         NoSoundOutput();
 
         using (new Page())
@@ -440,6 +443,7 @@ static class PagesCheck
           <AppSettings>
             <DiagnosticsLoggingEnabled>true</DiagnosticsLoggingEnabled>
             <EnableGameModServer>true</EnableGameModServer>
+            <EnablePollingOnFocusLoss>false</EnablePollingOnFocusLoss>
             <HeadTrackingIndependentInputs>true</HeadTrackingIndependentInputs>
             <HeadTrackingFreeTrack>true</HeadTrackingFreeTrack>
             <HeadTrackingOpenXr>true</HeadTrackingOpenXr>
@@ -459,6 +463,12 @@ static class PagesCheck
         int port = On(() => Main.Dashboard.DsuMotionServerPort);
         Is("  its settings are read", port == 26761, port + "");
         Is("  no server for game mods", !On(() => Main.Dashboard.EnableGameModServer));
+        Is("  the engine goes on with no window in front", On(() => Main.Settings.EnablePollingOnFocusLoss));
+        Is("  also when a file that is read later turns that off", On(() =>
+        {
+            Main.Settings.EnablePollingOnFocusLoss = false;
+            return Main.Settings.EnablePollingOnFocusLoss;
+        }));
         Is("  no head tracking from a PC's programs",
             !On(() => Main.Dashboard.HeadTrackingFreeTrack || Main.Dashboard.HeadTrackingOpenXr));
         // The box's user may open no port below 1024.
@@ -472,6 +482,34 @@ static class PagesCheck
         PadForge.Common.DiagnosticsLogControl.Apply(false);
         File.Delete(log);
         Is("  whose file this check would see", seen);
+    }
+
+    /// <summary>A macro step that reads or pushes a stick's Y counts up as up
+    /// on every controller. Through 7.0.0 it counted the way of its own
+    /// controller, down on an Extended and a Nintendo one, so a step saved there
+    /// is turned as it is read (ActionData.StickYCountsDown).</summary>
+    static void StepsOfOldMacros()
+    {
+        Console.WriteLine("macro steps on a stick's Y");
+        string Read(bool? countsDown) => On(() => string.Join(", ", new[]
+        {
+            VirtualControllerType.Xbox, VirtualControllerType.PlayStation, VirtualControllerType.Extended, VirtualControllerType.Nintendo,
+        }.Select(type =>
+        {
+            var steps = SettingsService.LoadMacroFromData(new MacroData
+            {
+                Actions = new[]
+                {
+                    new ActionData { Type = MacroActionType.MouseMove, AxisSource = MacroAxisSource.OutputController, AxisTarget = MacroAxisTarget.RightStickY, StickYCountsDown = countsDown },
+                    new ActionData { Type = MacroActionType.AxisSet, AxisTarget = MacroAxisTarget.LeftStickY, AxisValue = 1000, StickYCountsDown = countsDown },
+                },
+            }, type, null).Actions;
+            return (steps[0].InvertAxis ? "inverted " : "straight ") + steps[1].AxisValue;
+        })));
+        string old = Read(null), now = Read(false);
+        Is("  one saved with 7.0.0 goes the way it went on each type of controller",
+            old == "straight 1000, straight 1000, inverted -1000, inverted -1000", old);
+        Is("  one saved since then stays as it is", now == "straight 1000, straight 1000, straight 1000, straight 1000", now);
     }
 
     /// <summary>The card's image has the time zone of whoever built it, so the
@@ -730,5 +768,39 @@ static class PagesCheck
             Is("  with one it names the reader", one == Strings.Instance.Nfc_TapPrompt, one);
         }
         finally { active.SetValue(null, before); }
+    }
+
+    /// <summary>A phrase registered in the Voice Macros window while the speech
+    /// model still loads, with a word that the model turns out not to know: the
+    /// window takes the phrase out again and names the word, and the page hears
+    /// both without a call of its own.</summary>
+    static void StrangePhrase()
+    {
+        const string Word = "brigde";
+        string Line() => Main.Devices.RegisterVoicePhraseDialog.HeardTextText;
+        int Phrases() => Main.Devices.RegisterVoicePhraseDialog.PhraseListItems.Cast<object>().Count();
+        var told = new List<string>();
+        using var page = new Page();
+        int before = 0;
+        On(() =>
+        {
+            Field<DevicesPage>(s_root, "_devicesPage").ManageVoicePhrases();
+            var window = Main.Devices.RegisterVoicePhraseDialog;
+            before = Phrases();
+            window.LoadModel = () => { };
+            window.UnknownWord = _ => null;
+            window.PhraseBoxText = "open the " + Word;
+            window.PressRegister();
+            window.UnknownWord = phrase => phrase.Contains(Word) ? Word : null;
+            window.PropertyChanged += (_, e) => told.Add(e.PropertyName);
+        });
+        Is("  a phrase is taken while the speech model loads", On(Phrases) == before + 1, On(Line));
+        typeof(VoskModelStore).GetMethod("RaiseChanged", Inner).Invoke(null, null);
+        bool gone = Until(() => Phrases() == before, 5);
+        Is("  once the model is there, a phrase it can never hear leaves the list", gone);
+        string line = string.Format(Strings.Instance.Import_Tr_UnknownInput, Word);
+        Is("  and the page hears which word it was", On(() => Line() == line && told.Contains("HeardTextText") && told.Contains("PhraseListItems")),
+            On(() => Line() + " | told: " + string.Join(", ", told)));
+        On(() => Main.Devices.RegisterVoicePhraseDialog.PressClose());
     }
 }

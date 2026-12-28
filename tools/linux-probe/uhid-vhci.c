@@ -28,6 +28,11 @@
    usbhid_get_raw_report in drivers/hid/usbhid/hid-core.c). uhid passes it
    both ways, so it is added and taken off again here.
 
+   UHID_VHCI_TURN_US=2000 gives the device a slow OUT endpoint: it takes one
+   report every 2,000 microseconds, if one waits at that moment, as a host
+   controller serves an interrupt endpoint. Without it a report is taken at
+   once.
+
    Run as root with vhci-hcd loaded. The device goes when the program ends. */
 #define _GNU_SOURCE
 #include <dlfcn.h>
@@ -45,12 +50,14 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/socket.h>
+#include <sys/timerfd.h>
 #include <unistd.h>
 
 #define VHCI "/sys/devices/platform/vhci_hcd.0/"
 #define MAX_INPUTS 64
 #define MAX_READS 8
 #define MAX_ASKED 16
+#define MAX_WAITING 16
 
 struct header
 {
@@ -100,6 +107,14 @@ struct device
     } asked[MAX_ASKED];
     int asked_count;
     uint32_t last_id;
+    int turns; /* a timer that ends at each turn of the OUT endpoint, or -1 */
+    struct
+    {
+        uint32_t number;
+        int length;
+        uint8_t data[UHID_DATA_MAX];
+    } waiting[MAX_WAITING];
+    int waiting_count;
 };
 
 static bool all_of(int fd, void *data, size_t length)
@@ -210,7 +225,7 @@ static void create(struct device *d, const uint8_t *name, const uint8_t *serial,
     d->report_size = size;
     d->flags = numbered(report, size);
     d->started = d->open = false;
-    d->read_count = d->input_count = d->asked_count = 0;
+    d->read_count = d->input_count = d->asked_count = d->waiting_count = 0;
     d->last_read = 0;
     memcpy(d->descriptor,
            (uint8_t[18]){ 18, USB_DT_DEVICE, 0, 2, 0, 0, 0, 64, (uint8_t)vendor, (uint8_t)(vendor >> 8), (uint8_t)product,
@@ -410,6 +425,17 @@ static void output(struct device *d, const uint8_t *data, int length)
     tell(d, &e);
 }
 
+/* A turn of the OUT endpoint: the oldest report that waits is taken. */
+static void turn(struct device *d)
+{
+    uint64_t times;
+    if (read(d->turns, &times, sizeof times) < 0 || !d->waiting_count)
+        return;
+    output(d, d->waiting[0].data, d->waiting[0].length);
+    answer(d, d->waiting[0].number, 0, NULL, d->waiting[0].length, false);
+    memmove(d->waiting, d->waiting + 1, (size_t)--d->waiting_count * sizeof *d->waiting);
+}
+
 /* usbhid has ended its reads. */
 static void closed(struct device *d)
 {
@@ -437,6 +463,12 @@ static void unlink_transfer(struct device *d, uint32_t request, uint32_t number)
     for (int i = 0; i < d->asked_count; i++)
         if (d->asked[i].number == number) {
             memmove(d->asked + i, d->asked + i + 1, (size_t)(--d->asked_count - i) * sizeof *d->asked);
+            h.unlink_status = htobe32((uint32_t)-ECONNRESET);
+            break;
+        }
+    for (int i = 0; i < d->waiting_count; i++)
+        if (d->waiting[i].number == number) {
+            memmove(d->waiting + i, d->waiting + i + 1, (size_t)(--d->waiting_count - i) * sizeof *d->waiting);
             h.unlink_status = htobe32((uint32_t)-ECONNRESET);
             break;
         }
@@ -474,9 +506,15 @@ static bool from_host(struct device *d)
             tell_type(d, UHID_OPEN);
         }
         feed(d);
-    } else {
+    } else if (d->turns < 0) {
         output(d, data, length);
         answer(d, number, 0, NULL, length, false);
+    } else if (d->waiting_count == MAX_WAITING) {
+        answer(d, number, -EPIPE, NULL, 0, false);
+    } else {
+        d->waiting[d->waiting_count].number = number;
+        d->waiting[d->waiting_count].length = length;
+        memcpy(d->waiting[d->waiting_count++].data, data, (size_t)length);
     }
     return true;
 }
@@ -485,9 +523,11 @@ static void *serve(void *argument)
 {
     struct device *d = argument;
     for (;;) {
-        struct pollfd p[2] = { { d->program, POLLIN, 0 }, { d->host, POLLIN, 0 } };
-        if (poll(p, 2, -1) < 0 && errno != EINTR)
+        struct pollfd p[3] = { { d->program, POLLIN, 0 }, { d->host, POLLIN, 0 }, { d->turns, POLLIN, 0 } };
+        if (poll(p, 3, -1) < 0 && errno != EINTR)
             break;
+        if (p[2].revents)
+            turn(d);
         if (p[1].revents && !from_host(d))
             destroy(d);
         if (p[0].revents && !from_program(d))
@@ -495,6 +535,8 @@ static void *serve(void *argument)
     }
     destroy(d);
     close(d->program);
+    if (d->turns >= 0)
+        close(d->turns);
     free(d);
     return NULL;
 }
@@ -509,13 +551,22 @@ static int open_uhid(int flags)
         free(d);
         return -1;
     }
-    d->host = -1;
+    d->host = d->turns = -1;
     d->program = pair[1];
+    const char *every = getenv("UHID_VHCI_TURN_US");
+    long us = every ? atol(every) : 0;
+    if (us > 0) {
+        struct timespec t = { us / 1000000, us % 1000000 * 1000 };
+        d->turns = timerfd_create(CLOCK_MONOTONIC, TFD_CLOEXEC);
+        timerfd_settime(d->turns, 0, &(struct itimerspec){ t, t }, NULL);
+    }
     if (flags & O_NONBLOCK)
         fcntl(pair[0], F_SETFL, O_NONBLOCK);
     if (pthread_create(&thread, NULL, serve, d)) {
         close(pair[0]);
         close(pair[1]);
+        if (d->turns >= 0)
+            close(d->turns);
         free(d);
         errno = EAGAIN;
         return -1;

@@ -30,6 +30,13 @@
    endpoint is read and logged in hex. Other IN endpoints are enabled and
    send nothing, so the host's polls of them are answered with NAKs.
 
+   A reply line answers a report on an OUT endpoint: "reply N" and then hex
+   bytes, of which the report has to begin with the first N. The IN endpoint
+   then sends the rest once, at its own length, before the next streamed
+   report. Each reply line that fits answers. An "out-every US" line makes
+   the OUT endpoints slow: after each report they take none for that many
+   microseconds, as a pad does whose radio passes a report only so often.
+
    A "connect full" line makes a high-speed device connect at full speed, as
    it would on a full-speed port: the init call asks for full speed, and dwc2
    runs the port at the speed the gadget driver asks for
@@ -124,6 +131,16 @@ static struct feature features[MAX_FEATURES];
 static int nfeatures;
 static int in_addr = -1, in_iface = -1, in_rid = -1; /* in_rid -1: no report IDs */
 static uint8_t idle_report[MAX_REPORT];
+
+/* The reply lines, and those that wait for the IN endpoint (report_lock). */
+#define MAX_REPLIES 8
+static struct reply {
+    size_t match, size;
+    uint8_t prefix[64], report[MAX_REPORT];
+} replies[MAX_REPLIES];
+static int nreplies, ndue;
+static const struct reply *due[2 * MAX_REPLIES];
+static long out_every_us;
 
 /* Answers to vendor reads that HIDMaestro's rules leave to a stall, each a
    persona file's vendor-in line: bmRequestType, bRequest, wValue, wIndex
@@ -441,6 +458,22 @@ static void load(const char *path)
             memcpy(idle_report, r.b, r.n);
             report_len = r.n;
             free(r.b);
+        } else if (!strcmp(key, "reply")) {
+            int n = 0;
+            if (nreplies == MAX_REPLIES || sscanf(rest, "%63s%n", a1, &n) != 1)
+                die("bad reply line", line);
+            struct reply *r = &replies[nreplies++];
+            struct blob b = hex_blob(rest + n, sizeof r->prefix + MAX_REPORT, "reply");
+            long match = number(a1, "reply prefix length");
+            if (match < 1 || match > (long)sizeof r->prefix || (size_t)match >= b.n || b.n - (size_t)match > MAX_REPORT)
+                die("a reply needs its prefix and then a report", line);
+            r->match = (size_t)match;
+            r->size = b.n - (size_t)match;
+            memcpy(r->prefix, b.b, r->match);
+            memcpy(r->report, b.b + r->match, r->size);
+            free(b.b);
+        } else if (!strcmp(key, "out-every")) {
+            out_every_us = number(rest, "out-every");
         } else if (!strcmp(key, "counter")) {
             int got = sscanf(rest, "%63s %63s %63s %63s %63s", a1, a2, a3, a4, a5);
             if (ncounters == MAX_COUNTERS || got < 3 || number(a1, "counter endpoint") != in_addr)
@@ -689,6 +722,20 @@ static void *in_loop(void *arg)
     memset(hist, 0, sizeof hist);
     while (atomic_load(&io_on)) {
         long long t = now_ns();
+        pthread_mutex_lock(&report_lock);
+        const struct reply *r = ndue ? due[0] : NULL;
+        if (r)
+            memmove(due, due + 1, (size_t)--ndue * sizeof *due);
+        pthread_mutex_unlock(&report_lock);
+        if (r) {
+            w.io.ep = (uint16_t)e->handle;
+            w.io.flags = 0;
+            w.io.length = (uint32_t)r->size;
+            memcpy(w.data, r->report, r->size);
+            if (ioctl(fd, USB_RAW_IOCTL_EP_WRITE, &w) >= 0)
+                hexline("reply", r->report, r->size);
+            continue;
+        }
         if (!first_report_ns)
             first_report_ns = t;
         pthread_mutex_lock(&report_lock);
@@ -743,6 +790,17 @@ static void *in_loop(void *arg)
     return NULL;
 }
 
+/* Puts the reports of the reply lines that fit in line. */
+static void reply_to(const uint8_t *data, size_t n)
+{
+    pthread_mutex_lock(&report_lock);
+    for (int i = 0; i < nreplies; i++)
+        if (n >= replies[i].match && !memcmp(data, replies[i].prefix, replies[i].match)
+            && ndue < (int)(sizeof due / sizeof *due))
+            due[ndue++] = &replies[i];
+    pthread_mutex_unlock(&report_lock);
+}
+
 static void *out_loop(void *arg)
 {
     const struct endpoint *e = arg;
@@ -759,7 +817,10 @@ static void *out_loop(void *arg)
         int n = ioctl(fd, USB_RAW_IOCTL_EP_READ, &r);
         if (n >= 0) {
             hexline(what, r.data, (size_t)n);
+            reply_to(r.data, (size_t)n);
             feed_send('O', (uint8_t)e->addr, 0, r.data, (size_t)n);
+            if (out_every_us)
+                usleep((useconds_t)out_every_us);
         } else if (errno != EINTR) {
             printf("%.6f %s: read failed, %s\n", now_s(), what, strerror(errno));
             break;

@@ -1,7 +1,7 @@
 // PadForge's icon picker on the box (#471): the one picker for a menu cell's
 // icon and a shift layer's icon. PadForge opens it in a popup under the
 // button that asks for it (IconPickerHost.Open, IconPicker.xaml.cs 275-315),
-// from a cell's Choose Icon (PadPage.xaml.cs 3234-3245) and from the Shift
+// from a cell's Choose Icon (PadPage.xaml.cs 3244-3255) and from the Shift
 // Layer window's icon button (ShiftActivatorDialog.xaml.cs 1141-1150), and
 // the picker runs by its own lines (lines.json IconPicker.Values.cs). The
 // page shows the picker its pad holds while the popup is open. This file
@@ -46,7 +46,7 @@ namespace PadForge.Views
 {
     public partial class PadPage
     {
-        /// <summary>A cell's Choose Icon (PadPage.xaml 17090), whose button
+        /// <summary>A cell's Choose Icon (PadPage.xaml 17145), whose button
         /// has the cell as its DataContext and anchors the picker.</summary>
         internal void MenuCellChooseIcon(MenuCellItem cell) =>
             MenuCellChooseIcon_Click(new Wpf.Ui.Controls.Button { DataContext = cell }, new RoutedEventArgs());
@@ -130,7 +130,7 @@ namespace PadForge.Views
 
         // The category whose button is checked. The picker opens with the
         // category that holds the current icon checked (IsChecked bound once
-        // to IsCurrent, IconPicker.xaml 104, and Prepare 79-82), and WPF
+        // to IsCurrent, IconPicker.xaml 105, and Prepare 79-82), and WPF
         // moves the check with each click on another, which the box keeps.
         ShiftActivatorDialog.EmojiCategory CheckedCategory =>
             _clickedCategory ?? EmojiCategoryBar.Items.OfType<CategoryChoice>().FirstOrDefault(c => c.IsCurrent)?.Category;
@@ -178,7 +178,7 @@ namespace PadForge.Views
         internal void ImagesTab() { ImagesTab_Checked(ImagesTabButton, Args()); Changed(); }
 
         /// <summary>A category's button, by its place in the bar, while the
-        /// Emoji tab shows. Its Tag is the category (IconPicker.xaml 103),
+        /// Emoji tab shows. Its Tag is the category (IconPicker.xaml 104),
         /// and its Checked shows that category's emojis (237-241). A press
         /// on the checked one runs nothing: a press only checks a radio
         /// button (RadioButton.cs 244-247), and WPF raises Checked when the
@@ -195,7 +195,7 @@ namespace PadForge.Views
         }
 
         /// <summary>An emoji's button, while the Emoji tab shows it. Its Tag
-        /// is the emoji (IconPicker.xaml 123), and its Click chooses it
+        /// is the emoji (IconPicker.xaml 124), and its Click chooses it
         /// (243-247). An emoji the grid does not show has no button.</summary>
         internal void Emoji(string glyph)
         {
@@ -207,7 +207,7 @@ namespace PadForge.Views
         }
 
         /// <summary>A package entry's button, while the Images tab shows it.
-        /// Its Tag is the entry's reference (IconPicker.xaml 159), and its
+        /// Its Tag is the entry's reference (IconPicker.xaml 160), and its
         /// Click chooses it (249-253). A reference the tab does not show has
         /// no button, so no path the page names reaches the icon.</summary>
         internal void Image(string reference)

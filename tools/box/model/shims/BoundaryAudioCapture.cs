@@ -1,5 +1,6 @@
-// Sound capture, at the box's edge. PadForge captures through NAudio's
-// WasapiCapture and WasapiLoopbackCapture (NAudio.Wasapi at v2.2.1) in
+// Sound capture, at the box's edge. PadForge captures through a class of its
+// own, EndpointCapture (AudioBassDetector.cs), which reads as NAudio's
+// WasapiCapture and WasapiLoopbackCapture do (NAudio.Wasapi at v2.2.1): in
 // Windows' shared mode, where any number of captures read one endpoint at once,
 // each with a buffer and a place of its own. An ALSA capture device takes one
 // reader, and the kernel refuses a second one as busy, so voice macros and a
@@ -7,10 +8,11 @@
 // device share one reader (AlsaInput below), which the first one opens and the
 // last one closes.
 //
-// PadForge's files name NAudio's classes through the using lines at their top.
-// C# looks through the namespaces around a line before it looks there, so the
-// two classes below, in PadForge's own namespace, are the ones PadForge's lines
-// take.
+// The box's EndpointCapture (AudioBassDetector.cs in lines.json) stands on the
+// first class below. The two keep the names of NAudio's, in PadForge's own
+// namespace. C# looks through the namespaces around a line before it looks at
+// the using lines at a file's top, so a PadForge line that names NAudio's class
+// takes the box's.
 //
 // Why the box's process shares and ALSA does not. ALSA's own plugin for this is
 // dsnoop. It takes a hardware device alone (src/pcm/pcm_dsnoop.c 571-574 at
@@ -39,13 +41,14 @@
 // - The card is given back when the last capture stops. NAudio keeps its audio
 //   client until Dispose, stopped.
 // - StartRecording after Dispose throws and opens nothing. NAudio's fails on
-//   the client it no longer has. The bass detector starts its capture on a pool
-//   thread and may have disposed it by then (AudioBassDetector.cs 247-255).
+//   the client it no longer has.
 // - Dispose from a DataAvailable handler ends the capture. NAudio's waits there
 //   for its own thread for good (WasapiCapture.cs 317-324). No PadForge handler
 //   does it.
 // - A device that fails ends each of its captures with the failure in
-//   RecordingStopped. A device another program holds fails StartRecording.
+//   RecordingStopped, and Lost says so. A capture that was told to stop brings
+//   no failure, as PadForge's class. A device another program holds fails
+//   StartRecording.
 // - What the computer plays (BoxHostSound.cs) comes from HIDMaestro and from no
 //   ALSA device. Its reader opens nothing and has no thread: it keeps the
 //   frames on the thread that brings them.
@@ -62,10 +65,9 @@ using NAudio.Wave;
 namespace PadForge
 {
     /// <summary>NAudio's WASAPI capture, over the box's shared reader of an
-    /// ALSA device. The constructors are the two PadForge calls: an endpoint
-    /// (AudioPassthroughService.PersonaOwnership.cs 231, VoiceMacroService.cs
-    /// 895) and an endpoint with a buffer length (AudioBassDetector.cs
-    /// 518-519).</summary>
+    /// ALSA device, with two of NAudio's constructors: an endpoint, and an
+    /// endpoint with a buffer length. PadForge's EndpointCapture takes the
+    /// third.</summary>
     public class WasapiCapture : IWaveIn
     {
         private readonly SynchronizationContext _syncContext;
@@ -73,7 +75,7 @@ namespace PadForge
         private readonly int _bufferMs;
         private readonly object _life = new();
         private volatile CaptureState _state;
-        private volatile bool _disposed;
+        private volatile bool _disposed, _lost;
         private WaveFormat _format;
         private Thread _thread;
 
@@ -84,12 +86,21 @@ namespace PadForge
         public WasapiCapture(MMDevice captureDevice) : this(captureDevice, false, 100) { }
 
         public WasapiCapture(MMDevice captureDevice, bool useEventSync, int audioBufferMillisecondsLength)
+            : this(captureDevice, audioBufferMillisecondsLength, SynchronizationContext.Current) { }
+
+        /// <summary>A capture that raises RecordingStopped through the context,
+        /// or on its own thread with none.</summary>
+        protected WasapiCapture(MMDevice captureDevice, int bufferMs, SynchronizationContext context)
         {
-            _syncContext = SynchronizationContext.Current;
+            _syncContext = context;
             _device = captureDevice ?? throw new ArgumentNullException(nameof(captureDevice));
             ShareMode = AudioClientShareMode.Shared;
-            _bufferMs = audioBufferMillisecondsLength;
+            _bufferMs = bufferMs;
         }
+
+        /// <summary>The stream ended without a call of StopRecording or Dispose,
+        /// as PadForge's EndpointCapture says it.</summary>
+        internal bool Lost => _lost;
 
         public AudioClientShareMode ShareMode { get; set; }
 
@@ -168,12 +179,13 @@ namespace PadForge
             }
             catch (Exception e)
             {
-                exception = e;
+                if (_state != CaptureState.Stopping) exception = e;
             }
             finally
             {
                 reader.Leave();
             }
+            _lost = exception != null;
             lock (_life)
             {
                 _thread = null;
@@ -213,8 +225,8 @@ namespace PadForge
     }
 
     /// <summary>NAudio's loopback capture, which hears what plays on a playback
-    /// endpoint. PadForge calls it with an endpoint (HapticToneService.cs 1575,
-    /// WiiSpeakerService.cs 513, AudioPassthroughService.cs 598).</summary>
+    /// endpoint. PadForge's EndpointCapture has a switch for it, so the box's
+    /// checks alone take this one.</summary>
     public class WasapiLoopbackCapture : WasapiCapture
     {
         public WasapiLoopbackCapture(MMDevice captureDevice) : base(captureDevice) { }
@@ -574,6 +586,6 @@ namespace BoxModel
 
         /// <summary>Whether PadForge's own captures are the box's shared
         /// ones.</summary>
-        internal static bool Bound => typeof(PadForge.Common.Input.FastLoopbackCapture).BaseType == typeof(PadForge.WasapiCapture);
+        internal static bool Bound => typeof(PadForge.Common.Input.FastLoopbackCapture).IsSubclassOf(typeof(PadForge.WasapiCapture));
     }
 }

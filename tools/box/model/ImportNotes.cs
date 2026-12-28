@@ -1,5 +1,5 @@
 // What a reWASD import says of keys, mouse input and controllers that
-// reWASD kept from Windows (RewasdTranslator.cs 308-311 and 1212-1223).
+// reWASD kept from Windows (RewasdTranslator.cs 308-311 and 1217-1228).
 // PadForge marks each as partly carried over and names the switch that does
 // it on a PC: Consume Mapped Inputs for keys, mouse buttons, the wheel and
 // mouse movement, and Hide from Games for a controller. The box needs no
@@ -65,7 +65,7 @@ internal static class ImportNotes
                 report.PartialCount--;
                 report.CleanCount++;
             }
-            // RewasdTranslator.cs 862-873 and 2262, Ds4WindowsTranslator.cs 2059.
+            // RewasdTranslator.cs 862-873 and 2272, Ds4WindowsTranslator.cs 2059.
             else if (entry.Status == TranslationStatus.Clean && entry.Binding.StartsWith("unlock", StringComparison.Ordinal)) Leave(report, entry, OwnKeyboard);
             else if (entry.Emitted == "MouseLimitRegion" || entry.Binding == "Absolute mouse") Leave(report, entry, NoPlace);
         }

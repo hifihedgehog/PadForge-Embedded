@@ -10,12 +10,16 @@
      gcc -O2 -Wall -o hid-test hid-test.c -lpthread
      ./hid-test
 
-   Its second part makes uhid devices 1209:0001 to 1209:0008, one at a
+   Its second part makes uhid devices 1209:0001 to 1209:0009, one at a
    time but for the last ones, which no HID driver of the kernel's claims but the generic one,
    opens their hidraw nodes through CreateFileW and makes the calls,
    answering them on the device side. It needs /dev/uhid, which root may open:
 
      sudo ./hid-test --uhid
+
+   The last part queues reports for a device with a slow OUT endpoint when
+   linux-probe/uhid-vhci.c makes it (UHID_VHCI_TURN_US=2000), and then it
+   also counts how many of the endpoint's turns the queue misses.
 
    Neither device has an input node, so nothing on the board reads them but
    this test. The test prints each check's name and result. It exits 0
@@ -446,6 +450,7 @@ struct side
     pthread_cond_t c;
     int started, opens, closes;
     int outputs, output_type;
+    int out_of_order, last_order; /* of reports that begin with a number of 4 bytes after their ID */
     uint8_t output[UHID_DATA_MAX];
     size_t output_size;
     int gets, get_number, get_type;
@@ -485,6 +490,12 @@ static void *answer_main(void *arg)
             s->output_type = ev.u.output.rtype;
             s->output_size = ev.u.output.size;
             memcpy(s->output, ev.u.output.data, ev.u.output.size);
+            if (ev.u.output.size >= 5) {
+                int order;
+                memcpy(&order, ev.u.output.data + 1, sizeof order);
+                s->out_of_order += order <= s->last_order;
+                s->last_order = order;
+            }
             break;
         case UHID_GET_REPORT:
             s->gets++;
@@ -705,8 +716,18 @@ static void unnumbered_part(void)
 
     HIDD_ATTRIBUTES a;
     memset(&a, 0, sizeof a);
-    check(HidD_GetAttributes(h, &a) && a.VendorID == 0x1209 && a.ProductID == 0x0001 && a.VersionNumber == 0,
-          "unnumbered: attributes 1209:0001, version 0 with no USB device above");
+    /* uhid's device has no USB device above it. The one that
+       linux-probe/uhid-vhci.c makes has, two folders up. */
+    char above[128];
+    unsigned version = 0;
+    snprintf(above, sizeof above, "/sys/class/hidraw/%s/device/../../bcdDevice", node + 5);
+    FILE *f = fopen(above, "r");
+    if (f && fscanf(f, "%x", &version) != 1)
+        version = 0x10000;
+    check(HidD_GetAttributes(h, &a) && a.VendorID == 0x1209 && a.ProductID == 0x0001 && a.VersionNumber == version,
+          "unnumbered: attributes 1209:0001, version %04x %s a USB device above", version, f ? "of" : "without");
+    if (f)
+        fclose(f);
 
     void *pp = NULL;
     HIDP_CAPS caps;
@@ -1436,6 +1457,221 @@ static void cut_part(void)
     check(!cut_collection(part, n / 2, 3), "a descriptor cut short has no third one");
 }
 
+static double now_ms(void)
+{
+    struct timespec t;
+    clock_gettime(CLOCK_MONOTONIC, &t);
+    return (double)t.tv_sec * 1000 + (double)t.tv_nsec / 1e6;
+}
+
+/* A stream of reports, as PadForge sends samples to a controller's grips
+   (TritonPcmSupport.cs, TritonPcmWriteRing): eight buffers with an event
+   each, handed over and collected. */
+enum { RING = 8 };
+
+struct ring
+{
+    HANDLE h;
+    OVERLAPPED ov[RING];
+    uint8_t report[RING][33];
+    int busy[RING], ended, failed, order;
+};
+
+/* The reports on their way, after the ended ones are taken out. */
+static int ring_left(struct ring *r)
+{
+    int left = 0;
+    for (int i = 0; i < RING; i++) {
+        if (!r->busy[i])
+            continue;
+        if (WaitForSingleObject(r->ov[i].hEvent, 0) != 0) {
+            left++;
+            continue;
+        }
+        DWORD count = 0;
+        r->busy[i] = 0;
+        r->ended++;
+        r->failed += !GetOverlappedResult(r->h, &r->ov[i], &count, 0) || count != 33;
+    }
+    return left;
+}
+
+/* Hands over the next report in order. 0 when all buffers are out. */
+static int ring_put(struct ring *r)
+{
+    if (ring_left(r) == RING)
+        return 0;
+    int i = 0;
+    while (r->busy[i])
+        i++;
+    int order = r->order + 1;
+    memcpy(r->report[i] + 1, &order, sizeof order);
+    ResetEvent(r->ov[i].hEvent);
+    if (BoxQueueWrite(r->h, r->report[i], 33, &r->ov[i]) || errno != ERROR_IO_PENDING)
+        return 0;
+    r->order = order;
+    return r->busy[i] = 1;
+}
+
+/* Opens the node again and again. Each open holds up every write to every
+   node (drivers/hid/hidraw.c, hidraw_open), so it shows an order that a
+   queue does not keep. */
+static void *open_often(void *argument)
+{
+    const char *node = argument;
+    while (node[0]) {
+        int fd = open(node, O_RDWR | O_CLOEXEC);
+        usleep(3000);
+        if (fd >= 0)
+            close(fd);
+        usleep(3000);
+    }
+    return NULL;
+}
+
+/* Reports through the queue: their order, their ends, a WriteFile among
+   them, a close and a device that goes. */
+static void stream_part(void)
+{
+    static struct side s;
+    static struct ring r;
+    const char *every = getenv("UHID_VHCI_TURN_US");
+    int turn_us = every ? atoi(every) : 0;
+    char uniq[32], node[64];
+    snprintf(uniq, sizeof uniq, "hidtest-%d-i", (int)getpid());
+    if (side_create(&s, apex6, 0x0009, uniq) != 0 || node_of(uniq, node, sizeof node) != 0) {
+        check(0, "stream: the uhid device and its node");
+        return;
+    }
+    memset(&r, 0, sizeof r);
+    r.h = open_node(node, 0xC0000000u);
+    check(valid(r.h), "stream: %s opens", node);
+    for (int i = 0; i < RING; i++)
+        r.ov[i].hEvent = CreateEventW(NULL, 1, 0, NULL);
+
+    uint8_t out[33] = { 0 };
+    check(!BoxQueueWrite(r.h, out, 20, &r.ov[0]) && errno == ERROR_INVALID_PARAMETER
+              && WaitForSingleObject(r.ov[0].hEvent, 0) != 0,
+          "stream: a buffer shorter than the report fails at once");
+    check(!BoxQueueWrite((HANDLE)(intptr_t)0x7FF0, out, 33, &r.ov[0]) && errno == ERROR_INVALID_HANDLE
+              && !BoxQueueWrite(r.h, out, 33, NULL) && errno == ERROR_INVALID_PARAMETER,
+          "stream: no handle and no OVERLAPPED are refused");
+
+    double begin = now_ms();
+    int handed = 0;
+    while (handed < RING && ring_put(&r))
+        handed++;
+    double took = now_ms() - begin;
+    int out_now = ring_left(&r);
+    check(handed == RING && took < 5, "stream: eight reports are handed over in %.2f ms", took);
+    if (turn_us)
+        check(out_now >= RING - 1 - (int)(took * 1000 / turn_us) && !GetOverlappedResult(r.h, &r.ov[RING - 1], NULL, 0)
+                  && errno == ERROR_IO_INCOMPLETE,
+              "stream: %d of them are on their way then", out_now);
+    int order = r.order + 1;
+    memcpy(out + 1, &order, sizeof order);
+    DWORD count = 0;
+    OVERLAPPED own = { 0 };
+    own.hEvent = CreateEventW(NULL, 1, 0, NULL);
+    BOOL went = WriteFile(r.h, out, 33, &count, &own);
+    r.order = order;
+    check(went && count == 33 && WaitForSingleObject(own.hEvent, 0) == 0 && ring_left(&r) == 0,
+          "stream: a WriteFile returns behind the eight, whose events are all set");
+    check(wait_for(&s, &s.outputs, RING + 1, 1000) && !s.out_of_order && s.last_order == order && !r.failed && r.ended == RING,
+          "stream: the nine arrive in their order");
+    check(s.output_size == 33 && s.output[0] == 0, "stream: at their length, with 0 for no report ID");
+
+    ring_put(&r);
+    int last = 0;
+    while (!r.busy[last])
+        last++;
+    count = 0;
+    check(GetOverlappedResult(r.h, &r.ov[last], &count, 1) && count == 33 && ring_left(&r) == 0,
+          "stream: GetOverlappedResult waits for a queued report");
+
+    /* A second and more of them, as fast as the endpoint takes them. */
+    int before = s.outputs, many = turn_us ? 1000000 / turn_us : 2000;
+    double from = now_ms();
+    pthread_t opener;
+    pthread_create(&opener, NULL, open_often, node);
+    for (int i = 0; i < many;) {
+        if (ring_put(&r)) {
+            if (++i == 1)
+                from = now_ms();
+        } else
+            usleep(200);
+    }
+    while (ring_left(&r) && now_ms() - from < 20000)
+        usleep(200);
+    double span = now_ms() - from;
+    char kept[64];
+    memcpy(kept, node, sizeof kept);
+    node[0] = 0;
+    pthread_join(opener, NULL);
+    memcpy(node, kept, sizeof node);
+    check(wait_for(&s, &s.outputs, before + many, 2000) && !s.out_of_order && !r.failed,
+          "stream: %d more arrive in their order (%d not)", many, s.out_of_order);
+    if (turn_us) {
+        double turns = span * 1000 / turn_us;
+        check(turns < many * 1.02 + 2, "stream: %d reports take %.0f turns of the endpoint", many, turns);
+        /* The same with one write after the other, for comparison. */
+        HANDLE plain = open_node(node, 0xC0000000u);
+        from = now_ms();
+        for (int i = 0; i < 200; i++) {
+            order = ++r.order;
+            memcpy(out + 1, &order, sizeof order);
+            WriteFile(plain, out, 33, &count, NULL);
+        }
+        printf("     200 reports, each after the end of the one before, take %.0f turns\n",
+               (now_ms() - from) * 1000 / turn_us);
+        CloseHandle(plain);
+    }
+
+    /* What a close leaves behind, and what a device that went does. */
+    handed = 0;
+    while (handed < RING && ring_put(&r))
+        handed++;
+    before = s.outputs;
+    begin = now_ms();
+    check(CloseHandle(r.h), "stream: the handle closes with %d out", ring_left(&r));
+    took = now_ms() - begin;
+    int canceled = 0, ended = 0;
+    for (int i = 0; i < RING; i++)
+        if (WaitForSingleObject(r.ov[i].hEvent, 1000) == 0) {
+            ended++;
+            canceled += (uint32_t)r.ov[i].Internal == status_of(ERROR_OPERATION_ABORTED);
+        }
+    check(took < 5 && ended == RING && (!turn_us || canceled >= RING - 3),
+          "stream: it takes %.2f ms, and every event is set, %d for a canceled report", took, canceled);
+    memset(r.busy, 0, sizeof r.busy);
+
+    r.h = open_node(node, 0xC0000000u);
+    check(ring_put(&r) && WaitForSingleObject(r.ov[0].hEvent, 1000) == 0 && !ring_left(&r), "stream: a new handle has a queue of its own");
+    side_destroy(&s);
+    usleep(100000);
+    r.failed = 0;
+    int gone = ring_put(&r) || errno == ERROR_DEVICE_NOT_CONNECTED;
+    WaitForSingleObject(r.ov[0].hEvent, 1000);
+    ring_left(&r);
+    check(gone && r.failed <= 1 && (uint32_t)r.ov[0].Internal == status_of(ERROR_DEVICE_NOT_CONNECTED),
+          "stream: a report for a device that went ends with that error");
+    CloseHandle(r.h);
+    usleep(100000);
+    int threads = 0;
+    DIR *dir = opendir("/proc/self/task");
+    for (struct dirent *e = dir ? readdir(dir) : NULL; e; e = readdir(dir)) {
+        char folder[64], name[32];
+        snprintf(folder, sizeof folder, "/proc/self/task/%.20s", e->d_name);
+        threads += e->d_name[0] != '.' && read_sysfs_line(folder, "comm", name, sizeof name) > 0 && !strncmp(name, "hid writes", 10);
+    }
+    if (dir)
+        closedir(dir);
+    check(!threads && !write_queues, "stream: its threads are gone");
+    for (int i = 0; i < RING; i++)
+        CloseHandle(r.ov[i].hEvent);
+    CloseHandle(own.hEvent);
+}
+
 static intptr_t quiet_proc(HANDLE window, uint32_t message, intptr_t wparam, intptr_t lparam)
 {
     (void)window, (void)message, (void)wparam, (void)lparam;
@@ -2079,6 +2315,7 @@ int main(int argc, char **argv)
         closed_number_part();
         unnumbered_feature_part();
         two_collections_part();
+        stream_part();
         raw_input_part();
     }
     printf("%d checks, %d failed\n", checks, failures);

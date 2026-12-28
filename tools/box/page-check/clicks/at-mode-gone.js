@@ -28,7 +28,7 @@
     function group() { return document.querySelector('#pad-section-host .rumble-section .bare-group-box[data-name="TabAdaptiveTriggers"]'); }
     function card() { var g = group(); return g && g.querySelector(".adaptive-card"); }
     function leftPicker() {
-        var c = card(), row = c && c.querySelectorAll(":scope > .setting-row")[0];
+        var c = card(), row = c && c.querySelectorAll(":scope > .setting-row:has(select)")[0];
         var sel = row && row.querySelector('select[data-ui="ComboBox"]');
         return sel && sel.boxCombo ? sel : null;
     }

@@ -1,5 +1,5 @@
 // Drives the Devices page's card for several picked devices (BatchCard,
-// DevicesPage.xaml 3040-3237) on a board, with tools/linux-probe's three
+// DevicesPage.xaml 3043-3240) on a board, with tools/linux-probe's three
 // test devices plugged in: uinput-mouse.c's PadForge Test Mouse,
 // uinput-series.c's Xbox Series X Controller and uinput-joystick.c's
 // PadForge Test Joystick. The settings are copied first and put back after.
@@ -437,7 +437,7 @@
             a = await chipLooks(slot, true, false, "the chip once all three are on, filled");
             // A lit chip takes its devices off, so it asks first, as the X on
             // the controller's page does (MayUnassign, DevicesViewModel.cs
-            // 1329-1336, and AskToUnassign, DevicesPage.xaml.cs 611-624).
+            // 1328-1335, and AskToUnassign, DevicesPage.xaml.cs 617-630).
             B.step("the filled chip, and Cancel");
             var question = async function (what) {
                 await press(a.el, "the filled chip " + what);

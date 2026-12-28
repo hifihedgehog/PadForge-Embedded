@@ -1279,7 +1279,7 @@ static struct {
    one back every ten minutes. The next report with a line tells how many went
    without. PadForge keeps such reports out of its own diagnostics too, since a
    rumble pushed out the lines they are kept for
-   (HMaestroVirtualController.cs 2181-2184). */
+   (HMaestroVirtualController.cs 2221-2224). */
 #define OUT_LINES 200
 #define OUT_BACK_NS 600000000000LL
 struct out_lines {
@@ -3041,6 +3041,11 @@ int main(int argc, char **argv)
     }
     for (int k = 0; k < nmembers; k++)
         pid_patch_prepare(&members[k]);
+    /* Those reads look to a device like a host that has set it up, and
+       HIDMaestro gives such a host another serial number than the one that
+       names the device (UsbDescriptorSet.ServesOwnSerial). The computer's own
+       first reset may come before the bridge hears of it. */
+    device_reset();
     if (nmembers > 1) {
         const char *refusal = composite_refusal();
         if (refusal)

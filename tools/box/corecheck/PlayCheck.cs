@@ -113,7 +113,7 @@ static partial class PlayCheck
                 _heard.Add("closed");
                 await Own.CloseOutputAsync(WebSocketCloseStatus.NormalClosure, null, default);
             }
-            catch (Exception e) when (e is WebSocketException or IOException or ObjectDisposedException) { _heard.Add("dropped"); }
+            catch (Exception e) when (e is WebSocketException or IOException or ObjectDisposedException or OperationCanceledException) { _heard.Add("dropped"); }
         }
 
         /// <summary>Whether the box is done with the page.</summary>

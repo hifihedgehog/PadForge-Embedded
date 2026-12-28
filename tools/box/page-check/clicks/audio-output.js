@@ -33,7 +33,7 @@
 // - Test, enabled while a device is picked, and Stop All Sounds go to the
 //   box, which answers after them (7287-7305). PadForge finds a wired
 //   DualSense's speaker by the container its HID node shares with its
-//   sound card (AudioPassthroughService.cs 3865-3912 and 4074-4093). The
+//   sound card (AudioPassthroughService.cs 3882-3929 and 4091-4110). The
 //   test DualSense has no sound card, so the speaker's sink is not found
 //   and Test plays nothing there. sony-speaker.js runs pads that have one.
 // - The card's Reset All from changed values (7326-7358).
@@ -88,7 +88,7 @@
     var SOUND_CARD = "Test Sound:USB Audio", SOUND_CARD_ID = "CARD=Sound,";
     // The box's outputs in the Mirror Source list, each as "|", its Id, "="
     // and its name, as the list holds them after System Default
-    // (PadViewModel.cs 7146-7152). None where the box has no loopback card.
+    // (PadViewModel.cs 7478-7483). None where the box has no loopback card.
     // Read when the section opens and expected in each later list.
     var ENDPOINTS = null, nEndpoints = 0;
 

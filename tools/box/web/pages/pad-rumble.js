@@ -317,7 +317,12 @@
         Settings_GyroAimEngageMode_Toggle: "Toggle", // 3265
         Pad_ImpulseTriggers_Subtitle_Flydigi: "Plays per-trigger motor commands (Xbox Impulse Triggers) from the virtual controller as a vibration in this controller\u2019s triggers. Game-driven trigger rumble passes through automatically. The controls below scale the magnitude per trigger.", // 1908
         Pad_AdaptiveTriggers_Subtitle_Flydigi: "Configure trigger feedback effects on this controller\u2019s force triggers. Trigger effects from a game on a virtual DualSense or from a game mod play automatically. Settings here add a user-configured layer that runs when neither is writing.", // 1973
-        Pad_AdaptiveTriggers_Subtitle_FlydigiVibration: "Configure trigger feedback effects on this controller. Its triggers vibrate and do not resist, so each effect plays as a vibration that follows what the effect does: a burst where a trigger breaks, a build-up and a release for a bow. Trigger effects from a game on a virtual DualSense or from a game mod play automatically. Settings here add a user-configured layer that runs when neither is writing." // 1974
+        Pad_AdaptiveTriggers_Subtitle_FlydigiVibration: "Configure trigger feedback effects on this controller. Its triggers vibrate and do not resist, so each effect plays as a vibration that follows what the effect does: a burst where a trigger breaks, a build-up and a release for a bow. Trigger effects from a game on a virtual DualSense or from a game mod play automatically. Settings here add a user-configured layer that runs when neither is writing.", // 1974
+        Pad_AdaptiveTriggers_Subtitle_Grips: "Configure trigger feedback effects on this controller. Its triggers have no motors, so the grip on the same side plays each effect: a knock where a trigger breaks, small ticks while you pull against resistance, a vibration at its own frequency. Trigger effects from a game on a virtual DualSense play automatically. Settings here add a user-configured layer that runs when the game is not writing.", // 2031
+        Pad_AT_GripStrength: "Trigger Effect Strength", // 2063
+        Pad_AT_GripStrength_Tooltip: "How strongly the grips play trigger effects, a game\u2019s as well as the ones set here. At 0% they play none.", // 2064
+        Pad_SteadyRumble: "Steady Rumble", // 3757
+        Pad_SteadyRumble_Tooltip: "The grips play a game\u2019s rumble as steady tones, together with its haptics. With this off, the controller\u2019s own rumble plays, and it silences the haptics on a grip whose motor stands still." // 3758
     });
     // The section kit (pages/pad-kit.js), each part under its own name.
     // pad-kit.css draws them under the section's root, which has the class
@@ -402,17 +407,23 @@
         return (v < 0 || (v === 0 && 1 / v < 0) ? "-" : "") + n + "%";
     }
 
+    // A row's reset. o: { reset, resetTip }, a command with its tooltip,
+    // { setting }, the name ResetSettingCommand takes, or { own }, a command
+    // of the entry's own whose button is named for the row.
+    function rowReset(src, obj, o) {
+        return o.setting ? settingReset(src, obj, "ResetSettingCommand", o.label, o.setting)
+            : o.own ? settingReset(src, obj, o.own, o.label) : resetButton(src, obj, o.reset, o.resetTip);
+    }
+
     // A slider row (SettingRow MinHeight 44): the label, the slider, the
-    // value typed in place, its unit and the row's reset. o: { label, tip,
-    // sliderTip, prop, min, max, tick, small, large, int, unit, format,
-    // reset, resetTip, setting, sub }: reset a command with resetTip its
-    // tooltip, or setting the name ResetSettingCommand takes.
+    // value typed in place, its unit and the row's reset (rowReset). o: {
+    // label, tip, sliderTip, prop, min, max, tick, small, large, int, unit,
+    // format, reset, resetTip, setting, own, sub }.
     function sliderRow(src, obj, o) {
         var slider = dzSlider(src, obj, o.prop, o.label, { min: o.min, max: o.max, tick: o.tick, small: o.small,
             large: o.large, tip: o.sliderTip, int: o.int });
         var edit = valueEdit(src, obj, o.prop, { int: !!o.int, format: o.format, label: o.label });
-        var reset = o.setting ? settingReset(src, obj, "ResetSettingCommand", o.label, o.setting)
-            : resetButton(src, obj, o.reset, o.resetTip);
+        var reset = rowReset(src, obj, o);
         var row = settingRow({ minHeight: 44 }).add((o.sub ? subLabel : label)(o.label, o.tip), slider, edit,
             o.unit ? unit(o.unit) : null, reset);
         return enabling(row, [slider, edit, reset]);
@@ -465,8 +476,7 @@
     // room left, the switch at the end and the reset after it.
     function switchRow(src, obj, o) {
         var sw = switchCheck(src, obj, o.prop, o.label, o.switchTip);
-        var reset = o.setting ? settingReset(src, obj, "ResetSettingCommand", o.label, o.setting)
-            : resetButton(src, obj, o.reset, o.resetTip);
+        var reset = rowReset(src, obj, o);
         return enabling(settingRow({ ends: true, minHeight: 44 }).add(rowLabel("ends-label", o.label, o.tip), sw, reset),
             [sw, reset]);
     }
@@ -475,8 +485,7 @@
     function comboRow(src, obj, o) {
         var pick = combo(src, obj, o.prop, o.items, { minWidth: o.minWidth || 220, label: o.label, tip: o.comboTip,
             byIndex: o.byIndex, group: o.group });
-        var reset = o.setting ? settingReset(src, obj, "ResetSettingCommand", o.label, o.setting)
-            : resetButton(src, obj, o.reset, o.resetTip);
+        var reset = rowReset(src, obj, o);
         return enabling(settingRow({ minHeight: 44 }).add((o.sub ? subLabel : label)(o.label, o.tip), pick, reset),
             [pick, reset]);
     }
@@ -1156,6 +1165,13 @@
         var swap = switchRow(src, pad, { label: RW.Pad_SwapMotors, prop: "SwapMotors", setting: "SwapMotors" });
         show(swap, !fact("hasPeripheralHaptics"));
         body.appendChild(swap);
+        // Steady Rumble (6963-6969), on a 2026 Steam Controller alone: its
+        // grips play the rumble in one stream with a game's haptics, which
+        // its own rumble cuts off.
+        var cfg = pad.DeviceConfig;
+        if (cfg && typeof cfg === "object" && sent(cfg, "SteadyGripRumble"))
+            body.appendChild(showWhile(src, pad, "SelectedDeviceHasSampledGrips", switchRow(src, cfg, { label: RW.Pad_SteadyRumble,
+                prop: "SteadyGripRumble", switchTip: RW.Pad_SteadyRumble_Tooltip, own: "ResetSteadyGripRumbleCommand" })));
         if (sentAll(pad, STEERING_RUMBLE)) body.appendChild(steeringRumbleRows(src, pad));
         if (sentAll(pad, CONSTANT_FORCE)) body.appendChild(constantForceRows(src, pad));
         card.appendChild(more);
@@ -1761,20 +1777,28 @@
     }
 
     // The card (PadPage.xaml 7705-8118): the trigger mark, the title, whose
-    // tooltip says what the card drives (PadPage.xaml.cs 1276-1282), the
-    // device chip and Reset All for both triggers, then each trigger's row
+    // tooltip says what the card drives (PadPage.xaml.cs 1292-1297), the
+    // device chip and Reset All for both triggers, how strongly a
+    // 2026 Steam Controller's grips play the effects, then each trigger's row
     // and settings.
-    function adaptiveCard(src, pad, cfg) {
+    function adaptiveCard(src, pad, cfg, fact) {
         var card = cardBorder();
         card.classList.add("adaptive-card");
         var model = flydigiModel(pad);
         card.appendChild(cardHead(src, cfg, {
             mark: triggerMark(), title: RW.Pad_AdaptiveTriggers_Header,
-            tip: model === "Apex6Pro" ? RW.Pad_AdaptiveTriggers_Subtitle_FlydigiVibration
+            tip: fact("gripsPlayTriggers") ? RW.Pad_AdaptiveTriggers_Subtitle_Grips
+                : model === "Apex6Pro" ? RW.Pad_AdaptiveTriggers_Subtitle_FlydigiVibration
                 : model !== "None" ? RW.Pad_AdaptiveTriggers_Subtitle_Flydigi : RW.Pad_AdaptiveTriggers_Subtitle,
             command: "ResetAdaptiveTriggersCommand",
             resetTip: format(RW.Pad_ResetSection_Format, [RW.Pad_AdaptiveTriggers_Header])
         }));
+        // Trigger Effect Strength (7756-7766), on a 2026 Steam Controller, whose
+        // grips play every trigger effect.
+        if (sent(cfg, "GripTriggerStrength"))
+            card.appendChild(showWhile(src, pad, "SelectedDeviceHasSampledGrips", sliderRow(src, cfg, { label: RW.Pad_AT_GripStrength,
+                tip: RW.Pad_AT_GripStrength_Tooltip, prop: "GripTriggerStrength", min: 0, max: 100, int: true, unit: "%",
+                own: "ResetGripTriggerStrengthCommand" })));
         ["Left", "Right"].forEach(function (side) {
             card.appendChild(triggerRow(src, pad, cfg, side));
             card.appendChild(triggerSettings(src, cfg, side));
@@ -1783,15 +1807,16 @@
     }
 
     // The group (PadPage.xaml 7691-8120), shown for a DualSense, a
-    // DualSense Edge or a Flydigi pad (PadPage.xaml.cs 1017, 1159, 1205 and
+    // DualSense Edge, a Flydigi pad or a 2026 Steam Controller
+    // (PadPage.xaml.cs 1017, 1159, 1205 and
     // 1266-1267): a game mod's line (PadPage.xaml 7697-7699) and the card.
     function adaptiveGroup(src, pad, fact) {
         var cfg = pad.DeviceConfig;
-        if (!fact("hasAdaptiveTriggers") || !cfg || typeof cfg !== "object" || !sentAll(cfg, ADAPTIVE)) return null;
+        if (!(fact("hasAdaptiveTriggers") || fact("gripsPlayTriggers")) || !cfg || typeof cfg !== "object" || !sentAll(cfg, ADAPTIVE)) return null;
         var group = bareGroup(RW.Pad_AdaptiveTriggers_Header, "TabAdaptiveTriggers");
         var col = el("div", "stack-panel", null, group);
         if (sent(pad, "GameModTriggersLine")) col.appendChild(gameModLine(src, pad, "GameModTriggersLine"));
-        col.appendChild(adaptiveCard(src, pad, cfg));
+        col.appendChild(adaptiveCard(src, pad, cfg, fact));
         return group;
     }
 

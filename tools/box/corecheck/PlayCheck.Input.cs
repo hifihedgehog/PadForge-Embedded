@@ -310,7 +310,7 @@ static partial class PlayCheck
             Is("all of it goes up", hands.Any(3), Released);
             Is($"at once ({clock.ElapsedMilliseconds} ms)", clock.ElapsedMilliseconds < 700);
             try { await Press(page); }
-            catch (Exception e) when (e is WebSocketException or ObjectDisposedException or InvalidOperationException or IOException) { }
+            catch (Exception e) when (e is WebSocketException or ObjectDisposedException or InvalidOperationException or IOException or OperationCanceledException) { }
             Is("and nothing more happens", hands.Within(200), "nothing");
             page.Dispose();
         }

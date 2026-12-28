@@ -9,7 +9,10 @@
 // - The gyro's Aim Engage Button and its Record. The page is told of a
 //   gyroscope that the pad has not got, so the card shows.
 // - A macro trigger's Record and Add from List, whose pick stands in the
-//   trigger afterwards (StopRecordingBeforeTriggerEdit, MacroItem.cs 1738).
+//   trigger afterwards (StopRecordingBeforeTriggerEdit, MacroItem.cs 1816).
+// - The same Record and the direction of the trigger's axes (MacroItem.cs
+//   2587). The page is told of an axis, which a pad that nobody touches cannot
+//   record, so the row shows.
 // The gyro's Record and those of the triggers' routing are marked, so that a
 // key that is recorded clicks nothing (web/shell/recording.js).
 // The run needs a box that lists no controller and one connected Xbox pad that
@@ -112,6 +115,18 @@
         await B.sleep(5500);
         if (list(macro.TriggerInputItems).length !== 1) throw new Error("the trigger lost the picked input after the recording's time");
         out.records.push({ line: 1718, check: "a pick from Add from List ends the trigger's recording and stays in the trigger" });
+
+        B.step("the direction of a trigger's axes");
+        M.receive({ op: "change", id: macro.$id, prop: "HasLegacyAxisTrigger", value: true });
+        var ways = await B.waitFor(function () {
+            return all("#pad-section-host .macros-more select").filter(function (s) { return s.getAttribute("aria-label") === "Direction"; })[0];
+        }, 5000, "the list of directions");
+        var more = ways.closest(".more-row");
+        if (!shown(ways.boxCombo.box)) B.click(more.querySelector(":scope > .fold-line > .fold-head"), "More");
+        await B.waitFor(function () { return shown(ways.boxCombo.box); }, 5000, "the directions to show");
+        await ends("the direction of a trigger's axes", function () { B.click(press, "Record"); }, function () { return macro.IsRecordingTrigger === true; },
+            function () { return B.comboPick(ways, function (o) { return o.index === ways.selectedIndex; }, "Direction"); });
+        out.records.push({ line: 2561, check: "a pick of the direction shown already ends the trigger's recording" });
         out.ok = true;
     } catch (e) {
         out.ok = false;

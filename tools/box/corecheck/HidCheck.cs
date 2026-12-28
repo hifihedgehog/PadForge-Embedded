@@ -22,6 +22,14 @@
 //          second after ResetDevice. It writes with the priority the input
 //          loop has, and as an ordinary thread where the process may not run
 //          ahead of others. Never point it at a real wheel.
+// start    RawHidOutput.Start sends the stand-in COUNT such reports, 1,000 when
+//          no count is given, one every 2 ms, as the input loop sends a wave's
+//          levels, and Write sends one more at the end. The check prints how
+//          many went out, how many were left out while the one before was on
+//          its way, how many were refused or did not arrive, and how long a
+//          call held this thread. The stand-in's log has to show the numbers
+//          that went out in their order, and Write's last. Never point it at a
+//          real wheel either.
 //
 // A device made through /dev/uhid can stand in for each, and shows the feature
 // reports it gets.
@@ -39,7 +47,7 @@ static class HidCheck
     {
         if (args.Length < 4)
         {
-            Console.WriteLine("usage: CoreCheck --hid SDL_LIBRARY headset|lamps|pad|write PATH [COUNT]");
+            Console.WriteLine("usage: CoreCheck --hid SDL_LIBRARY headset|lamps|pad|write|start PATH [COUNT]");
             return 2;
         }
         string sdl = Path.GetFullPath(args[1]);
@@ -52,6 +60,7 @@ static class HidCheck
             "lamps" => Lamps(args[3]),
             "pad" => Pad(args[3]),
             "write" => Write(args[3], args.Length > 4 && int.TryParse(args[4], out int count) ? count : 10000),
+            "start" => Start(args[3], args.Length > 4 && int.TryParse(args[4], out int levels) ? levels : 1000),
             _ => 2,
         };
     }
@@ -175,6 +184,40 @@ static class HidCheck
                 $"WRITE {name} {took.Count} taken, {refused} refused, median {took[took.Count / 2]:F4} ms, mean {took.Average():F4}, 99 of 100 under {took[took.Count * 99 / 100]:F4}, longest {took[^1]:F4}"));
         RawHidOutput.ResetDevice(path);
         return took.Count > 0;
+    }
+
+    static int Start(string path, int count)
+    {
+        TakeLoopsTurn();
+        var report = new byte[] { 0x01, 0xF8, 0x09, 0x01, 0, 0, 0, 0 };
+        var took = new List<double>(count);
+        int busy = 0, refused = 0, lost = 0;
+        var wentOut = new List<int>(count);
+        long next = System.Diagnostics.Stopwatch.GetTimestamp();
+        for (int n = 1; n <= count; n++)
+        {
+            System.Buffers.Binary.BinaryPrimitives.WriteInt32BigEndian(report.AsSpan(4), n);
+            if (RawHidOutput.StartFailed(path)) lost++;
+            long from = System.Diagnostics.Stopwatch.GetTimestamp();
+            var start = RawHidOutput.Start(path, report);
+            double ms = System.Diagnostics.Stopwatch.GetElapsedTime(from).TotalMilliseconds;
+            // The first report opens the node and is waited for.
+            if (n > 1) took.Add(ms);
+            if (start == RawHidOutput.Started.Taken) wentOut.Add(n);
+            else if (start == RawHidOutput.Started.Busy) busy++;
+            else refused++;
+            next += System.Diagnostics.Stopwatch.Frequency / 500;
+            while (System.Diagnostics.Stopwatch.GetTimestamp() < next) Thread.Sleep(1);
+        }
+        System.Buffers.Binary.BinaryPrimitives.WriteInt32BigEndian(report.AsSpan(4), count + 1);
+        bool stopped = RawHidOutput.Write(path, report);
+        if (RawHidOutput.StartFailed(path)) lost++;
+        RawHidOutput.ResetDevice(path);
+        took.Sort();
+        Console.WriteLine(string.Create(CultureInfo.InvariantCulture,
+            $"START {Path.GetFileName(path)} {wentOut.Count} went out, {busy} left out, {refused} refused, {lost} did not arrive, the last one {(stopped ? "taken" : "refused")}, a call took {took[took.Count / 2]:F4} ms at the median and {took[^1]:F4} at the longest"));
+        Console.WriteLine("START numbers " + string.Join(" ", wentOut));
+        return stopped && refused == 0 && lost == 0 ? 0 : 1;
     }
 
     /// <summary>Gives this thread the input loop's turn, by the call the loop

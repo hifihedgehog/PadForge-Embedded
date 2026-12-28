@@ -2,7 +2,7 @@ extern alias hmcore;
 
 // HIDMaestro's context, at the box's edge. PadForge's Step 5 makes its
 // virtual controllers through HMContext (InputManager.Step5.VirtualDevices.cs
-// 2764-2841, HMaestroVirtualController.cs 582, KeyboardMouseVirtualController.cs
+// 2844-2921, HMaestroVirtualController.cs 613, KeyboardMouseVirtualController.cs
 // 297). On Windows a USB/IP controller is HIDMaestro's own emulated USB device,
 // served by its USB/IP server and imported by usbip-win2's host controller,
 // which plugs it into Windows (UsbipBackend.CreateDevice). On the box the
@@ -101,7 +101,7 @@ namespace HIDMaestro
             return added;
         }
 
-        /// <summary>HMContext.LoadDefaultProfiles (HMContext.cs 644-648),
+        /// <summary>HMContext.LoadDefaultProfiles (HMContext.cs 691-695),
         /// then each catalog profile HIDMaestro refuses on Linux alone, with
         /// its registry roots taken out. A profile's value source names the
         /// places its file can lie under (ValueSources.cs 280-310). .NET's
@@ -130,7 +130,7 @@ namespace HIDMaestro
             && issue.JsonPath.StartsWith("$.valueSources", StringComparison.Ordinal);
 
         /// <summary>The embedded catalog file behind a label
-        /// (ControllerProfile.cs 2813-2849) without the registry roots of its
+        /// (ControllerProfile.cs 3253-3289) without the registry roots of its
         /// value sources, or null when it has none.</summary>
         private static string WithoutRegistryRoots(string label)
         {
@@ -178,7 +178,7 @@ namespace HIDMaestro
 
         /// <summary>HMContext.InstallDriver on the USB/IP backend installs
         /// the host controller and throws when this build carries none
-        /// (HMContext.cs 363-372 and 390-405). The box's host controller is its USB
+        /// (HMContext.cs 373-382 and 402-417). The box's host controller is its USB
         /// device port, which the program that runs the box sets up.</summary>
         public void InstallDriver()
         {
@@ -188,7 +188,7 @@ namespace HIDMaestro
 
         /// <summary>HMContext.CreateController(profile, identityKey), which
         /// runs the three-argument create on HMBackend.Auto (HMContext.cs
-        /// 800-801 and 826-845): the profile's checks, then the lowest slot
+        /// 858-859 and 887-906): the profile's checks, then the lowest slot
         /// free in this context.</summary>
         public HMController CreateController(HMProfile profile, string identityKey)
         {
@@ -251,7 +251,7 @@ namespace HIDMaestro
         /// Among HIDMaestro's profiles that holds for the four Xbox pairs
         /// alone. An Xbox pad's Bluetooth model would go out as the HID device
         /// the pad is over Bluetooth (PresentsBluetoothHid,
-        /// ControllerProfile.cs 371-372). Over a cable the computer binds only
+        /// ControllerProfile.cs 400-401). Over a cable the computer binds only
         /// its HID driver to that device, so XInput never lists it and a game
         /// reads no triggers. The USB model is the wired pad, which Windows
         /// binds to its Xbox driver.</summary>
@@ -262,12 +262,12 @@ namespace HIDMaestro
         /// <summary>True when the box presents the USB model for a profile
         /// whose descriptor it does not share. Both build every input report
         /// from a state block (HMProfile.BuildsItsOwnReports), so PadForge
-        /// submits state alone (HMaestroVirtualController.cs 239-251), and
+        /// submits state alone (HMaestroVirtualController.cs 258-270), and
         /// the two blocks are the same, so a state fills the same bytes in
         /// both: the block is encoded from the state's own button bits and
-        /// the six stick and trigger slots (HMController.cs 1198-1204). The
+        /// the six stick and trigger slots (HMController.cs 1461-1467). The
         /// controller takes those slots from the profile asked for and
-        /// encodes by the form it presents (HMController.cs 750-777, from
+        /// encodes by the form it presents (HMController.cs 867-929, from
         /// HIDMaestro 0547a949, whose case is this one: switch-pro's right
         /// stick is on Rx and Ry, switch-pro-usb's on Z and Rz). Among
         /// HIDMaestro's profiles that holds for six Nintendo pairs, the
@@ -330,7 +330,7 @@ namespace HIDMaestro
             return new HMProfile(inner);
         }
 
-        /// <summary>HMContext.CreateAtSlot (HMContext.cs 850-920): every
+        /// <summary>HMContext.CreateAtSlot (HMContext.cs 911-997): every
         /// refusal before anything is taken. The box first swaps in the
         /// profile it puts on its cable (CableModel), so the checks run on
         /// the profile it presents, and a USB model it presents for the
@@ -382,24 +382,54 @@ namespace HIDMaestro
                 throw ProfileDefects.ToProfileException(profile.Inner, e);
             }
             BoxPorts.ThrowIfBoxRefuses(profile, presented, identityKey);
-            // SessionSweepOnce (HMContext.cs 903) clears what ended programs
+            // SessionSweepOnce (HMContext.cs 979) clears what ended programs
             // left, and the box keeps nothing past its process. The create
-            // gate (905-919) keeps the exit's cleanup of its owner record
+            // gate (921-935) keeps the exit's cleanup of its owner record
             // away from a create in flight, and the box writes no owner
             // record. The gate's read side lets creates run at once, and the
             // port's lease keeps two of them off one port (PortDevice.Take).
             return CreateOnPort(slot, profile, presented, identityKey);
         }
 
+        private static int s_letsGoAtEnd;
+
+        /// <summary>OwnerSweep.RegisterExitCleanup (OwnerSweep.cs 140-153),
+        /// which HIDMaestro runs when a context takes its owner claim
+        /// (MachineClaims.cs 132). The box takes none, so its two handlers
+        /// are added here. A program that ends on an unhandled exception, or
+        /// exits with controllers still there, first lets go of every key and
+        /// button its keyboards and mice hold. A computer keeps a key down
+        /// whose keyboard left while it was held, until it is pressed again.
+        /// The box's normal stop disposes every controller, and then nothing
+        /// is held. The rest of HIDMaestro's exit handler removes Windows'
+        /// device nodes. As there, the thread that threw may hold a lock the
+        /// release needs, so that wait has a bound (CrashLockMs,
+        /// OwnerSweep.cs 186), and the one at an exit has none
+        /// (RemoveOwnDevicesAtExit, 218). A thread that is submitting a
+        /// report is soon done: it writes into the bridge's socket, which
+        /// the bridge reads at all times.</summary>
+        private static void LetGoAtEnd()
+        {
+            if (Interlocked.Exchange(ref s_letsGoAtEnd, 1) != 0) return;
+            AppDomain.CurrentDomain.UnhandledException += (_, e) => { if (e.IsTerminating) LetGo(250); };
+            AppDomain.CurrentDomain.ProcessExit += (_, _) => LetGo(Timeout.Infinite);
+
+            static void LetGo(int lockMs)
+            {
+                try { HMController.ReleaseAll(removing: true, lockMs); } catch { }
+            }
+        }
+
         /// <summary>HMContext.CreateUnderLease and CreateUsbipController
-        /// (HMContext.cs 932-1040 and 1048-1124), with UsbipBackend.CreateDevice
-        /// (UsbipBackend.cs 30-98) inside, on one of the box's ports.
+        /// (HMContext.cs 1009-1121 and 1142-1219), with UsbipBackend.CreateDevice
+        /// (UsbipBackend.cs 30-101) inside, on one of the box's ports.
         /// CreateUsbipController first sets up Windows' GameInput service,
         /// its table and the joy.cpl name (PrepareUsbipController), which the
         /// box leaves out.</summary>
         private HMController CreateOnPort(int slot, HMProfile profile, HMProfile presented, string identityKey)
         {
             var gadget = BoxPorts.Gadget ?? throw new InvalidOperationException(BoxPorts.NoPortMessage);
+            LetGoAtEnd();
             var port = PortDevice.Take(this, slot, identityKey, gadget.Ports);
             identityKey = port.Key;
             UsbipBackendHandle handle = null;
@@ -465,15 +495,15 @@ namespace HIDMaestro
         }
 
         /// <summary>HMContext.FinalizeNames sets Windows' names for the
-        /// controllers' device nodes (HMContext.cs 1236-1277). The box's
+        /// controllers' device nodes (HMContext.cs 1338-1379). The box's
         /// devices are named by the computer they plug into, from their USB
         /// strings.</summary>
         public void FinalizeNames() => ThrowIfDisposed();
 
-        /// <summary>HMContext.Dispose (HMContext.cs 1423-1456): the live
+        /// <summary>HMContext.Dispose (HMContext.cs 1547-1588): the live
         /// controllers go, then their ports. PadForge disposes its context
         /// only once the creates running in it have ended
-        /// (InputManager.Step5.VirtualDevices.cs 4375-4382), so no create is
+        /// (InputManager.Step5.VirtualDevices.cs 4442-4449), so no create is
         /// in flight here.</summary>
         public void Dispose()
         {
@@ -517,7 +547,15 @@ namespace HIDMaestro
     /// are reached by name.</summary>
     internal static class BoxServer
     {
-        private static readonly Lazy<UsbipServer> s_instance = new(NewServer);
+        private static readonly Lazy<UsbipServer> s_instance = new(() =>
+        {
+            // HIDMaestro plugs a device in again at Windows' host controller
+            // when its import ends without a plug-out (UsbipServer.Plugout.cs,
+            // PlugInAgain). Here an import ends with the bridge, and the next
+            // bridge asks for the device itself (Claim).
+            UsbipServer.PlugInAgainForProbe = static _ => { };
+            return NewServer();
+        });
 
         public static UsbipServer Instance => s_instance.Value;
 
@@ -529,9 +567,6 @@ namespace HIDMaestro
 
         [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "_handshakes")]
         public static extern ref int Handshakes(UsbipServer server);
-
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "_connections")]
-        public static extern ref List<UsbipServer.Connection> Connections(UsbipServer server);
 
         [UnsafeAccessor(UnsafeAccessorKind.Method, Name = "ReadExactly")]
         public static extern void ReadExactly(UsbipServer.Connection c, Span<byte> dst);
@@ -555,11 +590,11 @@ namespace HIDMaestro
         public static extern ref UsbipEmulatedDevice DeviceOf(UsbipServer.Connection c);
 
         /// <summary>HMController's constructor for a controller made without
-        /// a lease (HMController.cs 719-721). The lease's index and identity
+        /// a lease (HMController.cs 820-822). The lease's index and identity
         /// are the box port's, so the controller's own Slot and Lease stay
         /// unset. Neither is read outside HIDMaestro, and its teardown
         /// disposes a lease only when there is one (HMContext.cs
-        /// 1336-1345).</summary>
+        /// 1439-1448).</summary>
         [UnsafeAccessor(UnsafeAccessorKind.Constructor)]
         public static extern HMController NewController(RealContext context, int index, HMProfile profile, string instanceId,
             UsbipBackendHandle usbipHandle, string identityKey, HMProfile presented);
@@ -575,10 +610,10 @@ namespace HIDMaestro
         // device, scaled as HIDMaestro scales its start waits.
         private const int ImportWaitMs = 15000;
         // How often a presented device is checked for its controller's
-        // teardown. HIDMaestro's own polls run at 25 ms (HMContext.cs 1263).
+        // teardown. HIDMaestro's own polls run at 25 ms (HMContext.cs 1365).
         private const int WatchMs = 25;
         // How long an import waits for the device's last connection to end.
-        // It stays under the handshake's deadline (UsbipServer.cs 235).
+        // It stays under the handshake's deadline (UsbipServer.cs 236).
         private const int ClaimWaitMs = 2000;
 
         private static readonly object s_portLock = new();
@@ -650,12 +685,12 @@ namespace HIDMaestro
 
         /// <summary>The lease (ControllerLease.Acquire), after the ports-full
         /// refusal (UsbipBackend.ThrowIfPortsFull, called first by
-        /// HMContext.cs 945). A port whose device was disposed is free once
+        /// HMContext.cs 1022). A port whose device was disposed is free once
         /// its import has ended, as a host controller's port is free once a
         /// handle's Dispose has plugged its device out (UsbipBackend.cs
-        /// 815-834). An identity key held by a live controller of this
+        /// 1203-1213). An identity key held by a live controller of this
         /// process is refused as ControllerLease.ClaimIdentity refuses it
-        /// (ControllerLease.cs 378-418). The box's own keyboard and mouse
+        /// (ControllerLease.cs 380-420). The box's own keyboard and mouse
         /// (BoxInput) take the two ports past the controllers', so they never
         /// hold one a controller needs, and a composite of several devices has
         /// a controller's names and IDs, not theirs: the bridge takes those of
@@ -727,7 +762,7 @@ namespace HIDMaestro
 
         /// <summary>Opens the device's socket and accepts the imports on it,
         /// as UsbipServer's accept loop accepts them (UsbipServer.cs
-        /// 166-222), each connection on a thread of its own.</summary>
+        /// 167-223), each connection on a thread of its own.</summary>
         public void Serve(UsbipServer server)
         {
             File.Delete(SocketPath);
@@ -736,7 +771,7 @@ namespace HIDMaestro
             {
                 listener.Bind(new UnixDomainSocketEndPoint(SocketPath));
                 // UsbipServer admits an import only from the host controller
-                // (IsHostController, UsbipServer.cs 251-262). The socket
+                // (IsHostController, UsbipServer.cs 252-263). The socket
                 // admits this program's user, and root, which runs the gadget
                 // bridge (box-install/gadget-run).
                 File.SetUnixFileMode(SocketPath, UnixFileMode.UserRead | UnixFileMode.UserWrite);
@@ -883,16 +918,18 @@ namespace HIDMaestro
         }
 
         /// <summary>One connection, as UsbipServer's accept loop starts it
-        /// (UsbipServer.cs 186-200) and UsbipServer.Connection.Run serves it
-        /// (UsbipServer.cs 356-434).</summary>
+        /// (UsbipServer.cs 187-201) and UsbipServer.Connection.Run serves it
+        /// (UsbipServer.cs 357-438).</summary>
         private void Run(UsbipServer server, Socket s)
         {
-            // The connection counts among the server's handshakes and joins
-            // its list, and holds both from here: End gives them back.
+            // The connection counts among the server's handshakes from here,
+            // and End gives that back. It stays out of the server's own list:
+            // a handle's Dispose brings the connections in it to rest and
+            // closes them, for Windows' host controller
+            // (UsbipServer.Plugout.cs), and this one ends with the port
+            // (EndImport).
             Interlocked.Increment(ref BoxServer.Handshakes(server));
             var conn = new UsbipServer.Connection(server, s);
-            var all = BoxServer.Connections(server);
-            lock (all) all.Add(conn);
             lock (_detachLock)
             {
                 if (_importEnded) { conn.End(); return; }
@@ -968,7 +1005,7 @@ namespace HIDMaestro
         /// connection has let the device go (UsbipServer.Connection.End,
         /// UsbipEmulatedDevice.DetachConnection). A device held by a live
         /// connection is refused after <see cref="ClaimWaitMs"/>, as
-        /// HIDMaestro refuses it (UsbipServer.cs 397-405).</summary>
+        /// HIDMaestro refuses it (UsbipServer.cs 398-406).</summary>
         private bool Claim(UsbipEmulatedDevice device, UsbipServer.Connection conn)
         {
             long until = Environment.TickCount64 + ClaimWaitMs;
@@ -986,11 +1023,11 @@ namespace HIDMaestro
         /// the device's Dispose leaves its connection open
         /// (UsbipEmulatedDevice.StopAndRelease): on Windows the handle's
         /// Dispose plugs the device out first, which ends the connection
-        /// (UsbipBackend.cs 821-831). Here the port does that, within WatchMs
+        /// (UsbipBackend.cs 1210). Here the port does that, within WatchMs
         /// after the device's teardown, so the order of the two is the
         /// reverse of Windows'. The release frames HMController.Dispose
         /// submits come before both, on both (HMController.cs
-        /// 2755-2759).</summary>
+        /// 3271-3284).</summary>
         public void Watch()
         {
             var watch = new Timer(_ =>
@@ -1017,7 +1054,7 @@ namespace HIDMaestro
         }
 
         /// <summary>The detach: the port's half of a handle's Dispose
-        /// (UsbipBackend.cs 815-834). The gadget bridge plugs the device out
+        /// (UsbipBackend.cs 1203-1213). The gadget bridge plugs the device out
         /// and its connections end. Called again, it returns.</summary>
         public void EndImport()
         {
@@ -1065,7 +1102,7 @@ namespace HIDMaestro
         /// a create after a teardown finds the port free, as it finds the
         /// host controller's port once the teardown has returned. PadForge
         /// starts no create while a teardown runs, and runs its creates one
-        /// at a time (InputManager.Step5.VirtualDevices.cs 1841-1890), so a
+        /// at a time (InputManager.Step5.VirtualDevices.cs 1916-1965), so a
         /// device found disposed here has finished its teardown, and its
         /// sections are gone before the port's next device maps
         /// them.</summary>

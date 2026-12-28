@@ -211,14 +211,26 @@
         if (d.PickerRed !== parseInt(accent0.substr(1, 2), 16) || d.PickerGreen !== parseInt(accent0.substr(3, 2), 16) || d.PickerBlue !== parseInt(accent0.substr(5, 2), 16))
             throw new Error("the picker does not open on Accent's color");
         var square = q(".ui-color-frame", plate);
-        var w = square.clientWidth, ht = square.clientHeight;
-        await B.drag(square, [[w * 0.2, ht * 0.3], [w * 0.3, ht * 0.4]], "the picker's square");
+        var w = square.clientWidth, ht = square.clientHeight, place = f.getBoundingClientRect();
+        B.reachable(square, "the picker's square");
+        // The real mouse, whose press reaches the window's own drag too.
+        var corner = square.getBoundingClientRect();
+        await B.mouseDrag([[0.2, 0.3], [0.25, 0.35], [0.3, 0.4]].map(function (p) {
+            return [corner.left + square.clientLeft + w * p[0], corner.top + square.clientTop + ht * p[1]];
+        }));
+        var after = f.getBoundingClientRect();
+        if (Math.abs(after.left - place.left) > 0.5 || Math.abs(after.top - place.top) > 0.5)
+            throw new Error("a drag on the picker moved the window by " + [after.left - place.left, after.top - place.top]);
         // The color the drag ends on, which the picker holds in its data-r,
         // data-g and data-b (pages/pad-kit.js, colorPicker) and sends to the
         // box in the frames after the drag.
         var bytes = ["data-r", "data-g", "data-b"].map(function (k) { return Number(plate.getAttribute(k)); });
         var picked = "#" + bytes.map(hex2).join("");
         if (picked === accent0) throw new Error("the drag left the picker on Accent's color");
+        // Saturation runs across, and value from the foot up.
+        var most = Math.max.apply(null, bytes), least = Math.min.apply(null, bytes);
+        if (Math.abs(most / 255 - 0.6) > 0.02 || Math.abs(1 - least / most - 0.3) > 0.02)
+            throw new Error("the drag ended at another color than the pointer's: " + picked);
         await B.waitFor(function () {
             var r = rows(d)[1];
             return d.PickerRed === bytes[0] && d.PickerGreen === bytes[1] && d.PickerBlue === bytes[2] &&
@@ -231,7 +243,7 @@
             var r = rows(d)[1];
             return r && r.Picking === false && d.PickerVisible === false && swatches[1].getAttribute("aria-pressed") === "false" && plate.hidden;
         }, 8000, "the picker closed");
-        out.notes.push("Accent's swatch opened the picker on " + accent0 + ", a drag wrote " + picked + " into Accent, read on a fresh connection, and a second click closed it");
+        out.notes.push("Accent's swatch opened the picker on " + accent0 + ", a drag wrote " + picked + ", the color under its end, into Accent, read on a fresh connection, with the window in its place, and a second click closed it");
 
         B.step("Accent's box");
         var beforeBox = await settled("the look before Accent's box");

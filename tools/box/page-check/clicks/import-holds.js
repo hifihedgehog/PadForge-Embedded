@@ -1,6 +1,6 @@
 // Reads Import Profile's lines for what a reWASD file keeps from Windows:
 // an unmapped key, unmapped mouse movement and a hidden controller
-// (RewasdTranslator.cs 308-311 and 1212-1224). PadForge marks each as partly
+// (RewasdTranslator.cs 308-311 and 1217-1229). PadForge marks each as partly
 // carried over and names a switch for a PC. A device plugged into the box
 // reaches the computer only through a virtual controller, so the box counts
 // the three as carried over (model/ImportNotes.cs), and a key

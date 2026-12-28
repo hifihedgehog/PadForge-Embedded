@@ -7,7 +7,9 @@
 // RawHidOutput.cs's kernel32 and hid.dll imports are methods of the same
 // names on the box (model/lines.json), which open a hidraw node, write to
 // it, send it feature reports and close it through OpenHandle, WriteHandle,
-// WaitWrite, WriteResult, SetFeature and CloseHandle here.
+// WaitWrite, WriteResult, SetFeature and CloseHandle here, and start a report
+// they do not wait for through NewEvent, StartHandle, GiveUp and
+// StartedResult.
 using System.Collections.Concurrent;
 using System.Globalization;
 using System.IO;
@@ -31,7 +33,7 @@ namespace PadForge.Common.Input
     ///
     /// <para>SDL gives a pad it reads through evdev a path such as
     /// /dev/input/event6, where on Windows it gives the pad's HID interface,
-    /// which PadForge's vendor writers open (RawHidOutput.cs 80-87). Such a
+    /// which PadForge's vendor writers open (RawHidOutput.cs 107-114). Such a
     /// path is taken to the hidraw node of the same HID device through sysfs
     /// (<see cref="HidrawOf"/>), and the write goes there. The kernel drives
     /// some wheels' force feedback itself, and SDL then reads them through
@@ -117,6 +119,11 @@ namespace PadForge.Common.Input
         /// names no node opened later.</summary>
         static readonly ConcurrentDictionary<nint, Held> s_handles = new();
         static long s_lastHandle;
+
+        /// <summary>The events RawHidOutput made, by handle, each with the
+        /// node whose started report it tells of, or null while there is
+        /// none.</summary>
+        static readonly ConcurrentDictionary<nint, Held> s_events = new();
 
         // include/uapi/linux/input.h 256, 258 and 269.
         internal const int BUS_USB = 0x03;
@@ -234,6 +241,31 @@ namespace PadForge.Common.Input
                 case BUS_USB: return HasUsbDeviceAbove(node) ? DeviceLink.Usb : DeviceLink.None;
                 default: return DeviceLink.None;
             }
+        }
+
+        /// <summary>The bus of the device that a row or a controller names by
+        /// <paramref name="path"/>, or null for a path that names no node.
+        /// SDL's GUID tells it where it names USB or Bluetooth, since SDL took
+        /// it from the same bus as the controller came
+        /// (SDL_hidapijoystick.c 1154-1159 and linux/SDL_sysjoystick.c 345 at
+        /// 7bd9f13988). The node cannot tell for a controller that is away:
+        /// the kernel gives its number to the next device.</summary>
+        internal static int? BusOf(string path, string sdlGuid)
+        {
+            string node = DeviceNodeOf(path);
+            if (node == null) return null;
+            int bus = Recording.RecorderReaderPlan.Bus(sdlGuid);
+            return bus == BUS_USB || bus == BUS_BLUETOOTH ? bus : BusOf(node);
+        }
+
+        /// <summary>The link of such a device. A controller that SDL found on
+        /// USB stays there when its node is gone or is a wireless device's
+        /// now.</summary>
+        internal static DeviceLink LinkOf(string path, string sdlGuid)
+        {
+            int? now = BusOf(DeviceNodeOf(path));
+            bool notItsOwn = now == null || now == BUS_BLUETOOTH;
+            return notItsOwn && Recording.RecorderReaderPlan.Bus(sdlGuid) == BUS_USB ? DeviceLink.Usb : LinkOf(path);
         }
 
         /// <summary>The node in /dev that a path names: a hidraw or an event
@@ -509,7 +541,7 @@ namespace PadForge.Common.Input
 
         /// <summary>How long the caller of <see cref="OpenHandle"/> waits for
         /// a node to open, and for a wheel's opening reports with it: the time
-        /// PadForge gives a write (RawHidOutput.cs 165).</summary>
+        /// PadForge gives a write (RawHidOutput.cs 304).</summary>
         const uint OpenLimitMs = 1000;
 
         /// <summary>One node RawHidOutput holds open, and every call on it
@@ -519,7 +551,7 @@ namespace PadForge.Common.Input
         ///
         /// <para>On Windows PadForge writes with an OVERLAPPED, waits up to a
         /// second and takes the write back with CancelIo (RawHidOutput.cs
-        /// 165-196). A hidraw write has no such form. hidraw_write sends the
+        /// 304-337). A hidraw write has no such form. hidraw_write sends the
         /// report before it returns (drivers/hid/hidraw.c 170-181), usbhid
         /// waits for the transfer up to USB_CTRL_SET_TIMEOUT, 5000 ms
         /// (drivers/hid/usbhid/hid-core.c 958-960), and no signal ends that
@@ -677,7 +709,7 @@ namespace PadForge.Common.Input
             /// still go out and that the caller will open the node and send it
             /// again: RawHidOutput.Write does so when a handle it kept fails,
             /// one that has written before, and not when a new one does
-            /// (68-112).</summary>
+            /// (93-139).</summary>
             internal bool Wait(uint ms, out bool again)
             {
                 again = false;
@@ -692,13 +724,50 @@ namespace PadForge.Common.Input
                             Monitor.Wait(_gate, (int)Math.Min(left, int.MaxValue));
                             continue;
                         }
-                        _late = true;
-                        _asked = false;
-                        if (!_calling) return false;
-                        lock (s_stuck) s_stuck.Add(this);
-                        again = _writes > 1;
+                        LetGo();
+                        again = _calling && _writes > 1;
                         return false;
                     }
+                    return true;
+                }
+            }
+
+            /// <summary>The open or the write has failed for the caller,
+            /// however it ends. The caller holds the gate.</summary>
+            void LetGo()
+            {
+                _late = true;
+                _asked = false;
+                if (!_calling) return;
+                lock (s_stuck) s_stuck.Add(this);
+            }
+
+            /// <summary>Whether the write has ended, after up to
+            /// <paramref name="ms"/>. Unlike <see cref="Wait"/> it only looks:
+            /// a report that is still on its way stays so.</summary>
+            internal bool Arrived(uint ms)
+            {
+                long until = Environment.TickCount64 + ms;
+                lock (_gate)
+                {
+                    while (!_ended)
+                    {
+                        long left = until - Environment.TickCount64;
+                        if (left <= 0) return false;
+                        Monitor.Wait(_gate, (int)Math.Min(left, int.MaxValue));
+                    }
+                    return true;
+                }
+            }
+
+            /// <summary>Gives up a write that has not ended, as
+            /// <see cref="Wait"/> does once its time is over.</summary>
+            internal bool GiveUp()
+            {
+                lock (_gate)
+                {
+                    if (_ended) return false;
+                    LetGo();
                     return true;
                 }
             }
@@ -802,7 +871,7 @@ namespace PadForge.Common.Input
 
         /// <summary>The open node whose report this thread has given up or
         /// waits for, between WriteFile and GetOverlappedResult, which
-        /// WriteOnHandle calls on one thread (RawHidOutput.cs 177-193).</summary>
+        /// WriteOnHandle calls on one thread (RawHidOutput.cs 318-334).</summary>
         [ThreadStatic] static Held t_write;
 
         /// <summary>The node whose report this thread gave up on a handle
@@ -828,7 +897,7 @@ namespace PadForge.Common.Input
         /// <para>Two opens are refused at once, with EBUSY. A node whose last
         /// call was given up stays shut until the kernel lets go of it. And
         /// the open with which RawHidOutput.Write tries a report again, after
-        /// its kept handle ran out of time (68-102), is refused even when the
+        /// its kept handle ran out of time (93-129), is refused even when the
         /// call has just ended: the report may have reached the wheel by
         /// then, and would go out twice.</para></summary>
         internal static IntPtr OpenHandle(string path)
@@ -859,7 +928,7 @@ namespace PadForge.Common.Input
             return handle;
         }
 
-        // Win32's ERROR_IO_PENDING (RawHidOutput.cs 388).
+        // Win32's ERROR_IO_PENDING (RawHidOutput.cs 531).
         const int ERROR_IO_PENDING = 997;
 
         /// <summary>RawHidOutput's WriteFile: hands the
@@ -868,7 +937,7 @@ namespace PadForge.Common.Input
         /// <paramref name="handle"/> as hid_write does (1234-1248). As
         /// Windows answers an overlapped write that is under way, it is false
         /// with the last error ERROR_IO_PENDING, on which WriteOnHandle waits
-        /// with <see cref="WaitWrite"/> (RawHidOutput.cs 177-182). The bytes
+        /// with <see cref="WaitWrite"/> (RawHidOutput.cs 318-323). The bytes
         /// are copied, so the caller's buffer is free again at once. A report
         /// shorter than the wheel's reports is filled up with zeroes, and a
         /// longer one is cut (<see cref="ReportLengthOf"/>).</summary>
@@ -880,13 +949,56 @@ namespace PadForge.Common.Input
             return Refuse(ERROR_IO_PENDING);
         }
 
-        /// <summary>RawHidOutput's WaitForSingleObject, on the write this
-        /// thread began: true once it has ended, and false after
-        /// <paramref name="ms"/>. The write is given up then and there, where
-        /// Windows takes it back in CancelIo (188), so it cannot end well
-        /// between the two calls and be sent again.</summary>
-        internal static bool WaitWrite(uint ms)
+        /// <summary>RawHidOutput's CreateEventW: a handle by which any thread
+        /// asks after a report that was started (<see cref="StartHandle"/>).
+        /// A write that is waited for needs none, since one thread begins it
+        /// and waits.</summary>
+        internal static IntPtr NewEvent()
         {
+            nint made = (nint)Interlocked.Increment(ref s_lastHandle);
+            s_events[made] = null;
+            return made;
+        }
+
+        /// <summary>RawHidOutput's WriteFile for a report nobody waits for
+        /// (RawHidOutput.Start): <see cref="WriteHandle"/>, and
+        /// <paramref name="told"/> is the event that tells when the node's
+        /// thread has written it. PadForge starts one report for each device
+        /// at a time.</summary>
+        internal static unsafe bool StartHandle(IntPtr handle, IntPtr buffer, uint length, IntPtr told)
+        {
+            if (!s_handles.TryGetValue(handle, out Held held)) return Refuse(EBADF);
+            if (!held.Ask(new ReadOnlySpan<byte>((void*)buffer, (int)length))) return Refuse(EBUSY);
+            s_events[told] = held;
+            return Refuse(ERROR_IO_PENDING);
+        }
+
+        /// <summary>RawHidOutput's CancelIoEx, on the report started on
+        /// <paramref name="handle"/>. The kernel gives a report it has begun to
+        /// send back to nobody (<see cref="Held"/>), so the node stays shut
+        /// until it has ended.</summary>
+        internal static bool GiveUp(IntPtr handle) => s_handles.TryGetValue(handle, out Held held) && held.GiveUp();
+
+        /// <summary>RawHidOutput's GetOverlappedResult, on the report
+        /// <paramref name="told"/> tells of, which has ended or was given up:
+        /// <see cref="WriteResult"/>'s answer, on any thread.</summary>
+        internal static bool StartedResult(IntPtr told, out uint written)
+        {
+            written = 0;
+            if (!s_events.TryGetValue(told, out Held held) || held == null) return Refuse(EBADF);
+            s_events[told] = null;
+            return Ended(held, out written);
+        }
+
+        /// <summary>RawHidOutput's WaitForSingleObject. On the event of a
+        /// started report it is <see cref="Held.Arrived"/>. Otherwise it waits
+        /// for the write this thread began: true once it has ended, and false
+        /// after <paramref name="ms"/>. The write is given up then and there,
+        /// where Windows takes it back in CancelIo, so it cannot end well
+        /// between the two calls and be sent again.</summary>
+        internal static bool WaitWrite(IntPtr told, uint ms)
+        {
+            if (s_events.TryGetValue(told, out Held started) && started != null) return started.Arrived(ms);
             Held held = t_write;
             if (held == null || held.Wait(ms, out bool again)) return true;
             if (again) t_again = held.Node;
@@ -896,8 +1008,8 @@ namespace PadForge.Common.Input
         /// <summary>RawHidOutput's GetOverlappedResult, on the write this
         /// thread began: the count the kernel took. A write succeeds whatever
         /// its count, as hid_write's does (1244-1247) and as WriteOnHandle
-        /// takes any completed write (RawHidOutput.cs 193). A write that
-        /// failed gives its errno as the last error, and one that was given up
+        /// takes any completed write (RawHidOutput.cs 334). A write that failed
+        /// gives its errno as the last error, and one that was given up
         /// ETIMEDOUT, without waiting for it: the thread has a copy of the
         /// report, so nothing of the caller's is in use.</summary>
         internal static bool WriteResult(out uint written)
@@ -905,7 +1017,12 @@ namespace PadForge.Common.Input
             written = 0;
             Held held = t_write;
             t_write = null;
-            if (held == null) return Refuse(EBADF);
+            return held == null ? Refuse(EBADF) : Ended(held, out written);
+        }
+
+        static bool Ended(Held held, out uint written)
+        {
+            written = 0;
             int error = held.Result(out nint sent, out string step);
             if (error != 0)
             {
@@ -941,11 +1058,13 @@ namespace PadForge.Common.Input
         }
 
         /// <summary>RawHidOutput's CloseHandle for a node
-        /// <see cref="OpenHandle"/> opened. Its thread closes the descriptor
+        /// <see cref="OpenHandle"/> opened and for an event
+        /// (<see cref="NewEvent"/>). The node's thread closes the descriptor
         /// (<see cref="Held.Close"/>), so a caller never waits here. False for
         /// any other handle, which this file leaves alone.</summary>
         internal static bool CloseHandle(IntPtr handle)
         {
+            if (s_events.TryRemove(handle, out _)) return true;
             if (!s_handles.TryRemove(handle, out Held held)) return false;
             held.Close();
             return true;

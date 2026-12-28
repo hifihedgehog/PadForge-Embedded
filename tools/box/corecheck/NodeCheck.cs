@@ -5,6 +5,7 @@
 using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Runtime.Loader;
+using Microsoft.Win32.SafeHandles;
 using PadForge.Common;
 using PadForge.Common.Input;
 using PadForge.Common.Input.Peripherals;
@@ -40,6 +41,7 @@ static class NodeCheck
         {
             Walkers();
             Collections();
+            Kept();
             Lights();
             Rows();
             Keyboards();
@@ -156,6 +158,42 @@ static class NodeCheck
         Node(0, 0x3151, 0x5030, 11);
         Expect("and one plugged in after that walk is listed at once", a.Lists(path, "keyboards") && b.Lists(path, "keyboards"));
         Unplug(0);
+    }
+
+    /// <summary>A device on USB that PadForge opened stays open until it
+    /// goes, by one handle for all its collections. One on Bluetooth does
+    /// not.</summary>
+    static void Kept()
+    {
+        var opened = new List<string>();
+        var handles = new List<SafeFileHandle>();
+        var before = BoxHidKeep.Open;
+        BoxHidKeep.Open = node =>
+        {
+            opened.Add(node);
+            handles.Add(File.OpenHandle("/dev/null", FileMode.Open, FileAccess.Read, FileShare.ReadWrite));
+            return handles[^1];
+        };
+        try
+        {
+            string receiver = Node(4, 0x046D, 0xC548, 21, Two), mouse = Node(5, 0x046D, 0xB034, 22, bus: 5);
+            BoxHidKeep.Keep(receiver + "&col02");
+            BoxHidKeep.Keep(receiver);
+            BoxHidKeep.Keep(mouse);
+            BoxHidDevices.PresentPaths("kept");
+            Expect("a receiver PadForge opened stays open, by one handle, and a mouse on Bluetooth does not",
+                opened.SequenceEqual(new[] { receiver }) && !handles[0].IsClosed, string.Join(" ", opened));
+            Unplug(4);
+            BoxHidDevices.PresentPaths("kept");
+            Expect("the list after it went lets go of it", handles[0].IsClosed);
+            Node(4, 0x046D, 0xC548, 23, Two);
+            BoxHidKeep.Keep(receiver);
+            Expect("one plugged in again is kept open anew", handles.Count == 2 && !handles[1].IsClosed, string.Join(" ", opened));
+            Unplug(4);
+            Unplug(5);
+            BoxHidDevices.PresentPaths("kept");
+        }
+        finally { BoxHidKeep.Open = before; }
     }
 
     /// <summary>Two vendor collections of one interface, FF00:0001 and
@@ -407,6 +445,23 @@ static class NodeCheck
         Shows("a wireless HID device", Node(42, 0x045E, 0x02EA, 91, bus: 5), DeviceLink.Bluetooth);
         Unplug(41);
         Unplug(42);
+
+        // A controller that is away keeps its own link, whatever has its node's number now. The two GUIDs are a DualSense's.
+        void Away(string what, string path, bool wireless)
+        {
+            DeviceTransport.ForgetLink(path);       // as the row of the device that comes to the path does
+            var link = DeviceTransport.LinkOf(path, 0x054C, 0x0CE6, wireless ? "050057564c050000e60c000000016800" : "030057564c050000e60c000000006800");
+            var wanted = wireless ? DeviceLink.Bluetooth : DeviceLink.Usb;
+            Expect($"{what} still shows {wanted}", link == wanted, link);
+        }
+        string place = Node(43, 0x045E, 0x02EA, 92);
+        Away("a wireless controller that is away, with a wired one in its place,", place, true);
+        Unplug(43);
+        Away("the same with nothing there", place, true);
+        Away("a wired controller that is away", place, false);
+        place = Node(43, 0x045E, 0x02EA, 93, bus: 5);
+        Away("the same with a wireless one in its place", place, false);
+        Unplug(43);
     }
 
     [DllImport("cfgmgr32.dll", CharSet = CharSet.Unicode)]

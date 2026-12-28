@@ -26,11 +26,12 @@ public sealed partial class PageRoot
         });
         // The dialog, which the page shows from
         // Devices.RegisterVoicePhraseDialog. The page reads what its controls
-        // hold and each row's phrase, name and light. It sets PhraseBoxText
+        // hold and each row's phrase, name and light, and the sentence under a
+        // phrase that is never heard (Unheard). It sets PhraseBoxText
         // and NameBoxText as the boxes are typed in, VoiceMoreIsExpanded, and
         // the three settings under More.
         gw.Only[typeof(RegisterVoicePhraseDialog)] = RegisterVoicePhraseDialog.PageMembers;
-        gw.Only[typeof(RegisterVoicePhraseDialog.PhraseRow)] = new[] { "Phrase", "Name", "IsActive" };
+        gw.Only[typeof(RegisterVoicePhraseDialog.PhraseRow)] = new[] { "Phrase", "Name", "IsActive", "Unheard" };
         // Register (RegisterVoicePhraseDialog.xaml 77-79). No arg.
         Add(gw, typeof(RegisterVoicePhraseDialog), "RegisterButton_Click", (o, _, _) => ((RegisterVoicePhraseDialog)o).PressRegister());
         // Enter in the phrase or the name box (72 and 76). No arg.

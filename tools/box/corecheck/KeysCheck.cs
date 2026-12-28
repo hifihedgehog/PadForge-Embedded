@@ -203,7 +203,9 @@ static class KeysCheck
         Console.WriteLine($"     the rehearsal took {Stopwatch.GetElapsedTime(began).TotalMilliseconds:F0} ms");
         Recorder k = new(), m = new();
         (KeySet Keys, byte Buttons) latched = default;
-        var typing = new BoxTyping(k, keyCaps, BoxInput.KeyboardId, m, mouseCaps, BoxInput.MouseId, () => latched, l => { lock (s_lines) s_lines.Add(l); });
+        InputManager engine = null;
+        var typing = new BoxTyping(k, keyCaps, BoxInput.KeyboardId, m, mouseCaps, BoxInput.MouseId, () => latched, l => { lock (s_lines) s_lines.Add(l); },
+            () => BoxInput.TogglesOff(engine));
         InputManager.SentForTest = typing.Feed;
         void Clear()
         {
@@ -378,6 +380,48 @@ static class KeysCheck
         Settle(k, m);
         Expect("a lost link lets go of everything", k.Keyboard[^1].Keys.Length == 0 && m.Mouse[^1].State.Buttons == 0, Reports(k) + " " + Moves(m));
         latched = default;
+        Clear();
+        // A macro's Toggle Key that is on when the link drops: A turns it on
+        // and off. The engine makes its passes between the presses too.
+        SettingsManager.UserSettings = new SettingsCollection();
+        SettingsManager.UserDevices = new DeviceCollection();
+        engine = new InputManager();
+        var macro = new PadForge.ViewModels.MacroItem
+        {
+            PadIndex = 0,
+            IsEnabled = true,
+            TriggerSource = PadForge.ViewModels.MacroTriggerSource.OutputController,
+            TriggerButtons = PadForge.Engine.Gamepad.A,
+            TriggerMode = PadForge.ViewModels.MacroTriggerMode.OnPress,
+            RepeatMode = PadForge.ViewModels.MacroRepeatMode.Once,
+        };
+        macro.Actions.Add(new PadForge.ViewModels.MacroAction { Type = PadForge.ViewModels.MacroActionType.ToggleKey, KeyCode = 'W' });
+        engine.MacroSnapshots[0] = new[] { macro };
+        engine.WorkOutOutputCauses();       // the press is a person's, so no gate holds the key
+        void Pass(ushort buttons = 0)
+        {
+            var pad = new PadForge.Engine.Gamepad { Buttons = buttons };
+            engine.BeginLatchWants();
+            engine.EvaluateSlotMacros(ref pad, engine.MacroSnapshots[0]);
+            engine.ReconcileLatchedKeys();
+            InputManager.FlushPendingInput();
+        }
+        void PressA()
+        {
+            Pass(PadForge.Engine.Gamepad.A);
+            Pass();
+            Settle(k);
+        }
+        Pass();
+        PressA();
+        typing.LetGo();
+        Settle(k, m);
+        Pass();
+        PressA();
+        PressA();
+        string toggled = Reports(k);
+        while (toggled.Contains("[] []")) toggled = toggled.Replace("[] []", "[]");     // no key, said twice
+        Expect("a Toggle Key that a lost link let go holds its key again at the next press", toggled == "[1A] [] [1A] []", Reports(k));
         Clear();
         k.HoldMs = 300;
         Text("one slow report drops nothing");

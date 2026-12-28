@@ -54,6 +54,10 @@ static class MirrorCheck
         internal readonly HMAudioOutput Output;
         private readonly Action<ReadOnlyMemory<byte>> _raise;
 
+        /// <summary>Gets the sound first, as PadForge does: a transfer's arrival
+        /// comes before its end, which the mirror takes.</summary>
+        internal Action<HMAudioOutput, ReadOnlyMemory<byte>> Arrives;
+
         internal Card(int rate = Rate, params string[] roles)
         {
             if (roles.Length == 0) roles = new[] { "speakerLeft", "speakerRight", "hapticLeft", "hapticRight" };
@@ -76,10 +80,14 @@ static class MirrorCheck
             if (click != 0)
                 for (int side = 0; side < 2; side++)
                     BinaryPrimitives.WriteInt16LittleEndian(pcm.AsSpan(Block / 2 * 8 + side * 2), (short)(click * 32768));
-            _raise(pcm);
+            Play(pcm);
         }
 
-        internal void Play(byte[] pcm) => _raise(pcm);
+        internal void Play(byte[] pcm)
+        {
+            Arrives?.Invoke(Output, pcm);
+            _raise(pcm);
+        }
     }
 
     /// <summary>A DualShock 4 calls its two channels a headset's. The left one
@@ -127,7 +135,7 @@ static class MirrorCheck
         feed.Diag.CbLastLog = long.MaxValue / 2;
         var route = typeof(Service).GetMethod("RoutePersonaFrames", Any)
             .CreateDelegate<Action<Service.PersonaFeed, HMAudioOutput, ReadOnlyMemory<byte>>>();
-        s_own.Output.FramesReceived += (from, pcm) => route(feed, from, pcm);
+        s_own.Arrives = (from, pcm) => route(feed, from, pcm);
 
         var kind = typeof(Service).GetNestedType("Sink", BindingFlags.NonPublic);
         object sink = Activator.CreateInstance(kind, true);

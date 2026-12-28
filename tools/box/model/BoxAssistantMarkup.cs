@@ -26,7 +26,7 @@ internal sealed class BoxMarkupView
     private static readonly XNamespace X = "http://schemas.microsoft.com/winfx/2006/xaml";
 
     /// <summary>The converters the pages name in their resources (App.xaml
-    /// 1746-1777, PadPage.xaml 34).</summary>
+    /// 1777-1808, PadPage.xaml 34).</summary>
     private static readonly Dictionary<string, IValueConverter> s_converters = new(StringComparer.Ordinal)
     {
         ["BoolToVisibilityConverter"] = new PadForge.Converters.BoolToVisibilityConverter(),
@@ -204,7 +204,7 @@ internal sealed class BoxMarkupView
             case "FlickStickCard": return kbm;
             case "TabForceFeedback": return c?.hasForceFeedback == true;
             case "FalconCard": return c?.falconRow == true;
-            case "TabAdaptiveTriggers": return c?.hasAdaptiveTriggers == true;
+            case "TabAdaptiveTriggers": return c?.hasAdaptiveTriggers == true || c?.gripsPlayTriggers == true;
             case "AtTranslateRow": case "GameModImpulseLineHost": return !flydigi;
             case "GameModFlydigiLineHost": return flydigi;
             case "TabLighting": return c != null && (c.hasLightbar || c.hasGuideLed || c.hasPeripheralLighting);

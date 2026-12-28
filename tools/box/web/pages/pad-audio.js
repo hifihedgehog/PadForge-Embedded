@@ -116,16 +116,18 @@
         Pad_Audio_ToneFilter_Fold: "Fold Them Down an Octave", // 4376
         Pad_Audio_ToneLimit_Label: "Tone Limit", // 4377
         Pad_Audio_PersonaHaptics_Label: "Play DualSense Haptics on This Controller", // 4378
-        Pad_Audio_PersonaHaptics_Tooltip: "When a game drives this slot as a virtual DualSense with authored haptic " +
-            "audio, play that track on this controller" + RSQUO + "s actuators. A Steam Controller 2026 over USB or its " +
-            "dongle, and a Flydigi Apex 6 Pro, play the track itself. Every other controller, and that Steam Controller " +
-            "over Bluetooth, gets tones derived from the audio, which approximate the designer" + RSQUO + "s feel " +
-            "rather than reproduce it.", // 4379
+        Pad_Audio_PersonaHaptics_Tooltip: "When a game drives this slot as a virtual DualSense with authored " +
+            "haptic audio, play that track on this controller" + RSQUO + "s actuators. A Steam Controller 2026 on this PC " +
+            "and a Flydigi Apex 6 Pro play the track itself. Every other controller gets tones derived from the " +
+            "audio, which approximate the designer" + RSQUO + "s feel rather than reproduce it.", // 4443
         Pad_Audio_PersonaHapticsGain_Label: "Haptics Gain", // 4380
-        Pad_Audio_TritonLowPass_Label: "Actuator Low-Pass Cutoff", // 4381
-        Pad_Audio_TritonLowPass_Tooltip: "Keeps Steam Controller haptic streaming below this frequency so the pads " +
-            "vibrate instead of audibly playing sound. Around 250 Hz the actuators start to become audible. Raise it " +
-            "for sharper detail, lower it for quieter play.", // 4382
+        Pad_Audio_HapticsCutoff_Label: "Haptics Cutoff", // 4445
+        Pad_Audio_HapticsCutoff_Tooltip: "Keeps a game" + RSQUO + "s haptics on this controller below this frequency. At " +
+            "3600 Hz they play whole. Lower it if you hear the grips more than you feel them.", // 4446
+        Pad_Audio_TritonLowPass_Label: "Sound Cutoff", // 4447
+        Pad_Audio_TritonLowPass_Tooltip: "Keeps the sounds PadForge plays on this controller, its own and this " +
+            "PC" + RSQUO + "s, below this frequency, so the grips vibrate instead of audibly playing sound. Around 250 Hz " +
+            "the actuators start to become audible. Raise it for sharper detail, lower it for quieter play.", // 4448
         Pad_Audio_ToneLimit_Tooltip: "Tones above this frequency are cut or folded. The default 800 Hz keeps engine " +
             "and impact rumble while catching high-pitched beeps.", // 4383
         Pad_ResetToneFilterMode: "Reset High Tones", // 4384
@@ -609,30 +611,34 @@
         return row;
     }
 
-    // The persona's haptic track and the Steam Controller 2026's low-pass
-    // (12918-12968), for a pad that plays haptic tones, 8 over what
-    // follows: Play DualSense Haptics on This Controller, a switch with its
-    // words in the secondary color, Haptics Gain from 25 to 300 percent
-    // while it is on, and Actuator Low-Pass Cutoff from 60 to 1000 Hz for a
-    // Steam Controller 2026 on a transport that streams its haptics
-    // (SelectedDeviceIsTritonPcm).
+    // The persona's haptic track and a 2026 Steam Controller's two cutoffs
+    // (13035-13102), for a pad that plays haptic tones, 8 over what follows: Play
+    // DualSense Haptics on This Controller, a switch with its words in the
+    // secondary color, which starts on for a 2026 Steam Controller
+    // (SelectedDevicePlaysHaptics). While it is on, Haptics Gain from 25 to
+    // 300 percent and, for the grips of that controller
+    // (SelectedDeviceHasSampledGrips), Haptics Cutoff from 60 to 3600 Hz,
+    // where the haptics play whole. Then, for the same grips, Sound Cutoff
+    // from 60 to 1000 Hz over the sounds PadForge plays on them.
     function personaRows(src, pad, cfg) {
-        var box = el("div", "stack-panel audio-gate");
-        var sw = switchCheck(src, cfg, "AudioPersonaHapticsEnabled", SW.Pad_Audio_PersonaHaptics_Label,
+        var box = el("div", "stack-panel audio-gate"), played = el("div", "stack-panel");
+        var sw = switchCheck(src, pad, "SelectedDevicePlaysHaptics", SW.Pad_Audio_PersonaHaptics_Label,
             SW.Pad_Audio_PersonaHaptics_Tooltip);
         sw.classList.add("audio-persona-switch");
         box.appendChild(settingRow({ ends: true, minHeight: 44 }).add(
             rowLabel("ends-label", SW.Pad_Audio_PersonaHaptics_Label), sw,
             settingReset(src, pad, "ResetPersonaHapticsCommand", SW.Pad_Audio_PersonaHaptics_Label)));
-        var gain = namedRow(src, {
+        played.appendChild(namedRow(src, {
             obj: cfg, prop: "AudioPersonaHapticsGain", label: SW.Pad_Audio_PersonaHapticsGain_Label,
             min: 25, max: 300, tick: 0.1, unit: "%", resetObj: pad, command: "ResetPersonaHapticsGainCommand"
-        });
-        function gainShown() { show(gain, cfg.AudioPersonaHapticsEnabled === true); }
-        gainShown();
-        src.watch(cfg, "AudioPersonaHapticsEnabled", gainShown);
-        box.appendChild(gain);
-        box.appendChild(gated(src, pad, "SelectedDeviceIsTritonPcm", namedRow(src, {
+        }));
+        played.appendChild(gated(src, pad, "SelectedDeviceHasSampledGrips", namedRow(src, {
+            obj: cfg, prop: "AudioHapticsTopHz", label: SW.Pad_Audio_HapticsCutoff_Label,
+            labelTip: SW.Pad_Audio_HapticsCutoff_Tooltip, min: 60, max: 3600, tick: 0.1, unit: SW.Common_Hz,
+            resetObj: cfg, command: "ResetHapticsTopCommand"
+        })));
+        box.appendChild(gated(src, pad, "SelectedDevicePlaysHaptics", played));
+        box.appendChild(gated(src, pad, "SelectedDeviceHasSampledGrips", namedRow(src, {
             obj: cfg, prop: "AudioTritonLowPassHz", label: SW.Pad_Audio_TritonLowPass_Label,
             labelTip: SW.Pad_Audio_TritonLowPass_Tooltip, min: 60, max: 1000, tick: 0.1, unit: SW.Common_Hz,
             resetObj: pad, command: "ResetTritonLowPassCommand"

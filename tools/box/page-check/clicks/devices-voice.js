@@ -14,6 +14,10 @@
 //   the line that listening is off, the two boxes with PadForge's
 //   placeholders, the focus in the first, Register, no list, More open with
 //   the three settings at their usual values, and Close alone in the foot.
+// - A phrase registered before the speech model was loaded, with a word that
+//   the model does not know, has the program's sentence under it once the
+//   dialog opens again. With the model there, Register refuses such a phrase,
+//   the line names the word, and the boxes keep what was typed.
 // - Register adds the phrase under the name typed: the line reads PadForge's
 //   words with the name, both boxes empty, the phrase box has the focus, and
 //   the list and the Test card show it.
@@ -25,6 +29,8 @@
 // - The mode's picker and the confidence's slider reach the box, and each
 //   setting's reset puts it back.
 // - Enter in the name box registers a second phrase.
+// - A phrase that is never heard has the box's sentence under it, read out
+//   with its row, and no line while the box has none.
 // - More closes and opens on the box and on the page.
 // - While the dialog is open the box refuses a set outside it.
 // - Remove takes a phrase off the list, the box and the Test card, and the
@@ -54,6 +60,8 @@
     var REGISTER = "Register", HEAD = "Phrases", MORE = "More", HINT = "Listening on or off, mode, confidence";
     var REMOVE = "Remove", CLOSE = "Close", ANY = "Any Phrase";
     var LABELS = ["Enable Voice Macros", "Listening", "Minimum Confidence"];
+    // Import_Tr_UnknownInput with the first word that the model does not know.
+    var STRANGE = "flurbnick gate", UNKNOWN = "PadForge does not recognize this input: flurbnick";
     var startHash = location.hash, picked0 = null;
 
     function list(v) { return Array.isArray(v) ? v : []; }
@@ -236,6 +244,25 @@
         check(!q(".pr-dlg-close", el), "the dialog has an X, which PadForge's has not");
         out.records.push({ line: 10, file: DLG, check: "the dialog is 560 wide and titled Voice Macros, the box's Title, with PadForge's line under it and no X" });
 
+        // -- A phrase from before the speech model was there --
+        // The model loads at the first letter typed, so the phrase is taken,
+        // and the dialog is closed before the model has a say.
+        B.step("a phrase the speech model does not know");
+        M.set(d, "PhraseBoxText", STRANGE);
+        M.invoke(d, "RegisterButton_Click");
+        M.invoke(d, "Cancel");
+        await B.waitFor(function () { return !dlg() && !dialogEl(); }, 8000, "the dialog to close after its first phrase");
+        // The phrase's row in the Test card moves the button down.
+        await B.waitFor(function () { return list(vm.VoicePhrases).length === 2 && drawn(vm); }, 8000, "the phrase in the Test card");
+        await B.sleep(300);
+        el = await open(vm);
+        await B.waitFor(function () { return rows().length === 1 && shown(q(".rd-row-under", rows()[0])) && words(rows()[0], ".rd-row-under") === UNKNOWN; },
+            30000, "the sentence under a phrase that the speech model does not know");
+        check(words(rows()[0], ".rd-row-name") === STRANGE, "the phrase does not stand over its sentence");
+        await heardOnce("RemoveButton_Click", REMOVE, function () { return press(q("button", rows()[0]), REMOVE); });
+        await lists(vm, [], "the list without that phrase");
+        two = boxes();
+
         // -- Register --
         B.step("Register");
         await B.typeLive(two[0], SAID, "the phrase box", 25);
@@ -335,6 +362,42 @@
             + "case it was typed in" });
         out.records.push({ line: 73, file: DLG, check: "the name box sends its text as it is typed, Enter in it sends PhraseBox_KeyDown, which registers "
             + "as Register does, and a phrase with no name takes its own words as its name" });
+
+        // -- A phrase refused --
+        B.step("a phrase refused");
+        await B.typeLive(boxes()[0], STRANGE, "the phrase box", 25);
+        register().focus();
+        await heardOnce("RegisterButton_Click", REGISTER, function () { return press(register(), REGISTER); });
+        await reads(UNKNOWN, "the line for a word that the speech model does not know");
+        await B.waitFor(function () { return document.activeElement === boxes()[0]; }, 2000, "the phrase box to take the focus after the refusal");
+        check(boxes()[0].value === STRANGE && dlg().PhraseBoxText === STRANGE, "the phrase box lost what was typed");
+        await lists(vm, [[SAID, NAMED], [OTHER, OTHER]], "the list after the refusal");
+        await B.typeThenLeave(boxes()[0], "", "the phrase box");
+        await B.waitFor(function () { return dlg().PhraseBoxText === ""; }, 4000, "the box to hold an empty phrase");
+        out.records.push({ line: 77, file: DLG, check: "a phrase with a word that the speech model does not know is refused with that word on the line, "
+            + "and its box keeps it and gets the focus, and one registered before the model was loaded has the sentence under it when the dialog opens again" });
+
+        // -- A phrase that is never heard --
+        // The box names the word that the speech model does not know, for a
+        // phrase that stood in the list before. The page is told so here.
+        B.step("a phrase that is never heard");
+        var silent = list(dlg().PhraseListItems)[1], tall = rows()[1].getBoundingClientRect().height;
+        var SILENT = "The speech model does not know the word " + OPENQ + "bridge" + CLOSEQ + ", and this sentence is as long as two lines of the row.";
+        function under(i) { return q(".rd-row-under", rows()[i]); }
+        check(under(1) && !shown(under(1)) && !rows()[1].hasAttribute("aria-description"), "a phrase that can be heard has a sentence under it");
+        M.receive({ op: "change", id: silent.$id, prop: "Unheard", value: SILENT });
+        await B.waitFor(function () { return shown(under(1)) && under(1).textContent === SILENT; }, 2000, "the sentence under the phrase");
+        check(rows()[1].getAttribute("aria-description") === SILENT, "the sentence is not read out with its row");
+        check(words(rows()[1], ".rd-row-name") === OTHER && shown(q(".rd-row-name", rows()[1])), "the phrase is gone over its sentence");
+        var line2 = under(1).getBoundingClientRect(), all2 = rows()[1].getBoundingClientRect(), note2 = q(".rd-row-note", rows()[1]).getBoundingClientRect();
+        check(all2.height > tall + 10 && line2.bottom <= all2.bottom - 5 && line2.right <= note2.left, "the sentence does not fit into its row");
+        check(!shown(under(0)), "the other phrase has the sentence too");
+        M.receive({ op: "change", id: silent.$id, prop: "Unheard", value: null });
+        await B.waitFor(function () {
+            return !shown(under(1)) && !rows()[1].hasAttribute("aria-description") && Math.abs(rows()[1].getBoundingClientRect().height - tall) < 0.6;
+        }, 2000, "the sentence to go");
+        out.records.push({ line: 100, file: DLG, check: "a phrase that is never heard has the row's sentence under it, wrapped and read out with the row, "
+            + "and the row has no such line while the box has none" });
 
         // -- More --
         B.step("More");

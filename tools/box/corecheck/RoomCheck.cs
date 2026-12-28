@@ -8,10 +8,13 @@
 // list changed, beside a slot whose pad is unplugged, as an eighth device, as
 // a Keyboard + Mouse slot with room for one half, and as a MIDI slot. An
 // Xbox 360 pad keeps its own layout the same way. No Xbox One or Series pad
-// may share the port. And the offer to assign a device goes with the
-// controller it was made for. Without a library it takes the one on
-// LD_LIBRARY_PATH, and prints its own lines alone, not the program's. Returns
-// 0 when all of it holds, else 7.
+// may share the port. The offer to assign a device goes with the controller it
+// was made for. A virtual steering wheel sends its pedals as the real one does.
+// Every device goes out at its own speed, and no other program runs beside a
+// keyboard. And two controllers of one model keep their own places when the
+// profile changes. Without a library it takes the one on LD_LIBRARY_PATH, and
+// prints its own lines alone, not the program's. Returns 0 when all of it
+// holds, else 7.
 using System.Runtime.InteropServices;
 using PadForge.Common.Input;
 using PadForge.Engine;
@@ -21,9 +24,10 @@ using SDL3;
 
 static class RoomCheck
 {
-    const ushort Vendor = 0x1209, First = 0x0002, Second = 0x0003, Offered = 0x0004;
+    const ushort Vendor = 0x1209, First = 0x0002, Second = 0x0003, Offered = 0x0004, Driving = 0x0005, Twin = 0x0006;
     const string Ds4 = "dualshock-4-v2", Loud = "dualsense-composite", LoudIds = "054c:0ce6", Ds4Ids = "054c:09cc", Xbox360 = "xbox-360-wired";
     const string LoudName = "DualSense (PS5): Full";
+    const string Wheel = "logitech-g29", WheelIds = "046d:c24f";
     const string CannotShare = "This controller cannot share the USB cable with the others.", NoRoom = CannotShare + " Turn one of them off to use it.";
 
     static int s_failed;
@@ -91,6 +95,10 @@ static class RoomCheck
         ControllersFirst();
         TheBridgeStartsAgain();
         AnOfferGoesWithItsController();
+        PedalsOfAWheel();
+        PresetsOnARealPort();
+        PadsWithOneMotor();
+        TwoOfOneModelKeepTheirPlaces();
         var (one, pad) = Plug(First, "Room Pad");
         var (other, second) = Plug(Second, "Second Pad");
         if (pad == null || second == null) return;
@@ -121,6 +129,10 @@ static class RoomCheck
         Wait(90, () => s_port.Says() == LoudIds);
         Expect("slots whose pad is unplugged leave the port to it", s_port.Says() == LoudIds && loud.CableNote == "",
             "[" + s_port.Says() + "] " + loud.CableNote);
+        // 4 ms of a computer's four channels and of the microphone's two in a transfer.
+        Expect("its sound card takes a computer's sound and gives a recording",
+            s_port.Sound(LoudIds) == "0x01 1536, 0x01 1536, 0x82 768, 0x82 768", s_port.Sound(LoudIds));
+        TriggersAnswer(one);
         // The last slot of the list, so its delete moves none. The checks
         // below need sixteen of their own.
         new PadForge.MainWindowShell(s_core).DeleteNow(awayKeys.PadIndex);
@@ -458,6 +470,120 @@ static class RoomCheck
         Expect("and it comes once the DualSense is off, too", s_port.Says() == Ds4Ids, "[" + s_port.Says() + "]");
     }
 
+    /// <summary>A real G29 sends the highest value for a pedal that nobody
+    /// presses and 0 for one on the floor. Its report has the accelerator at
+    /// byte 6, the brake at 7 and the clutch at 8 (Z, Rz and Y of its
+    /// descriptor, and lg4ff_raw_event in Linux's hid-lg4ff.c). A wheel sends
+    /// its pedals that way once its preset is picked, with Customize on or
+    /// off. A count or a force feedback switch that is not the preset's gives
+    /// it PadForge's plain report, which has every pedal at 0 until it is
+    /// pressed. One that 7.0.0 saved goes on sending what it sent there until
+    /// its preset is picked again.</summary>
+    static void PedalsOfAWheel()
+    {
+        var (id, pad) = Plug(Driving, "Driving Pad");
+        if (pad == null) return;
+        var vm = Add(VirtualControllerType.Extended, pad, Wheel);
+        // The three pedals at rest, and with the pad's right trigger, which
+        // is the accelerator, all the way down.
+        string Pedals(int length, int first, int count)
+        {
+            string Now() => s_port.Newest(WheelIds) is { } r && r.Length == length ? Convert.ToHexString(r, first, count) : "";
+            void Trigger(short to) => SDL.SDL_SetJoystickVirtualAxis(SDL.SDL_OpenJoystick(id), 5, to);
+            Wait(20, () => Now() != "");
+            s_core.Pump(TimeSpan.FromSeconds(1));
+            string rest = Now();
+            Trigger(short.MaxValue);
+            Wait(5, () => Now() != rest);
+            s_core.Pump(TimeSpan.FromSeconds(1));
+            string pressed = Now();
+            Trigger(short.MinValue);
+            Wait(5, () => Now() == rest);
+            s_port.Forget();
+            return rest + " " + pressed;
+        }
+        string got = Pedals(12, 6, 3);
+        Expect("a wheel's own report has its pedals at the top and the pressed one at 0", got == "FFFFFF 00FFFF" && vm.ExtendedConfig.Customize, got);
+        vm.ExtendedConfig.ProductString = "Room Wheel";
+        got = Pedals(12, 6, 3);
+        Expect("and keeps that report under another name", got == "FFFFFF 00FFFF", got);
+        vm.ExtendedConfig.ForceFeedbackEnabled = true;
+        got = Pedals(16, 5, 6);
+        Expect("with force feedback of the user's they are at 0 and the pressed one at the top", got == "000000000000 FFFF00000000", got);
+        vm.ExtendedConfig.Customize = false;
+        got = Pedals(12, 6, 3);
+        Expect("with Customize off the wheel has its own report again", got == "FFFFFF 00FFFF", got);
+        vm.TakeStoredExtendedConfig(new ExtendedSlotConfigData { SlotIndex = vm.PadIndex, ThumbstickCount = 1, TriggerCount = 2, PovCount = 1, ButtonCount = 25, Customize = false });
+        got = Pedals(12, 6, 3);
+        Expect("a wheel that 7.0.0 saved sends what it sent there", got == "000080 FF0080", got);
+        vm.TakeStoredExtendedConfig(new ExtendedSlotConfigData { SlotIndex = vm.PadIndex, ThumbstickCount = 1, TriggerCount = 2, PovCount = 1, ButtonCount = 25, Customize = true });
+        got = Pedals(14, 5, 4);
+        Expect("one that it saved with Customize on sends the plain report", got == "00000000 FFFF0000", got);
+        vm.ProfileId = "logitech-g27";
+        Wait(20, () => s_port.Says() == "046d:c29b");
+        vm.ProfileId = Wheel;
+        got = Pedals(12, 6, 3);
+        Expect("until its preset is picked again", got == "FFFFFF 00FFFF", got);
+        new PadForge.MainWindowShell(s_core).DeleteNow(vm.PadIndex);
+        SDL.SDL_DetachVirtualJoystick(id);
+        Wait(20, () => Find(Driving) == null && s_port.Says() == "");
+    }
+
+    /// <summary>What HIDMaestro does for Windows' host controller alone: it
+    /// serves a full-speed device with bulk endpoints as a high-speed one. On a
+    /// port of the box every device has its own speed and
+    /// configuration.</summary>
+    static void PresetsOnARealPort()
+    {
+        var (id, pad) = Plug(Driving, "Port Pad");
+        if (pad == null) return;
+        foreach (var (type, preset, ids) in new[] {
+            (VirtualControllerType.Nintendo, "switch2-pro-controller-composite", "057e:2069"),
+            (VirtualControllerType.Extended, "steam-deck-composite", "28de:1205") })
+        {
+            int before = s_port.Unchanged;
+            var vm = Add(type, pad, preset);
+            Wait(20, () => s_port.Says() == ids);
+            Expect(preset + " goes out as it is", s_port.Says() == ids && s_port.Unchanged > before && s_port.Changed == null,
+                "[" + s_port.Says() + "] " + (s_port.Changed ?? s_port.Unchanged + " devices"));
+            new PadForge.MainWindowShell(s_core).DeleteNow(vm.PadIndex);
+            Wait(20, () => s_port.Says() == "");
+        }
+        SDL.SDL_DetachVirtualJoystick(id);
+        Wait(20, () => Find(Driving) == null && s_port.Says() == "");
+    }
+
+    /// <summary>A program speaks Nintendo's protocol with a preset and then
+    /// rumbles both sides at full strength (hid-nintendo.c,
+    /// joycon_encode_rumble). HIDMaestro decodes the one motor that an N64 pad
+    /// or a right Joy-Con has, and the pair of a charging grip.</summary>
+    static void PadsWithOneMotor()
+    {
+        var (id, pad) = Plug(Driving, "Motor Pad");
+        if (pad == null) return;
+        foreach (var (preset, ids, plays) in new[] {
+            ("n64-nso-usb", "057e:2019", "65535 0"), ("joycon-r-usb", "057e:200e", "0 65535"), ("joycon-charging-grip", "057e:200e", "65535 65535") })
+        {
+            var hello = new byte[64];
+            (hello[0], hello[1]) = (0x80, 0x02);
+            s_port.Hello[ids] = hello;
+            var vm = Add(VirtualControllerType.Extended, pad, preset);
+            Wait(20, () => s_port.Newest(ids).Length == 64 && s_port.Newest(ids)[0] == 0x30);
+            string Motors() => s_core.Input.Engine.VibrationStates[vm.PadIndex] is { } v ? v.LeftMotorSpeed + " " + v.RightMotorSpeed : "";
+            s_port.Tell(ids, new byte[] { 0x10, 0x00, 0x00, 0xC9, 0x40, 0x72, 0x00, 0xC9, 0x40, 0x72 });
+            Wait(5, () => Motors() == plays);
+            string got = Motors();
+            s_port.Tell(ids, new byte[] { 0x10, 0x01, 0x00, 0x01, 0x40, 0x40, 0x00, 0x01, 0x40, 0x40 });
+            Wait(5, () => Motors() == "0 0");
+            Expect("a program's rumble to " + preset + " arrives and ends", got == plays && Motors() == "0 0", got + ", then " + Motors() + ", " + s_port.Last(ids));
+            new PadForge.MainWindowShell(s_core).DeleteNow(vm.PadIndex);
+            Wait(20, () => s_port.Says() == "");
+            s_port.Hello.TryRemove(ids, out _);
+        }
+        SDL.SDL_DetachVirtualJoystick(id);
+        Wait(20, () => Find(Driving) == null && s_port.Says() == "");
+    }
+
     /// <summary>The page of a controller without a device offers one. Once
     /// that controller is deleted, the next one moves to its number, and the
     /// offer must not stand there, least of all for the device it has.</summary>
@@ -484,6 +610,58 @@ static class RoomCheck
         vm.SelectedNavTag = tag;
         SDL.SDL_DetachVirtualJoystick(id);
         Wait(20, () => Find(Offered) == null);
+        s_core.Pump(TimeSpan.FromSeconds(1));
+    }
+
+    /// <summary>Two controllers of one model share every ID but their own. In
+    /// one profile each plays on its own place, in the other the first one plays
+    /// on both. After each change every place has the controller that the profile
+    /// names, though that one is off. The other one stands in for it once it has
+    /// no place here any more.</summary>
+    static void TwoOfOneModelKeepTheirPlaces()
+    {
+        var (idA, a) = Plug(Twin, "Twin Pad");
+        if (a == null) return;
+        uint idB = Attach(Twin, "Twin Pad");
+        UserDevice b = null;
+        Wait(20, () => (b = Find(Twin, a.InstanceGuid)) != null);
+        Expect("a second controller of the model is one of its own", b != null, "id " + idB);
+        if (b == null) return;
+        var first = Add(VirtualControllerType.PlayStation, a, Ds4);
+        var second = Add(VirtualControllerType.PlayStation, b, Ds4);
+        string Places() => string.Join(" ", new[] { ("A", a), ("B", b) }.SelectMany(p => SettingsManager.GetAssignedSlots(p.Item2.InstanceGuid)
+            .Select(s => p.Item1 + (s == first.PadIndex ? "1" : s == second.PadIndex ? "2" : "?"))));
+        string Change(PadForge.Services.ProfileData to)
+        {
+            s_core.Input.LoadProfile(to.Id);
+            s_core.Pump(TimeSpan.FromMilliseconds(500));
+            return Places();
+        }
+        var each = s_core.Input.CreateSnapshotProfile("Each on one", "");
+        s_core.Devices.SetDeviceSlotAssignment(b.InstanceGuid, second.PadIndex, false);
+        s_core.Devices.SetDeviceSlotAssignment(a.InstanceGuid, second.PadIndex, true);
+        var both = s_core.Input.CreateSnapshotProfile("One on both", "");
+        string was = Places(), now = Change(each);
+        Expect("each of two controllers of one model has its own place again", was == "A1 A2" && now == "A1 B2", was + ", then " + now);
+        string back = Change(both);
+        now = Change(each);
+        Expect("and again after another round", back == "A1 A2" && now == "A1 B2", back + ", then " + now);
+        SDL.SDL_DetachVirtualJoystick(idA);
+        Wait(20, () => Find(Twin) is { } left && left.InstanceGuid == b.InstanceGuid && Find(Twin, b.InstanceGuid) == null);
+        back = Change(both);
+        now = Change(each);
+        Expect("one that is off keeps its places, and the other one has its own", back == "A1 A2" && now == "A1 B2", back + ", then " + now);
+        SettingsManager.RemoveDevice(a.InstanceGuid);
+        was = Places();
+        back = Change(both);
+        Expect("the one that is here takes the places of one that was removed", was == "B2" && back == "B1 B2", was + ", then " + back);
+        s_core.Input.DeleteProfile(each.Id);
+        s_core.Input.DeleteProfile(both.Id);
+        s_core.Pump(TimeSpan.FromMilliseconds(500));
+        while (Enumerable.Range(0, InputManager.MaxPads).LastOrDefault(i => SettingsManager.SlotCreated[i], -1) is var last and >= 0)
+            new PadForge.MainWindowShell(s_core).DeleteNow(last);
+        SDL.SDL_DetachVirtualJoystick(idB);
+        Wait(20, () => Find(Twin) == null && s_port.Says() == "");
         s_core.Pump(TimeSpan.FromSeconds(1));
     }
 
@@ -517,7 +695,53 @@ static class RoomCheck
         return vm;
     }
 
+    /// <summary>A game puts an effect on the right trigger of the DualSense:
+    /// the mode, then a mask of the zones of the pull it works in, here all
+    /// but the first. The pad's own report says which effect runs and whether
+    /// the pull is in it. PadForge's frame has zeros there, and HIDMaestro
+    /// fills them in (TriggerEffects.cs, RawTriggerStatus).</summary>
+    static void TriggersAnswer(uint id)
+    {
+        string Status()
+        {
+            var r = s_port.Newest(LoudIds);
+            return r.Length == 64 ? r[42].ToString("x2") + r[43].ToString("x2") + r[48].ToString("x2") : r.Length + " bytes";
+        }
+        string Soon(string want)
+        {
+            Wait(5, () => Status() == want);
+            return Status();
+        }
+        void Effect(byte mode)
+        {
+            var report = new byte[48];
+            (report[0], report[1], report[11], report[12], report[13]) = (0x02, 0x04, mode, 0xFE, 0x03);
+            s_port.Tell(LoudIds, report);
+        }
+        void Pull(short to) => SDL.SDL_SetJoystickVirtualAxis(SDL.SDL_OpenJoystick(id), 5, to);
+
+        string said = Soon("090900");
+        Effect(0x21);
+        said += " " + Soon("090901");
+        Pull(short.MaxValue);
+        said += " " + Soon("190901");
+        Pull(short.MinValue);
+        said += " " + Soon("090901");
+        Effect(0x05);
+        said += " " + Soon("090900");
+        Expect("a game reads from it what its trigger does", said == "090900 090901 190901 090901 090900", said);
+    }
+
     static (uint Id, UserDevice Pad) Plug(ushort product, string called)
+    {
+        uint id = Attach(product, called);
+        UserDevice pad = null;
+        Wait(20, () => (pad = Find(product)) != null);
+        Expect(called + " reaches the Devices list", pad != null, "id " + id);
+        return (id, pad);
+    }
+
+    static uint Attach(ushort product, string called)
     {
         var desc = new SDL.SDL_VirtualJoystickDesc
         {
@@ -529,18 +753,14 @@ static class RoomCheck
             nbuttons = 15,
             name = Marshal.StringToCoTaskMemUTF8(called),
         };
-        uint id = SDL.SDL_AttachVirtualJoystick(ref desc);
-        UserDevice pad = null;
-        Wait(20, () => (pad = Find(product)) != null);
-        Expect(called + " reaches the Devices list", pad != null, "id " + id);
-        return (id, pad);
+        return SDL.SDL_AttachVirtualJoystick(ref desc);
     }
 
-    static UserDevice Find(ushort product)
+    static UserDevice Find(ushort product, Guid not = default)
     {
         var rows = s_core.ViewModel.Devices.Devices.OfType<DeviceRowViewModel>().Select(r => r.InstanceGuid).ToHashSet();
         lock (SettingsManager.UserDevices.SyncRoot)
-            return SettingsManager.UserDevices.Items.FirstOrDefault(d => d.IsOnline && d.VendorId == Vendor && d.ProdId == product && rows.Contains(d.InstanceGuid));
+            return SettingsManager.UserDevices.Items.FirstOrDefault(d => d.IsOnline && d.VendorId == Vendor && d.ProdId == product && d.InstanceGuid != not && rows.Contains(d.InstanceGuid));
     }
 
     /// <summary>The bridge takes the controllers first, whatever port they

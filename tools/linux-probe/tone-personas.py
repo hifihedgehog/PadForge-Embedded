@@ -22,6 +22,14 @@ holds a report descriptor alone, and SDL takes that pad by its IDs, so its
 file goes to uhid-persona.c, with the configuration SINPUT-LIB-HID gives
 (sinput_lib_hid.c 132-181) and the profile's answer to the features command.
 
+The 2026 pad answers the order that starts its sample stream, once for each
+grip, with input report 44: the grip and a status, 20 for an order it took
+(steam-controller-stuff, dissector.lua 150-159). A seventh file is the
+adapter whose radio passes 200 reports a second, too few for the 258 of an
+8 kHz stream, an eighth is the cable's pad with a status of 10, for an
+order it refuses, and a ninth pulls its right trigger from rest to full
+once in two seconds.
+
 Each file answers the feature read SDL makes with the profile's
 ID_GET_ATTRIBUTES_VALUES answer, the first of its feature stubs, and streams
 the profile's idle report. The serial numbers a profile holds are left out:
@@ -94,6 +102,11 @@ def composite(profiles, out, source, name, report_length, counter):
     return d["name"], device, lines
 
 
+def answers(pad, modes, status):
+    title, device, lines = pad
+    return title, device, lines + ["reply 4 86 02 02 %02x 44 %02x %02x 00 00 00" % (mode, grip, status) for mode in modes for grip in (0, 1)]
+
+
 def bluetooth(out, name, pad, product):
     title, device, lines = pad
     device[10:12] = product.to_bytes(2, "little")
@@ -101,7 +114,7 @@ def bluetooth(out, name, pad, product):
     write(out / name, "a stand-in for %s on Bluetooth, for uhid-persona.c only" % title, lines + ["bus bluetooth", "log whole"])
 
 
-def adapter(out, name, pad, product, slot):
+def adapter(out, name, pad, product, slot, more=()):
     title, device, lines = pad
     device[10:12] = product.to_bytes(2, "little")
     number = {"fs-config": 12, "hid": 1, "report": 1, "report-ids": 1, "input": 2}
@@ -117,7 +130,7 @@ def adapter(out, name, pad, product, slot):
             words[34] = words[41] = "02"
         if words[0] != "feature":
             kept.append(" ".join(words))
-    write(out / name, "a stand-in for %s on its wireless adapter, for persona.c only" % title, kept)
+    write(out / name, "a stand-in for %s on its wireless adapter, for persona.c only" % title, kept + list(more))
 
 
 def sinput(profiles, out):
@@ -149,8 +162,18 @@ def main():
     profiles, out = Path(sys.argv[1]), Path(sys.argv[2])
     composite(profiles, out, "valve/steam-controller-composite.json", "steam-2015.persona", 64, (4, 4))
     pad = composite(profiles, out, "valve/steam-controller-2.json", "steam-2026.persona", 54, (1, 1))
-    bluetooth(out, "steam-2026-bt.persona", pad, 0x1303)
-    adapter(out, "steam-2026-puck.persona", pad, 0x1304, 2)
+    for name, status in (("steam-2026.persona", 0x20), ("steam-2026-refuses.persona", 0x10)):
+        title, _, lines = answers(pad, [0], status)
+        write(out / name, "a stand-in for %s, for persona.c only" % title, lines)
+    # The right trigger is the signed number at byte 8, 0 at rest
+    # (TritonMTUFull_t). The clock runs through both halves of its range, and
+    # SDL doubles the number into 16 bits, so each half is a whole pull.
+    title, _, lines = answers(pad, [0], 0x20)
+    write(out / "steam-2026-pulls.persona", "a stand-in for %s that pulls its right trigger, for persona.c only" % title,
+          lines + ["counter 0x81 clock 8 2 16384"])
+    bluetooth(out, "steam-2026-bt.persona", answers(pad, [9], 0x20), 0x1303)
+    adapter(out, "steam-2026-puck.persona", answers(pad, [8, 9], 0x20), 0x1304, 2)
+    adapter(out, "steam-2026-puck-slow.persona", answers(pad, [8, 9], 0x20), 0x1304, 2, ["out-every 5000"])
     composite(profiles, out, "valve/steam-deck-composite.json", "steam-deck.persona", 64, (4, 4))
     sinput(profiles, out)
 

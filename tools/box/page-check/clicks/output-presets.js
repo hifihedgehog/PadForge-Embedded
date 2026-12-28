@@ -1,9 +1,9 @@
 // Picks presets in the header's Preset list (pages/pad.js, PadPage.xaml
-// 2361-2425) on slots with no device, and checks what the page then shows:
+// 2366-2430) on slots with no device, and checks what the page then shows:
 // - The list offers each preset under PadForge's name for it.
 // - A click on the item sends the slot's ProfileId, which the box keeps.
 // - The picture is the art PadForge has for the preset in 2D and in 3D
-//   (ResolveAssetFolders, HMaestroProfileCatalog.cs 957-1040), and for a
+//   (ResolveAssetFolders, HMaestroProfileCatalog.cs 1129-1212), and for a
 //   preset without art of its own the schematic of its sticks and buttons.
 // - No line of the page says that the box refuses the preset.
 // It makes the slots it needs over the page's own calls and deletes them at

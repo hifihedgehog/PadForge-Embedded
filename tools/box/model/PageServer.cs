@@ -1390,7 +1390,7 @@ public sealed class PageServer
 
     /// <summary>Takes the display language of the first browser that opens
     /// the page, once. PadForge with no language picked follows Windows'
-    /// display language (App.xaml.cs 278-284), and the box follows this one,
+    /// display language (App.xaml.cs 275-281), and the box follows this one,
     /// now and at each start (RecordedLanguage). A browser that asks for no
     /// language of PadForge's table records English, and a request without
     /// the header, as a script sends one, records nothing. It comes back

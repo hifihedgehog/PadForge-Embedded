@@ -2,9 +2,9 @@
 // controller:
 // - With Units on Degrees per Screen Turn, the box beside each sensitivity
 //   holds the degrees of one turn, with its sign, and takes them. On Multiplier
-//   the first box stands there again (PadPage.xaml 8917-8942).
+//   the first box stands there again (PadPage.xaml 8955-8980).
 // - Beside Calibrate Magnetometer stands how the last calibration ended, and
-//   nothing while one runs (9659-9675). The box keeps the words, and the run
+//   nothing while one runs (9697-9713). The box keeps the words, and the run
 //   tells the page some of its own.
 // - A number box shows two decimals at the most ("0.##"), while the box keeps
 //   the number as it is.
@@ -64,7 +64,7 @@
         await units("Multiplier", "\u00d7");
         need(boxOf(rowOf("Horizontal Sensitivity"))[0].value === "2.00" && boxOf(rowOf("Vertical Sensitivity"))[0].value === "4.00", "the multipliers read otherwise");
         out.notes.push("the horizontal box read " + first + ", then degrees, then 2.00 after 180 degrees were typed");
-        out.records.push({ line: 8917, check: "with Units on degrees each sensitivity's box shows the degrees of one turn and takes them, and on the multiplier the first box is back" });
+        out.records.push({ line: 8949, check: "with Units on degrees each sensitivity's box shows the degrees of one turn and takes them, and on the multiplier the first box is back" });
 
         B.step("the magnetometer");
         need(typeof pad.MagCalibrationLabel === "string", "the box sends no word about the last calibration");
@@ -86,7 +86,7 @@
             var b = button.getBoundingClientRect(), e = ended.getBoundingClientRect(), l = line.getBoundingClientRect();
             need(e.right <= l.right + 1 && (e.left >= b.right + 11 || e.top >= b.bottom - 1), "the words lie over the button or past the card");
         }
-        out.records.push({ line: 9659, check: "how the last calibration ended stands beside Calibrate Magnetometer, and nothing stands there while one runs" });
+        out.records.push({ line: 9691, check: "how the last calibration ended stands beside Calibrate Magnetometer, and nothing stands there while one runs" });
 
         B.step("a number box");
         await B.section(made, "Sticks & Triggers");

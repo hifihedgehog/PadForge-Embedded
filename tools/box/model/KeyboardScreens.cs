@@ -76,8 +76,8 @@ namespace PadForge.Views
 {
     public partial class DevicesPage
     {
-        /// <summary>The Screen button's Click (DevicesPage.xaml 2813-2815),
-        /// which runs KeyboardScreen_Click (DevicesPage.xaml.cs 1073-1074,
+        /// <summary>The Screen button's Click (DevicesPage.xaml 2816-2818),
+        /// which runs KeyboardScreen_Click (DevicesPage.xaml.cs 1079-1080,
         /// lines.json DevicesPage.KeyboardScreens.cs).</summary>
         internal void KeyboardScreen() => KeyboardScreen_Click(this, new RoutedEventArgs());
     }

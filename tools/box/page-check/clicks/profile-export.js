@@ -1,4 +1,4 @@
-// Checks Export on a profile card's menu (Views/ProfilesPage.xaml 379-380)
+// Checks Export on a profile card's menu (Views/ProfilesPage.xaml 380-381)
 // on a box. The click invokes ExportProfile, the box writes the file and
 // hands it to this page, and the page saves it through a link with the
 // file's name (shell.js). The link's click is caught
@@ -13,7 +13,7 @@
     var args = window.__boxClick || {};
     var out = B.result("Views/ProfilesPage.xaml");
     // The menu item reads Profiles_Export, "Export" and an ellipsis
-    // (Strings.resx 4451).
+    // (Strings.resx 4461).
     var EXPORT = "Export" + String.fromCharCode(0x2026);
     var caught = [], plain = HTMLAnchorElement.prototype.click;
     function settings() { var r = M.root(); return r && r.Main && r.Main.Settings; }
@@ -28,7 +28,7 @@
             caught.push({ href: this.getAttribute("href"), name: this.download, inPage: document.body.contains(this), hidden: this.hidden });
         };
 
-        // Default's card wears the Built-in tag (ProfilesPage.xaml 437-441).
+        // Default's card wears the Built-in tag (ProfilesPage.xaml 438-442).
         B.step("Export on Default's card");
         var card = await B.waitFor(function () {
             var cards = document.querySelectorAll(".pr-card");

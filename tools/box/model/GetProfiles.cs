@@ -32,7 +32,7 @@ namespace PadForge.ViewModels
 
         /// <summary>The Get Profiles dialog MainWindow has open, which the
         /// page shows, or null while none is open. PadForge shows it with
-        /// ShowDialog (MainWindow.xaml.cs 7303).</summary>
+        /// ShowDialog (MainWindow.xaml.cs 7311).</summary>
         public Views.GetProfilesDialog GetProfilesDialog
         {
             get => _getProfilesDialog;
@@ -143,7 +143,7 @@ namespace PadForge.Views
 
     public partial class ProfilesPage
     {
-        /// <summary>The drop tile's Click (ProfilesPage.xaml 263), which runs
+        /// <summary>The drop tile's Click (ProfilesPage.xaml 264), which runs
         /// DropTile_Click (ProfilesPage.xaml.cs 160-162, lines.json
         /// ProfilesPage.Shortcuts.cs).</summary>
         internal void DropTile() => DropTile_Click(this, new RoutedEventArgs());

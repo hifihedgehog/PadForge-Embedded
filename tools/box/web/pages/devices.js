@@ -4005,11 +4005,9 @@
     // while a controller exists (HasBatchSlots, Pick.cs 206). Each chip
     // puts every picked device on its controller, or takes all of them off
     // while all are on it (BatchToggleSlotCommand, Pick.cs 217-226).
-    // PadForge numbers only the selected device's chips for a screen
-    // reader (NumberUsedBy, xaml.cs 64-69). This list's chips are numbered
-    // by WPF from the list's items (wpf ItemAutomationPeer.cs 320-332),
-    // the label among them, so the first chip reads as the second. Here
-    // the label is no entry, and the browser numbers the chips alone.
+    // PadForge numbers the chips for a screen reader and leaves the label
+    // out (ListItemPeers.Number, called in DevicesPage.xaml.cs). Here the
+    // label is no entry of the list, and the browser numbers the chips.
     function batchChips(m) {
         var c = m.batch;
         var list = c.chips = S.h("div", "dv-chips");

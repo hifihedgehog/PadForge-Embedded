@@ -450,6 +450,19 @@
         await sleep(100);
     }
 
+    // Holds a dialog's button whose words do not wrap to its room on a page
+    // as narrow as a phone's: it ends within the dialog's body, and its words,
+    // in SPAN, are cut short with an ellipsis.
+    async function cutOnPhone(button, span, what) {
+        await viewSize(360, 780);
+        var body = button.closest(".pr-dlg-body"), end = body.getBoundingClientRect().right - (parseFloat(getComputedStyle(body).paddingRight) || 0);
+        var at = button.getBoundingClientRect().right;
+        var cut = span.scrollWidth > span.clientWidth && getComputedStyle(span).textOverflow === "ellipsis";
+        await viewSize();
+        if (at > end + 0.5 || !cut) throw new Error(what + " ends at " + Math.round(at) + " where its dialog has room to " + Math.round(end)
+            + (cut ? "" : ", and its words are not cut short"));
+    }
+
     // Has the browser behave as one on a touch screen, or ends that (cdp.py
     // touchcall).
     async function touchScreen(on) {
@@ -813,6 +826,6 @@
         sleep: sleep, deadline: deadline, step: step, waitFor: waitFor, reachable: reachable, click: click,
         leave: leave, typeThenLeave: typeThenLeave, typeLive: typeLive, slide: slide, press: press, key: key, drag: drag, mouse: mouse, mouseDrag: mouseDrag,
         dragHold: dragHold, dragEvent: dragEvent, focusPage: focusPage, comboPick: comboPick,
-        openList: openList, listAtRest: listAtRest, pressChevron: pressChevron, editComboType: editComboType, editComboPick: editComboPick, comboShows: comboShows, toViewBottom: toViewBottom, viewSize: viewSize, touchScreen: touchScreen, touchDrag: touchDrag, hearFinger: hearFinger, typeKeys: typeKeys, fresh: fresh, listen: listen, tap: tap, holdKey: holdKey, asks: asks, result: result, fadesIn: fadesIn, section: section, ownOffer: ownOffer, dropRecording: dropRecording
+        openList: openList, listAtRest: listAtRest, pressChevron: pressChevron, editComboType: editComboType, editComboPick: editComboPick, comboShows: comboShows, toViewBottom: toViewBottom, viewSize: viewSize, cutOnPhone: cutOnPhone, touchScreen: touchScreen, touchDrag: touchDrag, hearFinger: hearFinger, typeKeys: typeKeys, fresh: fresh, listen: listen, tap: tap, holdKey: holdKey, asks: asks, result: result, fadesIn: fadesIn, section: section, ownOffer: ownOffer, dropRecording: dropRecording
     };
 })(window);

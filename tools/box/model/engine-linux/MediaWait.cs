@@ -50,6 +50,9 @@ public sealed class MediaWait : IDisposable
         while (!Wait(new TimeSpec { Seconds = 3600 })) { }
     }
 
+    /// <summary>Returns when somebody wakes it, or after that long.</summary>
+    public void Rest(int milliseconds) => Wait(new TimeSpec { Seconds = milliseconds / 1000, Nanoseconds = milliseconds % 1000 * 1_000_000 });
+
     /// <summary>Whether somebody woke it in that time. A signal ends it early.</summary>
     private bool Wait(TimeSpec most)
     {

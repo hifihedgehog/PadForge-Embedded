@@ -1,13 +1,13 @@
 // Opens the device filter on the Mappings card (pages/pad-mappings.js,
-// PadPage.xaml 3152-3176) on a box with the test DualSense
+// PadPage.xaml 3158-3182) on a box with the test DualSense
 // (tools/linux-probe/uhid-persona.c), and takes the popup's
 // ground away while it is open, four ways: the card's view goes to Picture,
 // which hides the List view's tools (IsButtonsListView, PadPage.xaml
-// 3129-3130), the slot's type changes (ChangeSlotType, MainWindow.xaml.cs
-// 4907), the window loses the focus, and the controller's page gives way to
+// 3135-3136), the slot's type changes (ChangeSlotType, MainWindow.xaml.cs
+// 4915), the window loses the focus, and the controller's page gives way to
 // Home, which takes the section off the page, as WPF closes a Popup that is
 // unloaded (CloseOnUnloaded, Popup.cs 360-369 and 420-423). While it is
-// open the popup holds the mouse (StaysOpen False, PadPage.xaml 3160,
+// open the popup holds the mouse (StaysOpen False, PadPage.xaml 3166,
 // pad-kit.js holdMouse), so a hold left behind would swallow every later
 // press. After each the run presses a control outside the popup with the
 // real mouse and checks that the press lands. Save the focus, none of the
@@ -28,7 +28,7 @@
     var out = B.result("Views/PadPage.xaml");
     var startHash = location.hash, made = [], focused = false, pi = -1;
     var NAMES = ["DualSense Wireless Controller", "PadForge Test pad"];
-    // Pad_View_List and Pad_View_Picture, Strings.resx 396 and 395.
+    // Pad_View_List and Pad_View_Picture, Strings.resx 398 and 395.
     var LIST = "List", PICTURE = "Picture";
 
     function list(v) { return Array.isArray(v) ? v : []; }

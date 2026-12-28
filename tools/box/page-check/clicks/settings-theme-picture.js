@@ -536,7 +536,7 @@
         await B.waitFor(function () { return d.BaseBoxSelectedIndex === 1 - base0; }, 8000, other + " picked");
         var toneOther = await shows(o, GREEN, "the picture on " + other);
         // Under the light look the dialog's card lets its window's ground
-        // through (Dialogs.xaml 597-599), which hides the page behind it.
+        // through (Dialogs.xaml 600-602), which hides the page behind it.
         await until(function () { check(/^rgb\(/.test(getComputedStyle(o.f).backgroundColor), "the dialog's ground is clear"); }, 5000, other);
         await colorsAre(o, colors, other);
         await B.comboPick(p.base, function (x) { return x.textContent !== other; }, "Base");

@@ -122,6 +122,17 @@ internal static class BoxApex4
         }
     }
 
+    /// <summary>Gives each pad of <paramref name="ids"/> back before the
+    /// engine opens SDL, whose first scan claims an Xbox 360 pad that has no
+    /// driver. The kernel gives no driver to a pad that a program holds, so
+    /// the give-back after the start would come too late for it. A pad that
+    /// refuses costs the start a second at the most.</summary>
+    internal static void GiveBackBeforeSdl(IEnumerable<string> ids)
+    {
+        using var limit = new CancellationTokenSource(1000);
+        foreach (string id in ids) GiveBack(id, Log, limit.Token);
+    }
+
     /// <summary>The pad's interrupt pipes, taken from xpad, or null.</summary>
     static FlydigiScreenSender.IXboxPipe Open(string id)
     {

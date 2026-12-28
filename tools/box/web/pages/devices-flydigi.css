@@ -45,7 +45,7 @@
    the most with its words cut short (FlydigiScreenDialog.xaml.cs 69), and
    Remove Profile Picture (73-75): each a DialogButton (Dialogs.xaml 32-40 at 068605b91)
    at the left, 4 over and under. */
-.fs-dialog .ui-button.fs-choose-profile { max-width: 300px; }
+.fs-dialog .ui-button.fs-choose-profile { min-width: 0; max-width: min(300px, 100%); }
 .fs-dialog .fs-choose-profile-text { display: block; min-width: 0; overflow: var(--NameCut); white-space: nowrap; text-overflow: ellipsis; }
 .fs-dialog .ui-button.fs-button { margin: 4px 0; min-height: 36px; padding: 0 16px; border-radius: 6px; font-size: 14px; }
 .fs-dialog .ui-button.fs-button[hidden] { display: none; }

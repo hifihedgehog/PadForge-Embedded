@@ -611,7 +611,7 @@ namespace System.Windows.Markup
 {
     /// <summary>XamlParseException.cs 31-192, which WPF throws when XAML fails
     /// to load. PadForge's crash log adds its file and line (App.xaml.cs
-    /// 701-708). The box loads no XAML, so none is thrown.</summary>
+    /// 689-696). The box loads no XAML, so none is thrown.</summary>
     [BoxModel.WpfShim]
     public class XamlParseException : SystemException
     {

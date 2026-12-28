@@ -1,5 +1,5 @@
 // Clicks the Devices page's Bliss-Box tools (pages/devices.js, the Settings
-// card's device tools, DevicesPage.xaml 2793-2812) and their two dialogs
+// card's device tools, DevicesPage.xaml 2796-2815) and their two dialogs
 // (pages/devices-bliss.js) on a box that reads a Bliss-Box GPA 4.86 test
 // port on uhid, player 1, 16D0:0D04, which answers the API's feature
 // reports as BlissBoxSession.cs asks them
@@ -512,6 +512,17 @@
         check(d.HintTextText === HINT_ADAPTER && words(el, ".bb-hint") === HINT_ADAPTER, "the hint is not PadForge's for the adapter's picture");
         check(d.PictureRowVisible === false && !shown(q(".bb-button", el)), "Choose Picture shows for the adapter's picture");
         var first = await previewLoaded(p, "of the adapter's picture");
+        // The button for the active profile's picture, which the box is made
+        // to show here with a long name.
+        var LONG = "Choose Picture for The Long Way Home: Complete Edition, Player Two" + DOTS, ownText = d.ChooseProfilePictureText;
+        var own = q(".bb-choose-profile", el);
+        M.receive({ op: "change", id: d.$id, prop: "ChooseProfilePictureText", value: LONG });
+        M.receive({ op: "change", id: d.$id, prop: "ProfilePicturePanelVisible", value: true });
+        await B.waitFor(function () { return shown(own) && own.textContent === LONG && own.title === LONG; }, 2000, "a profile's long name");
+        check(own.getBoundingClientRect().width <= 300.5, "the profile's Choose Picture is wider than PadForge's");
+        await B.cutOnPhone(own, q(".bb-choose-profile-text", own), "the profile's Choose Picture");
+        M.receive({ op: "change", id: d.$id, prop: "ProfilePicturePanelVisible", value: false });
+        M.receive({ op: "change", id: d.$id, prop: "ChooseProfilePictureText", value: ownText });
         var f = foot(el);
         check(f.length === 2 && f[0].textContent === CANCEL && f[1].textContent === SAVE && f[1].classList.contains("ember-primary"),
             "the foot is not Cancel then Save");
@@ -560,8 +571,8 @@
         // and then, on the service's next pass, copy the adapter's own
         // picture into the settings and save them at once
         // (DreamcastScreenService.cs 213 and 319-327), which writes the
-        // save's words over the status (SettingsService.cs 5325-5330 and
-        // 5458-5459). Both can land within one of the kit's polls, so the
+        // save's words over the status (SettingsService.cs 5438-5443 and
+        // 5571-5572). Both can land within one of the kit's polls, so the
         // status is watched from the press, and the save's words stand for
         // the mode's here. The dialog opened again shows that the Save's
         // lines ran.
@@ -608,7 +619,7 @@
             + "while the port runs no job, and opens the Dreamcast Screen dialog" });
     }
 
-    // -- Read Arrows One by One (DevicesPage.xaml 2703-2715) --
+    // -- Read Arrows One by One (DevicesPage.xaml 2706-2718) --
 
     function arrowsSwitch() {
         return qa("#page-devices .dv-settings .dv-settings-switch").filter(function (s) {
@@ -645,7 +656,7 @@
     }
     // The switch pressed: PadForge's CheckBox sets the row's value through
     // its TwoWay binding before its Click runs NativeArrows_Click
-    // (DevicesPage.xaml 2709-2713), whose action stores the row's value for
+    // (DevicesPage.xaml 2712-2716), whose action stores the row's value for
     // the port (MainWindow.BlissBox.cs 159-165).
     async function flip(row, want, what) {
         var o = order(row);

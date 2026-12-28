@@ -319,7 +319,7 @@
         Pad_MidiStartNoteTooltip: "First MIDI note number (0-127, 60 = Middle C). Higher values reduce max Note Count.", // 2309
         Pad_MidiVelocity: "Velocity", // 2310
         Pad_MidiVelocityTooltip: "Note-on velocity (1-127). How hard virtual keys are pressed.", // 2311
-        Pad_ExtendedResetDefaultsTooltip: "Snap every override field back to the current profile’s catalog values (Product String, VID, PID, stick/trigger/POV/button counts) and clear the OEM override flag.", // 2291
+        Pad_ExtendedResetDefaultsTooltip: "Snap every override field back to the current profile\u2019s catalog values (Product String, VID, PID, stick/trigger/POV/button counts, Force Feedback) and clear the OEM override flag.", // 2291
         Pad_ExtendedImportFromDevice: "Controller Presets\u2026", // 2243
         Pad_ExtendedImportFromDeviceTooltip: "Manage the controller presets you added: import one from a file or a connected device, export one to JSON, or delete one you no longer need.", // 2245
         Pad_ExtendedCloneDevice: "Clone Device 1:1", // 2246
@@ -334,7 +334,8 @@
         Pad_ExtendedTriggers: "Triggers",            // 2240
         Pad_ExtendedPOVs: "POVs",                    // 2241
         Pad_ExtendedButtons: "Buttons",              // 2242
-        Pad_ExtendedForceFeedback: "Force Feedback"  // 2298
+        Pad_ExtendedForceFeedback: "Force Feedback", // 2298
+        Pad_ExtendedForceFeedbackTooltip: "Adds DirectInput force feedback. Changing this or one of the counts replaces the preset\u2019s own HID report with a plain one."
     });
 
     function clamp01(v) { return Math.max(0, Math.min(1, v || 0)); }
@@ -2229,8 +2230,8 @@
             rows.appendChild(row);
         });
         var ffb = Kit.settingRow({ minHeight: 44 });
-        ffb.add(Kit.rowLabel("pm-ext-label", MW.Pad_ExtendedForceFeedback),
-            Kit.switchCheck(src, cfg, "ForceFeedbackEnabled", MW.Pad_ExtendedForceFeedback),
+        ffb.add(Kit.rowLabel("pm-ext-label", MW.Pad_ExtendedForceFeedback, MW.Pad_ExtendedForceFeedbackTooltip),
+            Kit.switchCheck(src, cfg, "ForceFeedbackEnabled", MW.Pad_ExtendedForceFeedback, MW.Pad_ExtendedForceFeedbackTooltip),
             Kit.settingReset(src, bar, "ResetExtendedSetting_Click", MW.Pad_ExtendedForceFeedback, { tag: "ForceFeedbackEnabled" }));
         rows.appendChild(ffb);
         x.card.appendChild(rows);

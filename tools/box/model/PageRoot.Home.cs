@@ -19,12 +19,12 @@ public sealed partial class PageRoot
         {
             _home = _core.Home;
             // MainWindow sets the versions once, as its window loads
-            // (OnLoaded, MainWindow.xaml.cs 3462, 3507-3526).
+            // (OnLoaded, MainWindow.xaml.cs 3470, 3515-3534).
             _home.SetVersion();
         }
         // A card dragged onto another card of its group: HomePage raises
-        // SlotSwapRequested with both slots (HomePage.xaml.cs 79, 606-612),
-        // and MainWindow's handler runs (MainWindow.xaml.cs 2499-2503).
+        // SlotSwapRequested with both slots (HomePage.xaml.cs 85, 612-618),
+        // and MainWindow's handler runs (MainWindow.xaml.cs 2507-2511).
         // arg: { "PadIndexA": n, "PadIndexB": n }.
         Add(gw, typeof(PageRoot), "SlotSwapRequested", (_, a, _) =>
         {
@@ -32,8 +32,8 @@ public sealed partial class PageRoot
                 _home.SlotSwapRequested((padA, padB));
         });
         // A card dragged to a new place in its group: SlotMoveRequested with
-        // the slot and the place in its group's order (HomePage.xaml.cs 82,
-        // 613-647), and MainWindow's handler runs (2514-2518).
+        // the slot and the place in its group's order (HomePage.xaml.cs 88,
+        // 619-653), and MainWindow's handler runs (2519-2523).
         // arg: { "SourcePadIndex": n, "TargetVisualPos": n }.
         Add(gw, typeof(PageRoot), "SlotMoveRequested", (_, a, _) =>
         {
@@ -42,8 +42,8 @@ public sealed partial class PageRoot
         });
         // Home's engine button: the engine card's flame, and the first
         // page's Start while the engine is off, raise EngineToggleRequested
-        // (HomePage.xaml.cs 91, 134-144), and MainWindow runs ToggleEngine
-        // (MainWindow.xaml.cs 2492, MainWindow.Automation.cs 371-375). The
+        // (HomePage.xaml.cs 97, 140-150), and MainWindow runs ToggleEngine
+        // (MainWindow.xaml.cs 2500, MainWindow.Automation.cs 371-375). The
         // page sends it to the Dashboard it reads, as HomePage raises it with
         // the Dashboard as its DataContext. No arg.
         Add(gw, typeof(DashboardViewModel), "EngineToggleRequested", (_, _, _) => _home.ToggleEngine());
@@ -51,7 +51,7 @@ public sealed partial class PageRoot
 
     /// <summary>A whole number an arg names. InputService checks the slots
     /// and the place itself (SwapSlots and MoveSlot, InputService.cs
-    /// 24150-24164 and 24183-24200), so the page's arg is checked here for
+    /// 24357-24371 and 24390-24407), so the page's arg is checked here for
     /// its shape only, and a call with a bad one does nothing.</summary>
     static bool TryInt(JsonElement a, string name, out int value)
     {

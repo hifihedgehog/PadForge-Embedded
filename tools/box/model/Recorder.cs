@@ -31,13 +31,13 @@ namespace PadForge.Views
 {
     public partial class SettingsPage
     {
-        /// <summary>Start or Stop Recording (SettingsPage.xaml 1948-1957).</summary>
+        /// <summary>Start or Stop Recording (SettingsPage.xaml 1949-1958).</summary>
         internal void RecordProblem() => RecordProblem_Click(this, new RoutedEventArgs());
 
-        /// <summary>Save a Snapshot (SettingsPage.xaml 1961-1973).</summary>
+        /// <summary>Save a Snapshot (SettingsPage.xaml 1962-1974).</summary>
         internal void SaveDiagSnapshot() => SaveDiagSnapshot_Click(this, new RoutedEventArgs());
 
-        /// <summary>Save the Last 60 Seconds (SettingsPage.xaml 2076-2093),
+        /// <summary>Save the Last 60 Seconds (SettingsPage.xaml 2077-2094),
         /// shown while Keep the Last 60 Seconds is on.</summary>
         internal void SaveLastMinute() => SaveLastMinute_Click(this, new RoutedEventArgs());
     }
@@ -66,7 +66,7 @@ namespace PadForge
     internal sealed partial class MainWindowServices
     {
         /// <summary>MainWindow's Home page, x:Name HomePageView (MainWindow.xaml
-        /// 453). The box has no view: its Home carries the waiting recording
+        /// 454). The box has no view: its Home carries the waiting recording
         /// card, whose clicks the page's calls run, with the Dashboard view
         /// model as its DataContext, as MainWindow.xaml.cs 347 sets Home's
         /// (MainWindow.Services.cs).</summary>

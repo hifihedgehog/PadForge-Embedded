@@ -629,6 +629,11 @@
         var text = choose[1].textContent;
         check(text.indexOf(CHOOSE_FOR[0]) === 0 && text.slice(-1) === CHOOSE_FOR[1] && choose[1].title === text
             && choose[1].getBoundingClientRect().width <= 300.5, "the profile's Choose Picture is not worded, tipped or sized as PadForge's");
+        var LONG = CHOOSE_FOR[0] + "The Long Way Home: Complete Edition, Player Two" + CHOOSE_FOR[1];
+        M.receive({ op: "change", id: o.$id, prop: "ChooseProfilePictureText", value: LONG });
+        await B.waitFor(function () { return choose[1].textContent === LONG; }, 2000, "a profile's long name");
+        await B.cutOnPhone(choose[1], q(".fs-choose-profile-text", choose[1]), "the profile's Choose Picture");
+        M.receive({ op: "change", id: o.$id, prop: "ChooseProfilePictureText", value: text });
         check(pngs(o).length === 1, "the profile's name is not one frame");
         var name = pngs(o)[0], mine = many(160, 100);
         answerPicker(pngFile("box-click-four.png", mine));

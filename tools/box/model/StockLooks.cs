@@ -1,5 +1,5 @@
 // The dictionaries PadForge's App.xaml merges into the application's
-// resources, in its order (App.xaml 16-285): WPF UI's theme dictionary
+// resources, in its order (App.xaml 16-286): WPF UI's theme dictionary
 // (ThemesDictionary, Dark at the start, 17), its controls dictionary
 // (ControlsDictionary, 18), then PadForge's own. The box loads no XAML, so
 // their colors and brushes come from StockLooks.g.cs, which stocklooks.py

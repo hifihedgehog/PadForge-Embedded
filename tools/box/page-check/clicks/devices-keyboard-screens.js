@@ -520,6 +520,11 @@
         var own = qa(".ks-button", rows(d).profile), its = own[0].textContent;
         check(its.indexOf(CHOOSE_FOR) === 0 && its.slice(-1) === DOTS && own[0].title === its && own[0].getBoundingClientRect().width <= 330.5,
             "the profile's Choose Picture is not worded, tipped or sized as PadForge's" + S);
+        var LONG = CHOOSE_FOR + "The Long Way Home: Complete Edition, Player Two" + DOTS;
+        M.receive({ op: "change", id: o.$id, prop: "ChooseProfilePictureText", value: LONG });
+        await B.waitFor(function () { return own[0].textContent === LONG; }, 2000, "a profile's long name" + S);
+        await B.cutOnPhone(own[0], q(".ks-choose-words", own[0]), "the profile's Choose Picture" + S);
+        M.receive({ op: "change", id: o.$id, prop: "ChooseProfilePictureText", value: its });
         check(!shown(own[1]), "the active profile has a picture already" + S);
         await B.waitFor(function () { return str(o.PreviewPng) && str(o.PreviewPng) !== other; }, 5000, "the profile's name in the preview" + S);
         var named = str(o.PreviewPng), blank = previewOf(s, screenOf(s, null, 0, 0));

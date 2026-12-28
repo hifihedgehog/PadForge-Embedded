@@ -20,8 +20,8 @@ namespace PadForge.ViewModels
 
         /// <summary>The SDL mapping dialog the Devices page has open, which
         /// the page shows, or null while none is open. PadForge's Devices
-        /// page shows it with ShowDialog (DevicesPage.xaml.cs 977, 989 and
-        /// 998, SdlMappingDialog.xaml.cs 122-126).</summary>
+        /// page shows it with ShowDialog (DevicesPage.xaml.cs 983, 995 and
+        /// 1004, SdlMappingDialog.xaml.cs 122-126).</summary>
         public Views.SdlMappingDialog SdlMappingDialog
         {
             get => _sdlMappingDialog;
@@ -61,8 +61,8 @@ namespace PadForge.Views
             vm.SdlMappingDialog = dialog;
         }
 
-        // The card's Paste, Find and Guess (DevicesPage.xaml 2411, 2416 and
-        // 2420), each a page call.
+        // The card's Paste, Find and Guess (DevicesPage.xaml 2414, 2419 and
+        // 2423), each a page call.
         internal void SdlPaste() => SdlPaste_Click(this, new RoutedEventArgs());
         internal void SdlFind() => SdlFind_Click(this, new RoutedEventArgs());
         internal void SdlGuess() => SdlGuess_Click(this, new RoutedEventArgs());

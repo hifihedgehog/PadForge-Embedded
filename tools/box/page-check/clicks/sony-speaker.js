@@ -1,8 +1,8 @@
 // Turns on the speaker of a Sony pad on a box, for a run that reads the box's
 // log and what reaches the pad. AudioPassthroughService builds a sink for a
-// Sony pad whose mirror is on (AudioPassthroughService.cs 3342-3417), a wired
-// one through the sound card that shares its container (3865-3950) and a
-// Bluetooth one through its HID node (3792-3846), and writes a SINK build
+// Sony pad whose mirror is on (AudioPassthroughService.cs 3358-3433), a wired
+// one through the sound card that shares its container (3884-3969) and a
+// Bluetooth one through its HID node (3811-3865), and writes a SINK build
 // line for each.
 // With {"rig":true} the pad is the box's own: a PlayStation controller
 // holding the Series pad that tools/linux-probe/uinput-series.c makes, whose DualSense

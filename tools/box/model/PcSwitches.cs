@@ -10,6 +10,11 @@
 // Game Mods hears what a mod in a game sends to 127.0.0.1, port 6969
 // (GameModServer.cs), and no game runs on the box.
 //
+// Continue Polling When Window Loses Focus is turned the other way: off, it
+// stops the engine while another program is in front. The box has no window,
+// so none of its own is ever in front, and off would stop it for good. The
+// page has no switch for it.
+//
 // The diagnostics log is the third. PadForge turns it on where it reads the
 // settings, so those lines are left out there (SettingsService.cs in
 // lines.json).
@@ -26,7 +31,8 @@ namespace PadForge
         /// profile, or Reload with a settings file from a PC. The file that the
         /// start reads is in by now, so what it turned on goes off here. The
         /// sources that Head Tracking's switch brings back hold the network one,
-        /// or it would turn on nothing.</summary>
+        /// or it would turn on nothing. Polling with no window in front goes
+        /// back on the same way.</summary>
         private void KeepPcSwitchesOff()
         {
             var dash = _viewModel.Dashboard;
@@ -54,6 +60,12 @@ namespace PadForge
             dash.HeadTrackingOpenXr = false;
             if (dash.HeadTrackingLastSources != 0) dash.HeadTrackingLastSources = Udp;
             dash.EnableGameModServer = false;
+            var settings = _viewModel.Settings;
+            settings.PropertyChanged += (s, e) =>
+            {
+                if (e.PropertyName == nameof(SettingsViewModel.EnablePollingOnFocusLoss)) settings.EnablePollingOnFocusLoss = true;
+            };
+            settings.EnablePollingOnFocusLoss = true;
         }
     }
 }

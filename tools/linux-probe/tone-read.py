@@ -18,7 +18,9 @@ It reads each report as the pads' own side and other projects' code read it:
 - 86 and 88, the same pad's sample stream: 86 is one operation, a stop at 1
   and a start at 2, a target and a format (steam-controller-stuff,
   dissector.lua 158-196), and 88 is a length and then 31 bytes a side
-  (TritonLib, TritonController.cpp 100-125). The samples run at 8000 Hz.
+  (TritonLib, TritonController.cpp 100-125). The format's lowest two bits
+  halve the 8000 samples a second once each, and from 8 on a sample is one
+  byte of mu-law.
 - 03 01, an SInput pad's haptics: the type, then for type 1 two pairs a side
   of a frequency and an amplitude out of 65535, left first (SINPUT-LIB-HID,
   sinput_lib_protocol.c 217-257 and 490-526).
@@ -83,6 +85,14 @@ def voices(data):
                 yield "%s %d" % (name, pair + 1), float(hz) if amp else 0.0, amp / 65535.0 if amp else None, "of full"
 
 
+def sides(data, mode):
+    """The left and right samples of a report 88 in a stream's format."""
+    n = data[1]
+    if mode is not None and mode >= 8:
+        return [[mu_law(b) for b in side[:n]] for side in (data[2:33], data[33:64])]
+    return [[signed(le16(side, i), 16) / 32768.0 for i in range(0, n - 1, 2)] for side in (data[2:33], data[33:64])]
+
+
 class Tone:
     """One voice from a start to its stop."""
 
@@ -139,10 +149,10 @@ def report(rows):
     def close_stream():
         nonlocal stream
         if stream:
-            t0, t1, left, right, times, n = stream
+            t0, t1, left, right, times, n, hertz = stream
             rate = (n - 1) / (t1 - t0) if t1 > t0 else 0
             out.append("samples from %.3f to %.3f: %d reports, %.1f a second, both sides alike %s" % (t0, t1, n, rate, left == right))
-            for at, length, hz, peak, rms in loud(left, times):
+            for at, length, hz, peak, rms in loud(left, times, hertz):
                 out.append("  loud at %.3f for %.2f s: %.1f Hz peak %.3f rms %.3f" % (at, length, hz, peak, rms))
         stream = None
 
@@ -173,19 +183,13 @@ def report(rows):
                                                        "" if data[1] == 1 else ", format %d" % data[3]))
         elif data and data[0] == 0x88 and len(data) >= 64:
             found = True
-            n = data[1]
-            sides = []
-            for side in (data[2:33], data[33:64]):
-                if mode == 8:
-                    sides.append([mu_law(b) for b in side[:n]])
-                else:
-                    sides.append([signed(le16(side, i), 16) / 32768.0 for i in range(0, n - 1, 2)])
+            left, right = sides(data, mode)
             if not stream:
-                stream = [t, t, [], [], [], 0]
+                stream = [t, t, [], [], [], 0, 8000 >> ((mode or 0) & 3)]
             stream[1] = t
-            stream[2] += sides[0]
-            stream[3] += sides[1]
-            stream[4] += [t] * len(sides[0])
+            stream[2] += left
+            stream[3] += right
+            stream[4] += [t] * len(left)
             stream[5] += 1
         if not found:
             other[data[:3].hex(" ")] = other.get(data[:3].hex(" "), 0) + 1
@@ -205,7 +209,7 @@ def report(rows):
 
 
 def wait(n, path):
-    begun, on, last_loud = 0, set(), 0.0
+    begun, on, last_loud, mode = 0, set(), 0.0, None
     with open(path, encoding="ascii", errors="replace") as f:
         while True:
             line = f.readline()
@@ -223,7 +227,9 @@ def wait(n, path):
                     on.add(voice)
                 elif not hz:
                     on.discard(voice)
-            if data and data[0] == 0x88 and any(data[2:33]) and max(abs(signed(le16(data, i), 16)) for i in range(2, 32, 2)) > 600:
+            if data and data[0] == 0x86 and len(data) >= 4 and data[1] != 1:
+                mode = data[3]
+            if data and data[0] == 0x88 and len(data) >= 64 and max(map(abs, sides(data, mode)[0]), default=0) > 0.02:
                 if t - last_loud > 0.25:
                     begun += 1
                 last_loud = t

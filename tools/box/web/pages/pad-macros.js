@@ -3083,9 +3083,11 @@
         var dline = rowLine(rest);
         showWhile(es, macro, "HasLegacyAxisTrigger", dline);
         dline.appendChild(rowLabel(SW.Macro_AxisDirection));
-        dline.appendChild(itemsCombo(es, macro, "TriggerAxisDirectionIndex", [
+        var ways = itemsCombo(es, macro, "TriggerAxisDirectionIndex", [
             { text: SW.Macro_AxisDirection_Any }, { text: SW.Macro_AxisDirection_Positive }, { text: SW.Macro_AxisDirection_Negative }
-        ], { minWidth: 120, byIndex: true, label: SW.Macro_AxisDirection }));
+        ], { minWidth: 120, byIndex: true, label: SW.Macro_AxisDirection });
+        K.endsRecording(es, ways, macro, "TriggerAxisDirectionIndex");
+        dline.appendChild(ways);
         dline.appendChild(settingResetPart(es, macro, "TriggerAxisDirectionIndex", SW.Macro_AxisDirection));
 
         switchRow(es, macro, "ConsumeTriggerButtons", SW.Macro_ConsumeTrigger, SW.Macro_ConsumeTrigger_Tooltip, rest); // 16309-16316

@@ -23,7 +23,7 @@
 #
 # usage: [CORE=...] [SOURCES=...] [PADFORGE=...] [HIDMAESTRO=...] build.sh [check]
 set -euo pipefail
-hmcommit=927e13db0
+hmcommit=e923c6de6
 here="$(cd "$(dirname "$0")" && pwd)"
 . "$here/padforge.source"
 top="$(cd "$here/../.." && pwd)"
@@ -48,9 +48,9 @@ compile() {
         { echo "$1 did not build"; { grep ' error ' "$log" || tail -n 5 "$log"; } | sort -u | head -5; exit 1; }
 }
 
-# hook FILE SED NEW: a change to one of PadForge's files, after which NEW has to
-# stand in it once. Another count means a PadForge whose file has to be read
-# again.
+# hook FILE SED NEW: a change to one of PadForge's or HIDMaestro's files, after
+# which NEW has to stand in it once. Another count means a file that has to be
+# read again.
 hook() {
     sed -i "$2" "$1"
     [ "$(grep -cF -- "$3" "$1")" = 1 ] || { echo "$1 is not the file this was written for, since it does not hold this once: $3"; exit 1; }
@@ -100,6 +100,15 @@ if [ "$(cat "$C/dll/hidmaestro.made" 2> /dev/null)" != "$want" ]; then
     git -C "$hidmaestro" archive "$hmcommit" sdk/HIDMaestro.Core sdk/HIDMaestro.KernelGen profiles \
         test/probes/program_equivalence_check/Corpus global.json Directory.Build.props | tar -x -C "$C/hidmaestro"
     cp "$here/hidmaestro-linux/HIDMaestro.Core.Linux.csproj" "$C/hidmaestro/sdk/HIDMaestro.Core/"
+    # HIDMaestro hands usbip-win2 a full-speed device with bulk endpoints as a high-speed one, since Windows'
+    # hub driver takes each device there for one. The box's port is a real one, at the device's own speed.
+    hook "$C/hidmaestro/sdk/HIDMaestro.Core/Internal/Usbip/UsbDescriptorSet.cs" 's/bool keepsBulkPackets = /&false \&\& /' 'bool keepsBulkPackets = false && '
+    # Each sound transfer carries the frame number of Windows' own bus clock, which Windows' recorder reads. The
+    # box's bridge reads none, and Linux has no such call, so the number is the 0 of a hub without that clock,
+    # and it is so from the first transfer on, before a thread has asked which hub this is.
+    audio="$C/hidmaestro/sdk/HIDMaestro.Core/Internal/Usbip/UsbAudioEngine.cs"
+    hook "$audio" 's/clock = UsbipDriverInstaller\.BusTimeIsInterruptTime() ? 1 : 2/clock = 2/' '_frameClock, clock = 2);'
+    hook "$audio" 's/private int _frameClock;/private int _frameClock = 2;/' 'private int _frameClock = 2;'
     compile "$C/hidmaestro/sdk/HIDMaestro.Core/HIDMaestro.Core.Linux.csproj" "$C/hidmaestro"
     cp "$C/hidmaestro/sdk/HIDMaestro.Core/bin/Release/net10.0/HIDMaestro.Core.dll" "$C/dll/"
     echo "$want" > "$C/dll/hidmaestro.made"

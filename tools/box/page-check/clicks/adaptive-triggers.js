@@ -105,7 +105,7 @@
     // picker, its reset, GameCube, and its settings' rows.
     function side(i) {
         var c = card();
-        var row = c.querySelectorAll(":scope > .setting-row")[i];
+        var row = c.querySelectorAll(":scope > .setting-row:has(select)")[i];
         var panel = c.querySelectorAll(":scope > .stack-panel")[i];
         var sel = one(row, 'select[data-ui="ComboBox"]', "the trigger's picker");
         var rows = panel.querySelectorAll(":scope > .setting-row");
@@ -189,7 +189,7 @@
         if (title.textContent !== "Adaptive Triggers") throw new Error("the card's title is " + JSON.stringify(title.textContent));
         if (!/^Configure trigger feedback effects on the assigned physical DualSense\./.test(title.title))
             throw new Error("the title's tooltip is not the DualSense's subtitle");
-        if (card().querySelectorAll(":scope > .setting-row").length !== 2 || card().querySelectorAll(":scope > .stack-panel").length !== 2)
+        if (card().querySelectorAll(":scope > .setting-row:has(select)").length !== 2 || card().querySelectorAll(":scope > .stack-panel").length !== 2)
             throw new Error("the card does not hold two rows, each with its settings");
         await holds(members("Left").concat(members("Right")), DEFAULTS.concat(DEFAULTS), "both triggers' defaults");
         var L = side(0), R = side(1);

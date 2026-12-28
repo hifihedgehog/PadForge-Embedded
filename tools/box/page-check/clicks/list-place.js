@@ -14,7 +14,7 @@
 // - The popup then moves onto the screen with its margin (2123-2206), which
 //   is 30 at a stock list's sides and foot and none over it (wpfui 4.3.0
 //   ComboBox.xaml 273-276, EffectThicknessDecorator.cs 163-166 and
-//   197-203), and none at all on the mode picker's (PadPage.xaml 612-617).
+//   197-203), and none at all on the mode picker's (PadPage.xaml 617-622).
 // - Under a right-to-left line the right edges meet (Popup.cs 2345-2358),
 //   and the move is the screen's, the same as under left to right.
 // The notes give places in the view and sizes only.

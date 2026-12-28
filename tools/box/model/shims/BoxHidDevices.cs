@@ -104,6 +104,7 @@ namespace PadForge.Common.Input
                 }
                 Forget(s_listed, here);
                 Forget(mine, here);
+                BoxHidKeep.LetGo(here);
                 string said = string.Join(" ", paths);
                 if (said != s_said)
                 {
@@ -431,7 +432,7 @@ namespace PadForge.Common.Input
         ///
         /// <para>Windows gives every node of one physical device the same ID
         /// and reads it from any of them (AudioPassthroughService.cs
-        /// 5845-5847). A removable device starts a container and a device
+        /// 5862-5864). A removable device starts a container and a device
         /// that is not removable takes its parent's
         /// (windows-driver-docs c779498,
         /// install/how-container-ids-are-generated-from-the-removable-device-capability.md
