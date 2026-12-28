@@ -421,6 +421,7 @@ static class KeysCheck
         PressA();
         string toggled = Reports(k);
         while (toggled.Contains("[] []")) toggled = toggled.Replace("[] []", "[]");     // no key, said twice
+        while (toggled.StartsWith("[] ")) toggled = toggled[3..];       // and once more before the first press
         Expect("a Toggle Key that a lost link let go holds its key again at the next press", toggled == "[1A] [] [1A] []", Reports(k));
         Clear();
         k.HoldMs = 300;

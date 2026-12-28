@@ -205,7 +205,9 @@
         else await press(rowElOf(row).querySelector(".dv-namecell") || rowElOf(row), "the joystick's row");
         await B.waitFor(function () { return vm.SelectedDevice === row && shown(card()) && value(0).textContent === W.joystick; }, 10000,
             "the card for a joystick with no mapping");
-        check(buttonsShown() === [W.paste, W.find, W.guess].join("|"), "the buttons on a joystick with no controller are " + buttonsShown());
+        // Each value of the card comes in a message of its own, so a button can follow the words by a frame.
+        await B.waitFor(function () { return buttonsShown() === [W.paste, W.find, W.guess].join("|"); }, 5000,
+            "Paste, Find and Guess beside a joystick with no controller");
 
         // -- On a controller --
         B.step("the controller");
@@ -248,7 +250,8 @@
         await B.waitFor(function () { return /^A gamepad, /.test(value(0).textContent); }, 10000, "the card to read the device as a gamepad");
         check(value(0).textContent === "A gamepad, " + LQ + name + RQ, "the card reads the device as " + value(0).textContent);
         check(/^Yours, added /.test(value(1).textContent) && value(1).classList.contains("yours"), "the row's source is not the user's own");
-        check(buttonsShown() === [W.copy, W.removeMine, W.find].join("|"), "the buttons with the user's own row are " + buttonsShown());
+        await B.waitFor(function () { return buttonsShown() === [W.copy, W.removeMine, W.find].join("|"); }, 5000,
+            "Copy, Remove Mine and Find with the user's own row");
         await B.sleep(800);
         var after = await freshRows(pad.$id);
         check(after.ButtonA && after.LeftThumbAxisX && after.DPadUp, "the controller's rows do not read the guessed layout");

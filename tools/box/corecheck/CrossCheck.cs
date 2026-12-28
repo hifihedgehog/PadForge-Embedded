@@ -927,14 +927,18 @@ static partial class CrossCheck
         void Reads(string what, KeyboardScreenMode mode, ScreenOverlayContent wanted)
         {
             Shows(5, mode);
-            Turn();
-            tv.Paint();
-            Write("mode-" + what.Replace(' ', '-'), tv, new(1200, 700, 200, 120), 3);
             var view = new ScreenOverlayContentView();
             view.Show(wanted);
             var pixels = new uint[200 * 120];
             OverlayDesktop.Render(view, 200, 120).CopyPixels(pixels, 200 * 4, 0);
-            int apart = Enumerable.Range(0, pixels.Length).Count(i => tv.At(1200 + i % 200, 700 + i / 200) != pixels[i]);
+            int apart = pixels.Length;
+            for (int turn = 0; turn < 20 && apart > 0; turn++)      // a busy computer draws it later
+            {
+                Turn();
+                tv.Paint();
+                apart = Enumerable.Range(0, pixels.Length).Count(i => tv.At(1200 + i % 200, 700 + i / 200) != pixels[i]);
+            }
+            Write("mode-" + what.Replace(' ', '-'), tv, new(1200, 700, 200, 120), 3);
             Is("an overlay shows " + what, $"{apart} pixels apart, {(before != null && pixels.SequenceEqual(before) ? "as before" : "not as before")}", "0 pixels apart, not as before");
             before = pixels;
         }

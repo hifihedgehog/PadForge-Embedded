@@ -132,7 +132,7 @@ The [technical reference](https://padforge.org/docs/embedded/reference/) says ho
 
 - It has run on two Raspberry Pi 400 boards. Nobody has started the card on a 4 Model B, 5, 500 or 500+ yet. The 4 Model B has the 400's chip.
 - The real controllers so far were an Xbox Series X controller and a DualSense, at a laptop with Windows 11. Most others have run as a program that sends what the real device is documented to send.
-- Windows has had two controllers at once from it so far. Keys, mouse movement and a DualSense's sound have crossed the cable only to a computer with Linux.
+- Windows has had two controllers at once from it so far. Keys and mouse movement have crossed the cable only to a computer with Linux.
 - Remote Play was tried between a Windows 11 PC and a Raspberry Pi 400 whose HDMI port was told that a 1080p display is there. Picture, sound, controllers and rumble arrived, and the link came back by itself after network cuts of 5 and 30 seconds. A real TV is not yet tried.
 - It is made for PCs. The Xbox consoles and the PlayStation 4 and 5 accept only controllers with a licensed chip.
 - Drawing over a game on the PC's own screen, loading a profile with its game, hiding a controller from games and VR hands need [PadForge on the PC](https://padforge.org/docs/embedded/guides/from-windows/).

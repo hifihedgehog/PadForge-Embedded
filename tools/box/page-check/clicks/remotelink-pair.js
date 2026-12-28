@@ -16,6 +16,10 @@
 // - Its answer, by args.answer: "pair" presses Pair, "escape" and "enter"
 //   answer Reject by those keys, and "keep" leaves the dialog up with the
 //   code and identity veiled by placeholder digits for the end screenshot.
+//   A no on one board closes the other board's dialog too (InputService.cs,
+//   ShowPairDialog). So one board of a refused pairing answers args.holdMs
+//   later, and the other board's answer is "other", which waits for that no.
+//   After a third no a board asks nothing for 30 s (PairingQuestions.cs).
 // - With args.over "chat", Chat Commands is open first: the pairing dialog
 //   goes over it and takes the keys, Chat Commands takes no write while it
 //   is up, and once it closes Chat Commands is live again and closes.
@@ -174,6 +178,8 @@
         // -- The answer --
         B.step("the answer");
         var answer = args.answer || "pair";
+        // Time for the other board to come through its own steps.
+        await B.sleep(args.holdMs || 0);
         if (answer === "keep") {
             q(".rp-code-text", f).textContent = "000 000";
             q(".rp-figure", f).textContent = "0000 0000 0000 0000";
@@ -189,6 +195,9 @@
             } else if (answer === "enter") {
                 await B.press(f, "Enter", "the dialog's frame");
                 record(19, "Enter on the dialog, the default's key, sends Reject_Click, which closes the dialog with false");
+            } else if (answer === "other") {
+                await B.waitFor(function () { return !dlg() && !frame(); }, 20000, "the other board's no to close the dialog");
+                out.notes.push("the other board's no closed the dialog");
             } else {
                 throw new Error("no answer named " + answer);
             }
