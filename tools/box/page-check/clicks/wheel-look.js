@@ -1,4 +1,4 @@
-// Leaves the Wheel group (pages/pad-rumble.js, PadPage.xaml 8165-8571) on
+// Leaves the Wheel group (pages/pad-rumble.js, PadPage.xaml 8168-8574) on
 // screen for box-click.py's closing screenshot, and hands back the group's
 // words: each visible text, tooltip and accessible name. It is a look, not
 // a test of writes: clicks/wheel.js is that. Run it on the board with the

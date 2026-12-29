@@ -20,8 +20,8 @@
 //   a window whose bottom is near the button.
 // - The device's box (PadPage.xaml 3175-3176) writes its entry's IsShown,
 //   unchecked and then checked again, each read on a fresh connection
-//   (IsShown and OnPickerEntryToggled, PadViewModel.cs 1916-1920 and
-//   1900-1906).
+//   (IsShown and OnPickerEntryToggled, PadViewModel.cs 1926-1930 and
+//   1910-1916).
 // The controller is deleted at the end, whatever happened before. Run it
 // with the settings copied first and put back after, and the
 // test DualSense running. The notes name no device.

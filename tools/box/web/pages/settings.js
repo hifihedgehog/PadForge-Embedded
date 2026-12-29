@@ -1280,6 +1280,7 @@
         var status = S.h("span", "st-row-status st-tabular");
         status.setAttribute("data-fills", "");
         status.setAttribute("data-aside", "");
+        status.setAttribute("data-folds", "");
         status.setAttribute("aria-live", "polite");
         function rowShown() {
             var busy = vm.IsControllerDatabaseUpdating === true;
@@ -1851,6 +1852,7 @@
         var status = S.h("span", "st-row-status st-wait");
         status.setAttribute("data-fills", "");
         status.setAttribute("data-aside", "");
+        status.setAttribute("data-folds", "");
         status.setAttribute("aria-live", "polite");
         function statusShown() {
             status.textContent = str(vm.BlissBoxStatus);
@@ -1879,6 +1881,7 @@
         var status = S.h("span", "st-row-status st-wait");
         status.setAttribute("data-fills", "");
         status.setAttribute("data-aside", "");
+        status.setAttribute("data-folds", "");
         status.setAttribute("aria-live", "polite");
         function statusShown() {
             status.textContent = str(vm.AnalogKeyboardsStatus);
@@ -1916,6 +1919,7 @@
         var status = S.h("span", "st-row-status");
         status.setAttribute("data-fills", "");
         status.setAttribute("data-aside", "");
+        status.setAttribute("data-folds", "");
         status.setAttribute("aria-live", "polite");
         function statusShown() {
             status.textContent = str(vm.KeyboardScreensStatus);
@@ -1965,9 +1969,6 @@
         label.title = W.Settings_Falcon_Desc;
         r.add(label);
         var sw = m.kit.switchCheck(m.src, vm, "NovintFalconEnabled", W.Settings_Falcon, W.Settings_FalconTooltip);
-        // The words for no library are longer here than PadForge's (NoSdk in
-        // model/PlatformWords.cs), and go under the switch where the row has
-        // no room for them.
         var status = S.h("span", "st-row-status st-row-lines");
         status.setAttribute("data-fills", "");
         status.setAttribute("data-aside", "");

@@ -1903,6 +1903,7 @@
             // words that bring a margin over themselves are the label's and
             // stand under it, and a control stands under the controls.
             var words = down.some(function (p) { return p.lift > 0; }), past = ends ? docked + now.gap : 0;
+            var tail = ends && down.length ? parseFloat(getComputedStyle(down[down.length - 1].el).marginInlineEnd) || 0 : 0;
             var fill = down.filter(function (p) { return p.fills; })[0], others = sum(down.filter(function (p) { return p !== fill; }));
             var list = now.controls[now.controls.length - 1];
             var under = !list ? width : ends ? (bare && list === now.fill ? list.bare : list.width) - list.margin : width - label.width;
@@ -1915,7 +1916,7 @@
                 "--FoldGap": now.gap + "px",
                 "--FoldPast": past + "px",
                 "--FoldUnder": (fill ? 0 : Math.min(under, width - past)) + "px",
-                "--FoldRest": (fill ? past + others + fill.margin : 0) + "px",
+                "--FoldRest": (fill ? past - tail + others + fill.margin : 0) + "px",
                 "--FoldDrop": "0px"
             };
             Object.keys(sizes).forEach(function (k) { row.style.setProperty(k, sizes[k]); });

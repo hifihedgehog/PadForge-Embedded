@@ -1,5 +1,5 @@
 // Reads the Gyro card's live picture (pages/pad-motion.js, gyroLive, from
-// PadPage.xaml 8986-9039 and Controls/LiveViews.cs) on a box while a pad
+// PadPage.xaml 8989-9042 and Controls/LiveViews.cs) on a box while a pad
 // changes between two poses, five seconds each:
 // - A, its right side 30 degrees down and its nose 20 up, turning at 30
 //   degrees a second in pitch, -60 in yaw and 90 in roll,

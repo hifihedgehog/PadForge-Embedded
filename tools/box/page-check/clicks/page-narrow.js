@@ -260,6 +260,26 @@
         });
         return found;
     }
+    // A row's report, given a long sentence for the moment. In a row with no
+    // room for it, it goes to a line under the others. The polling rate's
+    // shares that line with the custom rate.
+    var REPORT = "This report is long enough to need more than one line beside the others on a narrow page, as a translated one can be.";
+    function reports() {
+        var found = [];
+        each(".page:not([hidden]) .st-row-status", function (el) {
+            var row = el.closest(".setting-row"), words = el.textContent, hidden = el.hidden;
+            if (!row || !row.getClientRects().length || row.querySelectorAll("[data-folds]").length > 1) return;
+            el.hidden = false;
+            el.textContent = REPORT;
+            row.dispatchEvent(new Event("input"));
+            var wide = box(el).width;
+            if (wide < 159) found.push("a long report has " + Math.round(wide) + " pixels beside " + row.firstElementChild.textContent.trim().slice(0, 40));
+            el.textContent = words;
+            el.hidden = hidden;
+            row.dispatchEvent(new Event("input"));
+        });
+        return found;
+    }
     // A sentence whose column is a word wide, or two with many lines.
     function squeezed(list) {
         var found = [], seen = {};
@@ -364,9 +384,13 @@
             Object.keys(given).forEach(function (k) { english[given[k][0]] = k; });
             english.taken = taken;
         }
+        // A device's own name in its details is in no language, and the box
+        // names the merged keyboards and mice in English there.
+        var picked = (M.root().Devices || {}).SelectedDevice || {};
         list.forEach(function (p) {
             if (!p.text) return;
             var words = p.el.textContent.trim(), key = english[window.BoxWords.mark(words)];
+            if (words === picked.ProductName && p.el.matches(".dv-detail-value")) return;
             if (key && words.indexOf(" ") > 0 && !english.taken[words] && kept.indexOf(words) < 0 && !seen[key]) found.push(key + " reads English in " + name(p.el));
             seen[key] = true;
         });
@@ -420,7 +444,7 @@
         }
     }
     var faults = [], places = 0, pictures = 0, scanned = {};
-    function look() { var shown = parts(); return wide().concat(lost(), fallen(), squeezed(shown), cut(shown), over(shown), untranslated(shown)); }
+    function look() { var shown = parts(); return wide().concat(lost(), fallen(), reports(), squeezed(shown), cut(shown), over(shown), untranslated(shown)); }
     async function fits(what) {
         await B.sleep(500);
         await unfoldParts();

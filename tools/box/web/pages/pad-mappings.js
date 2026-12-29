@@ -2129,7 +2129,8 @@
     // PadPage.xaml.cs 2074-2077).
     var EXT_PAD = ["ShowExtendedCard", "ExtendedConfigBar"];
     // Each box's row (4461-4511): its x:Name, its label, the label's
-    // tooltip, its width and its reset's Tag. The product string's box is
+    // tooltip, its width, its reset's Tag and whether it changes the
+    // report the controller sends. The product string's box is
     // WPF-UI's TextBox 280 wide and 34 tall at the least (4463), the two
     // ids CardNumberBox at 78 (4478 and 4484) and the counts CardNumberBox
     // (240-249).
@@ -2137,10 +2138,10 @@
         ["ExtendedProductStringBox", "Pad_ExtendedProductString", "Pad_ExtendedProductStringTooltip", "pm-ext-name", "ProductString"],
         ["ExtendedVidBox", "Pad_ExtendedVid", null, "pm-ext-number pm-ext-id", "VendorId"],
         ["ExtendedPidBox", "Pad_ExtendedPid", null, "pm-ext-number pm-ext-id", "ProductId"],
-        ["RawStickCountBox", "Pad_ExtendedSticks", null, "pm-ext-number", "ThumbstickCount"],
-        ["ExtendedTriggerCountBox", "Pad_ExtendedTriggers", null, "pm-ext-number", "TriggerCount"],
-        ["RawPovCountBox", "Pad_ExtendedPOVs", null, "pm-ext-number", "PovCount"],
-        ["RawButtonCountBox", "Pad_ExtendedButtons", null, "pm-ext-number", "ButtonCount"]
+        ["RawStickCountBox", "Pad_ExtendedSticks", null, "pm-ext-number", "ThumbstickCount", true],
+        ["ExtendedTriggerCountBox", "Pad_ExtendedTriggers", null, "pm-ext-number", "TriggerCount", true],
+        ["RawPovCountBox", "Pad_ExtendedPOVs", null, "pm-ext-number", "PovCount", true],
+        ["RawButtonCountBox", "Pad_ExtendedButtons", null, "pm-ext-number", "ButtonCount", true]
     ];
 
     function buildExtended(page) {
@@ -2211,6 +2212,10 @@
         clone.type = "button";
         clone.title = MW.Pad_ExtendedCloneDeviceTooltip;
         whole.appendChild(Kit.commandButton(src, clone, bar, "ExtendedCloneBtn_Click"));
+        // What changes the report the controller sends is off on a preset
+        // whose report PadForge lays out itself (PadViewModel.CanChangeReport):
+        // the clone, the counts, the force feedback and their resets.
+        var changing = [clone];
         x.card.appendChild(whole);
         // Customize (4448-4456): the label and the switch tipped alike.
         var customize = Kit.settingRow({ minHeight: 44 });
@@ -2223,16 +2228,17 @@
         var rows = x.rows = Kit.stack();
         EXT_BOXES.forEach(function (b) {
             var words = MW[b[1]];
-            var row = Kit.settingRow({ minHeight: 44 });
-            row.add(Kit.rowLabel("pm-ext-label", words, b[2] ? MW[b[2]] : null),
-                extBox(src, bar, b[0], b[3], words),
-                Kit.settingReset(src, bar, "ResetExtendedSetting_Click", words, { tag: b[4] }));
+            var row = Kit.settingRow({ minHeight: 44 }), box = extBox(src, bar, b[0], b[3], words);
+            var reset = Kit.settingReset(src, bar, "ResetExtendedSetting_Click", words, { tag: b[4] });
+            if (b[5]) changing.push(box, reset);
+            row.add(Kit.rowLabel("pm-ext-label", words, b[2] ? MW[b[2]] : null), box, reset);
             rows.appendChild(row);
         });
         var ffb = Kit.settingRow({ minHeight: 44 });
-        ffb.add(Kit.rowLabel("pm-ext-label", MW.Pad_ExtendedForceFeedback, MW.Pad_ExtendedForceFeedbackTooltip),
-            Kit.switchCheck(src, cfg, "ForceFeedbackEnabled", MW.Pad_ExtendedForceFeedback, MW.Pad_ExtendedForceFeedbackTooltip),
-            Kit.settingReset(src, bar, "ResetExtendedSetting_Click", MW.Pad_ExtendedForceFeedback, { tag: "ForceFeedbackEnabled" }));
+        var force = Kit.switchCheck(src, cfg, "ForceFeedbackEnabled", MW.Pad_ExtendedForceFeedback, MW.Pad_ExtendedForceFeedbackTooltip);
+        var forceReset = Kit.settingReset(src, bar, "ResetExtendedSetting_Click", MW.Pad_ExtendedForceFeedback, { tag: "ForceFeedbackEnabled" });
+        changing.push(force, forceReset);
+        ffb.add(Kit.rowLabel("pm-ext-label", MW.Pad_ExtendedForceFeedback, MW.Pad_ExtendedForceFeedbackTooltip), force, forceReset);
         rows.appendChild(ffb);
         x.card.appendChild(rows);
         function customized() {
@@ -2242,6 +2248,12 @@
         }
         customized();
         src.watch(bar, "ExtendedCustomizeChkIsChecked", customized);
+        function changeable() {
+            var on = sec.pad.CanChangeReport === true;
+            changing.forEach(function (el) { el.setEnabled(on); });
+        }
+        changeable();
+        src.watch(sec.pad, "CanChangeReport", changeable);
         // The buttons follow the calls the box offers on the card.
         src.watch(bar, "$commands", askExtended);
         UI.upgrade(x.card);
@@ -2373,6 +2385,7 @@
             if (src.has(bar, "KeyDown")) src.invoke(bar, "KeyDown", { box: name, key: "Enter" });
         });
         src.watch(bar, prop, shown);
+        input.setEnabled = function (on) { input.disabled = !on; };
         return input;
     }
 

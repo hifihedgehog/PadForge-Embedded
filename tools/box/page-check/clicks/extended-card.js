@@ -196,7 +196,26 @@
         await click(switches[0]);
         await until("Customize on again", function () { return cfg().Customize === true; });
 
-        // 14. Another preset (the header's Preset writes ProfileId): the card's
+        // 14. On a preset whose report PadForge lays out itself, the counts,
+        // the force feedback, their resets and the clone are off
+        // (PadViewModel.CanChangeReport), and the next preset has them again.
+        async function report(preset, on) {
+            M.set(pad(), "ProfileId", preset);
+            await until("the preset " + preset, function () { return pad().ProfileId === preset && pad().CanChangeReport === on; });
+            var b = card.querySelectorAll("input.text-box"), s = card.querySelectorAll(".switch-check-box input"), r = card.querySelectorAll('[data-ui="SettingResetButton"]');
+            var changing = [b[3], b[4], b[5], b[6], s[1], r[4], r[5], r[6], r[7], r[8], card.querySelector(".pm-ext-clone")];
+            var others = [b[0], b[1], b[2], s[0], r[0], r[1], r[2], r[3]];
+            check(preset + (on ? " lets" : " does not let") + " the card change its report",
+                changing.every(function (el) { return el.disabled === !on; }) && others.every(function (el) { return !el.disabled; }),
+                [changing.map(function (el) { return el.disabled; }), others.map(function (el) { return el.disabled; })]);
+        }
+        var custom = pad().ProfileId;
+        await report("steam-controller-2", false);
+        await report("logitech-g29", true);
+        await report("sinput", false);
+        await report(custom, true);
+
+        // 15. Another preset (the header's Preset writes ProfileId): the card's
         // boxes fill again. With no override set the ids are the
         // preset's, the counts are what the preset seeds (PadViewModel.cs
         // 446 and 528-586 at bb59658c8), and the product string is the

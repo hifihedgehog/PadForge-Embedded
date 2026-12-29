@@ -1,5 +1,5 @@
 // Drives a Novint Falcon on a box: Settings' Drive Novint Falcon with its
-// two buttons (Views/SettingsPage.xaml 1277-1313, pages/settings.js), the
+// two buttons (Views/SettingsPage.xaml 1280-1316, pages/settings.js), the
 // Falcon's row on the Devices page with its line, its handle, its axes and
 // its buttons, and Calibrate Reach (Views/DevicesPage.xaml 1098-1099,
 // 1464-1476 and 2823-2831, pages/devices.js).
@@ -247,7 +247,7 @@
         check(text(qa("button", buttonsLine()).map(function (b) { return b.textContent; })) === text([CHOOSE, GET]), "the buttons are not Choose and Get");
         check(button(CHOOSE).title === CHOOSE_TIP && button(GET).title === GET_TIP, "a button's tooltip is not the box's");
         // The row's own margin of 2 and the panel's 2 (SettingsPage.xaml 21-23
-        // and 1300), and 12 after each button.
+        // and 1303), and 12 after each button.
         var row = q(".setting-row", item()).getBoundingClientRect(), first = button(CHOOSE).getBoundingClientRect(), second = button(GET).getBoundingClientRect();
         check(Math.abs(first.top - row.bottom - 4) < 1 && Math.abs(second.left - first.right - 12) < 1, "the buttons stand " + (first.top - row.bottom)
             + " under the row and " + (second.left - first.right) + " apart");

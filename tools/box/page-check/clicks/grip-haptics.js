@@ -46,7 +46,7 @@
         tip: "Its triggers have no motors, so the grip on the same side plays each effect", // 2031
         weapon: "Weapon", // 2056
         vibration: "Vibration", // 2057
-        gameCube: "GameCube", // PadPage.xaml 8109
+        gameCube: "GameCube", // PadPage.xaml 8112
         frequency: "Frequency (Hz)", // 2065
         resetAll: "Reset All" // 2462
     };
