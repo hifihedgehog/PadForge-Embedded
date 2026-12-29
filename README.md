@@ -121,7 +121,7 @@ The [technical reference](https://padforge.org/docs/embedded/reference/) says ho
 
 <a href="https://padforge.org/docs/embedded/devices/raspberry-pi/"><img src="screenshots/boards.jpg" alt="Five computers PadForge Embedded runs on: a Raspberry Pi 4 Model B, a Raspberry Pi 500, a Raspberry Pi 400 in front, a Raspberry Pi 500+ and a Raspberry Pi 5." width="100%"></a>
 
-- A Raspberry Pi 4 Model B, 400, 5, 500 or 500+ with 2 GB of memory or more. One card is made for all of them.
+- A Raspberry Pi 4 Model B, 400, 5, 500 or 500+ with 2 GB of memory or more. One card is made for all of them. Development and tests run on the 400.
 - A microSD card of 16 GB or more.
 - A USB-C cable that carries data, and a USB-C port on the PC. The Pi takes its power from it too.
 - For more than two controllers on cables, or more than one at a 5, 500 or 500+, a USB hub with its own power supply.
@@ -130,17 +130,13 @@ The [technical reference](https://padforge.org/docs/embedded/reference/) says ho
 
 ## Known limits
 
-- It has run on two Raspberry Pi 400 boards. Nobody has started the card on a 4 Model B, 5, 500 or 500+ yet. The 4 Model B has the 400's chip.
-- The real controllers so far were an Xbox Series X controller and a DualSense, at a laptop with Windows 11. Most others have run as a program that sends what the real device is documented to send.
-- Windows has had two controllers at once from it so far. Keys and mouse movement have crossed the cable only to a computer with Linux.
-- Remote Play was tried between a Windows 11 PC and a Raspberry Pi 400 whose HDMI port was told that a 1080p display is there. Picture, sound, controllers and rumble arrived, and the link came back by itself after network cuts of 5 and 30 seconds. A real TV is not yet tried.
 - It is made for PCs. The Xbox consoles and the PlayStation 4 and 5 accept only controllers with a licensed chip.
 - Drawing over a game on the PC's own screen, loading a profile with its game, hiding a controller from games and VR hands need [PadForge on the PC](https://padforge.org/docs/embedded/guides/from-windows/).
 - The Pi's Wi-Fi chip can stop answering under heavy use. The controllers keep working. Switch the Pi off and on, or wait: it restarts by itself when nobody has touched a controller for 15 minutes.
 - The setup network has no password, so somebody nearby could read what you type there. If that worries you, give Raspberry Pi Imager your Wi-Fi.
 
 > [!IMPORTANT]
-> **Something not working? Tell us. New issues and discussions are open from January 18, 2027.** Open **Settings** on the Pi's page, press **Save a Snapshot…** on the **Diagnostics** card and attach the file. Yours may be the first report from your board or your controller, and a report is how a problem gets found and fixed.
+> **Something not working? Tell us. New issues and discussions are open from January 18, 2027.** Open **Settings** on the Pi's page, press **Save a Snapshot…** on the **Diagnostics** card and attach the file. It shows what PadForge, the Pi and your devices did.
 
 ---
 
