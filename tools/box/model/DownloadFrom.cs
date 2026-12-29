@@ -94,7 +94,7 @@ namespace PadForge.Views
         }
 
         // The Controller Database row's Add Rows and Download From's Change
-        // (SettingsPage.xaml 759-761 and 726-728), each a page call.
+        // (SettingsPage.xaml 762-764 and 729-731), each a page call.
         internal void AddDatabaseRows() => AddDatabaseRows_Click(this, new RoutedEventArgs());
         internal void ChangeDatabaseAddress() => ChangeDatabaseAddress_Click(this, new RoutedEventArgs());
     }

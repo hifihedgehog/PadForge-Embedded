@@ -43,7 +43,7 @@ namespace PadForge.Views
 {
     public partial class SettingsPage
     {
-        // The Theme row's New Theme (SettingsPage.xaml 404-406), a page call.
+        // The Theme row's New Theme (SettingsPage.xaml 407-409), a page call.
         internal void NewTheme() => NewTheme_Click(this, new RoutedEventArgs());
     }
 

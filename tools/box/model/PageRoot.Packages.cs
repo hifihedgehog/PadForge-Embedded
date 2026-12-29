@@ -1,5 +1,5 @@
-// The Sound Packages and Icon Packages cards (PadPage.xaml 13543-13580 and
-// 17545-17599): the registries they list, with Add, Create and Remove. On
+// The Sound Packages and Icon Packages cards (PadPage.xaml 13546-13583 and
+// 17548-17602): the registries they list, with Add, Create and Remove. On
 // Windows a package is a file the user keeps where they choose, and the
 // registry names its path (SoundPackageManager.cs 9-27). On the box the
 // user's file comes from the page, so the box keeps it beside the program,

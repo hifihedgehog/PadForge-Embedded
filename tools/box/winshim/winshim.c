@@ -686,7 +686,7 @@ EXPORT HANDLE OpenThread(DWORD access, BOOL inherit, DWORD thread_id)
 
 /* CreateBoundaryDescriptorW, the first step of the private namespace
    HIDMaestro keeps its machine-wide objects in (AdminNamespace.cs 82-84 at
-   HIDMaestro e923c6de6). Two things ask for it on the box. A controller's
+   HIDMaestro 7c4df7cd1). Two things ask for it on the box. A controller's
    teardown takes a mutex to release its records in the Windows registry
    (HMContext.cs 1414), and the box never writes any. The end of an import
    asks whether a program is taking every HIDMaestro device off the machine
@@ -6612,7 +6612,7 @@ static HANDLE open_hid_path(const WCHAR *name, DWORD access, int *taken)
 }
 
 /* CloseHandle for a hidraw node's descriptor, for the callers that hold
-   it as an IntPtr (SdlDeviceWrapper.cs 3541-3571, AudioPassthroughService's
+   it as an IntPtr (SdlDeviceWrapper.cs 3556-3586, AudioPassthroughService's
    jack watch): its pending reads and writes end as canceled, as a close
    ends them on Windows, and the descriptor closes. Returns 1 when the handle
    was one. */
@@ -13036,7 +13036,7 @@ EXPORT BOOL PostThreadMessage(DWORD thread, uint32_t message, intptr_t wparam, i
 
 /* A macro's key step, a menu cell's key and a Text Block's Enter and Tab ask
    it for the key's scan code (InputManager.Step4b.EvaluateMacros.cs
-   9004-9009 and 9099-9104). */
+   9008-9013 and 9103-9108). */
 EXPORT DWORD MapVirtualKey(DWORD code, DWORD type)
 {
     return MapVirtualKeyW(code, type);

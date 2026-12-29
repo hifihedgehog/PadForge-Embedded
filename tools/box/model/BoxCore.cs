@@ -31,7 +31,7 @@ namespace BoxModel
             "setupapi.dll", "hid.dll", "winusb.dll", "cfgmgr32.dll", "winscard.dll", "shell32.dll", "advapi32.dll", "avrt.dll" };
         /// <summary>The Windows libraries whose calls from HIDMaestro.Core the
         /// stand-in library answers.</summary>
-        static readonly string[] s_hmStandIns = { "kernel32.dll", "advapi32.dll", "cfgmgr32.dll" };
+        static readonly string[] s_hmStandIns = { "kernel32.dll", "advapi32.dll", "cfgmgr32.dll", "hid.dll" };
         static readonly HashSet<string> s_seen = new();
         static readonly HashSet<string> s_missing = new();
         static string s_sdl;

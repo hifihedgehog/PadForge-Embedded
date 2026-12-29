@@ -10,7 +10,9 @@
 //   preset I, which closes the dialog and goes on the slot (344-369,
 //   PadPage.xaml.cs 5821-5832 at bb59658c8). It opens the dialog again, exports the
 //   preset and hands back its ids, kind, bus and descriptor, to be held
-//   against the device's.
+//   against the device's. With "effects":E the device is a force feedback
+//   one that says it holds E effects, and the preset has to say the same
+//   (HMDeviceExtractor.cs 188-205 at HIDMaestro 7c4df7cd1).
 //   {"phase":"present","id":I,"device":N} picks the preset I on the slot,
 //   turns Customize off, so that the slot presents the preset as it is
 //   (Strings.resx, Extended Customize's tooltip), and puts the connected
@@ -228,6 +230,10 @@
                 productString: got.productString, manufacturerString: got.manufacturerString, deviceModelFrom: got.deviceModelFrom
             }));
             out.notes.push("DESCRIPTOR " + got.descriptor);
+            if (args.effects) {
+                var pool = got.featureStubs && list(got.featureStubs.reports)[0];
+                check("the preset holds as many effects as the device says", !!pool && parseInt(String(pool.data).substr(6, 2), 16) === args.effects, pool && pool.data);
+            }
             await closeDialog();
             // The save follows the change after a delay.
             await B.sleep(5000);

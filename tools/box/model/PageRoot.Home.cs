@@ -19,7 +19,7 @@ public sealed partial class PageRoot
         {
             _home = _core.Home;
             // MainWindow sets the versions once, as its window loads
-            // (OnLoaded, MainWindow.xaml.cs 3470, 3515-3534).
+            // (OnLoaded, MainWindow.xaml.cs 3473, 3518-3537).
             _home.SetVersion();
         }
         // A card dragged onto another card of its group: HomePage raises
@@ -51,7 +51,7 @@ public sealed partial class PageRoot
 
     /// <summary>A whole number an arg names. InputService checks the slots
     /// and the place itself (SwapSlots and MoveSlot, InputService.cs
-    /// 24396-24410 and 24429-24446), so the page's arg is checked here for
+    /// 24432-24446 and 24465-24482), so the page's arg is checked here for
     /// its shape only, and a call with a bad one does nothing.</summary>
     static bool TryInt(JsonElement a, string name, out int value)
     {

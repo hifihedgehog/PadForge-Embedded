@@ -6,8 +6,8 @@ extern alias hmcore;
 // HMDeviceExtractor. On Windows that walks the HID interfaces with SetupAPI,
 // opens each one, and builds a report descriptor back from the preparsed
 // data, since hid.dll hands no program the device's own
-// (HidDeviceEnumerator.cs 137-238 and HidDescriptorReconstructor.cs 101-528
-// at HIDMaestro e923c6de6). The kernel hands every program the descriptor in
+// (HidDeviceEnumerator.cs 166-268 and HidDescriptorReconstructor.cs 36-413
+// at HIDMaestro 7c4df7cd1). The kernel hands every program the descriptor in
 // the HID device's report_descriptor attribute, so the box rebuilds nothing.
 // Those are the bytes the kernel's own HID drivers and hidraw go by: the
 // device's, or the corrected ones where a kernel driver corrects its device's
@@ -15,9 +15,9 @@ extern alias hmcore;
 // at raspberrypi-linux c9052a6, which hid_open_report sets from the driver's
 // report_fixup). The box reads each device from sysfs and gives it to
 // HIDMaestro's own next step, FromDevice, which makes the profile of a device
-// read elsewhere (HMDeviceExtractor.cs 83-171). The profile's names, ids,
+// read elsewhere (HMDeviceExtractor.cs 87-205). The profile's names, ids,
 // kind, bus and device model are HIDMaestro's work from there on, and so is
-// its JSON (215-254). Only the members PadForge's code calls are declared.
+// its JSON (266-310). Only the members PadForge's code calls are declared.
 using System.Globalization;
 using System.IO;
 using HIDMaestro.Internal;
@@ -31,15 +31,15 @@ namespace HIDMaestro
         const string HidrawClass = "/sys/class/hidraw";
 
         /// <summary>HMDeviceExtractor.ListDevices (HMDeviceExtractor.cs
-        /// 44-57): one entry for each top-level collection of each HID device
+        /// 45-58): one entry for each top-level collection of each HID device
         /// connected now, as Windows gives each collection an interface of its
         /// own. hidapi's Linux backend lists them the same way, a record for
         /// each collection of a node, all with the node's ids and strings (the
         /// SDL fork's src/hidapi/linux/hid.c 862-906 at 7bd9f13988). A device
         /// that leaves while it is read is left out, as one whose handle no
-        /// longer opens is on Windows (HidDeviceEnumerator.cs 191-193). No
+        /// longer opens is on Windows (HidDeviceEnumerator.cs 220-222). No
         /// node is opened, as Windows' listing asks for no access
-        /// (191).</summary>
+        /// (220).</summary>
         public static IReadOnlyList<HMHidDeviceInfo> ListDevices()
         {
             var list = new List<HMHidDeviceInfo>();
@@ -51,9 +51,9 @@ namespace HIDMaestro
             return list;
         }
 
-        /// <summary>HMDeviceExtractor.Extract (68-81): the device is read
+        /// <summary>HMDeviceExtractor.Extract (71-85): the device is read
         /// again and its profile made. One that is gone gets the same
-        /// exception (77-78), whose message the dialog shows. A node's number
+        /// exception (80-81), whose message the dialog shows. A node's number
         /// goes to the next device once the first is gone (drivers/hid/hidraw.c
         /// 614-620 at raspberrypi-linux c9052a6), where a Windows path names
         /// one device, so the ids and the collection must still match
@@ -68,8 +68,25 @@ namespace HIDMaestro
             foreach (var raw in Read(node))
                 if (raw.DevicePath == device.DevicePath && raw.VendorId == device.VendorId && raw.ProductId == device.ProductId
                     && raw.TopLevelUsagePage == device.TopLevelUsagePage && raw.TopLevelUsage == device.TopLevelUsage)
+                {
+                    ReadPidPool(raw, node);
                     return RealExtractor.FromDevice(raw, bus);
+                }
             throw new InvalidOperationException($"Device at path '{device.DevicePath}' is no longer connected.");
+        }
+
+        /// <summary>HidDeviceEnumerator.ReadPidPool (143-161), which Extract
+        /// calls (83): a force feedback device says how many effects it holds,
+        /// and its preset holds as many. HIDMaestro's own code asks, through
+        /// the shim's CreateFileW and HidD_GetFeature. It gets the node's path,
+        /// since a later collection's path is the node's with words of the
+        /// box's own after it. No other device is opened.</summary>
+        static void ReadPidPool(HidDeviceEnumerator.RawHidDevice raw, string node)
+        {
+            string path = raw.DevicePath;
+            raw.DevicePath = node;
+            try { HidDeviceEnumerator.ReadPidPool(raw); }
+            finally { raw.DevicePath = path; }
         }
 
         public static string ToJson(HMProfile profile) => RealExtractor.ToJson(profile);
@@ -107,7 +124,7 @@ namespace HIDMaestro
             return at < 0 ? path : path.Substring(0, at);
         }
 
-        /// <summary>What HidDeviceEnumerator.TryReadDevice (167-238) reads of
+        /// <summary>What HidDeviceEnumerator.TryReadDevice (196-268) reads of
         /// a device, for each of the node's top-level collections: the ids
         /// from the HID device's uevent, and the release number and the two
         /// strings from the USB device above it, as hidapi reads them (hid.c
@@ -115,9 +132,9 @@ namespace HIDMaestro
         /// hidraw_string_utf8 and hidraw_attributes). A device with no USB
         /// device above it has its uevent's name for a product and no
         /// manufacturer. A string the device does not give is null, for which
-        /// FromDevice has its own words (119-123). The serial number and the
+        /// FromDevice has its own words (131-135). The serial number and the
         /// input report's length stay empty, since neither PadForge nor
-        /// FromDevice reads them (131-136). Empty for a device that is gone
+        /// FromDevice reads them (142-147). Empty for a device that is gone
         /// and for a descriptor with no collection, of which Windows would
         /// make no device.</summary>
         static List<HidDeviceEnumerator.RawHidDevice> Read(string path)
@@ -189,9 +206,9 @@ namespace HIDMaestro
             return text.EndsWith('\n') ? text.Substring(0, text.Length - 1) : text;
         }
 
-        /// <summary>HidDeviceEnumerator.BusOf (263-274): Bluetooth for a
+        /// <summary>HidDeviceEnumerator.BusOf (293-304): Bluetooth for a
         /// device on the kernel's Bluetooth bus, and USB for any other, since
-        /// no profile tells those apart (276-280). The kernel's own classic
+        /// no profile tells those apart (306-310). The kernel's own classic
         /// Bluetooth HID hangs its device from the link to it, a device of the
         /// bluetooth subsystem (net/bluetooth/hidp/core.c 812), and that one
         /// is classic. BlueZ makes the others through uhid, classic and low

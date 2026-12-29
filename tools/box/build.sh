@@ -23,7 +23,7 @@
 #
 # usage: [CORE=...] [SOURCES=...] [PADFORGE=...] [HIDMAESTRO=...] build.sh [check]
 set -euo pipefail
-hmcommit=e923c6de6
+hmcommit=7c4df7cd1
 here="$(cd "$(dirname "$0")" && pwd)"
 . "$here/padforge.source"
 top="$(cd "$here/../.." && pwd)"

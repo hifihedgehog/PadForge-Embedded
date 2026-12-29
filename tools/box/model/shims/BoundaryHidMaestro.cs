@@ -130,7 +130,7 @@ namespace HIDMaestro
             && issue.JsonPath.StartsWith("$.valueSources", StringComparison.Ordinal);
 
         /// <summary>The embedded catalog file behind a label
-        /// (ControllerProfile.cs 3253-3289) without the registry roots of its
+        /// (ControllerProfile.cs 3258-3294) without the registry roots of its
         /// value sources, or null when it has none.</summary>
         private static string WithoutRegistryRoots(string label)
         {
@@ -265,9 +265,9 @@ namespace HIDMaestro
         /// submits state alone (HMaestroVirtualController.cs 258-270), and
         /// the two blocks are the same, so a state fills the same bytes in
         /// both: the block is encoded from the state's own button bits and
-        /// the six stick and trigger slots (HMController.cs 1461-1467). The
+        /// the six stick and trigger slots (HMController.cs 1488-1494). The
         /// controller takes those slots from the profile asked for and
-        /// encodes by the form it presents (HMController.cs 867-929, from
+        /// encodes by the form it presents (HMController.cs 888-950, from
         /// HIDMaestro 0547a949, whose case is this one: switch-pro's right
         /// stick is on Rx and Ry, switch-pro-usb's on Z and Rz). Among
         /// HIDMaestro's profiles that holds for six Nintendo pairs, the
@@ -590,7 +590,7 @@ namespace HIDMaestro
         public static extern ref UsbipEmulatedDevice DeviceOf(UsbipServer.Connection c);
 
         /// <summary>HMController's constructor for a controller made without
-        /// a lease (HMController.cs 820-822). The lease's index and identity
+        /// a lease (HMController.cs 840-842). The lease's index and identity
         /// are the box port's, so the controller's own Slot and Lease stay
         /// unset. Neither is read outside HIDMaestro, and its teardown
         /// disposes a lease only when there is one (HMContext.cs
@@ -1027,7 +1027,7 @@ namespace HIDMaestro
         /// after the device's teardown, so the order of the two is the
         /// reverse of Windows'. The release frames HMController.Dispose
         /// submits come before both, on both (HMController.cs
-        /// 3271-3284).</summary>
+        /// 3300-3313).</summary>
         public void Watch()
         {
             var watch = new Timer(_ =>

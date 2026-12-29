@@ -31,13 +31,13 @@ namespace PadForge.Views
 {
     public partial class SettingsPage
     {
-        /// <summary>Start or Stop Recording (SettingsPage.xaml 1953-1962).</summary>
+        /// <summary>Start or Stop Recording (SettingsPage.xaml 1956-1965).</summary>
         internal void RecordProblem() => RecordProblem_Click(this, new RoutedEventArgs());
 
-        /// <summary>Save a Snapshot (SettingsPage.xaml 1962-1974).</summary>
+        /// <summary>Save a Snapshot (SettingsPage.xaml 1965-1977).</summary>
         internal void SaveDiagSnapshot() => SaveDiagSnapshot_Click(this, new RoutedEventArgs());
 
-        /// <summary>Save the Last 60 Seconds (SettingsPage.xaml 2077-2094),
+        /// <summary>Save the Last 60 Seconds (SettingsPage.xaml 2080-2097),
         /// shown while Keep the Last 60 Seconds is on.</summary>
         internal void SaveLastMinute() => SaveLastMinute_Click(this, new RoutedEventArgs());
     }

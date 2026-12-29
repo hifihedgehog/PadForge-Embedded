@@ -12,7 +12,8 @@ extern alias padforge;
 // nothing to check, which fails. A device with several top-level
 // collections has a line for each, whose descriptor is a part of the kernel's.
 // Each FILE is a raw report descriptor, whose top-level collections it prints
-// as their page, usage and bytes. It opens no device.
+// as their page, usage and bytes. It opens no device but a force feedback one,
+// which Extract asks how many effects it holds, and prints the preset's number.
 using System.Text.Json.Nodes;
 using PadForge.Common.Input;
 using PadForge.Services;
@@ -69,10 +70,12 @@ static class PresetCheck
                 string offered = HMaestroProfileCatalog.ExtendedProfiles.Any(p => p.Id == prepared.Id) ? "Extended"
                     : HMaestroProfileCatalog.KeyboardProfiles.Any(p => p.Id == prepared.Id) ? "keyboards"
                     : HMaestroProfileCatalog.MouseProfiles.Any(p => p.Id == prepared.Id) ? "mice" : "no picker";
+                string pool = root["featureStubs"]?["reports"]?[0]?["data"]?.GetValue<string>();
                 if (!idsHold || prepared.Problem != null || offered == "no picker") wrong++;
                 Console.WriteLine("HID " + line + " bus " + root["connection"] + " | id " + prepared.Id + " type " + root["type"]
                     + " ids " + (idsHold ? "the kernel's" : "DIFFER") + " descriptor " + made.Length + " of " + real.Length
-                    + (whole ? " bytes, the kernel's own" : " bytes, a part") + " | " + (prepared.Problem ?? "HIDMaestro takes it") + ", offered in " + offered);
+                    + (whole ? " bytes, the kernel's own" : " bytes, a part") + " | " + (prepared.Problem ?? "HIDMaestro takes it") + ", offered in " + offered
+                    + (pool == null ? "" : ", holds " + Convert.ToInt32(pool.Substring(6, 2), 16) + " effects"));
             }
             catch (Exception e)
             {

@@ -180,8 +180,8 @@ public sealed class CoreHost
             _flush = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(PassMs) };
             _flush.Tick += (_, _) => FlushAll();
             // MainWindow's always-on 5 s status lane, of which the box has
-            // the message line's decay (MainWindow.xaml.cs 3385-3390 and
-            // 3400-3405). Its other duties read Windows drivers.
+            // the message line's decay (MainWindow.xaml.cs 3388-3393 and
+            // 3403-3408). Its other duties read Windows drivers.
             var status = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(5) };
             status.Tick += (_, _) => _core.SweepStatusMessage();
             status.Start();

@@ -1,5 +1,5 @@
-// The Bass Shakers group's meters and status line (PadPage.xaml 8759-8762 and
-// 8645-8649). PadForge's page runs them on a timer while the page is loaded
+// The Bass Shakers group's meters and status line (PadPage.xaml 8762-8765 and
+// 8648-8652). PadForge's page runs them on a timer while the page is loaded
 // and the group's section is on it (SyncBassShakerMeterTimer and
 // UpdateBassShakerMeters, PadPage.xaml.cs 2826-2898, carried by lines.json's
 // PadPage.BassShakerMeters.cs). The timer writes each voice's MeterLevel,

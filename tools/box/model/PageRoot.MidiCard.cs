@@ -1,5 +1,5 @@
 // The MIDI card's calls on the page's root: PadForge's own handlers for the
-// card under the picture's card (PadPage.xaml 4551-4641) run on the pad's
+// card under the picture's card (PadPage.xaml 4554-4644) run on the pad's
 // page (MidiCard.cs, lines.json PadPage.MidiConfigBar.cs and
 // PadPage.MidiSettingResets.cs). The page sets the boxes' text through the
 // card's members, and sends what WPF raises after: a box's LostFocus and

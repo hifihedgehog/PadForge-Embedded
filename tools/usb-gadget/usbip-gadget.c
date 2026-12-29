@@ -48,10 +48,6 @@
    one that only takes the host's packets, or gives it packets, on time, and
    one that carries them to or from the device (struct stream).
 
-   The bridge declares the PID Block Load and Pool reports that Linux's PID
-   driver needs in the report descriptor it serves (pid_patch_at), unless
-   PADFORGE_PID_REPORTS=0 is in its environment.
-
    Usage: usbip-gadget UDC {[gamepad:]SOCKET[,BUSID] | midi:PATH,NAME}... [--trace FILE]
    A socket argument midi:PATH,NAME is a MIDI function the bridge serves,
    and gamepad:PATH[,BUSID] an Xbox 360 pad that presents its game
@@ -1279,7 +1275,7 @@ static struct {
    one back every ten minutes. The next report with a line tells how many went
    without. PadForge keeps such reports out of its own diagnostics too, since a
    rumble pushed out the lines they are kept for
-   (HMaestroVirtualController.cs 2221-2224). */
+   (HMaestroVirtualController.cs 2214-2217). */
 #define OUT_LINES 200
 #define OUT_BACK_NS 600000000000LL
 struct out_lines {
@@ -1391,290 +1387,6 @@ static int at_high_speed(void)
         fclose(f);
     }
     return strncmp(text, "high-speed", 10) == 0;
-}
-
-/* ---- the PID reports Linux's driver needs ---- */
-
-/* HIDMaestro's PID block declares Create New Effect as its one feature
-   report and answers Block Load and Pool reads that its descriptor does not
-   declare (HidDescriptorBuilder.cs 855-866, UsbipEmulatedDevice.Pid.cs
-   221-293), since declaring them crashed Windows' pid.dll against
-   HIDMaestro's own driver. Linux's PID driver takes a device only when its
-   descriptor declares both (hid-pidff.c 27-36, 1164-1172 and 1557-1561 at
-   6.18), so a Linux host would get the device with no force feedback. The
-   bridge declares them in the report descriptor it serves, just past the
-   Create New Effect collection, and raises the report length in each answer
-   that carries it. The items are vJoy's (hidReportDescFfb.h 600-667) with
-   HIDMaestro's block index range of 1 to 40 (HidDescriptorBuilder.cs 954),
-   under the report IDs the device answers, 0x12 and 0x13
-   (UsbipEmulatedDevice.Pid.cs 65-66 and 238-240), in the layouts of its
-   answers (UsbipEmulatedDevice.Pid.cs 254-274). Push and Pop around them
-   keep the global state that the items after them were written against (HID
-   1.11's Push and Pop items). Windows takes the patched device: pid.dll on
-   Windows 11 reads Pool, makes each effect with Create New Effect and a Block
-   Load read on the control pipe, and frees it with Block Free, and the
-   constant forces SDL plays reach PadForge.
-   PADFORGE_PID_REPORTS=0 in the environment serves the device's own
-   descriptor. */
-static const uint8_t pid_reports[] = {
-    0xA4,                         /* Push */
-    0x05, 0x0F,                   /* Usage Page (PID) */
-    0x55, 0x00,                   /* Unit Exponent (0) */
-    0x65, 0x00,                   /* Unit (none) */
-    0x09, 0x89,                   /* Usage (Block Load Report) */
-    0xA1, 0x02,                   /* Collection (Logical) */
-    0x85, 0x12,                   /*   Report ID (0x12) */
-    0x09, 0x22,                   /*   Usage (Effect Block Index) */
-    0x15, 0x01,                   /*   Logical Minimum (1) */
-    0x25, 0x28,                   /*   Logical Maximum (40) */
-    0x35, 0x01,                   /*   Physical Minimum (1) */
-    0x45, 0x28,                   /*   Physical Maximum (40) */
-    0x75, 0x08,                   /*   Report Size (8) */
-    0x95, 0x01,                   /*   Report Count (1) */
-    0xB1, 0x02,                   /*   Feature (Data, Variable) */
-    0x09, 0x8B,                   /*   Usage (Block Load Status) */
-    0xA1, 0x02,                   /*   Collection (Logical) */
-    0x09, 0x8C,                   /*     Usage (Block Load Success) */
-    0x09, 0x8D,                   /*     Usage (Block Load Full) */
-    0x09, 0x8E,                   /*     Usage (Block Load Error) */
-    0x15, 0x01,                   /*     Logical Minimum (1) */
-    0x25, 0x03,                   /*     Logical Maximum (3) */
-    0x35, 0x01,                   /*     Physical Minimum (1) */
-    0x45, 0x03,                   /*     Physical Maximum (3) */
-    0x75, 0x08,                   /*     Report Size (8) */
-    0x95, 0x01,                   /*     Report Count (1) */
-    0xB1, 0x00,                   /*     Feature (Data, Array) */
-    0xC0,                         /*   End Collection */
-    0x09, 0xAC,                   /*   Usage (RAM Pool Available) */
-    0x15, 0x00,                   /*   Logical Minimum (0) */
-    0x27, 0xFF, 0xFF, 0x00, 0x00, /*   Logical Maximum (65535) */
-    0x35, 0x00,                   /*   Physical Minimum (0) */
-    0x47, 0xFF, 0xFF, 0x00, 0x00, /*   Physical Maximum (65535) */
-    0x75, 0x10,                   /*   Report Size (16) */
-    0x95, 0x01,                   /*   Report Count (1) */
-    0xB1, 0x00,                   /*   Feature (Data, Array) */
-    0xC0,                         /* End Collection */
-    0x09, 0x7F,                   /* Usage (PID Pool Report) */
-    0xA1, 0x02,                   /* Collection (Logical) */
-    0x85, 0x13,                   /*   Report ID (0x13) */
-    0x09, 0x80,                   /*   Usage (RAM Pool Size) */
-    0x75, 0x10,                   /*   Report Size (16) */
-    0x95, 0x01,                   /*   Report Count (1) */
-    0x15, 0x00,                   /*   Logical Minimum (0) */
-    0x35, 0x00,                   /*   Physical Minimum (0) */
-    0x27, 0xFF, 0xFF, 0x00, 0x00, /*   Logical Maximum (65535) */
-    0x47, 0xFF, 0xFF, 0x00, 0x00, /*   Physical Maximum (65535) */
-    0xB1, 0x02,                   /*   Feature (Data, Variable) */
-    0x09, 0x83,                   /*   Usage (Simultaneous Effects Max) */
-    0x26, 0xFF, 0x00,             /*   Logical Maximum (255) */
-    0x46, 0xFF, 0x00,             /*   Physical Maximum (255) */
-    0x75, 0x08,                   /*   Report Size (8) */
-    0x95, 0x01,                   /*   Report Count (1) */
-    0xB1, 0x02,                   /*   Feature (Data, Variable) */
-    0x09, 0xA9,                   /*   Usage (Device Managed Pool) */
-    0x09, 0xAA,                   /*   Usage (Shared Parameter Blocks) */
-    0x75, 0x01,                   /*   Report Size (1) */
-    0x95, 0x02,                   /*   Report Count (2) */
-    0x15, 0x00,                   /*   Logical Minimum (0) */
-    0x25, 0x01,                   /*   Logical Maximum (1) */
-    0x35, 0x00,                   /*   Physical Minimum (0) */
-    0x45, 0x01,                   /*   Physical Maximum (1) */
-    0xB1, 0x02,                   /*   Feature (Data, Variable) */
-    0x75, 0x06,                   /*   Report Size (6) */
-    0x95, 0x01,                   /*   Report Count (1) */
-    0xB1, 0x03,                   /*   Feature (Constant, Variable) */
-    0xC0,                         /* End Collection */
-    0xB4,                         /* Pop */
-};
-
-static struct pid_patch {
-    int iface;              /* the member's HID interface patched, by its number there, or -1 */
-    int ids;                /* its descriptor numbers its reports */
-    int length;             /* the patched report descriptor's length */
-    uint8_t desc[MAX_XFER]; /* the patched report descriptor */
-} pids[MAX_MEMBERS]; /* one for each member, by its index */
-
-/* Why pid_patch_at found no place for the reports, and whether the
-   descriptor it walked has a Report ID item. */
-static const char *pid_why;
-static int pid_ids;
-
-/* Where the two reports go in report descriptor D of N bytes: just past the
-   End Collection that closes the Create New Effect collection (usage 0xAB on
-   the PID page, 0x0F). -1, with the reason in pid_why, when it has none, when
-   it declares Block Load (0x89) or Pool (0x7F) already, when report ID 0x12
-   or 0x13 carries a feature report already, or when the walk cannot follow an
-   item. Items are read as HID 1.11 section 6.2.2 lays them out, long items
-   skipped, and a collection takes the first usage before it, as Linux's
-   parser gives it (hid-core.c open_collection). */
-static int pid_patch_at(const uint8_t *d, int n)
-{
-    uint32_t page = 0, pages[8], usage = 0;
-    uint8_t id = 0, ids[8];
-    int have_usage = 0, depth = 0, create_depth = -1, at = -1, pushed = 0;
-    for (int i = 0; i < n;) {
-        uint8_t b = d[i];
-        if (b == 0xFE) { /* a long item: its data size, its tag, its data */
-            if (i + 1 >= n)
-                break;
-            i += 3 + d[i + 1];
-            continue;
-        }
-        int size = (b & 3) == 3 ? 4 : (b & 3);
-        if (i + 1 + size > n) {
-            pid_why = "the descriptor ends inside an item";
-            return -1;
-        }
-        uint32_t v = 0;
-        for (int k = 0; k < size; k++)
-            v |= (uint32_t)d[i + 1 + k] << (8 * k);
-        switch (b & 0xFC) {
-        case 0x04: /* Usage Page */
-            page = v;
-            break;
-        case 0x84: /* Report ID */
-            id = (uint8_t)v;
-            pid_ids = 1;
-            break;
-        case 0xA4: /* Push */
-            if (pushed == 8) {
-                pid_why = "Push nests deeper than the walk follows";
-                return -1;
-            }
-            pages[pushed] = page;
-            ids[pushed++] = id;
-            break;
-        case 0xB4: /* Pop */
-            if (!pushed) {
-                pid_why = "a Pop has no Push";
-                return -1;
-            }
-            page = pages[--pushed];
-            id = ids[pushed];
-            break;
-        case 0x08: /* Usage */
-            if (!have_usage) {
-                usage = size == 4 ? v : (page & 0xFFFF) << 16 | v;
-                have_usage = 1;
-            }
-            break;
-        case 0xA0: /* Collection */
-            depth++;
-            if (have_usage && (usage == 0x000F0089 || usage == 0x000F007F)) {
-                pid_why = "Block Load or Pool is declared already";
-                return -1;
-            }
-            if (have_usage && usage == 0x000F00AB && create_depth < 0)
-                create_depth = depth;
-            have_usage = 0;
-            break;
-        case 0xC0: /* End Collection */
-            if (depth == create_depth && at < 0)
-                at = i + 1;
-            depth--;
-            have_usage = 0;
-            break;
-        case 0xB0: /* Feature */
-            if (id == 0x12 || id == 0x13) {
-                pid_why = "report ID 0x12 or 0x13 carries a feature report already";
-                return -1;
-            }
-            have_usage = 0;
-            break;
-        case 0x80: /* Input */
-        case 0x90: /* Output */
-            have_usage = 0;
-            break;
-        }
-        i += 1 + size;
-    }
-    if (at < 0)
-        pid_why = "no Create New Effect collection closes in it";
-    return at;
-}
-
-/* Unless PADFORGE_PID_REPORTS=0, reads each HID interface's report
-   descriptor of a member once, as the probe does, and keeps the patched copy
-   of the first one that takes the patch. Its new length goes into the
-   member's configuration, which a composite is made from. A MIDI function
-   has no HID interface. */
-static void pid_patch_prepare(struct member *m)
-{
-    const char *flag = getenv("PADFORGE_PID_REPORTS");
-    struct pid_patch *p = &pids[m->index];
-    int iface = -1, iface_class = -1;
-    p->iface = -1;
-    if (m->midi || (flag && !strcmp(flag, "0")))
-        return;
-    for (int i = m->config_desc[0]; i + 1 < m->config_len && m->config_desc[i] >= 2; i += m->config_desc[i]) {
-        uint8_t *d = m->config_desc + i;
-        if (d[1] == USB_DT_INTERFACE && i + 5 < m->config_len) {
-            iface = d[3] == 0 ? d[2] : -1;
-            iface_class = d[5];
-        }
-        if (!(d[1] == 0x21 && iface >= 0 && iface_class == 3 && d[0] >= 9 && i + 9 <= m->config_len && d[6] == 0x22))
-            continue;
-        static uint8_t b[MAX_XFER];
-        int length = d[7] | d[8] << 8, at = -1;
-        pid_why = "the device gave no whole report descriptor";
-        pid_ids = 0;
-        if (length > 0 && length + (int)sizeof pid_reports <= MAX_XFER
-            && get_descriptor(m, 0x22, 0, iface, USB_RECIP_INTERFACE, b, length) == length)
-            at = pid_patch_at(b, length);
-        if (at < 0) {
-            printf("%.6f PID reports: device %d's interface %d is served as the device gives it: %s\n", now_s(),
-                   m->index, iface, pid_why);
-            continue;
-        }
-        memcpy(p->desc, b, (size_t)at);
-        memcpy(p->desc + at, pid_reports, sizeof pid_reports);
-        memcpy(p->desc + at + sizeof pid_reports, b + at, (size_t)(length - at));
-        p->length = length + (int)sizeof pid_reports;
-        p->iface = iface;
-        p->ids = pid_ids;
-        d[7] = (uint8_t)p->length;
-        d[8] = (uint8_t)(p->length >> 8);
-        printf("%.6f PID reports: Block Load and Pool declared in device %d's interface %d's report descriptor at "
-               "byte %d, %d bytes to %d\n", now_s(), m->index, iface, at, length, p->length);
-        return;
-    }
-}
-
-/* The patched copy in each answer that carries the report descriptor or its
-   length: the configuration descriptor and its other-speed form, the
-   interface's HID descriptor, and its report descriptor. SETUP is the
-   request as member M got it, with the interface's number there, and the
-   answer is in ep0.data. Returns the answer's length, which the report
-   descriptor changes. */
-static int pid_patch_answer(const struct member *m, const uint8_t setup[8], int n)
-{
-    const struct pid_patch *p = &pids[m->index];
-    int kind = setup[3], index = setup[4] | setup[5] << 8, recipient = setup[0] & USB_RECIP_MASK;
-    if (p->iface < 0)
-        return n;
-    if (recipient == USB_RECIP_DEVICE && (kind == USB_DT_CONFIG || kind == USB_DT_OTHER_SPEED_CONFIG)) {
-        int iface = -1, iface_class = -1;
-        for (int i = 0; i + 1 < n && ep0.data[i] >= 2; i += ep0.data[i]) {
-            uint8_t *d = ep0.data + i;
-            if (d[1] == USB_DT_INTERFACE && i + 5 < n) {
-                iface = d[3] == 0 ? d[2] : -1;
-                iface_class = d[5];
-            } else if (d[1] == 0x21 && iface == p->iface && iface_class == 3 && d[0] >= 9 && i + 9 <= n
-                       && d[6] == 0x22) {
-                d[7] = (uint8_t)p->length;
-                d[8] = (uint8_t)(p->length >> 8);
-            }
-        }
-    } else if (recipient == USB_RECIP_INTERFACE && index == p->iface) {
-        if (kind == 0x21 && n >= 9 && ep0.data[6] == 0x22) {
-            ep0.data[7] = (uint8_t)p->length;
-            ep0.data[8] = (uint8_t)(p->length >> 8);
-        } else if (kind == 0x22) {
-            memcpy(ep0.data, p->desc, (size_t)p->length);
-            return p->length;
-        }
-    }
-    return n;
 }
 
 /* ---- Raw Gadget: the other endpoints ---- */
@@ -1909,47 +1621,6 @@ static void *in_loop(void *arg)
     return NULL;
 }
 
-/* Reports out_loop has handed to the device as SET_REPORT that the device
-   has not answered yet. control() waits for them before it hands on the
-   host's next request, so the device takes the host's requests in the order
-   the host made them, as on the one control pipe HidD_SetOutputReport uses.
-   The host's OUT transfer ends when out_loop reads it, so without the wait
-   a Create New Effect that followed a Block Free could reach the device
-   first. */
-static pthread_mutex_t reroute_lock = PTHREAD_MUTEX_INITIALIZER;
-static pthread_cond_t reroute_cond = PTHREAD_COND_INITIALIZER;
-static int reroutes;
-
-static void reroute_add(int k)
-{
-    pthread_mutex_lock(&reroute_lock);
-    reroutes += k;
-    if (!reroutes)
-        pthread_cond_broadcast(&reroute_cond);
-    pthread_mutex_unlock(&reroute_lock);
-}
-
-/* Waits for the rerouted reports, at most a control transfer's timeout and a
-   second, and no longer than the bridge is to run, which it looks at every
-   100 ms as await() does: a device the box takes away never answers its
-   report. The condition variable keeps its default clock, CLOCK_REALTIME. */
-static void reroute_wait(void)
-{
-    struct timespec until;
-    pthread_mutex_lock(&reroute_lock);
-    for (int looks = CONTROL_TIMEOUT_MS / 100 + 10; reroutes > 0 && !stop && looks > 0; looks--) {
-        clock_gettime(CLOCK_REALTIME, &until);
-        until.tv_nsec += 100000000L;
-        if (until.tv_nsec >= 1000000000L) {
-            until.tv_sec++;
-            until.tv_nsec -= 1000000000L;
-        }
-        while (reroutes > 0 && pthread_cond_timedwait(&reroute_cond, &reroute_lock, &until) != ETIMEDOUT)
-            ;
-    }
-    pthread_mutex_unlock(&reroute_lock);
-}
-
 static void *out_loop(void *arg)
 {
     struct endpoint *e = arg;
@@ -1958,24 +1629,9 @@ static void *out_loop(void *arg)
         uint8_t data[MAX_XFER];
     } r;
     char what[48];
-    /* The PID interface's reports go to the device as SET_REPORT(Output)
-       on the control pipe, the request DirectInput's HidD_SetOutputReport
-       makes (UsbipEmulatedDevice.Pid.cs 6-10). The device's PID block acts
-       on that request and hands the report to the program, and hands an
-       interrupt OUT report to the program alone (UsbipEmulatedDevice.Pid.cs
-       30-32). Linux's PID driver sends its output reports on the interrupt
-       OUT pipe when the device has one (usbhid/hid-core.c 534), so without
-       this the device never saw its Block Free or Device Control, and every
-       effect a Linux host made took a block that was never freed. A
-       numbered report's first byte is its ID (hid-core.c 1891-1892, which
-       usbhid's OUT queue fills at usbhid/hid-core.c 545). */
-    const struct pid_patch *p = &pids[e->m->index];
-    int as_set_report = p->iface >= 0 && e->miface == p->iface && p->ids;
     struct out_lines lines = { OUT_LINES, 0, now_ns() };
     unsigned errors = 0;
     snprintf(what, sizeof what, "out 0x%02x", e->addr);
-    if (as_set_report)
-        printf("%.6f %s: interface %d's reports go to the device as SET_REPORT(Output)\n", now_s(), what, e->iface);
     while (atomic_load(&e->on)) {
         r.io.ep = (uint16_t)e->handle;
         r.io.flags = 0;
@@ -1991,11 +1647,7 @@ static void *out_loop(void *arg)
             printf("%.6f %s: read failed, %s\n", now_s(), what, strerror(errno));
             break;
         }
-        /* Counted before anything else, so control() cannot pass its wait
-           between the read and the submit. */
-        int status = 0, rerouted = as_set_report && n > 0;
-        if (rerouted)
-            reroute_add(1);
+        int status = 0;
         if (out_spend(&lines, what))
             hexline(what, r.data, (size_t)n);
         if (e->m->midi)
@@ -2010,23 +1662,12 @@ static void *out_loop(void *arg)
             for (int i = 6; i < 10; i++)
                 if (r.data[i] > 100)
                     r.data[i] = 100;
-        struct slot *s;
-        if (rerouted) {
-            const uint8_t setup[8] = { USB_DIR_OUT | USB_TYPE_CLASS | USB_RECIP_INTERFACE, 0x09 /* SET_REPORT */,
-                                       r.data[0], 2 /* Output */, (uint8_t)e->miface, 0, (uint8_t)n, (uint8_t)(n >> 8) };
-            s = submit(e->m, 0, 0, setup, r.data, n, 0);
-        } else
-            s = submit(e->m, e->maddr & 0x0f, 0, NULL, r.data, n, e->interval);
+        struct slot *s = submit(e->m, e->maddr & 0x0f, 0, NULL, r.data, n, e->interval);
         if (!s) {
-            if (rerouted)
-                reroute_add(-1);
             printf("%.6f %s: the data could not be sent, the endpoint stops\n", now_s(), what);
             break;
         }
-        int waited = await(s, &e->on, 0, &status, NULL, 0, NULL);
-        if (rerouted)
-            reroute_add(-1);
-        if (waited < 0)
+        if (await(s, &e->on, 0, &status, NULL, 0, NULL) < 0)
             break;
         if (status != 0 && errors++ < 8)
             printf("%.6f %s: the device answered %d\n", now_s(), what, status);
@@ -2670,7 +2311,6 @@ static void control(const struct usb_ctrlrequest *c)
 
     struct member *cm = &members[0]; /* the member the request goes to */
     uint8_t routed[8];
-    reroute_wait();
     if (nmembers > 1) {
         cm = composite_route(c, routed, ep0.data);
         if (!cm) {
@@ -2697,8 +2337,6 @@ static void control(const struct usb_ctrlrequest *c)
         if (type == USB_TYPE_STANDARD && c->bRequest == USB_REQ_GET_DESCRIPTOR && n >= 8 && ep0.data[7] < 64
             && ((value >> 8) == USB_DT_DEVICE || (value >> 8) == USB_DT_DEVICE_QUALIFIER))
             ep0.data[7] = 64;
-        if (type == USB_TYPE_STANDARD && c->bRequest == USB_REQ_GET_DESCRIPTOR)
-            n = pid_patch_answer(cm, setup, n);
         answer(c, (size_t)n);
         return;
     }
@@ -3039,8 +2677,6 @@ int main(int argc, char **argv)
         if (m->gamepad_alone)
             strip_to_gamepad(m);
     }
-    for (int k = 0; k < nmembers; k++)
-        pid_patch_prepare(&members[k]);
     /* Those reads look to a device like a host that has set it up, and
        HIDMaestro gives such a host another serial number than the one that
        names the device (UsbDescriptorSet.ServesOwnSerial). The computer's own

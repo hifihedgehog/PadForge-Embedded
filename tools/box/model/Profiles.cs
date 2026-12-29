@@ -6,7 +6,7 @@
 // the page reads them, the steps that open and close it, and the page's
 // ways into the Profiles page's shortcut lines (lines.json
 // ProfilesPage.Shortcuts.cs). A dropped profile file takes PadForge's drop
-// lines (ProfilesPage.xaml.cs 218-225, MainWindow.xaml.cs 7319-7377), and
+// lines (ProfilesPage.xaml.cs 218-225, MainWindow.xaml.cs 7322-7380), and
 // another tool's config opens Import Profile (lines.json
 // ImportConfigDialog.Values.cs), which the page shows.
 using System;
@@ -23,7 +23,7 @@ namespace PadForge.ViewModels
         /// <summary>The profile dialog MainWindow has open, New, Save As or
         /// Edit Profile, which the page shows, or null while none is open.
         /// MainWindow shows its dialog with ShowDialog (MainWindow.xaml.cs
-        /// 7090, 7113 and 7553).</summary>
+        /// 7093, 7116 and 7556).</summary>
         public Views.ProfileDialog ProfileDialog
         {
             get => _profileDialog;
@@ -35,7 +35,7 @@ namespace PadForge.ViewModels
         /// <summary>The Import Profile dialog MainWindow has open for another
         /// tool's config, which the page shows, or null while none is open.
         /// MainWindow shows it with ShowDialog (MainWindow.xaml.cs
-        /// 7350).</summary>
+        /// 7353).</summary>
         public Views.ImportConfigDialog ImportConfigDialog
         {
             get => _importConfigDialog;
@@ -267,7 +267,7 @@ namespace PadForge
 
         /// <summary>The page's Save on the dialog it shows. When Save's gate
         /// closes the dialog, ShowDialog returns true and the handler's lines
-        /// after it run (MainWindow.xaml.cs 7090, 7113 and 7553). With a
+        /// after it run (MainWindow.xaml.cs 7093, 7116 and 7556). With a
         /// blank name the dialog stays open (ProfileDialog.xaml.cs
         /// 430-434).</summary>
         internal void Save(Views.ProfileDialog shown, string name, IEnumerable<string> games, int index, string customText, double? customHz)
@@ -298,7 +298,7 @@ namespace PadForge
         /// <summary>Dropped files waiting for the open Import Profile dialog.
         /// PadForge's drop imports its files in turn, and each config's
         /// dialog holds the loop until it closes (ProfilesPage.xaml.cs
-        /// 220-224, MainWindow.xaml.cs 7350).</summary>
+        /// 220-224, MainWindow.xaml.cs 7353).</summary>
         readonly Queue<string> _waitingDrops = new();
 
         /// <summary>Import Profile's ShowDialog (7299): the page shows the
@@ -311,7 +311,7 @@ namespace PadForge
 
         /// <summary>A row of the title bar's profile switcher, picked: the
         /// flyout closes, and ActivateProfileFromSwitcher applies the row's
-        /// profile (MainWindow.xaml.cs 6027-6031 and 6050-6080).</summary>
+        /// profile (MainWindow.xaml.cs 6030-6034 and 6053-6083).</summary>
         internal void PickFromSwitcher(ViewModels.ProfileListItem item) => ActivateProfileFromSwitcher(item);
 
         /// <summary>A file the page dropped, which it uploaded
