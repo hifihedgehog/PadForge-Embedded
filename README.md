@@ -30,7 +30,7 @@
   No account, no ads, no telemetry.
 </p>
 
-<p align="center"><a href="#get-started">Get started</a> · <a href="https://padforge.org/docs/embedded/">Documentation</a> · <a href="https://padforge.org/press/#film-e-h">Watch the film</a> · <a href="https://padforge.org/embedded/">padforge.org/embedded</a></p>
+<p align="center"><a href="#get-started">Get started</a> · <a href="https://padforge.org/docs/embedded/">Documentation</a> · <a href="https://padforge.org/press/#film-e-h">Watch the film</a> · <a href="https://padforge.org/embedded/education/">Lessons</a> · <a href="https://padforge.org/embedded/">padforge.org/embedded</a></p>
 
 ---
 
@@ -157,6 +157,18 @@ The [technical reference](https://padforge.org/docs/embedded/reference/) says ho
 If the address does not open, look for the Pi in your router's list of devices. [The same steps with pictures](https://padforge.org/docs/embedded/start/) · [Troubleshooting](https://padforge.org/docs/embedded/troubleshooting/) · [Questions and answers](https://padforge.org/docs/embedded/faq/)
 
 **Settings** finds new versions and installs them, and your setup stays. It can also follow the [development builds](https://github.com/hifihedgehog/PadForge-Embedded/releases/tag/latest-v7-dev), which GitHub makes from every change to the branch `v7-dev`.
+
+---
+
+## For school and home
+
+<a href="https://padforge.org/embedded/education/"><img src="screenshots/lessons.jpg" alt="A game controller cut out of cardboard, with pads of foil for buttons. Wires lead from it to a Raspberry Pi, and the pad named A glows." width="100%"></a>
+
+Two pieces of foil, two wires and eleven lines of Python make a button, and the PC takes them for a game controller. [Twelve free lessons and two projects](https://padforge.org/embedded/education/) go on from there, from grade 6 to the first years of college. Students put a thumbstick on a breadboard, write what a USB controller tells a PC byte by byte, and build an arcade panel for two players.
+
+Each lesson has a plan, slides, a student sheet, a quiz, the answers and a guide for a family at home. Most have a lab that runs in the browser, so a class can begin without a Raspberry Pi. Nobody needs an account.
+
+[The lessons](https://padforge.org/embedded/education/) · [PadForge Embedded in a classroom](https://padforge.org/docs/embedded/guides/classroom/) · [Lessons in math, science and more](https://padforge.org/education/)
 
 ---
 
