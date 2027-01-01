@@ -365,6 +365,10 @@
     // How long a picture that did not load waits for its second try.
     var PICTURE_AGAIN_MS = 2000;
 
+    // How far the pointer may move during a press that is still a click
+    // (DragThreshold, ControllerModelView.xaml.cs 100).
+    var CLICK_REACH = 5;
+
     // The slot's own controller in PictureHost (3590-3605): stage is the
     // host, and the view in it is the one show picks. The page sets
     // onRecord(target), called when a click on a control of the picture
@@ -444,8 +448,19 @@
         // A button, a list or a box over the picture keeps its own click
         // (IsBarePicture and IsAControlOverThePicture, 371-390). Only a
         // picture whose controls take clicks lets go this way.
+        // A press that acted on a control, or that left a click's reach
+        // while it was held, is no such click (_pictureClickActed and
+        // _pictureDragged, 318-356). A capsule picks its control at the
+        // press, the bar of the pick then moves the picture, and the button
+        // comes up beside the capsule.
+        this.press = null;
+        stage.addEventListener("pointerdown", function (e) { self.press = { x: e.clientX, y: e.clientY, spent: false }; }, true);
+        stage.addEventListener("pointermove", function (e) {
+            var p = self.press;
+            if (p && e.buttons && Math.hypot(e.clientX - p.x, e.clientY - p.y) > CLICK_REACH) p.spent = true;
+        }, true);
         stage.addEventListener("click", function (e) {
-            if (!self.records || e.button !== 0 || !self.onBare) return;
+            if (!self.records || e.button !== 0 || !self.onBare || !self.press || self.press.spent) return;
             var t = e.target;
             if (t && t.closest && t.closest("button, select, input, textarea, [role=slider], [role=listbox], [data-ui=ComboBox]")) return;
             self.onBare();
@@ -1301,6 +1316,7 @@
     // click before, and it sends no words that stay the same. The pick has
     // taken them off the line, so the page asks for them again.
     function onPictureRecord(target) {
+        if (picture && picture.press) picture.press.spent = true;
         if (!sec || !sec.pad) return;
         var t = mappingTargetOf(sec.pad, target);
         if (t == null) return;

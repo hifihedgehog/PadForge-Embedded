@@ -230,6 +230,10 @@
         var heard = B.asks(["ControllerElementRecordRequested"]);
         await B.mouse("mouseMoved", r.left + r.width / 2, r.top + r.height / 2, 0);
         await B.mouse("mousePressed", r.left + r.width / 2, r.top + r.height / 2, 1);
+        // Held as a hand holds it: the bar stands under the picture by the
+        // time the button comes up, the picture is smaller for it, and the
+        // pointer is no longer on the capsule.
+        await B.sleep(300);
         await B.mouse("mouseReleased", r.left + r.width / 2, r.top + r.height / 2, 0);
         await B.waitFor(function () { return heard.got.length >= 1; }, 4000, "the record call");
         await B.sleep(600);
