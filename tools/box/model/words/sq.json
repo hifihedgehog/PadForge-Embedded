@@ -432,5 +432,6 @@
   "MacroAction_TextBlock_Tooltip": "Shkruan tekstin si goditje tastesh kur ekzekutohet makroja. Nj\u00eb karakter q\u00eb nuk ka tast n\u00eb paraqitjen e zgjedhur te \u201eParaqitja e tastier\u00ebs\u201c n\u00eb Cil\u00ebsimet lihet jasht\u00eb. Rreshtat e rinj shtypin Enter. Karakteret e ngjitura t\u00eb tabulatorit shtypin Tab (shtypja e Tab k\u00ebtu kalon te fusha tjet\u00ebr). P\u00ebrdorni Shtypje tasti p\u00ebr kombinime tastesh.",
   "MacroAction_ProfileShortcut_Tooltip": "B\u00ebn at\u00eb q\u00eb b\u00ebn nj\u00eb shkurtore profili: ngarkon nj\u00eb profil t\u00eb em\u00ebrtuar, t\u00eb radh\u00ebs ose t\u00eb m\u00ebparshmin, ose fik e ndez kontrolluesit virtual\u00eb.",
   "Settings_ThemeAddTip": "Listo nj\u00eb skedar teme. PadForge ruan nj\u00eb kopje t\u00eb tij.",
+  "Colorway_AddTip": "Listo nj\u00eb skedar t\u00eb skem\u00ebs s\u00eb ngjyrave. Mund edhe ta l\u00ebshosh nj\u00eb t\u00eb till\u00eb mbi imazh. PadForge ruan nj\u00eb kopje t\u00eb tij.",
   "AddController_VrNeedsSteamVr": "K\u00ebrkon SteamVR."
 }

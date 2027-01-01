@@ -94,6 +94,7 @@ static class CoreCheck
     static readonly (string Switch, int Least, string What, Func<string[], int> Run)[] s_checks =
     {
         ("--pictures", 0, "the picture decoder under PadForge's theme code", PictureCheck.Run),
+        ("--shells", 0, "the controller shells as the page gets them, and the user's files", _ => ShellCheck.Run()),
         ("--host-sound", 0, "what a computer plays to the presented DualSense", HostSoundCheck.Run),
         ("--mirror", 0, "the computer's sound is played once, on whichever way a controller gets it", _ => MirrorCheck.Run()),
         ("--art", 0, "every controller's art as a card on Home shows it", ArtCheck.Run),

@@ -432,5 +432,6 @@
   "MacroAction_TextBlock_Tooltip": "Kirjoittaa tekstin n\u00e4pp\u00e4inpainalluksina, kun makro suoritetaan. Merkki, jolla ei ole n\u00e4pp\u00e4int\u00e4 kohdassa N\u00e4pp\u00e4imist\u00f6asettelu (Asetukset) valitussa asettelussa, j\u00e4tet\u00e4\u00e4n pois. Rivinvaihdot painavat Enteri\u00e4. Liitetyt sarkainmerkit painavat Tabia (Tabin painaminen t\u00e4ss\u00e4 siirt\u00e4\u00e4 seuraavaan kentt\u00e4\u00e4n). K\u00e4yt\u00e4 n\u00e4pp\u00e4inyhdistelmiin N\u00e4pp\u00e4imen painallus -toimintoa.",
   "MacroAction_ProfileShortcut_Tooltip": "Tekee saman kuin profiilin pikavalinta: lataa nimetyn profiilin, seuraavan tai edellisen, tai kytkee virtuaaliohjaimet pois p\u00e4\u00e4lt\u00e4 ja takaisin p\u00e4\u00e4lle.",
   "Settings_ThemeAddTip": "Lis\u00e4\u00e4 teematiedosto luetteloon. PadForge s\u00e4ilytt\u00e4\u00e4 siit\u00e4 kopion.",
+  "Colorway_AddTip": "Lis\u00e4\u00e4 v\u00e4ritystiedosto luetteloon. Voit my\u00f6s pudottaa tiedoston kuvan p\u00e4\u00e4lle. PadForge s\u00e4ilytt\u00e4\u00e4 siit\u00e4 kopion.",
   "AddController_VrNeedsSteamVr": "Tarvitsee SteamVR-ohjelmiston."
 }

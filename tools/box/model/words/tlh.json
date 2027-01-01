@@ -432,5 +432,6 @@
   "MacroAction_TextBlock_Tooltip": "mIw taghlu'DI', nItlh leQmey 'uylu'taHvIS ghItlh ghItlhlu'. \u201cDuHmey\u201d Daq \u201cnItlh 'echlet Qur\u201d bIngDaq Qur wIvlu'pu'bogh nItlh leQ ghajbe'chugh ngutlh, ghItlhlu'be'. tlhegh chu' Dataghchugh, Enter 'uylu'. Tab ngutlh Dachelchugh, Tab 'uylu' (naDev Tab Da'uychugh, veb Daq DaghoS). nItlh leQmey nItebHa' Da'uymeH, nItlh leQ 'uy mIw yIlo'.",
   "MacroAction_ProfileShortcut_Tooltip": "tu'qom qIgh ta'bogh ta': tu'qom pong ghajbogh, tu'qom veb, tu'qom vorgh joq lI', SeHjan velqa'mey chu'Ha' chu' joq.",
   "Settings_ThemeAddTip": "HaSta lo' 'a'baqa' tetlhDaq yIchel. velqa'Daj pol PadForge.",
+  "Colorway_AddTip": "tetlhDaq rItlh HaSreH 'a'baqa' yIchel. mIlloghDaq 'a'baqa' DachaghlaH je. velqa'Daj pol PadForge.",
   "AddController_VrNeedsSteamVr": "SteamVR poQ."
 }

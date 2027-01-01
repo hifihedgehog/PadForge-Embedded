@@ -432,5 +432,6 @@
   "MacroAction_TextBlock_Tooltip": "Tippt den Text als Tastendr\u00e9ck, wann de Makro leeft. En Zeechen, dat an deem \u00ebnner \u201eTastaturlayout\u201c an den Astellungen gewielte Layout keng Tast huet, g\u00ebtt ewechgelooss. Zeilen\u00ebmbr\u00e9ch dr\u00e9cken d'Enter-Tast. Agesaten Tab-Zeeche dr\u00e9cken d'Tab-Tast (wann Dir hei Tab tippt, geet et op dat n\u00e4chst Feld). Fir Tastekombinatioune benotzt Dir \u201eTast dr\u00e9cken\u201c.",
   "MacroAction_ProfileShortcut_Tooltip": "M\u00e9cht dat, wat eng Profil-Ofkierzung m\u00e9cht: lued e benannte Profil, deen n\u00e4chsten oder de viregten, oder schalt d\u00e9i virtuell Controller aus an un.",
   "Settings_ThemeAddTip": "Setzt e Fichier mat engem Thema op d'L\u00ebscht. PadForge beh\u00e4lt eng Kopie dovun.",
+  "Colorway_AddTip": "Setzt e Fichier mat enger Faarfvariant op d'L\u00ebscht. Dir k\u00ebnnt och een op d'Bild z\u00e9ien. PadForge beh\u00e4lt eng Kopie dovun.",
   "AddController_VrNeedsSteamVr": "Brauch SteamVR."
 }

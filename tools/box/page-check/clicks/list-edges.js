@@ -76,7 +76,7 @@
     "use strict";
     var B = window.BoxClick, M = window.padforge && window.padforge.model;
     var out = B.result("Views/PadPage.xaml");
-    // PadForge's word (Strings.resx 2758): Macro_Sensitivity.
+    // PadForge's word (Strings.resx 3046): Macro_Sensitivity.
     var SENSITIVITY = "Sensitivity";
     // Three of PadForge's six presets (CurveLut.cs 136-144): Linear, which
     // each reset writes (TriggerConfigItem.cs 152, StickConfigItem.cs 736),
@@ -628,7 +628,7 @@
         // A redraw while the list is open, with the section unscrolled, so
         // the redraw moves no scroll and no scroll closes the list
         // (controls.js, kinds.ComboBox scrolled). The picker is the left
-        // stick's Sensitivity (PadPage.xaml 5144-5153), which shows there.
+        // stick's Sensitivity (PadPage.xaml 5152-5161), which shows there.
         B.step("a redraw while the list is open");
         var host = scrollBox(sel.boxCombo.box);
         host.scrollTop = 0;

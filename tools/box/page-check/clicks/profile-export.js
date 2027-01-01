@@ -13,7 +13,7 @@
     var args = window.__boxClick || {};
     var out = B.result("Views/ProfilesPage.xaml");
     // The menu item reads Profiles_Export, "Export" and an ellipsis
-    // (Strings.resx 4461).
+    // (Strings.resx 4749).
     var EXPORT = "Export" + String.fromCharCode(0x2026);
     var caught = [], plain = HTMLAnchorElement.prototype.click;
     function settings() { var r = M.root(); return r && r.Main && r.Main.Settings; }

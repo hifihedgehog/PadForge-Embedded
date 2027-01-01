@@ -432,5 +432,6 @@
   "MacroAction_TextBlock_Tooltip": "Skriver teksten som tastetrykk n\u00e5r makroen kj\u00f8rer. Et tegn som ikke har en tast i oppsettet som er valgt under Tastaturoppsett i Innstillinger, blir utelatt. Linjeskift trykker Enter. Innlimte tabulatortegn trykker Tab (\u00e5 trykke Tab her flytter til neste felt). Bruk Tastetrykk for tastekombinasjoner.",
   "MacroAction_ProfileShortcut_Tooltip": "Gj\u00f8r det en profilsnarvei gj\u00f8r: laster en navngitt profil, den neste eller den forrige, eller sl\u00e5r de virtuelle kontrollerne av og p\u00e5.",
   "Settings_ThemeAddTip": "Legg en temafil i listen. PadForge beholder en kopi av den.",
+  "Colorway_AddTip": "Legg en fargevariantfil i listen. Du kan ogs\u00e5 slippe en p\u00e5 bildet. PadForge beholder en kopi av den.",
   "AddController_VrNeedsSteamVr": "Krever SteamVR."
 }

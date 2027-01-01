@@ -236,7 +236,7 @@ namespace PadForge.Views
         /// after does nothing, as a closed window takes no click.</summary>
         internal bool Shut;
 
-        /// <summary>Register (RegisterVoicePhraseDialog.xaml 78-80).</summary>
+        /// <summary>Register (RegisterVoicePhraseDialog.xaml 79-81).</summary>
         internal void PressRegister()
         {
             if (Shut) return;

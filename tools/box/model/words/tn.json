@@ -387,5 +387,6 @@
   "Box_Import_OwnKeyboard": "Se se golagantsweng le sedirisiwa se se goroga kwa khomputareng fela kwa se golagantsweng teng.",
   "MacroAction_TextBlock_Tooltip": "E kwala mafoko jaaka dikonopo tse di tobediwang fa macro e dira. Tlhaka e e se nang konopo mo thulaganyong e e fa tlase ga Thulaganyo ya Keyboard mo Dithulaganyo e a tlogelwa. Mela e mesha e tobetsa Enter. Ditlhaka tsa Tab tse di kgomareditsweng di tobetsa Tab (go kwala Tab fano go ya kwa lefelong le le latelang). Dirisa Key Press go tobetsa dikonopo mmogo.",
   "Settings_ThemeAddTip": "Tsenya faele ya thimi mo lenaneong. PadForge e boloka khopi ya yone.",
+  "Colorway_AddTip": "Tsenya faele ya mebala mo lenaneong. O ka e gogela le mo setshwantshong. PadForge e boloka khopi ya yone.",
   "AddController_VrNeedsSteamVr": "Go tlhokega SteamVR."
 }

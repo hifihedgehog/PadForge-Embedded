@@ -4,12 +4,14 @@
 // theme's bound and the tile's (ThemeFile.cs 75-108) and printed as the
 // Windows reference prints it: size, format, dots an inch and the SHA-256
 // of its Bgra32 bytes, with ThemeManager.EngineCardAlpha (ThemeManager.cs
-// 412-470) for two fixed sets of colors, and the time each decode took.
+// 393-449) for two fixed sets of colors, and the time each decode took.
 // Each FILE is then printed frame by frame (PictureFrames.cs), and --out
 // writes each picture's pixels into FOLDER. Then ThemePicture.Compose makes
 // a theme's picture from set photos and logos (PictureFrames.Themes), with
 // the time each took and the time its PNG took, and the PNG a page gets of
-// one is held against its pixels. Then the device screens' texts
+// one is held against its pixels. Photos that say how they stand are read
+// by PadForge's BoundedBitmap and held against what Windows makes of the
+// same files. Then the device screens' texts
 // are fitted and drawn in TextFaces' two screen faces (PictureFrames.Texts),
 // and PadForge's own KeyboardScreenRenderer.RenderText and
 // DreamcastScreenService.RenderText are held against that drawing. A short
@@ -19,8 +21,8 @@
 // characters that have no glyph. It fails when a font file the box names
 // does not load, a language has no strings of its own, a character has no
 // glyph, a theme's picture comes back from its PNG in another size, a page
-// gets other pixels than the picture's, or PadForge's own drawing of a text
-// differs. --fonts reads Debian's fonts from a folder other than
+// gets other pixels than the picture's, a photo stands another way than on
+// Windows, or PadForge's own drawing of a text differs. --fonts reads Debian's fonts from a folder other than
 // /usr/share/fonts/truetype.
 using System.Diagnostics;
 using System.Windows.Media;
@@ -69,7 +71,7 @@ static class PictureCheck
         }
         foreach (string time in times) Console.WriteLine("time " + time);
         foreach (string file in files) PictureFrames.Run(file, outDir);
-        int differ = PictureFrames.Themes(outDir) + Paged();
+        int differ = PictureFrames.Themes(outDir) + Paged() + Turned();
         FontFamily aurebesh;
         try { aurebesh = PadForge.Common.TextFaces.AurebeshScreen; }
         catch (UriFormatException ex)
@@ -149,6 +151,101 @@ static class PictureCheck
             && page.AsSpan().SequenceEqual(Pixels(ThemePicture.DecodeSource(ThemePicture.EncodePng(made))));
         Console.WriteLine("page-encoded " + same);
         return same ? 0 : 1;
+    }
+
+    // The colors in the corners of a picture 48 by 32, from the left and from
+    // above: red and green, blue and yellow. For each number of EXIF's tag 274
+    // from 1 to 8 what Windows shows of it, read with WPF's own BitmapDecoder
+    // and TransformedBitmap.
+    static readonly string[] s_turns = { "RGBY", "GRYB", "YBGR", "BYRG", "RBGY", "BRYG", "YGBR", "GYRB" };
+
+    /// <summary>Photos that say how they stand, as JPEG, TIFF and WebP, and a
+    /// PNG that says so, which Windows leaves as it is. Returns how many stand
+    /// another way or have another size.</summary>
+    static int Turned()
+    {
+        const int width = 48, height = 32;
+        var colors = new uint[] { 0xFFDC1E1E, 0xFF1EC81E, 0xFF1E1EDC, 0xFFE6DC1E };
+        var pixels = new byte[width * height * 4];
+        for (int y = 0; y < height; y++)
+            for (int x = 0; x < width; x++)
+                BitConverter.TryWriteBytes(pixels.AsSpan((y * width + x) * 4), colors[(x >= width / 2 ? 1 : 0) + (y >= height / 2 ? 2 : 0)]);
+        var encoder = new System.Windows.Media.Imaging.JpegBitmapEncoder { QualityLevel = 95 };
+        encoder.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(System.Windows.Media.Imaging.BitmapSource.Create(
+            width, height, 96, 96, PixelFormats.Bgra32, null, pixels, width * 4)));
+        using var plain = new MemoryStream();
+        encoder.Save(plain);
+        var files = new List<(string Name, byte[] File, int Turn)> { ("a JPEG without a turn", plain.ToArray(), 1) };
+        for (int turn = 1; turn <= 8; turn++)
+        {
+            files.Add(("JPEG " + turn, JpegWith(plain.ToArray(), turn), turn));
+            files.Add(("TIFF " + turn, TiffWith(pixels, width, height, turn), turn));
+        }
+        files.Add(("WebP 6", Convert.FromBase64String(
+            "UklGRnoAAABXRUJQVlA4WAoAAAAIAAAALwAAHwAAVlA4TDkAAAAvL8AHAB8gECBUqpcgSEhA3JINN8cOgUASyf4Us81/dAcDBzVtG0ElWZJH8s3cOaL/E1BozKxRmBkARVhJRhoAAABNTQAqAAAACAABARIAAwAAAAEABgAAAAAAAA=="), 6));
+        files.Add(("PNG 6", Convert.FromBase64String(
+            "iVBORw0KGgoAAAANSUhEUgAAADAAAAAgCAIAAADbtmxLAAAAGmVYSWZNTQAqAAAACAABARIAAwAAAAEABgAAAAAAANZnS2kAAABjSURBVHic3dAxDYBQAMTQ0iCBGTFfLiKYEYEYduaf0PAENJdb7n1nhnFMySAxEiMxEiMxEiMxEiMxEiMxEiMxEiMx6+CcErq28c+HJEZiJEZiJEZiJEZiJEZiJEZiJMavB7w9ie0EZMJ/hccAAAAASUVORK5CYII="), 1));
+        int differ = 0;
+        foreach (var (name, file, turn) in files)
+            foreach (int side in new[] { 64, 24 })
+            {
+                var shown = PadForge.Common.BoundedBitmap.FromBytes(file, side, side, scaleUp: false);
+                var (wide, high) = turn >= 5 ? (height, width) : (width, height);
+                if (side == 24) (wide, high) = wide > high ? (24, 16) : (16, 24);
+                string corners = shown == null ? "nothing" : Corners(shown);
+                if (shown != null && shown.PixelWidth == wide && shown.PixelHeight == high && corners == s_turns[turn - 1]) continue;
+                differ++;
+                Console.WriteLine("turned " + name + " within " + side + ": " + (shown == null ? "" : shown.PixelWidth + "x" + shown.PixelHeight + " ") + corners
+                    + ", and Windows gives " + wide + "x" + high + " " + s_turns[turn - 1]);
+            }
+        Console.WriteLine("turned photos " + files.Count + ", differing " + differ);
+        return differ;
+    }
+
+    static string Corners(System.Windows.Media.Imaging.BitmapSource picture)
+    {
+        byte[] px = Pixels(picture);
+        int wide = picture.PixelWidth, high = picture.PixelHeight;
+        string At(int x, int y)
+        {
+            int i = (y * wide + x) * 4;
+            return px[i + 2] > 128 ? px[i + 1] > 128 ? "Y" : "R" : px[i + 1] > 128 ? "G" : "B";
+        }
+        return At(2, 2) + At(wide - 3, 2) + At(2, high - 3) + At(wide - 3, high - 3);
+    }
+
+    /// <summary>A JPEG with the EXIF data that says how it stands, right
+    /// behind its first two bytes.</summary>
+    static byte[] JpegWith(byte[] jpeg, int turn)
+    {
+        byte[] exif = { 0xFF, 0xE1, 0, 34, (byte)'E', (byte)'x', (byte)'i', (byte)'f', 0, 0,
+            (byte)'I', (byte)'I', 42, 0, 8, 0, 0, 0, 1, 0, 0x12, 0x01, 3, 0, 1, 0, 0, 0, (byte)turn, 0, 0, 0, 0, 0, 0, 0 };
+        return jpeg.AsSpan(0, 2).ToArray().Concat(exif).Concat(jpeg.AsSpan(2).ToArray()).ToArray();
+    }
+
+    /// <summary>A plain RGB TIFF that says how it stands.</summary>
+    static byte[] TiffWith(byte[] bgra, int width, int height, int turn)
+    {
+        using var file = new MemoryStream();
+        using var writer = new BinaryWriter(file);
+        int size = width * height * 3;
+        writer.Write(new byte[] { (byte)'I', (byte)'I', 42, 0 });
+        writer.Write(8 + size);
+        for (int i = 0; i < width * height; i++) writer.Write(new[] { bgra[i * 4 + 2], bgra[i * 4 + 1], bgra[i * 4] });
+        var entries = new (ushort Tag, int Value)[]
+        {
+            (256, width), (257, height), (258, 8), (259, 1), (262, 2), (273, 8), (274, turn), (277, 3), (278, height), (279, size),
+        };
+        writer.Write((ushort)entries.Length);
+        foreach (var (tag, value) in entries)
+        {
+            writer.Write(tag);
+            writer.Write((ushort)4);
+            writer.Write(1);
+            writer.Write(value);
+        }
+        writer.Write(0);
+        return file.ToArray();
     }
 
     /// <summary>PadForge's own text drawing for each keyboard screen and the

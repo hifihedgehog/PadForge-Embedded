@@ -432,5 +432,6 @@
   "MacroAction_TextBlock_Tooltip": "Ekri t\u00e8ks la tankou si se touch ki peze l\u00e8 makwo a mache. Yon karakt\u00e8 ki pa gen touch nan dispozisyon ki anba Dispozisyon klavye nan Param\u00e8t rete dey\u00f2. Liy nouvo yo peze Enter. Karakt\u00e8 tab ou kole yo peze Tab (si ou tape Tab isit la, ou pase nan pwochen chan an). Itilize Peze touch pou konbinezon touch.",
   "MacroAction_ProfileShortcut_Tooltip": "F\u00e8 sa yon rakousi pwofil f\u00e8: chaje yon pwofil ki gen non, pwochen an oswa anvan an, oswa etenn epi limen kontwol\u00e8 vity\u00e8l yo.",
   "Settings_ThemeAddTip": "Mete yon fichye t\u00e8m nan lis la. PadForge kenbe yon kopi li.",
+  "Colorway_AddTip": "Mete yon fichye konbinezon koul\u00e8 nan lis la. Ou ka lage youn sou imaj la tou. PadForge kenbe yon kopi li.",
   "AddController_VrNeedsSteamVr": "Bezwen SteamVR."
 }

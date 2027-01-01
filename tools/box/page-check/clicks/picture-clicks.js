@@ -5,17 +5,19 @@
 // (web/kbm-preview.js, KBMPreviewView.xaml.cs 237-1049 at 068605b91). The run makes each
 // controller with no device, as Add a Controller's tiles make one, with the
 // real mouse over the pictures, and deletes each at its end. args.part takes
-// one part alone: flat, touch, valve, raw or kbm. What it checks:
+// one part alone: flat, touch, valve, turned, raw or kbm. What it checks:
 // - The control under the pointer shows it: a button its press art at 0.4, a
 //   trigger its whole art, a stick the half or the middle a click would take,
-//   a touchpad its click, a raw control its edge and a direction its arrow, a
-//   key its edge.
+//   which lies on the cap and moves with it, a touchpad its click, a raw
+//   control its edge and a direction its arrow, a key its edge.
 // - A click asks once to record, for the row the control stands for, a stick's
 //   middle, halves and ends included. The bar names the row, and the ring
 //   stands around the control.
 // - Leaving a control puts its art back at rest.
 // - The control whose row records flashes, on and off, and rests after.
-// - A finger on a touchpad shows its dot, inside the pad.
+// - A finger on a touchpad shows its dot, inside the pad. On the pads of the
+//   2026 Steam Controller, which lie at an angle, it runs along their edges,
+//   and a finger in a corner stands in the pad's corner.
 // - What a slot sends lights on the Keyboard + Mouse picture.
 // - A click on the picture beside its controls lets go of the pick.
 // The recordings, the touches and the keys sent are change messages handed to
@@ -225,13 +227,36 @@
         if (Object.keys(shapes).length !== 5) fail("the stick showed " + Object.keys(shapes).length + " parts for 5 places");
         await rest(function () { return cap.style.display === "none"; });
         if (cap.style.display !== "none") fail("the stick's cap stays after the pointer");
+
+        // The stick held over: the part moves as far as the cap does.
+        B.step("the stick held over");
+        var ring = d.art("LeftThumbRing");
+        async function both() {
+            await rest();
+            var p = placeOn(pick("LeftThumbRing"), 0.5, 0.5, "the left stick");
+            await B.mouse("mouseMoved", p.x, p.y, 0);
+            await B.mouse("mouseMoved", p.x + 0.5, p.y, 0);
+            await B.waitFor(function () { return cap.style.display !== "none"; }, 2000, "the left stick's part");
+            return [ring, cap].map(function (e) { var r = e.getBoundingClientRect(); return [r.left, r.top]; });
+        }
+        var still = await both();
+        tell("RawThumbLX", 32767);
+        tell("RawThumbLY", -32767);
+        await B.waitFor(function () { return ring.getBoundingClientRect().left > still[0][0] + 1; }, 3000, "the cap held over");
+        var over = await both(), went = over.map(function (p, i) { return [p[0] - still[i][0], p[1] - still[i][1]]; });
+        tell("RawThumbLX", 0);
+        tell("RawThumbLY", 0);
+        if (!(went[0][0] > 1 && went[0][1] > 1)) fail("the cap held right and down went " + went[0].map(function (v) { return v.toFixed(1); }).join(", "));
+        if (Math.abs(went[0][0] - went[1][0]) > 0.6 || Math.abs(went[0][1] - went[1][1]) > 0.6)
+            fail("the cap went " + went[0].map(function (v) { return v.toFixed(1); }).join(", ") + " and its part " + went[1].map(function (v) { return v.toFixed(1); }).join(", "));
+        await rest(function () { return cap.style.display === "none"; });
         await press(pick("DPadUp"), [0.5, 0.4], "DPadUp", null, "the D-pad's up");
 
         await flashes("ButtonA", function () { return strength(a) > 0.5 ? 1 : 0; }, "A");
         await flashes("LeftTrigger", function () { return getComputedStyle(lt).clipPath === "none" ? 1 : 0; }, "the left trigger");
         await flashes("LeftThumbAxisXNeg", function () { return cap.style.display !== "none" ? 1 : 0; }, "the left stick");
         await letsGo();
-        out.notes.push("2D view: " + have.length + " controls, " + traced + " outlines, 8 clicks asked for their rows, 5 parts of the stick, 3 flashes");
+        out.notes.push("2D view: " + have.length + " controls, " + traced + " outlines, 8 clicks asked for their rows, 5 parts of the stick, which move with its cap, 3 flashes");
         await drop();
     }
 
@@ -281,6 +306,48 @@
         var paddle = map.toRaw("ButtonA", P().ProfileId), a = d.art("ButtonA");
         await flashes(paddle, function () { return strength(a) > 0.5 ? 1 : 0; }, "A by its raw row");
         out.notes.push("two pads: each pad's click asked for its raw row, and A flashed by its raw row");
+        await drop();
+    }
+
+    // -- Two pads that lie at an angle: a 2026 Steam Controller --
+    async function turnedPart() {
+        await make("Extended", "steam-controller-2");
+        await flat();
+        var d = await drawingOf(), dots = all(".pv-stage .flat-finger"), near = 0, corners = 0;
+        function told(i, x, y) { tell("TouchpadFinger" + i + "X", x); tell("TouchpadFinger" + i + "Y", y); }
+        function dotAt(i) { return { x: +dots[i].getAttribute("cx"), y: +dots[i].getAttribute("cy") }; }
+        B.step("the fingers on the pads at an angle");
+        for (var i = 0; i < 2; i++) {
+            var side = ["Left", "Right"][i], pad = list(d.layout.overlays).filter(function (o) { return o.target === side + "Touchpad"; })[0], frame = pad && pad.frame;
+            if (!frame || !(Math.abs(frame.angle) > 5)) fail("the layout gives the " + side.toLowerCase() + " pad no turn");
+            if (!(i ? frame.angle < 0 : frame.angle > 0)) fail("the " + side.toLowerCase() + " pad is turned by " + frame.angle);
+            // The browser's own turn about the pad's middle.
+            var place = new DOMMatrix().translate(frame.cx, frame.cy).rotate(frame.angle).scale(frame.w, frame.h).translate(-0.5, -0.5);
+            tell("TouchpadFinger" + i + "Down", true);
+            var inner = [[0.5, 0.5], [0.15, 0.5], [0.85, 0.5], [0.5, 0.15], [0.5, 0.85], [0.3, 0.3], [0.7, 0.7]];
+            for (var k = 0; k < inner.length; k++) {
+                var want = place.transformPoint({ x: inner[k][0], y: inner[k][1] });
+                told(i, inner[k][0], inner[k][1]);
+                await B.waitFor(function () { var p = dotAt(i); return shown(dots[i]) && Math.hypot(p.x - want.x, p.y - want.y) < 1.5; }, 3000,
+                    "the " + side.toLowerCase() + " pad's finger at " + inner[k].join() + ", " + Math.round(want.x) + "," + Math.round(want.y) + " in the drawing");
+                near++;
+            }
+            // A corner of the reading is off the rounded pad, and the dot is
+            // pulled toward the middle until it stands on it.
+            for (k = 0; k < 4; k++) {
+                var u = k % 2, v = k >> 1, corner = place.transformPoint({ x: u, y: v }), shape = pick(side + "Touchpad"), edge = 12;
+                told(i, u, v);
+                await B.sleep(200);
+                var p = dotAt(i), off = Math.hypot(p.x - corner.x, p.y - corner.y);
+                var on = [[0, 0], [edge, 0], [-edge, 0], [0, edge], [0, -edge]].some(function (o) { return shape.isPointInFill(new DOMPoint(p.x + o[0], p.y + o[1])); });
+                if (!on) fail("the " + side.toLowerCase() + " pad's finger at " + u + "," + v + " stands off the pad");
+                if (off > 0.2 * frame.w) fail("the " + side.toLowerCase() + " pad's finger at " + u + "," + v + " stands " + Math.round(off) + " from that corner");
+                corners++;
+            }
+            tell("TouchpadFinger" + i + "Down", false);
+        }
+        await B.waitFor(function () { return dots.every(function (e) { return e.style.display === "none"; }); }, 3000, "the dots gone");
+        out.notes.push("two pads at an angle: " + near + " places along their edges and " + corners + " corners stand where the pad's turn puts them");
         await drop();
     }
 
@@ -387,7 +454,7 @@
         await drop();
     }
 
-    var PARTS = { flat: flatPart, touch: touchPart, valve: valvePart, raw: rawPart, kbm: kbmPart };
+    var PARTS = { flat: flatPart, touch: touchPart, valve: valvePart, turned: turnedPart, raw: rawPart, kbm: kbmPart };
     try {
         if (!B || !M || !S || !window.BoxModel3D || !window.BoxNintendoMap) fail("the kit, the page's model, the shell, the models or the Nintendo map is missing");
         B.deadline(args.limitMs || 250000);

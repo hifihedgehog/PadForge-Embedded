@@ -1,6 +1,6 @@
 // Checks what a box with no strip device can show of the LED Strips card
 // (pages/pad-lights.js, ledStripsCard and stripRow, PadPage.xaml
-// 12449-12486) and the clear button the card's NumberBox brings to the
+// 12457-12494) and the clear button the card's NumberBox brings to the
 // shared one (controls/controls.js, kinds.NumberBox with data-clear). The
 // card itself shows only for a lit device whose map lists strips, and the
 // box lists no HID collections, so no row is
@@ -10,7 +10,7 @@
 // before. What it checks:
 // - The controller's device facts carry ledStripsCard, false, as the box's
 //   SyncLedStripsCard leaves its card with no strips to show
-//   (PadPage.xaml.cs 5810-5824), its LedStrips holds no rows, and its
+//   (PadPage.xaml.cs 5821-5835), its LedStrips holds no rows, and its
 //   device config offers ResetLedStripCountsCommand, read on a fresh
 //   connection as well. A controller with no device has no Lights & Sound
 //   section to open.

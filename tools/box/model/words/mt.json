@@ -432,5 +432,6 @@
   "MacroAction_TextBlock_Tooltip": "Jittajpja t-test b\u0127ala tasti meta ja\u0127dem il-makro. Karattru li m'g\u0127andux tasta fit-tqassim mag\u0127\u017cul ta\u0127t Tqassim tat-tastiera fil-pa\u0121na Settings jit\u0127alla barra. Linja \u0121dida tag\u0127fas Enter. Karattri tab imwa\u0127\u0127la jag\u0127fsu Tab (jekk tittajpja Tab hawn tmur g\u0127all-qasam li jmiss). U\u017ca G\u0127afsa ta' tast g\u0127al kombinazzjonijiet ta' tasti.",
   "MacroAction_ProfileShortcut_Tooltip": "Jag\u0127mel dak li jag\u0127mel shortcut tal-profil: jg\u0127abbi profil bl-isem, li jmiss jew li \u0121ej qabel, jew jitfi u jixg\u0127el il-kontrolluri virtwali.",
   "Settings_ThemeAddTip": "Elenka fajl ta' tema. PadForge i\u017comm kopja tieg\u0127u.",
+  "Colorway_AddTip": "Elenka fajl ta' kombinazzjoni tal-kuluri. Tista' wkoll titlaq wie\u0127ed fuq l-istampa. PadForge i\u017comm kopja tieg\u0127u.",
   "AddController_VrNeedsSteamVr": "Je\u0127tie\u0121 SteamVR."
 }

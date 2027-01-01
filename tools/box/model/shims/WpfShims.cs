@@ -568,7 +568,7 @@ namespace System.Windows
         public List<Window> Windows { get; } = new();
         /// <summary>WPF's GetResourceStream for PadForge's Resource files,
         /// which only the web controller reads on the box
-        /// (WebControllerServer.cs 2404-2455). The box carries the 2D models
+        /// (WebControllerServer.cs 2412-2463). The box carries the 2D models
         /// in the art folder beside its page, under img/ by their paths
         /// (PageServer.AssetsRoot, tools/box-install/payload.sh), and the
         /// others it needs in its own assembly as PadForge.Resource.PATH
@@ -611,7 +611,7 @@ namespace System.Windows.Markup
 {
     /// <summary>XamlParseException.cs 31-192, which WPF throws when XAML fails
     /// to load. PadForge's crash log adds its file and line (App.xaml.cs
-    /// 689-696). The box loads no XAML, so none is thrown.</summary>
+    /// 695-702). The box loads no XAML, so none is thrown.</summary>
     [BoxModel.WpfShim]
     public class XamlParseException : SystemException
     {
@@ -1095,6 +1095,7 @@ namespace System.Windows
             return new Rect(l, t, Math.Max(a.Right, b.Right) - l, Math.Max(a.Bottom, b.Bottom) - t);
         }
         public void Union(Rect r) => this = Union(this, r);
+        public void Union(Point p) => Union(new Rect(p, p));
         public static Rect Intersect(Rect a, Rect b)
         {
             if (!a.IntersectsWith(b)) return Empty;
@@ -1166,7 +1167,7 @@ namespace System.Windows
         public Uri Source { get; set; }
         public IEnumerator GetEnumerator() => _items.GetEnumerator();
 
-        // ThemeManager.cs 305-338 holds a change between BeginInit and EndInit
+        // ThemeManager.cs 289-322 holds a change between BeginInit and EndInit
         // so the elements hear of it once. The box's dictionary tells no
         // element of a change, so there is nothing to hold back.
         public void BeginInit() { }
@@ -2147,6 +2148,23 @@ namespace System.Windows.Media.Media3D
 {
     [BoxModel.WpfShim]
     public abstract class Visual3D : DependencyObject { }
+
+    /// <summary>Rect3D (PresentationCore/System/Windows/Media3D/Rect3D.cs,
+    /// dotnet/wpf): a corner and three sizes. The empty one has sizes below
+    /// zero.</summary>
+    [BoxModel.WpfShim]
+    public readonly struct Rect3D(double x, double y, double z, double sizeX, double sizeY, double sizeZ)
+    {
+        public static Rect3D Empty { get; } = new(double.PositiveInfinity, double.PositiveInfinity, double.PositiveInfinity,
+            double.NegativeInfinity, double.NegativeInfinity, double.NegativeInfinity);
+        public bool IsEmpty => sizeX < 0;
+        public double X => x;
+        public double Y => y;
+        public double Z => z;
+        public double SizeX => sizeX;
+        public double SizeY => sizeY;
+        public double SizeZ => sizeZ;
+    }
 }
 
 namespace System.Windows.Data

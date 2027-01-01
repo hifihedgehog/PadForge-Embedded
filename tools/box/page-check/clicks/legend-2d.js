@@ -1,6 +1,6 @@
 // Clicks the 2D view's legend and its Mapping Annotations toggle on the
 // controller page (pages/pad-mappings.js, legendToggle, rebuildLegend,
-// layoutLegend and lightLegend, ControllerModel2DView.xaml 43-49 and
+// layoutLegend and lightLegend, ControllerModel2DView.xaml 46-53 and
 // .Annotations.cs) on a board, with tools/linux-probe's uinput-series.c
 // running with pulse and sweep, so A goes down and up every half second
 // and the left stick's X sweeps. The run makes an Xbox controller driven

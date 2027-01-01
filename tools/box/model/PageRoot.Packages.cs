@@ -1,11 +1,11 @@
-// The Sound Packages and Icon Packages cards (PadPage.xaml 13546-13583 and
-// 17548-17602): the registries they list, with Add, Create and Remove. On
+// The Sound Packages and Icon Packages cards (PadPage.xaml 13554-13591 and
+// 17556-17610): the registries they list, with Add, Create and Remove. On
 // Windows a package is a file the user keeps where they choose, and the
 // registry names its path (SoundPackageManager.cs 9-27). On the box the
 // user's file comes from the page, so the box keeps it beside the program,
 // the place PadForge's own words give for packages that stay portable
-// (Pad_Audio_Packages_Desc, Strings.resx 4468) and where it lands a
-// profile's bundled packages (ProfileTransfer.cs 264-279), and registers
+// (Pad_Audio_Packages_Desc, Strings.resx 4756) and where it lands a
+// profile's bundled packages (ProfileTransfer.cs 278-293), and registers
 // it there. Create writes the new package there as well, registers it, and
 // hands the page a copy, as a save dialog's file goes to the page
 // (Transfers.cs). The pictures, icons and sounds that a setting names by
@@ -29,14 +29,14 @@ public sealed partial class PageRoot
 {
     /// <summary>The packages each card lists, as RefreshSoundPackages and
     /// RefreshIconPackages hand them to the cards' lists (PadPage.xaml.cs
-    /// 3127-3132 and 3190-3195).</summary>
+    /// 3138-3143 and 3201-3206).</summary>
     public IReadOnlyList<SoundPackageManager.PackageRef> SoundPackages => SoundPackageManager.Packages;
     public IReadOnlyList<IconPackageManager.PackageRef> IconPackages => IconPackageManager.Packages;
 
     partial void WirePackages()
     {
         // The page's lists follow each registry, as PadPage's do
-        // (PadPage.xaml.cs 557-562, 3121-3132 and 3184-3195).
+        // (PadPage.xaml.cs 568-573, 3132-3143 and 3195-3206).
         SoundPackageManager.RegistryChanged += (_, _) => Raise(nameof(SoundPackages));
         IconPackageManager.RegistryChanged += (_, _) => Raise(nameof(IconPackages));
     }
@@ -103,6 +103,11 @@ public sealed partial class PageRoot
     /// (SoundPackageManager.cs 355 and IconPackageManager.cs 430).</summary>
     static string ProgramFolder => AppDomain.CurrentDomain.BaseDirectory;
 
+    /// <summary>The whole path of a theme or a shell PadForge lists, which
+    /// it stores relative to its own folder when it lies there
+    /// (ListedFiles.cs, FullPath).</summary>
+    internal static string ListedPath(string stored) => Path.GetFullPath(stored, Path.GetFullPath(ProgramFolder));
+
     /// <summary>The folder in it for the pictures, icons and sounds that a
     /// setting names. Each is a copy the box made for that setting, and a
     /// setting that takes another file, or goes, leaves its copy behind, which
@@ -112,11 +117,11 @@ public sealed partial class PageRoot
     /// <summary>A free path beside the program for a file of that name:
     /// the name itself, else the name with " (2)" and up before its
     /// extension, as ProfileTransfer lands a package (ProfileTransfer.cs
-    /// 497-505).</summary>
+    /// 511-519).</summary>
     static string FreePath(string fileName) => Transfers.FreePath(ProgramFolder, fileName);
 
     /// <summary>Keeps an uploaded file in a folder, the program's for a
-    /// package or a theme and <see cref="KeptFolder"/> for the rest, under
+    /// package, a theme or a shell and <see cref="KeptFolder"/> for the rest, under
     /// its own stem and the extension of its kind, as ProfileTransfer lands
     /// only a package-named file beside the program (ProfileTransfer.cs
     /// 265-276 at b09a9a31c), so no upload takes a program file's name or kind. That is
@@ -163,14 +168,15 @@ public sealed partial class PageRoot
     internal static void SweepKept(string folder, string settings, Action<string> log) =>
         Sweep(folder, _ => true, settings, "pictures, icons and sounds", log);
 
-    /// <summary>Deletes the packages and theme files beside the settings that
+    /// <summary>Deletes the packages, themes and shells beside the settings that
     /// no list and no setting names, by <see cref="SweepKept"/>'s rule. On
     /// Windows a package taken off the list stays in the user's folder. Here
     /// nobody could open that folder, and the file would take its place on
     /// the card for good.</summary>
     internal static void SweepPackages(string folder, string settings, Action<string> log) =>
         Sweep(folder, file => Path.GetExtension(file).ToLowerInvariant() is SoundPackageManager.FileExtension
-            or IconPackageManager.FileExtension or PadForge.Common.Themes.ThemeFile.Extension, settings, "packages and themes", log);
+            or IconPackageManager.FileExtension or PadForge.Common.Themes.ThemeFile.Extension or PadForge.Common.Shells.ShellFile.Extension,
+            settings, "packages, themes and shells", log);
 
     static void Sweep(string folder, Func<string, bool> ours, string settings, string what, Action<string> log)
     {

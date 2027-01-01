@@ -1,6 +1,6 @@
 // The controller views' colorway pickers on the page's root. Both of
 // PadForge's views write the pad's one colorway store through
-// SetModelAppearance (PadViewModel.cs 7390-7407), the 3D view from its
+// SetModelAppearance (PadViewModel.cs 7420-7438), the 3D view from its
 // model's list and the 2D view from Controller2DColorways. The page's 3D
 // view reads its list from the packed models, which are built from the model
 // classes the box does not compile. Its 2D view reads Controller2DColorways,
@@ -21,18 +21,19 @@ public sealed partial class PageRoot
 
     partial void ConfigureColorways(GraphWriter gw)
     {
-        // A colorway picked in either view (AppearancePicker_SelectionChanged,
-        // ControllerModel2DView.xaml.cs 259-268, ControllerModelView.xaml.cs
-        // 329-338), and either view's reset, which picks the first
-        // (ResetAppearance_Click, DialogSettingResets.cs 155 and 160): the
-        // pad's SetModelAppearance with the view's family and the id of the
-        // colorway picked in the view's list. arg: {"family", "id"}. An id
-        // or a family that would split the store's "family=id" pairs is
-        // passed by: no list of PadForge's holds one.
+        // A colorway picked in either view, whose pickers both belong to a
+        // ColorwayMenu (Picker_SelectionChanged, ColorwayMenu.xaml.cs 151-156),
+        // and either view's reset, which picks the controller's own look
+        // (ResetAppearance_Click, DialogSettingResets.cs 155 and 160):
+        // the pad's SetModelAppearance with the view's family and the id of
+        // the colorway or of the shell picked in the view's list. arg:
+        // {"family", "id"}. A family that would split the store's "family=id"
+        // pairs is passed by, since no list of PadForge's holds one. A shell
+        // file's id holds its path, whose signs PadForge's store escapes.
         Add(gw, typeof(PadViewModel), "AppearancePicker_SelectionChanged", (o, a, _) =>
         {
             string family = StringOf(a, "family"), id = StringOf(a, "id");
-            if (StorePart(family) && StorePart(id)) ((PadViewModel)o).SetModelAppearance(family, id);
+            if (StorePart(family) && id != null) ((PadViewModel)o).SetModelAppearance(family, id);
         });
     }
 
@@ -42,7 +43,7 @@ public sealed partial class PageRoot
 /// <summary>The 2D view's colorway sets, for the page's 2D view, which
 /// takes the set of the art folder it draws and the colorway the pad's
 /// store names in it, as ControllerModel2DView does (EnsureModel and
-/// BuildCanvas, ControllerModel2DView.xaml.cs 199-226 and 352-368). One
+/// BuildCanvas, ControllerModel2DView.xaml.cs 236-265 and 370-383). One
 /// entry for each art folder under img/2DModels beside the page
 /// (PageServer.AssetsRoot) that Controller2DColorways.For gives a set
 /// (Controller2DColorways.cs 120-129).</summary>
@@ -50,7 +51,11 @@ public sealed class Colorways2DRoot
 {
     static readonly Lazy<IReadOnlyList<Colorway2DFolder>> s_folders = new(Read);
 
-    public IReadOnlyList<Colorway2DFolder> Folders => s_folders.Value;
+    public IReadOnlyList<Colorway2DFolder> Folders => Art;
+
+    /// <summary>The same folders, for the colorways each one offers
+    /// (ShellsShown.Drawn).</summary>
+    internal static IReadOnlyList<Colorway2DFolder> Art => s_folders.Value;
 
     static IReadOnlyList<Colorway2DFolder> Read()
     {

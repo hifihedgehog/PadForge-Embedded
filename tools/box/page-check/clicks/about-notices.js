@@ -35,7 +35,7 @@
         if (keys.slice().sort().join("|") !== keys.join("|")) throw new Error("the credits are not in the order of their names");
         texts(document, "#page-about .about-credit-desc").forEach(function (d) { if (/\.dll/.test(d)) throw new Error("a credit names a file for Windows: " + d); });
         [["Zergatul.Obs.InputOverlay", "MIT"], ["Aurebesh font", "OFL-1.1"], ["Chromium", "BSD 3-Clause"],
-            ["SDL3", "zlib"], ["HIDMaestro", "MIT"], ["Monado", "BSL-1.0"], ["HIDAPI", "BSD-style"], ["OpenVR API", "BSD 3-Clause"], ["pcsc-sharp", "BSD 2-Clause"], ["FFmpeg", "LGPL-2.1-or-later"], [".NET 10", "MIT"]].forEach(function (want) {
+            ["SDL3", "zlib"], ["HIDMaestro", "MIT"], ["Monado", "BSL-1.0"], ["HIDAPI", "BSD-style"], ["OpenVR API", "BSD 3-Clause"], ["pcsc-sharp", "BSD 2-Clause"], ["FFmpeg", "LGPL-2.1-or-later"], [".NET 10", "MIT"], ["Colorways", "Copyrighted"]].forEach(function (want) {
             var row = Array.prototype.filter.call(document.querySelectorAll("#page-about .about-credit-row"), function (r) { return texts(r, ".about-credit-name")[0] === want[0]; })[0];
             if (!row) throw new Error(want[0] + " has no row");
             if (texts(row, ".about-chip")[0] !== want[1]) throw new Error(want[0] + "'s chip does not read " + want[1]);

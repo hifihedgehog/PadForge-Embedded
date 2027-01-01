@@ -432,5 +432,6 @@
   "MacroAction_TextBlock_Tooltip": "Escribe el texto como pulsaciones de teclas cuando se ejecuta la macro. Se omite un car\u00e1cter que no tenga tecla en la distribuci\u00f3n elegida en \u00abDistribuci\u00f3n del teclado\u00bb, dentro de Configuraci\u00f3n. Los saltos de l\u00ednea pulsan Intro. Las tabulaciones pegadas pulsan Tab (la tecla Tab aqu\u00ed pasa al campo siguiente). Para combinaciones de teclas usa \u00abPresionar tecla\u00bb.",
   "MacroAction_ProfileShortcut_Tooltip": "Hace lo que hace un atajo de perfil: carga un perfil con nombre, el siguiente o el anterior, o apaga y enciende los mandos virtuales.",
   "Settings_ThemeAddTip": "A\u00f1ade un archivo de tema a la lista. PadForge guarda una copia.",
+  "Colorway_AddTip": "A\u00f1ade un archivo de combinaci\u00f3n de colores a la lista. Tambi\u00e9n puede soltar uno sobre la imagen. PadForge guarda una copia.",
   "AddController_VrNeedsSteamVr": "Requiere SteamVR."
 }

@@ -510,7 +510,7 @@
         if (!(page.settings && page.settings.Use2DControllerView === true) && models && models.supported()) {
             var folders = models.assetFolders(ctl.PresetId, type);
             if (type === "Xbox" || type === "PlayStation" || ((type === "Nintendo" || type === "Extended") && folders.dedicated)) {
-                var key = models.colorwayKey(folders.name3D, ctl.Finishes);
+                var key = models.colorwayKey(folders.name3D, ctl.Finishes, ctl.PresetId);
                 // The colorways' list, which names the bundle, is on its way.
                 if (key === null) return { kind: "wait", key: "" };
                 if (!noModel[key]) return { kind: "3d", key: key };
@@ -936,10 +936,11 @@
     // keeps the dialog inside the browser's window, which has no screen
     // around it to drag the dialog onto. Where the 64 would leave 200 or
     // less, as on a small phone on its side, the dialog has all the height.
+    // v.tallest is the markup's MaxHeight for a dialog that has one.
     function placeDialog(v, center) {
         var f = v.frame, vw = document.documentElement.clientWidth, vh = document.documentElement.clientHeight;
         var cap = vh - 64;
-        f.style.maxHeight = (cap > 200 ? cap : vh) + "px";
+        f.style.maxHeight = Math.min(cap > 200 ? cap : vh, v.tallest || Infinity) + "px";
         var w = f.offsetWidth, tall = f.offsetHeight;
         if (center) {
             v.left = (vw - w) / 2;
@@ -2283,6 +2284,9 @@
                 page.follows.push(m.on(s, "Use2DControllerView", drawPictures));
             }
         }
+        // A shell file changed: the cards that show one get new pictures
+        // (MainWindow.xaml.cs 567-573).
+        if (m && root && root.$id !== undefined) page.follows.push(m.on(root, "Shells", drawPictures));
         fill();
         followWays(root);
         var pv = root && root.ProfilesPage;

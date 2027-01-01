@@ -432,5 +432,6 @@
   "MacroAction_TextBlock_Tooltip": "Tik die teks as sleutelaanslagen wanneer die makro loop. Karakters wat geen sleutel het in die uitleg onder Sleutelborduitleg in Instellings nie, word weggelaat. Nuwe re\u00ebls druk Enter. Geplakte tabkarakters druk Tab (as jy hier Tab tik, spring dit na die volgende veld). Gebruik Sleuteldruk vir sleutelkombinasies.",
   "MacroAction_ProfileShortcut_Tooltip": "Doen wat \u2019n profielkortpad doen: laai \u2019n benoemde profiel, die volgende een of die vorige een, of skakel die virtuele controllers af en aan.",
   "Settings_ThemeAddTip": "Lys 'n temal\u00eaer. PadForge hou 'n kopie daarvan.",
+  "Colorway_AddTip": "Lys 'n kleurstell\u00eaer. Jy kan ook een op die prent los. PadForge hou 'n kopie daarvan.",
   "AddController_VrNeedsSteamVr": "Vereis SteamVR."
 }

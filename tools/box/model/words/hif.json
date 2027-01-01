@@ -419,5 +419,6 @@
   "Box_Import_OwnKeyboard": "Jon cheez ii device me connect hai, uu khaali jahan map hai wahin computer tak pahunche hai.",
   "MacroAction_TextBlock_Tooltip": "Macro chale pe text ke keystroke ke rakam type kare hai. Settings me Keyboard layout ke niche jon layout hai, usme jon character ke key nai hai uu chhorr dewa jaae hai. Nayi line Enter dabaawe hai. Paste karaa tab character Tab dabaawe hai (hian Tab type kare se agla field pe jaawe hai). Key combo ke liye Key dabao use karo.",
   "Settings_ThemeAddTip": "Ek theme file list karo. PadForge iske ek copy rakhe hai.",
+  "Colorway_AddTip": "Ek colorway file list karo. Aap ek file ke picture pe drop bhi kare sakta. PadForge iske ek copy rakhe hai.",
   "AddController_VrNeedsSteamVr": "SteamVR chahi."
 }

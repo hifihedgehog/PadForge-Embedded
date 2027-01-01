@@ -1,5 +1,5 @@
 // The look in force on the box, which the page draws in. PadForge puts a look
-// on in one place, ThemeManager.Apply (ThemeManager.cs 296-347): WPF UI's
+// on in one place, ThemeManager.Apply (ThemeManager.cs 280-328): WPF UI's
 // theme for the pick, EmberTheme's colors over it and a theme file's over
 // those, then Applied. On Windows every element that takes a color by its key
 // (DynamicResource) draws again then. The page's sheets take the same keys as
@@ -8,7 +8,7 @@
 // sets its variables from them (web/shell/look.js). A look is one value, read
 // when ThemeManager raises Applied, which the root sends as one change
 // (PageRoot.Look): PadForge puts the whole look on as one change
-// (ThemeManager.cs 305-338), and the page draws no step between two looks.
+// (ThemeManager.cs 289-322), and the page draws no step between two looks.
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -37,7 +37,7 @@ public sealed class PageLook
 
     /// <summary>The theme WPF UI has on (Dark, Light or HighContrast), which
     /// decides whether PadForge's window shows its steel ground
-    /// (MainWindow.xaml.cs 8131-8138).</summary>
+    /// (MainWindow.xaml.cs 8139-8146).</summary>
     public string Theme { get; init; }
 
     /// <summary>Every color and brush the application's resources hold, by
@@ -48,7 +48,7 @@ public sealed class PageLook
     public IList<LookColor> Colors { get; init; }
 
     /// <summary>The address of the picture ThemeBackdrop shows under every
-    /// page, ThemeManager.Picture (ThemeManager.cs 80, ThemeBackdrop.cs 86
+    /// page, ThemeManager.Picture (ThemeManager.cs 102, ThemeBackdrop.cs 86
     /// and 114), or null for none. That is the picture of the theme in
     /// force, which ThemeFile decodes from the bytes its file holds
     /// (ThemeFile.cs 51 and 75-86). The box decodes it too
@@ -57,7 +57,7 @@ public sealed class PageLook
     /// browser decodes them, as it does for the gallery's tiles
     /// (ThemeGallery.cs, ThemePictures). A picture the builder has just
     /// composed and not written to a file (ThemeBuilderDialog.xaml.cs
-    /// 591-601, ThemeFile.cs 88-96) goes out as the box composed it
+    /// 594-604, ThemeFile.cs 88-96) goes out as the box composed it
     /// (PagePictures.cs). A picture only a decoder of Windows' takes, such
     /// as a TIFF, has no address. A kept game look's picture is read from
     /// its stored bytes (GameLooks.cs 123-136).</summary>

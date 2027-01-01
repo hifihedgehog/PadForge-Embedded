@@ -81,6 +81,8 @@
          box under this name (shims/WpfShims.cs). -->
     <EmbeddedResource Include="$(PadForgeRoot)/PadForge.App/Resources/PadForge-icon.png" LogicalName="PadForge.Resource.Resources/PadForge-icon.png" WithCulture="false" />
     <EmbeddedResource Include="$(PadForgeRoot)/PadForge.App/Resources/Themes/*.pftheme" LogicalName="PadForge.Themes.%(Filename)%(Extension)" />
+    <EmbeddedResource Include="$(PadForgeRoot)/PadForge.App/Resources/Shells/*.pfshell" LogicalName="PadForge.Shells.%(Filename)%(Extension)" WithCulture="false" />
+    <EmbeddedResource Include="$(PadForgeRoot)/PadForge.App/Resources/Shells/catalog.json" LogicalName="PadForge.Shells.catalog.json" WithCulture="false" />
     <!-- PadForge's license and third-party notices, which PadForge carries
          inside its program under this name (PadForge.App.csproj 237). The
          payload carries the same file in notices/ (box-install/NOTICES). -->

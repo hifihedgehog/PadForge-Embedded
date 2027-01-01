@@ -432,5 +432,6 @@
   "MacroAction_TextBlock_Tooltip": "Kad makross tiek izpild\u012bts, ieraksta tekstu k\u0101 tausti\u0146sitienus. Rakstz\u012bme, kurai nav tausti\u0146a izk\u0101rtojum\u0101, kas izv\u0113l\u0113ts zem \u201eTastat\u016bras izk\u0101rtojums\u201d sada\u013c\u0101 \u201eIestat\u012bjumi\u201d, tiek izlaista. Jaunas rindas nospie\u017e Enter. Iel\u012bm\u0113tas tabul\u0113\u0161anas rakstz\u012bmes nospie\u017e Tab (nospie\u017eot Tab \u0161eit, notiek p\u0101reja uz n\u0101kamo lauku). Tausti\u0146u kombin\u0101cij\u0101m izmantojiet \u201eTausti\u0146a nospie\u0161ana\u201d.",
   "MacroAction_ProfileShortcut_Tooltip": "Veic to pa\u0161u, ko profila sa\u012bsne: iel\u0101d\u0113 nor\u0101d\u012btu profilu, n\u0101kamo vai iepriek\u0161\u0113jo profilu, vai izsl\u0113dz un iesl\u0113dz virtu\u0101los kontrollerus.",
   "Settings_ThemeAddTip": "Pievienojiet sarakstam mot\u012bva failu. PadForge glab\u0101 t\u0101 kopiju.",
+  "Colorway_AddTip": "Pievienojiet sarakstam kr\u0101sojuma failu. Varat ar\u012b ievilkt to att\u0113l\u0101. PadForge glab\u0101 t\u0101 kopiju.",
   "AddController_VrNeedsSteamVr": "Nepiecie\u0161ams SteamVR."
 }

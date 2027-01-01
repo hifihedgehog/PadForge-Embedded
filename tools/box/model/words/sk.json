@@ -432,5 +432,6 @@
   "MacroAction_TextBlock_Tooltip": "Pri spusten\u00ed makra nap\u00ed\u0161e text ako stla\u010denia kl\u00e1vesov. Znak, ktor\u00fd nem\u00e1 kl\u00e1ves v rozlo\u017een\u00ed vybranom pod Rozlo\u017eenie kl\u00e1vesnice v \u010dasti Nastavenia, sa vynech\u00e1. Nov\u00e9 riadky stla\u010dia Enter. Prilepen\u00e9 tabul\u00e1tory stla\u010dia Tab (stla\u010denie kl\u00e1vesu Tab tu presunie kurzor na \u010fal\u0161ie pole). Na kombin\u00e1cie kl\u00e1vesov pou\u017eite Stla\u010denie kl\u00e1vesu.",
   "MacroAction_ProfileShortcut_Tooltip": "Vykon\u00e1 to, \u010do skratka profilu: na\u010d\u00edta pomenovan\u00fd profil, nasleduj\u00faci alebo predch\u00e1dzaj\u00faci, alebo vypne a zapne virtu\u00e1lne ovl\u00e1da\u010de.",
   "Settings_ThemeAddTip": "Zaradi\u0165 s\u00fabor mot\u00edvu do zoznamu. PadForge si uchov\u00e1 jeho k\u00f3piu.",
+  "Colorway_AddTip": "Zaradi\u0165 s\u00fabor farebn\u00e9ho prevedenia do zoznamu. M\u00f4\u017eete ho tie\u017e pretiahnu\u0165 na obr\u00e1zok. PadForge si uchov\u00e1 jeho k\u00f3piu.",
   "AddController_VrNeedsSteamVr": "Vy\u017eaduje SteamVR."
 }

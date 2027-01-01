@@ -1,7 +1,7 @@
 // Clicks the 3D view's legend and its Mapping Annotations toggle on the
 // controller page (viewer3d.js, setAnnotationsEnabled, rebuildAnnotations,
 // reprojectAnnotations and updateAnnotationChipLights,
-// ControllerModelView.xaml 73-81 and .Annotations.cs) on a board, with
+// ControllerModelView.xaml 77-85 and .Annotations.cs) on a board, with
 // tools/linux-probe's uinput-series.c
 // running with pulse and sweep, so A goes down and up every half second
 // and the left stick's X sweeps. The run makes an Xbox controller driven
@@ -76,7 +76,7 @@
         var want = have.slice();
         var button = document.querySelector(".pv-stage .model-corner-tools .pv-legend-toggle");
         if (!shown(button) || button.title !== "Mapping Annotations" || !button.classList.contains("on")) throw new Error("the toggle reads otherwise");
-        var row = Array.prototype.slice.call(document.querySelector(".model-corner-tools").children).filter(shown);
+        var row = Array.prototype.slice.call(document.querySelector(".model-corner-tools .pv-corner-buttons").children).filter(shown);
         if (row[row.length - 2] !== button || row[row.length - 1].textContent !== "Reset View") throw new Error("the toggle does not stand before Reset View");
         out.notes.push("chips " + have.length + " of " + sourced.length + " rows with a source");
 

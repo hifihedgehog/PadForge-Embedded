@@ -67,7 +67,7 @@
         if (!e) throw new Error("no " + what);
         return e;
     }
-    // Where a row's slider ends (PadPage.xaml 13072 to 13105). A typed value goes past it.
+    // Where a row's slider ends (PadPage.xaml 13080 to 13113). A typed value goes past it.
     function ends(row, what, min, max) {
         var s = one(row, "input[type=range]", what + "'s slider");
         if (+s.min !== min || +s.max !== max) throw new Error(what + "'s slider goes from " + s.min + " to " + s.max);

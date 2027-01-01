@@ -42,13 +42,13 @@ internal static class PlatformWords
         "Server_HttpsBindFailed", "Server_HttpsListenerRejected_Format",
         // The Pair dialog's DualShock 3 and Move step that registers the pad
         // with the system's Bluetooth, and the fault line for a refused
-        // access (Strings.resx 6137 and 6139, Ds3PairingService.cs 71 and
+        // access (Strings.resx 6427 and 6429, Ds3PairingService.cs 71 and
         // 700): on the box it is Linux's Bluetooth, BlueZ, that keeps the
         // record, and Linux that refuses (BoxPairing.cs).
         "Ds3Pair_Step_Register", "Ds3Pair_FaultAccess",
         // The Player Number dialog's line under its title, which names
         // Windows as what sees the port return as a new device (Strings.resx
-        // 1656, BlissBoxPlayerDialog.xaml 10): on the box it is Linux that
+        // 1944, BlissBoxPlayerDialog.xaml 10): on the box it is Linux that
         // lists the port anew (BlissBox.cs).
         "BlissBoxPlayer_Message",
         // Automation: a pipe the system refused, a program it did not name and
@@ -201,7 +201,7 @@ internal static class PlatformWords
         ["Plugins_Replay_Note"] = "Plays a problem recording back as the devices that made it, with the timing they had. They are " +
             "new devices, mapped as you or a profile map them.",
         ["PickSound_Subtitle"] = "The sound plays through the controller\u2019s speaker, or the device\u2019s when it has none.",
-        // A game look with no picture (Strings.resx 3682).
+        // A game look with no picture (Strings.resx 3970).
         ["Profile_GameLook_NoPicture"] = "The game\u2019s picture is not on this device.",
         // Remote Link's description, tile, pairing button, steps and title
         // (Strings.resx 1052, 449, 515, 517, 1060 at bb59658c8) and its refusal of an
@@ -222,7 +222,7 @@ internal static class PlatformWords
         ["Import_Tr_RemoteTarget"] = "reWASD sent this controller to another device through an adapter. PadForge uses it on " +
             "this device, and Remote Link sends it to another device running PadForge.",
         // Remote Link's other words for the device it pairs with (Strings.resx
-        // 571, 573, 1124-1125, 4550, 5827, 5841, 5844, 5850 and 5853). It is a
+        // 571, 573, 1124-1125, 4838, 6117, 6131, 6134, 6140 and 6143). It is a
         // PC or another box, so all of its words leave open which. The list
         // of paired devices has another title on a PC, so the refusal of an
         // assignment names the Remote Link page alone.
@@ -255,7 +255,7 @@ internal static class PlatformWords
         ["Ds3Pair_Instructions"] = "Connect the DualShock 3 with a USB cable, then click Pair. PadForge writes this device into the controller " +
             "and registers it. When it finishes, unplug the controller and press the PS button to connect over Bluetooth.",
         // The serial family's paragraph, which names Windows (Strings.resx
-        // 4723).
+        // 5011).
         ["SerialPair_Instructions"] = "This device cannot tell which controller is on a COM port. Pick the port and the controller, then add " +
             "it. PadForge opens that port from then on.",
         // The DJI family's, which names this PC (Strings.resx, DjiPair_Instructions).
@@ -307,8 +307,8 @@ internal static class PlatformWords
         ["Extras_Crosshair_Footer"] = "Crosshairs show at the center of the PC\u2019s picture. While this page is open, they also show " +
             "without a PC\u2019s picture. A macro can show or hide a crosshair by its number.",
         ["Box_Display_Own"] = "This device\u2019s own display",
-        // The Novint Falcon card (Strings.resx 6229-6233, 6237, 6239, 6243,
-        // 6244, 6250, 6259 and 6261). The box loads libdhd.so from Force Dimension's SDK for
+        // The Novint Falcon card (Strings.resx 6519-6523, 6527, 6529, 6533,
+        // 6534, 6540, 6549 and 6551). The box loads libdhd.so from Force Dimension's SDK for
         // Linux on aarch64, which the user downloads and chooses on the card
         // (PageRoot.Falcon.cs), where PadForge finds the dhd64.dll the SDK
         // installed on the PC. A Falcon needs no driver on the box
@@ -676,7 +676,7 @@ internal static class PlatformWords
         ["Box_Bluetooth_ConnectAsk_Format"] = "Let {0} connect to this device?",
         // The line over the editor of a slot's macros and menus while the box's
         // USB port has no room for its own keyboard and mouse (shims/BoxInput.cs).
-        // The first is PadForge's own sentence on motion (Strings.resx 6696)
+        // The first is PadForge's own sentence on motion (Strings.resx 6986)
         // said of keys, text and mouse input.
         ["Box_KeysHeld_Xbox"] = "An Xbox virtual controller keeps keys, text and mouse input from the computer. Pick a PlayStation or " +
             "Nintendo controller type to send them.",
@@ -702,7 +702,7 @@ internal static class PlatformWords
         ["Box_Layout"] = "Layout",
         ["Box_Layout_Alone"] = "Gamepad interface alone",
         ["Box_Layout_Four"] = "Four interfaces, as a retail pad",
-        // Gun Calibration (Strings.resx 1759, 1761 and 1762). PadForge puts
+        // Gun Calibration (Strings.resx 2047, 2049 and 2050). PadForge puts
         // its targets on every screen of the PC. The page puts them on the
         // screen it is shown on (GunCalibration.cs), and the page may be read
         // later on another screen than the one the gun was calibrated on.
@@ -712,7 +712,7 @@ internal static class PlatformWords
         ["Devices_WiiCalibrateTooltip"] = "Shows four targets on this screen in turn. From where you play, point the Wii Remote at each " +
             "target and press B. The remote has to be connected to this device.",
         // Get Profiles' fault line and the line for a config Steam lists no
-        // file for (Strings.resx 5075 and 5077). The box has no Steam folder
+        // file for (Strings.resx 5363 and 5365). The box has no Steam folder
         // that a subscription could fill.
         ["Workshop_ErrorBody"] = "Couldn\u2019t reach Steam. Check your connection. Profiles you\u2019ve already imported keep " +
             "working: they live on this device.",
@@ -723,7 +723,7 @@ internal static class PlatformWords
         ["Review_SaveAndPost_Line"] = "Save and Post downloads the zip, copies the summary and opens PadForge\u2019s page " +
             "where reports go. Paste the summary there and drop the file on it.",
         // The tooltips of a Keyboard + Mouse slot's two device pickers
-        // (Strings.resx 5757-5762). PadForge's compare a model with Windows
+        // (Strings.resx 6047-6052). PadForge's compare a model with Windows
         // input. On the box nothing picked is a model too, the plain one of
         // KbmDefaults.cs.
         ["Pad_Kbm_Device_Keyboard_Tooltip"] = "PadForge types each key on a virtual keyboard, which the computer sees as the model you " +
@@ -912,9 +912,11 @@ internal static class PlatformWords
         // own.
         ["MacroAction_ProfileShortcut_Tooltip"] = "Does what a profile shortcut does: loads a named profile, the next one or " +
             "the previous one, or turns the virtual controllers off and on.",
-        // PadForge lists a theme file by its path and reads it there. A browser
-        // hands over the file and not its path, so the box keeps a copy.
+        // PadForge lists a theme file or a colorway file by its path and reads
+        // it there. A browser hands over the file and not its path, so the box
+        // keeps a copy.
         ["Settings_ThemeAddTip"] = "List a theme file. PadForge keeps a copy of it.",
+        ["Colorway_AddTip"] = "List a colorway file. You can also drop one on the picture. PadForge keeps a copy of it.",
         // Why Add a Controller cannot make a VR controller, without the
         // sentence that Settings installs SteamVR, which Linux on the box
         // cannot run.

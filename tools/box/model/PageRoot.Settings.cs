@@ -119,7 +119,7 @@ public sealed partial class PageRoot
         // From a File... arg: { "token": text }, the picture file the page
         // posted, marked for an open dialog (PageServer.OpenHeader). The
         // dialog reads it whole within the call (ThemeBuilderDialog.xaml.cs
-        // 334), so it goes again when the call ends.
+        // 337), so it goes again when the call ends.
         Add(gw, typeof(ThemeBuilderDialog), "FromFile_Click", (o, a, _) => Picked(a, path => ((ThemeBuilderDialog)o).FromFile(path)));
         // No Picture, Match the Picture, From a Steam Game..., Enable
         // Community Configs, and Enter in the search box. No arg.
@@ -177,7 +177,7 @@ public sealed partial class PageRoot
         });
         // Battery Alerts' Test Notification (SettingsPage.xaml 1060-1073):
         // TestBatteryNotify_Click (SettingsPage.xaml.cs 305-306) runs
-        // InputService.TestBatteryNotification (InputService.cs 6228-6259),
+        // InputService.TestBatteryNotification (InputService.cs 6240-6271),
         // which puts the low-battery notice for the first online device, at
         // the threshold, on the status line and buzzes that device while Also
         // Vibrate the Controller is on. Its tray balloon shows nothing on the
@@ -297,7 +297,7 @@ public sealed partial class PageRoot
         Add(gw, typeof(RecordingReviewModel), "Delete_Click", (o, _, _) => ((RecordingReviewModel)o).Delete());
         // The X (71), and Escape. No arg.
         Add(gw, typeof(RecordingReviewModel), "Close_Click", (_, _, _) => _core.CloseRecordingReview());
-        // The part shown, line by line (RecordingReviewView.xaml 132-169).
+        // The part shown, line by line (RecordingReviewView.xaml 135-172).
         // PadForge's ListBox virtualizes, and asks the review's line list
         // only for the lines it shows, by index (RecordingReview.cs 304-335).
         // A part can run to millions of lines (MostLines, RecordingReview.cs
@@ -467,8 +467,6 @@ public sealed partial class PageRoot
     static bool ThemeListed(string path)
     {
         string full = Path.GetFullPath(path);
-        return PadForge.Common.Themes.ThemeManager.SaveRegistry().Any(f =>
-            PadForge.Common.Themes.ThemeManager.ResolvePath(f.Path) is string at
-            && string.Equals(Path.GetFullPath(at), full, StringComparison.Ordinal));
+        return PadForge.Common.Themes.ThemeManager.SaveRegistry().Any(f => string.Equals(ListedPath(f.Path), full, StringComparison.Ordinal));
     }
 }

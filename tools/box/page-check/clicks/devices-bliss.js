@@ -571,8 +571,8 @@
         // and then, on the service's next pass, copy the adapter's own
         // picture into the settings and save them at once
         // (DreamcastScreenService.cs 213 and 319-327), which writes the
-        // save's words over the status (SettingsService.cs 5438-5443 and
-        // 5571-5572). Both can land within one of the kit's polls, so the
+        // save's words over the status (SettingsService.cs 5447-5452 and
+        // 5580-5581). Both can land within one of the kit's polls, so the
         // status is watched from the press, and the save's words stand for
         // the mode's here. The dialog opened again shows that the Save's
         // lines ran.

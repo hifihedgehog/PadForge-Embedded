@@ -18,6 +18,9 @@
 //   box gives Bgra32 for every file. PadForge converts each picture to
 //   Bgra32 or Pbgra32 before it reads a pixel, so its results do not change.
 // - An HD Photo, which WIC decodes, gives no frame here.
+// - A photo's own turn is the number its EXIF data gives, for the kinds WPF
+//   answers System.Photo.Orientation for: JPEG, WebP and TIFF, and not PNG.
+//   The pixels come as the file holds them, in both.
 // - A color profile in the file is converted to sRGB, as WPF converts it.
 //   Skia's converter differs from Windows' by a mean under 1 on a Display P3
 //   picture. A PNG's gAMA and cHRM are not applied, as in WPF.
@@ -121,6 +124,10 @@ namespace BoxModel
             internal Kind Kind;
             internal int Width, Height;
             internal FrameRecord[] Frames;
+
+            /// <summary>How the file says its picture stands, 1 to 8 as EXIF
+            /// numbers it, or 0 when it says nothing.</summary>
+            internal int Turn;
             internal byte[] Bytes;
 
             // A GIF's decoder and what it says of each frame, held with this
@@ -169,9 +176,9 @@ namespace BoxModel
             var copy = (byte[])bytes.Clone();
             if (BoxTiff.Is(copy))
             {
-                var (wide, high) = BoxTiff.SizeOf(copy);
+                var (wide, high, turn) = BoxTiff.SizeOf(copy);
                 return wide <= 0 ? null
-                    : new Picture { Kind = Kind.Tiff, Width = wide, Height = high, Frames = new[] { new FrameRecord(0, 0, wide, high, 0, 0) }, Bytes = copy };
+                    : new Picture { Kind = Kind.Tiff, Width = wide, Height = high, Frames = new[] { new FrameRecord(0, 0, wide, high, 0, 0) }, Bytes = copy, Turn = turn };
             }
             if (BoxIcons.Is(copy)) copy = BoxIcons.Best(copy);
             using var data = SKData.CreateCopy(copy);
@@ -212,7 +219,12 @@ namespace BoxModel
                 }
             }
             frames ??= new[] { new FrameRecord(0, 0, info.Width, info.Height, 0, 0) };
-            return new Picture { Kind = kind, Width = info.Width, Height = info.Height, Frames = frames, Bytes = copy };
+            return new Picture
+            {
+                Kind = kind, Width = info.Width, Height = info.Height, Frames = frames, Bytes = copy,
+                // Skia numbers a turn as EXIF does, and an upright picture 1.
+                Turn = kind is Kind.Jpeg or Kind.Webp ? (int)codec.EncodedOrigin : 0,
+            };
         }
 
         /// <summary>Frame <paramref name="index"/> as straight Bgra32 at its
@@ -258,6 +270,23 @@ namespace BoxModel
             for (int y = 0; y < height && width > 0; y++)
                 Buffer.BlockCopy(canvas, ((top + y) * picture.Width + left) * 4, own, y * frame.Width * 4, width * 4);
             return own;
+        }
+
+        /// <summary>A picture of four bytes a pixel, turned onto its side or
+        /// not and then mirrored across or down.</summary>
+        internal static byte[] Turn(byte[] pixels, int width, int height, bool onItsSide, bool across, bool down)
+        {
+            var turned = new byte[width * height * 4];
+            var from = MemoryMarshal.Cast<byte, uint>(pixels);
+            var to = MemoryMarshal.Cast<byte, uint>(turned.AsSpan());
+            int wide = onItsSide ? height : width, high = onItsSide ? width : height;
+            for (int y = 0; y < high; y++)
+                for (int x = 0; x < wide; x++)
+                {
+                    int ownX = across ? wide - 1 - x : x, ownY = down ? high - 1 - y : y;
+                    to[y * wide + x] = onItsSide ? from[ownX * width + ownY] : from[ownY * width + ownX];
+                }
+            return turned;
         }
 
         /// <summary>A still file's picture, or a GIF's first frame, as
@@ -461,6 +490,19 @@ namespace BoxModel
             using var pixmap = image?.PeekPixels();
             using var png = options is { } packed ? pixmap?.Encode(packed) : image?.Encode(SKEncodedImageFormat.Png, 100);
             return png?.ToArray() ?? throw new IOException("The PNG file was not written.");
+        }
+
+        /// <summary>A picture as the bytes of a JPEG file. A JPEG has no
+        /// clear ground, so the alpha is left out.</summary>
+        internal static byte[] EncodeJpeg(BitmapSource source, int quality)
+        {
+            if (!Ready) throw new NotSupportedException("The box has no picture library to write a JPEG file with.");
+            int width = source.PixelWidth, height = source.PixelHeight;
+            byte[] pixels = Convert(source.PixelsNow, source.Stride, width, height, source.Format, PixelFormats.Bgra32)
+                ?? throw new NotSupportedException("The box writes no JPEG file from this picture's pixels.");
+            using var image = SKImage.FromPixelCopy(new SKImageInfo(width, height, SKColorType.Bgra8888, SKAlphaType.Opaque), pixels, width * 4);
+            using var jpeg = image?.Encode(SKEncodedImageFormat.Jpeg, quality);
+            return jpeg?.ToArray() ?? throw new IOException("The JPEG file was not written.");
         }
 
         internal static byte Premultiply(byte c, byte a) => (byte)((c * a + 127) / 255);

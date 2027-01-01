@@ -270,6 +270,8 @@ PadForge.App/Common/Input/Peripherals/PeripheralOutputs.cs
 PadForge.App/Common/Input/Twitch/TwitchChatRuntime.cs
 PadForge.App/Controls/Heat.cs
 PadForge.App/Models2D/ControllerOverlayLayout.cs
+PadForge.App/Models2D/PadFrame.cs
+PadForge.App/Models2D/TouchZones.cs
 PadForge.App/Services/DisplayPose.cs
 PadForge.App/Services/RecorderService.cs
 PadForge.App/Services/WebControllerAccess.cs
@@ -432,8 +434,18 @@ PadForge.App/Common/Input/WinScard.cs
 PadForge.App/Common/Input/AutoMappedInputs.cs
 PadForge.App/Common/Input/RecordedKnobs.cs
 PadForge.App/Common/Input/RecordedWheel.cs
+PadForge.App/Common/Input/ForceDriverKeys.cs
+PadForge.App/Common/ListedFiles.cs
 PadForge.App/Common/Recording/RecordingCapture.cs
 PadForge.App/Common/Recording/RecordingTaps.cs
+PadForge.App/Common/Shells/ColorwayChoices.cs
+PadForge.App/Common/Shells/ShellCatalog.cs
+PadForge.App/Common/Shells/ShellDefinition.cs
+PadForge.App/Common/Shells/ShellDraft.cs
+PadForge.App/Common/Shells/ShellFile.cs
+PadForge.App/Common/Shells/ShellParts.cs
+PadForge.App/Common/Shells/ShellPictures.cs
+PadForge.App/Common/Shells/UserShells.cs
 PadForge.App/Common/SoundPackageManager.cs
 PadForge.App/Common/Telemetry/AssettoCorsaTelemetrySource.cs
 PadForge.App/Common/Telemetry/CodemastersUdpTelemetrySource.cs

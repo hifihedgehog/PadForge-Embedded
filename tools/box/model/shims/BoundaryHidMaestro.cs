@@ -2,7 +2,7 @@ extern alias hmcore;
 
 // HIDMaestro's context, at the box's edge. PadForge's Step 5 makes its
 // virtual controllers through HMContext (InputManager.Step5.VirtualDevices.cs
-// 2844-2921, HMaestroVirtualController.cs 613, KeyboardMouseVirtualController.cs
+// 2848-2925, HMaestroVirtualController.cs 624, KeyboardMouseVirtualController.cs
 // 297). On Windows a USB/IP controller is HIDMaestro's own emulated USB device,
 // served by its USB/IP server and imported by usbip-win2's host controller,
 // which plugs it into Windows (UsbipBackend.CreateDevice). On the box the
@@ -503,7 +503,7 @@ namespace HIDMaestro
         /// <summary>HMContext.Dispose (HMContext.cs 1547-1588): the live
         /// controllers go, then their ports. PadForge disposes its context
         /// only once the creates running in it have ended
-        /// (InputManager.Step5.VirtualDevices.cs 4442-4449), so no create is
+        /// (InputManager.Step5.VirtualDevices.cs 4446-4453), so no create is
         /// in flight here.</summary>
         public void Dispose()
         {
@@ -1102,7 +1102,7 @@ namespace HIDMaestro
         /// a create after a teardown finds the port free, as it finds the
         /// host controller's port once the teardown has returned. PadForge
         /// starts no create while a teardown runs, and runs its creates one
-        /// at a time (InputManager.Step5.VirtualDevices.cs 1916-1965), so a
+        /// at a time (InputManager.Step5.VirtualDevices.cs 1920-1969), so a
         /// device found disposed here has finished its teardown, and its
         /// sections are gone before the port's next device maps
         /// them.</summary>

@@ -214,6 +214,48 @@ namespace Microsoft.Win32
             }
         }
 
+        /// <summary>A key kept until the next start of Windows or for good is
+        /// one and the same here: every key lies in memory and is gone when
+        /// the program ends.</summary>
+        public RegistryKey CreateSubKey(string subkey, bool writable, RegistryOptions options) => CreateSubKey(subkey, writable);
+
+        public int SubKeyCount
+        {
+            get { lock (s_lock) return Live().Keys.Count; }
+        }
+
+        public int ValueCount
+        {
+            get { lock (s_lock) return Live().Values.Count; }
+        }
+
+        public void DeleteSubKey(string subkey) => DeleteSubKey(subkey, true);
+
+        /// <summary>RegistryKey.DeleteSubKey: a key that holds others stays,
+        /// with an InvalidOperationException.</summary>
+        public void DeleteSubKey(string subkey, bool throwOnMissingSubKey)
+        {
+            ArgumentNullException.ThrowIfNull(subkey);
+            lock (s_lock)
+            {
+                Writable();
+                var parts = Parts(subkey);
+                var node = Live();
+                for (int i = 0; i < parts.Length - 1 && node != null; i++)
+                    node = node.Keys.TryGetValue(parts[i], out var next) ? next : null;
+                if (node == null || parts.Length == 0 || !node.Keys.TryGetValue(parts[^1], out var gone))
+                {
+                    if (throwOnMissingSubKey)
+                        throw new ArgumentException("Cannot delete a subkey tree because the subkey does not exist.");
+                    return;
+                }
+                if (gone.Keys.Count > 0)
+                    throw new InvalidOperationException("Registry key has subkeys and recursive removes are not supported by this method.");
+                node.Keys.Remove(parts[^1]);
+                MarkDeleted(gone);
+            }
+        }
+
         public void DeleteSubKeyTree(string subkey) => DeleteSubKeyTree(subkey, true);
 
         public void DeleteSubKeyTree(string subkey, bool throwOnMissingSubKey)

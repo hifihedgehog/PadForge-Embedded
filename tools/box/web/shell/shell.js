@@ -267,7 +267,6 @@
         return out;
     }
 
-    Shell.colorwaySetOf = colorwaySetOf;
     Shell.colorwayOf = colorwayOf;
     Shell.withColorway = withColorway;
 

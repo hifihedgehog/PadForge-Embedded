@@ -452,16 +452,16 @@
     // the box as it is typed and takes the color once it reads as one
     // (201, OnHexChanged 230-234), and whose leaving writes the color back
     // into it in its own form (202, WriteHex 220-228).
-    function colorRow(v, Kit, index) {
+    function colorRow(v, Kit, index, minHeight) {
         var d = v.obj, src = v.src;
-        var row = Kit.settingRow({ minHeight: 44 });
+        var row = Kit.settingRow({ minHeight: minHeight || 44 });
         var words = label("");
         var end = h("span", "tb-color-end");
         var swatch = button("tb-swatch", null);
         var chip = el("span", "tb-chip", null, swatch);
         chip.setAttribute("aria-hidden", "true");
         swatch.addEventListener("click", function () {
-            if (shown === v && src.has(d, "Swatch_Click")) src.invoke(d, "Swatch_Click", { Index: index });
+            if (v.live && src.has(d, "Swatch_Click")) src.invoke(d, "Swatch_Click", { Index: index });
         });
         var input = Kit.keyboardRing(src, h("input", "text-box tb-hex"));
         input.type = "text";
@@ -469,10 +469,10 @@
         input.autocomplete = "off";
         function at() { return list(d.ColorRowsRows)[index] || null; }
         var answered = liveText(src, input, function (t) {
-            if (shown === v && src.has(d, "Hex_TextChanged")) src.invoke(d, "Hex_TextChanged", { Index: index, Text: t });
+            if (v.live && src.has(d, "Hex_TextChanged")) src.invoke(d, "Hex_TextChanged", { Index: index, Text: t });
         }, function () { var r = at(); return r ? str(r.HexText) : ""; });
         input.addEventListener("blur", function () {
-            if (shown === v && src.has(d, "Hex_LostFocus")) src.invoke(d, "Hex_LostFocus", { Index: index });
+            if (v.live && src.has(d, "Hex_LostFocus")) src.invoke(d, "Hex_LostFocus", { Index: index });
         });
         end.appendChild(swatch);
         end.appendChild(input);
@@ -633,6 +633,9 @@
             follows();
         });
     }
+
+    // What the shell builder has too (pages/shell-builder.js).
+    global.BoxThemeBuilder = { label: label, button: button, head3: head3, liveText: liveText, colorRow: colorRow };
 
     follow();
 })(window);

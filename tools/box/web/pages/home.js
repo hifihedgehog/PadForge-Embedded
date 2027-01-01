@@ -333,7 +333,7 @@
         var folders = BoxModel3D.assetFolders(pad.ProfileId, type);
         if ((type === "Nintendo" || type === "Extended") && !folders.dedicated) return null;
         return { flat: s.LiveArt && Array.isArray(s.LiveArt.Layers) ? s.LiveArt.$id : null, model: folders.name3D,
-            appearances: pad.Model3DAppearances, mode: pictureMode() };
+            preset: pad.ProfileId, appearances: pad.Model3DAppearances, mode: pictureMode() };
     }
 
     // PadViewModel.MappedDeviceInfo (PadViewModel.cs 1225-1402).
@@ -1235,7 +1235,7 @@
         if (!art) return null;
         if (art.pending) return { kind: "wait", key: "" };
         if (art.mode !== "2d" && can3D()) {
-            var key = BoxModel3D.colorwayKey(art.model, art.appearances);
+            var key = BoxModel3D.colorwayKey(art.model, art.appearances, art.preset);
             if (key === null) return { kind: "wait", key: "" };
             if (!noModel[key]) return { kind: "3d", key: key };
         }
@@ -1430,18 +1430,19 @@
     var STICK_TOUCH = 0.4;
 
     // A stick's art shifts with the stick, up on the stick being up on the
-    // picture. A trigger's fills from the bottom with the pull. A held
-    // button shows its pressed art, and a stick's click art stands where the
-    // stick rests, whole while clicked and faint while a finger is on the
-    // stick's top.
+    // picture, and its click art, which lies on the cap, moves with it. A
+    // trigger's fills from the bottom with the pull. A held button shows its
+    // pressed art, a stick's click art whole while clicked and faint while a
+    // finger is on the stick's top.
     function poseFlat(rec) {
         var p = rec.pose, travel = rec.flat.travel;
         rec.layers.forEach(function (l) {
             var st = l.img.style;
-            if (l.kind === "Stick") {
+            if (l.kind === "Stick" || l.kind === "StickClick") {
                 var x = (l.left ? p.leftX : p.rightX) / 32767 * travel, y = -(l.left ? p.leftY : p.rightY) / 32767 * travel;
                 st.transform = x || y ? "translate(" + 100 * x / l.width + "%, " + 100 * y / l.height + "%)" : "";
-            } else if (l.kind === "Trigger") {
+            }
+            if (l.kind === "Trigger") {
                 var pull = Math.max(0, Math.min(1, l.left ? p.leftPull : p.rightPull));
                 st.visibility = pull > 0 ? "" : "hidden";
                 st.clipPath = "inset(" + 100 * (1 - pull) + "% 0 0 0)";
@@ -1988,7 +1989,13 @@
         stops.forEach(function (stop) { stop(); });
         stops = [];
         if (root && root.$id !== undefined) {
-            stops.push(padforge.model.on(root, "*", function (value, prop) { if (prop in HOLDERS) schedule(true); }));
+            stops.push(padforge.model.on(root, "*", function (value, prop) {
+                if (prop in HOLDERS) schedule(true);
+                // A shell file changed: the cards that show one get new
+                // pictures (MainWindow.xaml.cs 567-573). The pad's store
+                // names the file as before, so no member of the view tells.
+                if (prop === "Shells") redraw();
+            }));
         }
         ((root && root.Pads) || []).forEach(function (p) {
             if (!p || p.$id === undefined) return;

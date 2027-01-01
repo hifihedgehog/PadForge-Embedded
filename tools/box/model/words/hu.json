@@ -432,5 +432,6 @@
   "MacroAction_TextBlock_Tooltip": "A makr\u00f3 fut\u00e1sakor billenty\u0171le\u00fct\u00e9sekk\u00e9nt g\u00e9peli be a sz\u00f6veget. Az a karakter, amelyhez a Be\u00e1ll\u00edt\u00e1sok oldalon a Billenty\u0171zetkioszt\u00e1s alatt v\u00e1lasztott kioszt\u00e1sban nem tartozik billenty\u0171, kimarad. A sort\u00f6r\u00e9s az Enter billenty\u0171t nyomja meg. A beillesztett tabul\u00e1torkarakter a Tab billenty\u0171t nyomja meg (a Tab lenyom\u00e1sa itt a k\u00f6vetkez\u0151 mez\u0151re l\u00e9p). Billenty\u0171kombin\u00e1ci\u00f3khoz haszn\u00e1lja a Billenty\u0171lenyom\u00e1s m\u0171veletet.",
   "MacroAction_ProfileShortcut_Tooltip": "Azt teszi, amit egy profil-gyorsparancs: bet\u00f6lt egy megnevezett profilt, a k\u00f6vetkez\u0151t vagy az el\u0151z\u0151t, vagy ki- \u00e9s bekapcsolja a virtu\u00e1lis kontrollereket.",
   "Settings_ThemeAddTip": "Egy t\u00e9maf\u00e1jl felv\u00e9tele a list\u00e1ra. A PadForge meg\u0151riz r\u00f3la egy m\u00e1solatot.",
+  "Colorway_AddTip": "Egy sz\u00ednv\u00e1ltozatf\u00e1jl felv\u00e9tele a list\u00e1ra. A k\u00e9pre is r\u00e1h\u00fazhatja. A PadForge meg\u0151riz r\u00f3la egy m\u00e1solatot.",
   "AddController_VrNeedsSteamVr": "SteamVR sz\u00fcks\u00e9ges."
 }

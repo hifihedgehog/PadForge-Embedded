@@ -430,5 +430,6 @@
   "MacroAction_TextBlock_Tooltip": "Itina-type an teksto bilang mga keystroke kun nagdadalagan an macro. Dai isinasali an karakter na mayong key sa layout sa irarom kan Layout kan keyboard sa Settings. An mga bagong linya nagpipindot nin Enter. An mga na-paste na tab character nagpipindot nin Tab (an pag-type nin Tab digdi nagbabalyo sa sunod na field). Gamiton an Pagpindot nin key para sa mga kombinasyon nin key.",
   "MacroAction_ProfileShortcut_Tooltip": "Ginigibo an ginigibo kan profile shortcut: naglo-load nin profile na may pangaran, an sunod o an nakaagi, o pinapatay asin binubukasan an mga virtual na controller.",
   "Settings_ThemeAddTip": "Ilista an sarong theme file. May itinatagong kopya kaini an PadForge.",
+  "Colorway_AddTip": "Ilista an sarong colorway file. Puede mo man na i-drop an sarong file sa litrato. May itinatagong kopya kaini an PadForge.",
   "AddController_VrNeedsSteamVr": "Kaipuhan an SteamVR."
 }

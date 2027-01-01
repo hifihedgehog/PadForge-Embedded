@@ -430,5 +430,6 @@
   "MacroAction_TextBlock_Tooltip": "Ta skirbi e teksto komo teklamentu ora e makro kore. Un karakter ku no tin tekla den e distribushon bou di Distribushon di teklado den Konfigurashon ta keda af\u00f3. Li\u00f1a nobo ta primi Enter. Karakter di tab peg\u00e1 ta primi Tab (primi Tab aki ta bai na e siguiente kampo). Usa Primi tekla pa kombinashon di tekla.",
   "MacroAction_ProfileShortcut_Tooltip": "Ta hasi loke un shortcut di perfil ta hasi: ta karga un perfil ku n\u00f2mber, e siguiente \u00f2f e anterior, \u00f2f ta paga i sende e kontrolnan virtual.",
   "Settings_ThemeAddTip": "A\u00f1ad\u00ed un archivo di tema na e lista. PadForge ta warda un kopia di dje.",
+  "Colorway_AddTip": "A\u00f1ad\u00ed un archivo di kombinashon di kol\u00f3 na e lista. Bo por lastra unu tambe i lag'\u00e9 kai riba e potr\u00e8t. PadForge ta warda un kopia di dje.",
   "AddController_VrNeedsSteamVr": "Mester di SteamVR."
 }

@@ -169,4 +169,5 @@ Import_Tr_ActionNotFound 6d12ae787618
 MacroAction_TextBlock_Tooltip 8deaf9eaced3
 MacroAction_ProfileShortcut_Tooltip 7187e7ced34a
 Settings_ThemeAddTip c0a077a3ea01
+Colorway_AddTip 218e141423b4
 AddController_VrNeedsSteamVr 59137671bbf1

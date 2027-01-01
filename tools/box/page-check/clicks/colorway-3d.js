@@ -1,19 +1,20 @@
 // Clicks the 3D view's colorway picker and its reset on the controller page
-// (viewer3d.js, buildCornerTools and updateAppearancePicker,
-// ControllerModelView.xaml 65-72) on a box whose first controller draws
-// PadForge's Xbox Series model, as the test controller does. It
-// checks:
+// (shell-picker.js, ControllerModelView.xaml 67-75) on a box whose first
+// controller draws PadForge's Xbox Series model, as the test controller
+// does. It checks:
 // - The box serves the colorways' list (appearances.json, pack3d.py): 21
 //   Xbox Series colorways, Carbon Black first, each with its bundle in the
 //   model index.
-// - The 3D view shows the picker with the list's names, picking the
-//   colorway the pad's store names or the first, and its reset, named Reset
-//   Colorway, then the legend's toggle and Reset View.
+// - The 3D view shows the picker with the family's colorways as the box
+//   lists them (root.Shells), these 21 among them, picking the one the pad's
+//   store names or Carbon Black, the controller's own look, and its reset,
+//   named Reset Colorway, then the legend's toggle and Reset View.
 // - A pick of Robot White sends AppearancePicker_SelectionChanged, the box
 //   writes XboxSeries=Robot into the pad's store, read on a fresh
 //   connection, and the view fetches Robot White's bundle.
-// - The reset picks Carbon Black: the store names Carbon and the picker
-//   shows the first. A reset with the first picked sends nothing.
+// - The reset picks Carbon Black, wherever it stands in the list: the store
+//   names Carbon and the picker shows it. A reset with it picked sends
+//   nothing.
 // - A pick of the Razer colorway, a shell of its own, fetches its bundle.
 //   The run ends with it drawn, for the screenshot to show.
 // The store keeps its last pick, so copy the box's settings first and put
@@ -25,9 +26,9 @@
     var out = B.result("Views/ControllerModelView.xaml");
     var switched = false;
     // The box's 2D/3D choice, PadForge's Use2DControllerView, which the
-    // 2D/3D button flips (PadPage.xaml.cs 825-831).
+    // 2D/3D button flips (PadPage.xaml.cs 836-842).
     function view2D() { var r = M.root(), s = r && r.Main && r.Main.Settings; return !!(s && s.Use2DControllerView === true); }
-    var RESET = "Reset Colorway"; // Pad_ResetSection_Format and Pad_Colorway, Strings.resx 2151 and 3866
+    var RESET = "Reset Colorway"; // Pad_ResetSection_Format and Pad_Colorway, Strings.resx 2439 and 4154
 
     function arr(v) { return Array.isArray(v) ? v : []; }
     function shown(el) { if (!el) return false; var r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0; }
@@ -66,18 +67,24 @@
         var toggle = await B.waitFor(function () { return document.querySelector(".pv-toggle"); }, 20000, "the 2D/3D button");
         if (view2D()) { B.click(toggle, "the 2D/3D button"); switched = true; }
         var p = await B.waitFor(function () { var q = picker(); return q && shown(q.boxCombo.box) && q; }, 30000, "the 3D view's colorway picker");
-        if (names(p).join("|") !== xs.names.join("|")) throw new Error("the picker lists " + names(p).slice(0, 3).join());
+        var listed = arr(M.root().Shells && M.root().Shells.Families).filter(function (f) { return f && f.Family === "XboxSeries"; }).reduce(function (all, f) { return all.concat(arr(f.Choices)); }, []);
+        var own = listed.filter(function (c) { return !c.Look && !c.IsFile; });
+        if (own.map(function (c) { return c.Id; }).sort().join() !== xs.ids.slice().sort().join() || own.some(function (c) { return c.Name !== xs.names[xs.ids.indexOf(c.Id)]; }))
+            throw new Error("of the model's own colorways the box lists " + own.map(function (c) { return c.Id; }).join());
+        if (names(p).join("|") !== listed.map(function (c) { return c.Name; }).join("|")) throw new Error("the picker lists " + names(p).length + " colorways, not the box's " + listed.length);
+        out.notes.push("listed: 21 of the model's own and " + (listed.length - 21) + " more");
+        function placeOf(id) { return listed.findIndex(function (c) { return c.Id === id; }); }
         if (p.getAttribute("data-tip") !== "Colorway") throw new Error("the picker's tip is not Colorway");
         var reset = document.querySelector(".model-corner-tools .model-colorway button.quiet-reset");
         if (!shown(reset) || reset.title !== RESET || reset.getAttribute("aria-label") !== RESET) throw new Error("the reset reads " + (reset && reset.title));
-        var row = Array.prototype.slice.call(document.querySelector(".model-corner-tools").children).filter(shown);
+        var row = Array.prototype.slice.call(document.querySelector(".model-corner-tools .pv-corner-buttons").children).filter(shown);
         // The colorway, the legend's toggle and Reset View, in that order
-        // (ControllerModelView.xaml 65-72, 73-81 and 82-85).
+        // (ControllerModelView.xaml 67-76, 77-85 and 86-89).
         if (row.length !== 3 || !row[0].classList.contains("model-colorway") || !row[1].classList.contains("pv-legend-toggle")
             || row[2].textContent !== "Reset View")
             throw new Error("the corner tools hold " + row.length + " shown parts");
-        var startAt = xs.ids.indexOf((store(pad).match(/(?:^|,)\s*XboxSeries=([^,]*)/) || [])[1]);
-        if (p.selectedIndex !== (startAt >= 0 ? startAt : 0)) throw new Error("the picker starts at " + p.selectedIndex);
+        var startAt = placeOf(window.BoxModel3D.modelAppearanceIn(store(pad), "XboxSeries"));
+        if (p.selectedIndex !== (startAt >= 0 ? startAt : placeOf("Carbon"))) throw new Error("the picker starts at " + p.selectedIndex);
         var tools = document.querySelector(".model-corner-tools").getBoundingClientRect(), stage = document.querySelector(".pv-stage").getBoundingClientRect();
         out.notes.push("tools from the stage's top right: " + Math.round(tools.top - stage.top) + ", " + Math.round(stage.right - tools.right)
             + "; picker " + Math.round(p.boxCombo.box.getBoundingClientRect().width) + " wide");
@@ -94,8 +101,8 @@
         await B.waitFor(function () { return fetched(index["xboxseries.robot"]); }, 15000, "Robot White's bundle");
         await B.sleep(1500);
         p = picker();
-        if (!p || p.selectedIndex !== 1) throw new Error("the picker shows item " + (p && p.selectedIndex) + " after the pick");
-        out.records.push({ line: 65, check: "the 3D view's Colorway picker lists the box's 21 Xbox Series colorways by name, Carbon Black first. Picking "
+        if (!p || p.selectedIndex !== placeOf("Robot")) throw new Error("the picker shows item " + (p && p.selectedIndex) + " after the pick");
+        out.records.push({ line: 65, check: "the 3D view's Colorway picker lists the family's colorways as the box does, the model's own 21 among them. Picking "
             + "Robot White sends AppearancePicker_SelectionChanged with XboxSeries and Robot, the box writes XboxSeries=Robot into the pad's "
             + "store, read on a fresh connection, and the view fetches Robot White's bundle" });
 
@@ -110,15 +117,15 @@
         if (!/(^|,)\s*XboxSeries=Carbon\s*(,|$)/.test(fresh.get(pad.$id, "Model3DAppearances") || "")) throw new Error("a fresh connection reads the reset's store otherwise");
         await B.sleep(1000);
         p = picker();
-        if (!p || p.selectedIndex !== 0) throw new Error("the picker shows item " + (p && p.selectedIndex) + " after the reset");
+        if (!p || p.selectedIndex !== placeOf("Carbon")) throw new Error("the picker shows item " + (p && p.selectedIndex) + " after the reset");
         heard = B.asks(["AppearancePicker_SelectionChanged"]);
         B.click(document.querySelector(".model-corner-tools .model-colorway button.quiet-reset"), "the colorway's reset again");
         await B.sleep(1500);
         heard.stop();
-        if (heard.got.length !== 0) throw new Error("a reset at the first sent " + heard.got.length + " calls");
+        if (heard.got.length !== 0) throw new Error("a reset with Carbon Black picked sent " + heard.got.length + " calls");
         out.records.push({ line: 72, check: "the colorway's reset, named Reset Colorway, picks Carbon Black: it sends AppearancePicker_SelectionChanged "
-            + "with XboxSeries and Carbon, the box's store names Carbon, read on a fresh connection, and the picker shows the first. A reset "
-            + "with the first picked sends nothing" });
+            + "with XboxSeries and Carbon, the box's store names Carbon, read on a fresh connection, and the picker shows it. A reset "
+            + "with it picked sends nothing" });
 
         // A shell of its own.
         var razer = xs.ids.indexOf("Razer");

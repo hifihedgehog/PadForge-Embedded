@@ -42,7 +42,6 @@
         Pad_View_List: "List",                       // 396
         Pad_SwitchTo2D: "Switch to 2D view",         // 2389
         Pad_SwitchTo3D: "Switch to 3D view",         // 2390
-        Pad_Colorway: "Colorway",                    // 3799
         Pad_ToggleAnnotations: "Mapping Annotations", // 3801
         Mapping_CapSenseLeftStickTouch: "Left Stick Touch",     // 3187
         Mapping_CapSenseRightStickTouch: "Right Stick Touch",   // 3188
@@ -416,6 +415,7 @@
         this.legend = null;   // the 2D view's legend layer and chips
         this.legendOn = true; // AnnotationsEnabled
         this.legendButton = null;
+        this.corner = null;   // the 2D view's corner tools, and what watches their size
         this.pose = null;
         this.onRecord = null;
         this.onBare = null;
@@ -434,6 +434,7 @@
         this.strip = h("div", "pv-touch-strip");
         this.strip.hidden = true;
         this.touch = { key: null, caps: {}, hovered: {}, flash: null, on: false, timer: 0 };
+        this.row = null;
         this.observer = new ResizeObserver(function () { self.refit(); });
         this.observer.observe(this.stage);
         // A click on the picture that lands on no control lets go of the
@@ -472,10 +473,11 @@
         this.clearLegend();
         this.legend = null;
         this.legendButton = null;
+        if (this.corner) { this.corner.watch.disconnect(); this.corner = null; }
         if (this.model) { this.model.dispose(); this.model = null; }
         if (this.live) { this.live.dispose(); this.live = null; }
         this.drawing = this.rig = this.midi = this.kbm = null;
-        this.pad = null;
+        this.pad = this.colorways = null;
         this.records = false;
         this.ringBand.hidden = this.ringLine.hidden = true;
         this.stage.textContent = "";
@@ -558,7 +560,12 @@
         // (ControllerModel2DView.xaml.cs 220). The 3D view follows the
         // pad's colorway itself.
         if (want === "2d") key += "|" + (info.colorway ? info.colorway.Id : "");
-        if (key === this.key && !force) return;
+        if (key === this.key && !force) {
+            // A pick of a colorway this view has no art for changes the
+            // picker alone.
+            if (want === "2d") this.showColorways(info);
+            return;
+        }
         this.key = key;
         this.info = info;
         this.clear();
@@ -634,6 +641,7 @@
         var over = this.toggle.parentNode === this.stage ? this.toggle : null;
         this.stage.insertBefore(this.strip, over);
         this.stage.insertBefore(this.ring, over);
+        this.refit();
         if (this.pose) this.apply(this.pose);
         if (this.onChange) this.onChange();
     };
@@ -647,7 +655,7 @@
         var lg = this.legendLayer();
         lg.layer.hidden = !this.legendOn;
         this.stage.appendChild(lg.layer);
-        this.stage.appendChild(cornerTools2D(info, this.legendToggle()));
+        this.stage.appendChild(cornerTools2D(this, info, this.legendToggle()));
         this.legendButton.classList.toggle("on", this.legendOn);
         global.PadForgeLayoutView.fetchLayout(info.layout, "", function (layout) {
             if (self.key !== key) return;
@@ -670,60 +678,49 @@
         }, function () { if (self.key === key) self.tryAgain(info); });
     };
 
-    // The 2D view's colorway and its art: the shell's colorwaySetOf,
-    // colorwayOf and withColorway (shell/shell.js), which Home's cards
-    // share.
-    var colorwaySetOf = S.colorwaySetOf, colorwayOf = S.colorwayOf, withColorway = S.withColorway;
+    // The 2D view's colorway and its art: the shell's colorwayOf and
+    // withColorway (shell/shell.js), which Home's cards share.
+    var colorwayOf = S.colorwayOf, withColorway = S.withColorway;
 
-    // The 2D view's corner tools (ControllerModel2DView.xaml 29-50): a row
-    // at the view's top right. The colorway picker shows for a set of two
-    // or more (UpdateAppearancePicker, ControllerModel2DView.xaml.cs
-    // 231-257), its reset with it (SettingResetButton, 42). A pick writes
-    // the pad's store through the box (AppearancePicker_SelectionChanged,
-    // 259-268), whose change draws the view again. The reset picks the
-    // first (ResetAppearance_Click, DialogSettingResets.cs 160), which
-    // changes the pick only when another is picked. The legend's toggle
-    // ends the row (43-49).
-    function cornerTools2D(info, toggle) {
-        var tools = h("div", "pv-corner-tools");
-        var cs = info.colorway ? colorwaySetOf(info.layout) : null;
-        if (!cs || cs.set.length < 2) {
-            tools.appendChild(toggle);
-            UI.upgrade(tools);
-            return tools;
+    // The 2D view's corner tools (ControllerModel2DView.xaml 30-59): a row of
+    // buttons at the view's top right, and a line of text under it. The
+    // colorway picker comes first, with its reset and the menu beside it, as
+    // in the 3D view (shell-picker.js). It lists the colorways this view has
+    // art for, and the pad's own when only the 3D view can show it, which the
+    // line then says (UpdateAppearancePicker, ControllerModel2DView.xaml.cs
+    // 271-276). A pick writes the pad's store through the box, whose change
+    // draws the view again. The legend's toggle ends the row (46-53). The
+    // labels make room for the corner as it grows
+    // (ControllerModel2DView.xaml.cs 141).
+    function cornerTools2D(view, info, toggle) {
+        var tools = h("div", "pv-corner-tools"), buttons = tools.appendChild(h("div", "pv-corner-buttons"));
+        view.colorways = global.BoxShellPicker ? global.BoxShellPicker.create({ pad: function () { return sec && sec.pad; } }) : null;
+        if (view.colorways) {
+            buttons.appendChild(view.colorways.el);
+            tools.appendChild(view.colorways.note);
+            view.colorways.takeDrops(view.stage);
         }
-        var pad = sec && sec.pad;
-        var picker = h("select", "pv-colorway");
-        picker.setAttribute("data-ui", "ComboBox");
-        picker.setAttribute("aria-label", MW.Pad_Colorway);
-        picker.setAttribute("data-tip", MW.Pad_Colorway);
-        cs.set.forEach(function (c, i) {
-            var opt = h("option", null, c && c.Name != null ? String(c.Name) : "");
-            opt.value = String(i);
-            picker.appendChild(opt);
-        });
-        picker.selectedIndex = Math.max(0, cs.set.indexOf(info.colorway));
-        function pickAt(i) {
-            if (!pad || i < 0 || i >= cs.set.length) return;
-            run(pad, "AppearancePicker_SelectionChanged", { family: cs.family, id: cs.set[i].Id });
-        }
-        picker.addEventListener("change", function () { pickAt(picker.selectedIndex); });
-        var reset = h("button", "ui-button quiet-reset pv-colorway-reset");
-        reset.type = "button";
-        reset.setAttribute("data-ui", "SettingResetButton");
-        reset.setAttribute("data-setting-label", MW.Pad_Colorway);
-        reset.addEventListener("click", function () {
-            if (picker.selectedIndex === 0) return;
-            picker.selectedIndex = 0;
-            UI.refresh(picker);
-            pickAt(0);
-        });
-        tools.appendChild(picker);
-        tools.appendChild(reset);
-        tools.appendChild(toggle);
+        buttons.appendChild(toggle);
         UI.upgrade(tools);
+        view.showColorways(info);
+        view.corner = { tools: tools, buttons: buttons, watch: new ResizeObserver(function () { view.layoutLegend(); }) };
+        view.corner.watch.observe(tools);
         return tools;
     }
+
+    // The 2D view's picker, on the family the 3D view would show, whose
+    // colorways the two views share. The models' own list has to be there
+    // first.
+    View.prototype.showColorways = function (info) {
+        var picker = this.colorways, self = this, M3 = global.BoxModel3D;
+        if (!picker || !info || !M3) return;
+        M3.colorways().then(function () {
+            var pad = sec && sec.pad;
+            if (self.colorways !== picker || !pad) return;
+            var family = M3.assetFolders(pad.ProfileId, typeOf(pad)).name3D;
+            picker.show(global.BoxShellPicker.for2D(family, info.layout, pad.Model3DAppearances));
+        });
+    };
 
     // The 2D view's legend (ControllerModel2DView.Annotations.cs): a steel
     // chip for each row with a source whose control the drawing places, at
@@ -942,7 +939,7 @@
         lg.strip.style.maxWidth = Math.max(120, w - 2 * edge) + "px";
         lg.strip.hidden = false;
         lg.strip.style.left = Math.max(8, (w - lg.strip.offsetWidth) / 2) + "px";
-        lg.strip.style.top = Math.max(8, lg.layer.clientHeight - lg.strip.offsetHeight - 10) + "px";
+        lg.strip.style.top = kit.legend.detailTop(lg.layer.clientHeight, lg.strip.offsetHeight, this.row) + "px";
         lg.shown = row;
     };
 
@@ -973,12 +970,10 @@
             chip.at = { x: x, y: y };
             (x < w / 2 ? left : right).push(chip);
         });
-        var tools = this.stage.querySelector(".pv-corner-tools");
-        // CornerBottom (768-774): how far down the corners' buttons reach.
-        var corner = tools && tools.offsetHeight > 0 ? 8 + tools.offsetHeight : 0;
-        kit.legend.layoutColumn(left, true, w, hgt, corner);
-        kit.legend.layoutColumn(right, false, w, hgt, corner);
-        kit.legend.needs(lg.layer, Math.max(left.length, right.length), corner);
+        var corner = kit.legend.corner(this.corner && this.corner.tools, this.corner && this.corner.buttons);
+        corner.leftFoot = kit.legend.layoutColumn(left, true, w, hgt, corner.left, this.row);
+        corner.rightFoot = kit.legend.layoutColumn(right, false, w, hgt, corner.right, this.row);
+        kit.legend.needs(lg.layer, left.length, right.length, corner);
     };
 
     // UpdateAnnotationChipLights and LightChip (833-851): each chip lit by
@@ -996,12 +991,44 @@
         lg.chips.forEach(function (chip) { self.lightChip(chip, legendStep(pad, chip.row.TargetSettingName)); });
     };
 
+    // The room the 2D view keeps clear around its art, as the 3D view's
+    // camera does around the model (PictureRoom, ControllerModelFraming.cs
+    // 251-258, and MeasureOverride, ControllerModel2DView.xaml.cs 171-176):
+    // 8 percent of the height above and below, at least 46 above, where the
+    // row of buttons lies, and 50 below, and 5 percent of the width at each
+    // side. A row of touch sensors on two lines takes more below (foot). A
+    // view too short for it keeps none.
+    function pictureRoom(w, hgt, foot) {
+        var top = Math.max(46, 0.08 * hgt), bottom = Math.max(50, 0.08 * hgt, foot);
+        return top + bottom >= hgt ? { top: 0, bottom: 0, side: 0 } : { top: top, bottom: bottom, side: 0.05 * w };
+    }
+
+    // The touch sensors' capsules stand centered at the picture's foot, 8
+    // above it. A row wider than the picture less 8 at each side breaks into
+    // two lines, the sticks over the grips, and where those do not fit either
+    // the capsules stand one under the other (CapsuleLines,
+    // TouchSensorStrip.cs). Returns where it lies, in the stage's pixels: its
+    // sides, how far up from the foot it reaches, and the room it takes from
+    // the art, which ends 6 above it. Null without a row.
+    var ROW_EDGE = 8, ROW_GAP = 6;
+    View.prototype.placeTouch = function () {
+        var row = this.strip, width = this.stage.clientWidth;
+        row.classList.remove("two", "each");
+        if (row.hidden || !row.isConnected || !(width > 0)) return null;
+        ["two", "each"].forEach(function (lines) { if (row.offsetWidth > width - 2 * ROW_EDGE) row.classList.add(lines); });
+        var side = (width - row.offsetWidth) / 2, height = row.offsetHeight + ROW_EDGE;
+        return { left: side, right: width - side, height: height, room: height + ROW_GAP };
+    };
+
     View.prototype.refit = function () {
+        this.row = this.placeTouch();
+        if (this.model) this.model.keepClear(this.row);
         if (this.drawing) {
-            var cs = getComputedStyle(this.stage);
-            var w = this.stage.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
-            var hgt = this.stage.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
-            this.scale = global.PadForgeLayoutView.fit(this.pad, this.drawing.layout, Math.max(w, 10), Math.max(hgt, 10));
+            var w = this.stage.clientWidth, hgt = this.stage.clientHeight, room = pictureRoom(w, hgt, this.row ? this.row.room : 0);
+            this.scale = global.PadForgeLayoutView.fit(this.pad, this.drawing.layout,
+                Math.max(w - 2 * room.side, 10), Math.max(hgt - room.top - room.bottom, 10));
+            // The stage centers the art, so this puts it in the room's middle.
+            this.pad.style.marginBottom = (room.bottom - room.top) + "px";
             if (this.pose) applyDrawing(this.drawing, this.scale, this.pose, this.live);
             this.layoutLegend();
         }
@@ -1017,7 +1044,10 @@
         this.pose = p;
         if (this.drawing) {
             applyDrawing(this.drawing, this.scale, p, this.live);
-            if (this.live) this.live.apply(p.touchpad);
+            if (this.live) {
+                this.live.apply(p.touchpad);
+                this.live.lean(p);
+            }
             this.lightLegend();
         } else if (this.rig) this.rig.apply(p.raw);
         else if (this.midi) this.midi.apply(p.midi);
@@ -1027,11 +1057,11 @@
     // PadForge's picture page (display_client.js: applyState, fill, move):
     // the press art lights, a trigger fills from the top with its pull, and
     // a stick cap moves its layout's travel, up positive on the wire. The
-    // click art rides with its cap here, so a stick held over and pressed
-    // lights where the cap is. A cap only touched shows its click art at
-    // StickTouchOpacity (SetStickCapVisible, ControllerModel2DView.xaml.cs
-    // 866-879). Art the pointer or the record flash has is left to it (live,
-    // flat-preview.js).
+    // click art lies on the cap, so it moves with it, as the part of a stick
+    // the pointer or the record flash lights does (lean, flat-preview.js). A
+    // cap only touched shows its click art at StickTouchOpacity
+    // (SetStickCapVisible, ControllerModel2DView.xaml.cs 866-879). Art the
+    // pointer or the record flash has is left to it (live, flat-preview.js).
     function applyDrawing(d, scale, s, live) {
         var lit = {}, touched = {};
         (s.lit || []).forEach(function (t) { lit[t] = true; });
@@ -1283,7 +1313,7 @@
     // TouchSensorStrip (Views/TouchSensorStrip.cs, PadPage.xaml 3607-3613):
     // a Valve slot's capacitive sensors, the stick tops on the Steam Deck
     // and the 2026 pad and the grips on the 2026 pad, as capsules side by
-    // side at the picture's top, 8 under it and centered, over whichever
+    // side at the picture's foot, 8 above it and centered, over whichever
     // picture shows. An Extended slot shows a capsule for each touch role
     // its profile's wire table carries, and any other slot none
     // (RolesFor, 94-101). A capsule, 3 at its sides, corners 10, a line of
@@ -1370,8 +1400,11 @@
             picture.strip.textContent = "";
             st.caps = {};
             st.hovered = {};
+            // The sticks, then the grips, a line of their own each where one
+            // line does not fit (placeTouch).
+            var lines = [0, 1].map(function () { return picture.strip.appendChild(h("div", "pv-touch-line")); });
             roles.forEach(function (role) {
-                var cap = picture.strip.appendChild(h("div", "pv-touch", TOUCH_WORDS[role]));
+                var cap = lines[/Stick/.test(role) ? 0 : 1].appendChild(h("div", "pv-touch", TOUCH_WORDS[role]));
                 cap.title = TOUCH_WORDS[role];
                 cap.setAttribute("aria-label", TOUCH_WORDS[role]);
                 cap.setAttribute("data-role", role);
@@ -1387,6 +1420,7 @@
             });
             st.key = key;
             picture.strip.hidden = roles.length === 0;
+            picture.refit();
             queueRing();
         }
         flashTouch(st, pad ? pad.CurrentRecordingTarget : null);
@@ -3571,15 +3605,6 @@
         menu.close();
     }
 
-    // Whether the page's last press or key was a press, which tells the
-    // pointer's context menu from the keyboard's. The window hears each
-    // first, so a press that went to a menu or a popup it closed counts
-    // (pad-kit.js holdMouse). The event does not tell them apart: Edge
-    // names the keyboard's a mouse's too.
-    var pointing = false;
-    global.addEventListener("pointerdown", function () { pointing = true; }, true);
-    global.addEventListener("keydown", function () { pointing = false; }, true);
-
     // How long a finger rests on a tab before its menu opens, and how far it
     // may slip meanwhile. A browser that raises contextmenu for a finger's
     // hold does so sooner, after half a second at most.
@@ -3598,12 +3623,11 @@
         b.appendChild(h("span", null, ""));
         b.addEventListener("click", function () { if (sec && sec.pad) write(sec.pad, "ActiveLayerMask", b.pmMask); });
         // The tab's menu (3066-3094) opens at the pointer when a press
-        // raised it, and centered on the tab when the keyboard did, by
-        // Shift+F10 or the Menu key, as WPF tells the two apart
-        // (PopupControlService.cs 1006-1015).
+        // raised it, and centered on the tab when the keyboard did
+        // (pad-kit.js, menuPlace).
         b.addEventListener("contextmenu", function (e) {
             e.preventDefault();
-            layerMenu(b.pmMask, b, pointing ? { x: e.clientX, y: e.clientY } : "center");
+            layerMenu(b.pmMask, b, Kit.menuPlace(e));
         });
         // A finger has no right button. One that rests on the tab opens the
         // menu, as Windows takes a finger's press and hold for a right
@@ -6497,6 +6521,10 @@
         el.appendChild(root);
         UI.upgrade(sec.head.el);
         if (sec.pad) hear(sec.pad, "*", onPadChange, sec.padOffs);
+        // The user's own colorways can change while one shows
+        // (ShellCatalog.Changed, ControllerModel2DView.xaml.cs 114-126). The
+        // 3D view hears of it itself.
+        hear(bm() && bm().root ? bm().root() : null, "Shells", function () { if (picture) picture.showColorways(picture.info); }, sec.padOffs);
         sec.padOffs.push(pickerFilter().follow(sec.pad, function () { if (sec && sec.ed) syncPickerFilter(sec.ed); }));
         var mroot = bm() && bm().root ? bm().root() : null;
         if (mroot && mroot.MouseFamilyPreview) hear(mroot.MouseFamilyPreview, "*", syncPreviews, sec.padOffs);

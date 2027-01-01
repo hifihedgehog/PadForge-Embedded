@@ -75,7 +75,7 @@
    raised fill, and with the focus the field's fill and a cold edge. Words
    that are no number draw WPF's default ErrorTemplate, a square red edge
    1 wide around the box. */
-.sh-dialog .sh-value-edit {
+.pr-dialog .sh-value-edit {
     flex: none;
     box-sizing: border-box;
     min-width: 20px;
@@ -94,13 +94,13 @@
     text-align: end;
     field-sizing: content;
 }
-.sh-dialog .sh-value-edit:hover { background: var(--SteelRaisedBrush); }
-.sh-dialog .sh-value-edit:focus { border-color: var(--ColdBrush); background: var(--SteelFieldBrush); }
-.sh-dialog .sh-value-edit.invalid { border-radius: 0; outline: var(--Hairline) solid #ff0000; }
-.sh-dialog .sh-value-edit:disabled { opacity: 0.45; }
+.pr-dialog .sh-value-edit:hover { background: var(--SteelRaisedBrush); }
+.pr-dialog .sh-value-edit:focus { border-color: var(--ColdBrush); background: var(--SteelFieldBrush); }
+.pr-dialog .sh-value-edit.invalid { border-radius: 0; outline: var(--Hairline) solid #ff0000; }
+.pr-dialog .sh-value-edit:disabled { opacity: 0.45; }
 /* DialogUnit (Dialogs.xaml 245-250): 3 after its value, in the primary
    text. */
-.sh-dialog .sh-unit { flex: none; margin-inline-start: 3px; color: var(--TextFillColorPrimaryBrush); }
+.pr-dialog .sh-unit { flex: none; margin-inline-start: 3px; color: var(--TextFillColorPrimaryBrush); }
 
 /* A check box of the More rows (267-287, 307-317) stands 150 in, where a
    row's control stands. */

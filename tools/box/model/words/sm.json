@@ -386,5 +386,6 @@
   "MacroAction_TextBlock_Tooltip": "E taina le tusitusiga o ni ki pe a galue le macro. E l\u0113 aofia ai se mataitusi e leai sona ki i le fa\u02bbatulagaga i lalo o Fa\u02bbatulagaga o le Keyboard i Seti. O laina fou e \u02bbo\u02bbomi ai Enter. O tab na fa\u02bbapipi\u02bbi e \u02bbo\u02bbomi ai Tab (o le taina o Tab iinei e alu ai i le isi fanua). Fa\u02bbaaog\u0101 \u02bbO\u02bbomi ki mo tu\u02bbufa\u02bbatasiga o ki.",
   "MacroAction_ProfileShortcut_Tooltip": "E fai le mea e fai e se ala pu\u02bbupu\u02bbu profile: utaina se profile ua fa\u02bbaigoaina, le isi po o le mea muamua, pe tape ma ki masini ta\u02bbalo fa\u02bbafoliga.",
   "Settings_ThemeAddTip": "Lisi se faila autu. E teuina e PadForge se kopi o le faila.",
+  "Colorway_AddTip": "Lisi se faila mamanu lanu. E mafai fo\u02bbi ona e toso se faila i luga o le ata. E teuina e PadForge se kopi o le faila.",
   "AddController_VrNeedsSteamVr": "E mana\u02bbomia le SteamVR."
 }

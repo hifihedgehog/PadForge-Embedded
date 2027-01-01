@@ -32,7 +32,7 @@ namespace PadForge.ViewModels
 
         /// <summary>The Get Profiles dialog MainWindow has open, which the
         /// page shows, or null while none is open. PadForge shows it with
-        /// ShowDialog (MainWindow.xaml.cs 7314).</summary>
+        /// ShowDialog (MainWindow.xaml.cs 7322).</summary>
         public Views.GetProfilesDialog GetProfilesDialog
         {
             get => _getProfilesDialog;
@@ -588,38 +588,44 @@ namespace PadForge.Views
     }
 
     /// <summary>The picture of the controller a config was made for, as
-    /// WorkshopControllerPreview.Render draws it: the body's size and art, and
-    /// each control that is lit, in the order the pad draws them. The page
-    /// reads it and never sets it.</summary>
+    /// WorkshopControllerPreview.Render draws it: the body's size and art, what
+    /// lies at rest under the body and over it, and each control that is lit,
+    /// in the order the pad draws them. The page reads it and never sets
+    /// it.</summary>
     public sealed class WorkshopPreviewPicture
     {
-        internal WorkshopPreviewPicture(int width, int height, string image, IReadOnlyList<WorkshopPreviewCallout> callouts)
+        internal WorkshopPreviewPicture(int width, int height, string image, IReadOnlyList<WorkshopPreviewPart> under,
+            IReadOnlyList<WorkshopPreviewPart> over, IReadOnlyList<WorkshopPreviewCallout> callouts)
         {
             Width = width;
             Height = height;
             Image = image;
+            Under = under;
+            Over = over;
             Callouts = callouts;
         }
 
         public int Width { get; }
         public int Height { get; }
         public string Image { get; }
+        /// <summary>The triggers, behind the body.</summary>
+        public IReadOnlyList<WorkshopPreviewPart> Under { get; }
+        /// <summary>The sticks and the printed marks, over the body.</summary>
+        public IReadOnlyList<WorkshopPreviewPart> Over { get; }
         public IReadOnlyList<WorkshopPreviewCallout> Callouts { get; }
     }
 
-    /// <summary>One lit control: its art, its place on the body in the body's
-    /// own units, and what the config makes of it. A control the layout gives
-    /// no art has its words alone.</summary>
-    public sealed class WorkshopPreviewCallout
+    /// <summary>A piece of the pad's art and its place on the body, in the
+    /// body's own units.</summary>
+    public class WorkshopPreviewPart
     {
-        internal WorkshopPreviewCallout(Models2D.OverlayElement element, string folder, string text)
+        internal WorkshopPreviewPart(Models2D.OverlayElement element, string folder)
         {
             Image = string.IsNullOrEmpty(element.ImageFile) ? null : "2DModels/" + folder + "/" + element.ImageFile;
             X = element.X;
             Y = element.Y;
             Width = element.Width;
             Height = element.Height;
-            Text = text;
         }
 
         public string Image { get; }
@@ -627,6 +633,16 @@ namespace PadForge.Views
         public double Y { get; }
         public double Width { get; }
         public double Height { get; }
+    }
+
+    /// <summary>One lit control: its art, its place on the body in the body's
+    /// own units, and what the config makes of it. A control the layout gives
+    /// no art has its words alone.</summary>
+    public sealed class WorkshopPreviewCallout : WorkshopPreviewPart
+    {
+        internal WorkshopPreviewCallout(Models2D.OverlayElement element, string folder, string text)
+            : base(element, folder) => Text = text;
+
         public string Text { get; }
     }
 }

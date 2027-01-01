@@ -432,5 +432,6 @@
   "MacroAction_TextBlock_Tooltip": "Teipio'r testun fel gwasgiadau bysell pan fydd y macro'n rhedeg. Mae nod heb fysell yn y cynllun o dan Cynllun Bysellfwrdd yn Gosodiadau yn cael ei adael allan. Mae llinellau newydd yn pwyso Enter. Mae nodau tab wedi'u gludo yn pwyso Tab (mae teipio Tab yma yn symud i'r maes nesaf). Defnyddiwch Pwyso Bysell ar gyfer cyfuniadau bysellau.",
   "MacroAction_ProfileShortcut_Tooltip": "Yn gwneud yr hyn y mae llwybr byr proffil yn ei wneud: yn llwytho proffil a enwir, yr un nesaf neu'r un blaenorol, neu'n diffodd ac yn troi ymlaen y rheolyddion rhithwir.",
   "Settings_ThemeAddTip": "Rhestru ffeil thema. Mae PadForge yn cadw copi ohoni.",
+  "Colorway_AddTip": "Rhestru ffeil cynllun lliw. Gallwch hefyd ollwng un ar y llun. Mae PadForge yn cadw copi ohoni.",
   "AddController_VrNeedsSteamVr": "Angen SteamVR."
 }

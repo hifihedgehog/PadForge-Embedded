@@ -403,5 +403,6 @@
   "MacroAction_TextBlock_Tooltip": "I-typena ti teksto a kas keystroke no agtaray ti macro. Saan a mairaman ti karakter nga awan ti key-na iti layout iti babaen ti Layout ti keyboard iti Settings. Ipindot dagiti baro a linia ti Enter. Ipindot dagiti na-paste a tab character ti Tab (ti panag-type iti Tab ditoy ket umakar iti sumaruno a field). Usarem ti Pannakapindut ti key para kadagiti kombinasion ti key.",
   "MacroAction_ProfileShortcut_Tooltip": "Aramidenna ti ar-aramiden ti shortcut ti profile: ikargana ti nanaganan a profile, ti sumaruno wenno ti napalabas, wenno iddep ken isindina dagiti virtual a controller.",
   "Settings_ThemeAddTip": "Ilista ti file ti tema. Agidulin ti PadForge iti kopiana.",
+  "Colorway_AddTip": "Ilista ti file ti kombinasion ti maris. Mabalinmo met nga i-drop ti file iti ladawan. Agidulin ti PadForge iti kopiana.",
   "AddController_VrNeedsSteamVr": "Masapul ti SteamVR."
 }

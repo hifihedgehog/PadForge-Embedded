@@ -379,5 +379,6 @@
   "Box_Import_OwnKeyboard": "Igicometse kuri iki gikoresho kigera kuri mudasobwa gusa aho cyahujwe.",
   "MacroAction_TextBlock_Tooltip": "Yandika inyandiko nk'imfunguzo zikanzwe iyo macro ikora. Inyuguti idafite urufunguzo mu miterere iri munsi ya Imiterere ya mwandikisho muri Igenamiterere irasigara. Imirongo mishya ikanda Enter. Tab zomekwe zikanda Tab (kwandika Tab hano bijya ku kibanza gikurikira). Koresha Gukanda urufunguzo ku ruhurirane rw'imfunguzo.",
   "Settings_ThemeAddTip": "Ongera dosiye y'insanganyamatsiko ku rutonde. PadForge ibika kopi yayo.",
+  "Colorway_AddTip": "Ongera dosiye y'uruvange rw'amabara ku rutonde. Ushobora no kuyikurura ukayijyana ku ishusho. PadForge ibika kopi yayo.",
   "AddController_VrNeedsSteamVr": "Bisaba SteamVR."
 }

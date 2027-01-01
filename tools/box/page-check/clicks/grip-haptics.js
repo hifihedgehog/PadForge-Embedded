@@ -46,7 +46,7 @@
         tip: "Its triggers have no motors, so the grip on the same side plays each effect", // 2031
         weapon: "Weapon", // 2056
         vibration: "Vibration", // 2057
-        gameCube: "GameCube", // PadPage.xaml 8112
+        gameCube: "GameCube", // PadPage.xaml 8120
         frequency: "Frequency (Hz)", // 2065
         resetAll: "Reset All" // 2462
     };
@@ -178,7 +178,7 @@
                 + "Read on a fresh connection");
 
             B.step("the group's place");
-            // Search sends a user to a group by this number (PadPage.xaml.cs 1497-1515).
+            // Search sends a user to a group by this number (PadPage.xaml.cs 1508-1526).
             var ADAPTIVE = 6;
             M.set(P(), "SelectedConfigTab", ADAPTIVE);
             await B.waitFor(function () { return list(P().LastTabsOfSections)[2] === ADAPTIVE; }, 5000, "the box to note the group as the section's last place");

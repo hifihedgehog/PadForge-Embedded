@@ -583,7 +583,7 @@ namespace Wpf.Ui.Appearance
     /// dictionary for the theme's (BoxModel.StockLooks.Swap). Its accent
     /// pass from Windows' color (ApplicationThemeManager.cs 71-78) is left
     /// out: PadForge puts its own accent on after every switch
-    /// (EmberTheme.cs 64-73, ThemeManager.cs 321-323), which writes every
+    /// (EmberTheme.cs 64-73, ThemeManager.cs 305-307), which writes every
     /// key that pass writes.</summary>
     [BoxModel.WpfShim]
     public static class ApplicationThemeManager
@@ -620,7 +620,7 @@ namespace Wpf.Ui.Appearance
     /// <summary>WPF UI's accent manager (src/Wpf.Ui/Appearance/
     /// ApplicationAccentColorManager.cs 162-203 and 253-383 at 4.3.0,
     /// lepoco/wpfui, MIT) on the path PadForge's two calls take
-    /// (EmberTheme.cs 73 and 582). Each names its accent and no glass color,
+    /// (EmberTheme.cs 73 and 591). Each names its accent and no glass color,
     /// so the three shades come from WPF UI's color math alone
     /// (ColorExtensions.cs 54-59, 151-193, 255-302, 331-396 and 448-485), ported
     /// below with its float steps.</summary>

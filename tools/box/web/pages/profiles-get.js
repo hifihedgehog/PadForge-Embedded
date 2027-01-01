@@ -735,16 +735,24 @@
         return e;
     }
 
-    // The body and the lit controls in the art's own units. A lit control's
-    // art is the mask over a fill of the callout tone (LoadTinted). The glow
-    // goes round the masked shape, so it is on a group of its own. The
-    // leaders' runs over the pad lie between the two.
+    // The pad at rest and the lit controls in the art's own units. The base
+    // art has no sticks, and on most pads no triggers. They go in where the 2D
+    // view has them at rest: the triggers behind the body, the sticks and the
+    // printed marks over it, and the whole is dimmed as one (Render). A lit
+    // control's art is the mask over a fill of the callout tone (LoadTinted).
+    // The glow goes round the masked shape, so it is on a group of its own.
+    // The leaders' runs over the pad lie between the two.
     function previewArt(pic, id, defs, body, lit) {
         function place(o) { return { x: o.x, y: o.y, width: o.w, height: o.h }; }
         function image(href, at, parent) {
             svgNode("image", Object.assign({ href: "/img/" + href, preserveAspectRatio: "none" }, at), parent);
         }
+        function parts(of) {
+            list(of).filter(Boolean).forEach(function (p) { image(p.Image, place({ x: p.X, y: p.Y, w: p.Width, h: p.Height }), body); });
+        }
+        parts(pic.Under);
         image(pic.Image, place({ x: 0, y: 0, w: pic.Width, h: pic.Height }), body);
+        parts(pic.Over);
         list(pic.Callouts).forEach(function (c, i) {
             if (!c || !str(c.Image)) return;
             var at = place({ x: c.X, y: c.Y, w: c.Width, h: c.Height });

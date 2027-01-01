@@ -400,5 +400,6 @@
   "MacroAction_TextBlock_Tooltip": "Imalemba mawuwo ngati makiyi odindidwa pamene macro ikugwira ntchito. Chilembo chopanda kiyi mu kapangidwe kosankhidwa pansi pa Kapangidwe ka Kiyibodi mu Zokonda chimasiyidwa. Mizere yatsopano imadina Enter. Zilembo za tab zomatidwa zimadina Tab (kulemba Tab pano kumapita ku gawo lotsatira). Gwiritsani ntchito Kudina kiyi pophatikiza makiyi.",
   "MacroAction_ProfileShortcut_Tooltip": "Imachita zomwe njira yachidule ya mbiri imachita: imatsegula mbiri ya dzina, yotsatira kapena yapitayo, kapena imazimitsa ndi kuyatsa ma kontrola a pakompyuta.",
   "Settings_ThemeAddTip": "Onjezani fayilo ya mutu pamndandanda. PadForge imasunga kopi yake.",
+  "Colorway_AddTip": "Onjezani fayilo ya maonekedwe pamndandanda. Mungathenso kuigwetsera pachithunzi. PadForge imasunga kopi yake.",
   "AddController_VrNeedsSteamVr": "Pamafunika SteamVR."
 }

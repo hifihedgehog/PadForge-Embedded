@@ -432,5 +432,6 @@
   "MacroAction_TextBlock_Tooltip": "Menaip teks sebagai ketukan kekunci apabila makro dijalankan. Aksara yang tiada kekunci dalam susun atur di bawah Susun Atur Papan Kekunci dalam Tetapan ditinggalkan. Baris baharu menekan Enter. Aksara tab yang ditampal menekan Tab (menaip Tab di sini beralih ke medan seterusnya). Gunakan Tekan Kekunci untuk kombinasi kekunci.",
   "MacroAction_ProfileShortcut_Tooltip": "Melakukan apa yang dilakukan pintasan profil: memuatkan profil bernama, yang seterusnya atau yang sebelumnya, atau mematikan dan menghidupkan pengawal maya.",
   "Settings_ThemeAddTip": "Senaraikan fail tema. PadForge menyimpan salinannya.",
+  "Colorway_AddTip": "Senaraikan fail gabungan warna. Anda juga boleh melepaskannya pada gambar. PadForge menyimpan salinannya.",
   "AddController_VrNeedsSteamVr": "Memerlukan SteamVR."
 }

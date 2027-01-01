@@ -432,5 +432,6 @@
   "MacroAction_TextBlock_Tooltip": "Mengetik teks sebagai penekanan tombol saat makro berjalan. Karakter yang tidak punya tombol dalam tata letak di bawah Tata letak keyboard di Pengaturan dilewati. Baris baru menekan Enter. Karakter tab yang ditempel menekan Tab (mengetik Tab di sini berpindah ke bidang berikutnya). Gunakan Tekan tombol keyboard untuk kombinasi tombol.",
   "MacroAction_ProfileShortcut_Tooltip": "Melakukan hal yang sama seperti pintasan profil: memuat profil bernama, profil berikutnya atau sebelumnya, atau mematikan dan menyalakan kontroler virtual.",
   "Settings_ThemeAddTip": "Daftarkan file tema. PadForge menyimpan salinannya.",
+  "Colorway_AddTip": "Daftarkan file varian warna. Anda juga bisa menjatuhkannya ke gambar. PadForge menyimpan salinannya.",
   "AddController_VrNeedsSteamVr": "Memerlukan SteamVR."
 }

@@ -422,5 +422,6 @@
   "MacroAction_TextBlock_Tooltip": "Ithayipha umbhalo njengokucindezela okhiye uma i-macro isebenza. Uhlamvu olungenakho ukhiye esakhiweni esingaphansi kokuthi Isakhiwo sekhibhodi ku-Izilungiselelo luyashiywa. Imigqa emisha icindezela u-Enter. Izinhlamvu ze-tab ezinamathiselwe zicindezela u-Tab (ukuthayipha u-Tab lapha kuya enkundleni elandelayo). Sebenzisa okuthi Ukucindezela ukhiye ukuze uthole izinhlanganisela zokhiye.",
   "MacroAction_ProfileShortcut_Tooltip": "Yenza lokho isinqamuleli sephrofayela esikwenzayo: ilayisha iphrofayela eqanjwe ngegama, elandelayo noma edlule, noma ivale bese ivula izilawuli ezibonakalayo.",
   "Settings_ThemeAddTip": "Faka ifayela letimu ohlwini. I-PadForge igcina ikhophi yalo.",
+  "Colorway_AddTip": "Faka ifayela lokuhlanganiswa kwemibala ohlwini. Ungaphinda udedele ifayela phezu kwesithombe. I-PadForge igcina ikhophi yalo.",
   "AddController_VrNeedsSteamVr": "Idinga i-SteamVR."
 }

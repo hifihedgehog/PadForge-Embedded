@@ -7,7 +7,7 @@
 //
 // The run makes slot 1 as Add a Controller's Xbox tile does when the box
 // lists no slot, shows the Buttons section's list and presses Add Layer
-// (PadPage.xaml 3114). In the window it opens More, reads the Flyout row's
+// (PadPage.xaml 3120). In the window it opens More, reads the Flyout row's
 // three choices, picks Never on the page, presses the row's reset and
 // presses Cancel, which saves nothing. It then opens Base's window, as a
 // Base tab's Rename does (ShiftLayer_Rename_Click), where the row stands
@@ -29,7 +29,7 @@
     var WIN = "Views/ShiftActivatorDialog.xaml";
     var out = B.result(WIN);
     var slot = args.slot || 1;
-    // PadForge's words for the row and its choices (Strings.resx 4178-4183).
+    // PadForge's words for the row and its choices (Strings.resx 4466-4471).
     var FLYOUT = "Flyout";
     var CHOICES = [["Stay", "While the Layer Is On"], ["Brief", "For 2 Seconds"], ["Off", "Never"]];
     var pad = null, made = false, tabs0 = 0, startHash = location.hash, flyoutWas = null;

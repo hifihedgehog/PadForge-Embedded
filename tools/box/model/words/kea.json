@@ -417,5 +417,6 @@
   "MacroAction_TextBlock_Tooltip": "Ta skrebe testu suma t\u00e9klas ora ki makru ta roda. Un karakter ki ka ten t\u00e9kla na disposison baxu di Disposison di tekladu na Konfigurason ta fika di fora. Linhas novu ta karga Enter. Karakteris di tab koladu ta karga Tab (skrebe Tab li ta muda pa kampu sigenti). Uza Karga t\u00e9kla pa konbinasons di t\u00e9kla.",
   "MacroAction_ProfileShortcut_Tooltip": "Ta faze kuz\u00e9 ki un atalhu di perfil ta faze: ta karega un perfil ku n\u00f3mi, kel pr\u00f3ximu o kel anterior, o ta dizliga i ta liga komandus virtual.",
   "Settings_ThemeAddTip": "Pon un fixeru di tema na lista. PadForge ta guarda un k\u00f3pia di el.",
+  "Colorway_AddTip": "Pon un fixeru di kombinason di kor na lista. Bu pode tanbe larga un riba di imajen. PadForge ta guarda un k\u00f3pia di el.",
   "AddController_VrNeedsSteamVr": "Presiza di SteamVR."
 }

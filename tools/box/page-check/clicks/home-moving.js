@@ -1,5 +1,5 @@
 // Checks that the picture on Home's card moves with the controller, as the
-// 2D art (LiveArtStage.OnRender, Controls/LiveArtStage.cs 62-119) and as the
+// 2D art (LiveArtStage.OnRender, Controls/LiveArtStage.cs 61-117) and as the
 // 3D model (LiveStage). It needs one connected gamepad that holds one
 // control at a time with a rest between: each stick to a side, a trigger
 // half way and all the way, the buttons and the hat. The run makes an Xbox
@@ -8,7 +8,8 @@
 // - 2D: the card draws a layer for each the box lists (the summary's
 //   LiveArt), at the layer's place. A stick's layer shifts by the art's
 //   stick travel at full tilt, measured on the page against where it rests,
-//   in the direction the stick went. A trigger's layer shows its lower half
+//   in the direction the stick went, and its click layer shifts with it,
+//   shown or not. A trigger's layer shows its lower half
 //   at half pull and all of itself at full pull, and nothing at rest. A
 //   button's layer and a stick's click layer show only while held.
 // - 3D: the card's model is told each pose, and draws other pixels with a
@@ -27,7 +28,7 @@
     var args = window.__boxClick || {};
     var out = B.result("Views/HomePage.xaml");
     var made = null, viewWas = null, startHash = location.hash, focused = false, ownCreate = null;
-    // The buttons the pad holds, by PadForge's roles (ControllerModelView.xaml.cs 656-690).
+    // The buttons the pad holds, by PadForge's roles (ControllerModelView.xaml.cs 717-751).
     var HELD = ["ButtonA", "ButtonB", "ButtonX", "ButtonY", "LeftShoulder", "RightShoulder", "ButtonBack", "ButtonStart",
         "LeftThumbButton", "RightThumbButton", "DPadUp", "DPadDown", "DPadLeft", "DPadRight"];
 
@@ -101,8 +102,11 @@
                     if (ay < -30000) { seen[side + "Y"].minus = true; stick[side + " Y minus"] = round(dy); }
                     return;
                 }
-                if (!near(p.x, l.X, 0.6) || !near(p.y, l.Y, 0.6) || !near(p.w, l.Width, 0.6) || !near(p.h, l.Height, 0.6))
-                    wrong.push("layer " + i + " (" + l.Kind + ") stands at " + [p.x, p.y, p.w, p.h].map(round).join(",") + ", not " + [l.X, l.Y, l.Width, l.Height].join(","));
+                var on = l.Kind === "StickClick";
+                var wantX = l.X + (on ? (l.Left ? pose.LeftX : pose.RightX) / 32767 * art.StickTravel : 0);
+                var wantY = l.Y - (on ? (l.Left ? pose.LeftY : pose.RightY) / 32767 * art.StickTravel : 0), by = on ? 1 : 0.6;
+                if (!near(p.x, wantX, by) || !near(p.y, wantY, by) || !near(p.w, l.Width, 0.6) || !near(p.h, l.Height, 0.6))
+                    wrong.push("layer " + i + " (" + l.Kind + ") stands at " + [p.x, p.y, p.w, p.h].map(round).join(",") + ", not " + [wantX, wantY, l.Width, l.Height].map(round).join(","));
                 var visible = st.visibility !== "hidden";
                 if (l.Kind === "Trigger") {
                     var pull = l.Left ? pose.LeftPull : pose.RightPull;
@@ -207,7 +211,7 @@
         var pad = await B.waitFor(function () { return list(M.root().Pads).filter(function (p) { return before.indexOf(p.PadIndex) < 0; })[0]; }, 10000, "the new controller");
         made = pad.PadIndex;
         // The box opens the new controller's page (MainWindow.xaml.cs
-        // 6330-6334) and the page follows, as after Add a Controller. The
+        // 6338-6342) and the page follows, as after Add a Controller. The
         // box reads what is held for the cards only while it shows Home
         // (InputService.cs 3039), so Home comes after that move.
         await B.waitFor(function () { return location.hash === "#/pad/" + (made + 1); }, 10000, "the controller's page");

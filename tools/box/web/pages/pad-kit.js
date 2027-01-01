@@ -1055,6 +1055,18 @@
         return api;
     }
 
+    // Where a context menu opens, for contextMenu: at the pointer when a
+    // press raised it, and centered on its button when the keyboard did, by
+    // Shift+F10 or the Menu key, as WPF tells the two apart
+    // (PopupControlService.cs 1006-1015). Here it is whether the page's last
+    // press or key was a press. The window hears each first, so a press that
+    // went to a menu or a popup it closed counts (holdMouse). The event does
+    // not tell them apart: Edge names the keyboard's a mouse's too.
+    var pointing = false;
+    global.addEventListener("pointerdown", function () { pointing = true; }, true);
+    global.addEventListener("keydown", function () { pointing = false; }, true);
+    function menuPlace(e) { return pointing ? { x: e.clientX, y: e.clientY } : "center"; }
+
     // The reset buttons are the shared ones (controls/controls.js), which
     // draw the glyph and name the button for a screen reader once
     // BoxUI.upgrade reaches them.
@@ -2215,7 +2227,7 @@
         commandButton: commandButton, endsRecording: endsRecording, pasteFromComputer: pasteFromComputer, resetButton: resetButton, settingReset: settingReset,
         packageBody: packageBody,
         // Menus
-        contextMenu: contextMenu, MENU_SEPARATOR: SEPARATOR,
+        contextMenu: contextMenu, menuPlace: menuPlace, MENU_SEPARATOR: SEPARATOR,
         closeContextMenu: function () { if (openMenu) openMenu.close(); }, dropMenuPress: endSwallow,
         placePopup: placePopup, holdMouse: holdMouse,
         resetAllButton: resetAllButton,

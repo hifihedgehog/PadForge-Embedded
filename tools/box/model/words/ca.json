@@ -432,5 +432,6 @@
   "MacroAction_TextBlock_Tooltip": "Escriu el text com a pulsacions de tecles quan s'executa la macro. Un car\u00e0cter que no t\u00e9 tecla en la disposici\u00f3 triada a Disposici\u00f3 del teclat, dins de Configuraci\u00f3, s'omet. Els salts de l\u00ednia premen Retorn. Els car\u00e0cters de tabulaci\u00f3 enganxats premen Tab (si prems Tab aqu\u00ed, passes al camp seg\u00fcent). Per a combinacions de tecles, fes servir Pulsaci\u00f3 de tecla.",
   "MacroAction_ProfileShortcut_Tooltip": "Fa el que fa una drecera de perfil: carrega un perfil amb nom, el seg\u00fcent o l'anterior, o apaga i enc\u00e9n els comandaments virtuals.",
   "Settings_ThemeAddTip": "Afegeix un fitxer de tema a la llista. PadForge en guarda una c\u00f2pia.",
+  "Colorway_AddTip": "Afegeix un fitxer de combinaci\u00f3 de colors a la llista. Tamb\u00e9 en pots deixar anar un sobre el dibuix. PadForge en guarda una c\u00f2pia.",
   "AddController_VrNeedsSteamVr": "Cal SteamVR."
 }

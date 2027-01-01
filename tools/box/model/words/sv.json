@@ -432,5 +432,6 @@
   "MacroAction_TextBlock_Tooltip": "Skriver texten som tangenttryckningar n\u00e4r makrot k\u00f6rs. Ett tecken som saknar tangent i den layout som \u00e4r vald under Tangentbordslayout i Inst\u00e4llningar utel\u00e4mnas. Radbrytningar trycker p\u00e5 Retur. Inklistrade tabbtecken trycker p\u00e5 Tabb (om du trycker p\u00e5 Tabb h\u00e4r flyttas du till n\u00e4sta f\u00e4lt). Anv\u00e4nd Tangenttryckning f\u00f6r tangentkombinationer.",
   "MacroAction_ProfileShortcut_Tooltip": "G\u00f6r det en profilgenv\u00e4g g\u00f6r: l\u00e4ser in en namngiven profil, n\u00e4sta eller f\u00f6reg\u00e5ende, eller st\u00e4nger av och sl\u00e5r p\u00e5 de virtuella handkontrollerna.",
   "Settings_ThemeAddTip": "L\u00e4gg till en temafil i listan. PadForge beh\u00e5ller en kopia av den.",
+  "Colorway_AddTip": "L\u00e4gg till en f\u00e4rgst\u00e4llningsfil i listan. Du kan ocks\u00e5 sl\u00e4ppa en p\u00e5 bilden. PadForge beh\u00e5ller en kopia av den.",
   "AddController_VrNeedsSteamVr": "Kr\u00e4ver SteamVR."
 }

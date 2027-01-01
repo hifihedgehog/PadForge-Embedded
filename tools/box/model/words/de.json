@@ -432,5 +432,6 @@
   "MacroAction_TextBlock_Tooltip": "Tippt den Text als Tastenanschl\u00e4ge, wenn das Makro l\u00e4uft. Ein Zeichen, das in dem unter \u201eTastaturlayout\u201c in den Einstellungen gew\u00e4hlten Layout keine Taste hat, wird ausgelassen. Zeilenumbr\u00fcche dr\u00fccken die Eingabetaste. Eingef\u00fcgte Tabulatorzeichen dr\u00fccken die Tab-Taste (die Tab-Taste selbst wechselt hier zum n\u00e4chsten Feld). F\u00fcr Tastenkombinationen dient weiterhin \u201eTaste dr\u00fccken\u201c.",
   "MacroAction_ProfileShortcut_Tooltip": "Tut, was ein Profil-Shortcut tut: l\u00e4dt ein benanntes Profil, das n\u00e4chste oder das vorherige, oder schaltet die virtuellen Controller aus und wieder ein.",
   "Settings_ThemeAddTip": "Eine Designdatei in die Liste aufnehmen. PadForge bewahrt eine Kopie davon auf.",
+  "Colorway_AddTip": "Eine Farbvariantendatei in die Liste aufnehmen. Sie k\u00f6nnen auch eine auf das Bild ziehen. PadForge bewahrt eine Kopie davon auf.",
   "AddController_VrNeedsSteamVr": "Ben\u00f6tigt SteamVR."
 }

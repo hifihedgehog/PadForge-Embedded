@@ -71,7 +71,7 @@ namespace PadForge
 
         public static System.Threading.Tasks.Task OrphanSweepTask { get; private set; }
 
-        /// <summary>App.xaml.cs 34 and 514-520: the UI culture the process
+        /// <summary>App.xaml.cs 34 and 520-526: the UI culture the process
         /// started under, before the saved language applies. The box's host
         /// takes it at the same point, through
         /// <see cref="CaptureStartupUICulture"/>. The box has no display
@@ -117,7 +117,7 @@ namespace PadForge
         /// <summary>MainWindow.xaml.cs 57: the app's SettingsService, which
         /// pages and dialogs reach through Application.Current.MainWindow,
         /// the Extended card's Clone Device 1:1 among them (PadPage.xaml.cs
-        /// 6363-6366). It reads the services' own field, as PadForge's reads
+        /// 6374-6377). It reads the services' own field, as PadForge's reads
         /// the window's.</summary>
         public global::PadForge.Services.SettingsService SettingsService => Services?._settingsService;
     }

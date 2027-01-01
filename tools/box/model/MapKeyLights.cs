@@ -10,7 +10,7 @@
 //
 // Each name the dialog learns or forgets goes through LearnedKeyMaps, whose
 // Changed runs InputService's handler, which saves the settings
-// (InputService.cs 1052 and 11822), and each lighting backend's, which
+// (InputService.cs 1052 and 11838), and each lighting backend's, which
 // publishes the device's lights again with the names. The view model follows
 // that publishing (MapKeyLightsViewModel.cs 36 and 237-256).
 using System;

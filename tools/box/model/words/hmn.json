@@ -395,5 +395,6 @@
   "Box_Import_NoScreenKeyboard": "PadForge tsis muaj keyboard ntawm lub screen ntawm lub khoom siv no.",
   "Box_Import_OwnKeyboard": "Yam uas txuas rau lub khoom siv no tsuas mus txog lub computer ntawm qhov uas nws raug map xwb.",
   "Settings_ThemeAddTip": "Teev ib qho ntaub ntawv theme. PadForge khaws ib daim qauv ntawm nws.",
+  "Colorway_AddTip": "Teev ib qho ntaub ntawv xim. Koj kuj tso tau ib qho rau saum daim duab. PadForge khaws ib daim qauv ntawm nws.",
   "AddController_VrNeedsSteamVr": "Xav tau SteamVR."
 }

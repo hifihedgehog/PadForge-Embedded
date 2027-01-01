@@ -1,0 +1,93 @@
+/* The colorway builder (Views/ColorwayBuilderDialog.xaml), drawn by
+   pages/shell-builder.js in BoxDialogWindow's frame (pages/profiles.css),
+   940 wide and at most 760 tall. Its small buttons, notes, swatches and hex
+   boxes are the theme builder's (pages/theme-builder.css), and its typed
+   values the Shift Layer window's (pages/pad-shift.css). */
+.pad-kit.pr-dialog.sb-dialog { width: 940px; }
+
+/* The controller from the front and from the back stands at the left, 370
+   wide and 22 from the rows, and stays where it is while they scroll
+   (38-58). Each picture is 250 tall under its name, or what a short window
+   leaves the two, in a line of 1 with corners of 6. */
+.sb-dialog .sb-columns { display: grid; grid-template-columns: 370px minmax(0, 1fr); column-gap: 22px; align-items: start; }
+.sb-dialog .sb-stage { position: sticky; top: 0; display: grid; row-gap: 10px; min-width: 0; }
+.sb-dialog .sb-side { min-width: 0; }
+.sb-dialog .sb-side-head { margin-bottom: 6px; }
+.sb-dialog .sb-canvas {
+    display: block;
+    box-sizing: border-box;
+    width: 100%;
+    height: clamp(100px, calc((100vh - 310px) / 2), 250px);
+    border: var(--Hairline) solid var(--SteelLineBrush);
+    border-radius: 6px;
+    cursor: pointer;
+    touch-action: pan-y;
+}
+/* A browser that draws no 3D has the rows alone. */
+.sb-dialog .sb-columns.sb-bare { grid-template-columns: minmax(0, 1fr); }
+.sb-dialog .sb-columns.sb-bare > .sb-stage { display: none; }
+
+/* The name and the author stand 8 over the next row (62, 68), and a unit is
+   at least 12 wide, so that the resets stand in one line (97). The color
+   picker stands 6 under its row and 8 over the next (88). */
+.sb-dialog .sb-words:has(+ .sb-words) { margin-bottom: 8px; }
+.sb-dialog .sh-unit { min-width: 12px; }
+.tb-dialog.sb-dialog .ui-color-picker.tb-plate { margin-bottom: 8px; }
+
+/* A letter's swatch has the mark of its button on it, 12 and SemiBold. */
+.sb-dialog .sb-letter {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    direction: ltr;
+    color: var(--TextFillColorSecondaryBrush);
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1;
+}
+/* What a swatch shows is the color itself, in a look of forced colors
+   too. */
+.sb-dialog .tb-chip { forced-color-adjust: none; }
+
+/* The parts a picture covers (ColorwaySideEditor.xaml 66-73): the label over
+   the check boxes, 16 between them and 6 under each, and the reset at the
+   end of the first line. */
+.sb-dialog .sb-none { margin-top: 8px; }
+.sb-dialog .sb-place { margin-top: 4px; }
+.sb-dialog .sb-covers { display: flex; align-items: flex-start; margin-top: 6px; }
+.sb-dialog .sb-covers > div { flex: 1 1 auto; min-width: 0; }
+.sb-dialog .sb-covers > .quiet-reset { flex: none; }
+.sb-dialog .sb-covers .pr-dlg-label { width: auto; }
+.sb-dialog .sb-parts { display: flex; flex-wrap: wrap; margin-top: 6px; }
+.sb-dialog .sb-parts > .ui-check { min-width: 0; margin-block: 0 6px; margin-inline: 0 16px; }
+
+/* The painted layout (124-128), 176 square with 4 around the picture. */
+.sb-dialog .sb-layout {
+    box-sizing: border-box;
+    width: 176px;
+    height: 176px;
+    margin-top: 10px;
+    padding: 4px;
+    border: var(--Hairline) solid var(--SteelLineBrush);
+    border-radius: 6px;
+    direction: ltr;
+}
+.sb-dialog .sb-layout > img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.sb-dialog :is(.setting-row, .sb-place, .sb-none, .sb-layout, .sb-side)[hidden] { display: none; }
+
+/* On a narrow page the two pictures stand side by side over the rows, which
+   scroll under them, on the window's own ground (pages/profiles.css). */
+@media (max-width: 860.98px) {
+    .sb-dialog .sb-columns { display: block; }
+    .sb-dialog .sb-stage {
+        top: -14px;
+        z-index: 2;
+        grid-template-columns: 1fr 1fr;
+        column-gap: 8px;
+        margin: -14px -22px 6px;
+        padding: 14px 22px 8px;
+        background: linear-gradient(var(--CardBackgroundFillColorDefaultBrush), var(--CardBackgroundFillColorDefaultBrush)) var(--WindowBackground);
+        border-bottom: var(--Hairline) solid var(--SteelPaneLineBrush);
+    }
+    .sb-dialog .sb-canvas { height: clamp(90px, 22vh, 170px); }
+}

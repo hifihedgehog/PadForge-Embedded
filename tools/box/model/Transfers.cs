@@ -1,6 +1,6 @@
 // Files the box hands a page: the box's answer to PadForge's save dialogs.
 // PadForge's lines write to the path a SaveFileDialog gives them (Export,
-// MainWindow.xaml.cs 7245-7271). On the box a page asks for such a file
+// MainWindow.xaml.cs 7253-7279). On the box a page asks for such a file
 // with a call, which arms the dialog for that call alone. ShowDialog then
 // answers as Save, with a path the box picks in its own folder, and after
 // the call's lines the written file is offered to the page that asked,
@@ -94,7 +94,7 @@ public static class Transfers
 
     /// <summary>A save that stays on the box, armed for one call on the
     /// thread that applies it: the theme builder's, whose file PadForge
-    /// lists where it was written (ThemeBuilderDialog.xaml.cs 627-651).
+    /// lists where it was written (ThemeBuilderDialog.xaml.cs 630-654).
     /// Dispose disarms it.</summary>
     public sealed class SaveHere : IDisposable
     {
@@ -119,7 +119,7 @@ public static class Transfers
 
     /// <summary>A free path in a folder for a file of that name: the name
     /// itself, else the name with " (2)" and up before its extension, as
-    /// ProfileTransfer lands a package (ProfileTransfer.cs 497-505). A name
+    /// ProfileTransfer lands a package (ProfileTransfer.cs 511-519). A name
     /// that would pass the 255 bytes Linux takes loses the last letters
     /// before the number.</summary>
     internal static string FreePath(string folder, string fileName)
@@ -250,7 +250,7 @@ public static class Transfers
     }
 
     /// <summary>The most one upload may hold: ProfileTransfer's cap on one
-    /// bundled package (ProfileTransfer.cs 513), the most PadForge writes
+    /// bundled package (ProfileTransfer.cs 527), the most PadForge writes
     /// from one import. The number is the box's own, since PadForge reads a
     /// file already on its disk. Another tool's config passes it, so
     /// PadForge's own 16 MiB refusal (ForeignConfigReader.cs 31) reaches the
@@ -553,9 +553,15 @@ public static class Transfers
     /// name the page saves it as, as a save dialog's file goes to the page:
     /// the token the page fetches it by, once, or null when the copy could
     /// not be made.</summary>
-    public static string OfferCopy(string file, string name)
+    public static string OfferCopy(string file, string name) => file == null ? null : Offer(name, copy => File.Copy(file, copy));
+
+    /// <summary>Hands the page a file that is made of these bytes, in the same
+    /// way.</summary>
+    public static string OfferBytes(byte[] bytes, string name) => Offer(name, copy => File.WriteAllBytes(copy, bytes));
+
+    static string Offer(string name, Action<string> write)
     {
-        if (s_root == null || file == null) return null;
+        if (s_root == null) return null;
         Prune();
         string label = Label(name, null);
         string dir = System.IO.Path.Combine(s_root, Token());
@@ -563,7 +569,7 @@ public static class Transfers
         try
         {
             Directory.CreateDirectory(dir);
-            File.Copy(file, copy);
+            write(copy);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {

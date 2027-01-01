@@ -432,5 +432,6 @@
   "MacroAction_TextBlock_Tooltip": "Typt de tekst als toetsaanslagen wanneer de macro draait. Een teken dat geen toets heeft in de indeling onder \"Toetsenbordindeling\" bij Instellingen, wordt weggelaten. Regeleinden drukken op Enter. Geplakte tabtekens drukken op Tab (de Tab-toets zelf gaat hier naar het volgende veld). Gebruik \"Toets indrukken\" voor toetscombinaties.",
   "MacroAction_ProfileShortcut_Tooltip": "Doet wat een profielsnelkoppeling doet: laadt een profiel met een opgegeven naam, het volgende of het vorige profiel, of schakelt de virtuele controllers uit en in.",
   "Settings_ThemeAddTip": "Voeg een themabestand toe aan de lijst. PadForge bewaart er een kopie van.",
+  "Colorway_AddTip": "Voeg een kleurstellingsbestand toe aan de lijst. Je kunt er ook een op de afbeelding slepen. PadForge bewaart er een kopie van.",
   "AddController_VrNeedsSteamVr": "Heeft SteamVR nodig."
 }

@@ -11,8 +11,10 @@
 // box sends for it (ControllerPreviewPicture):
 // - The frame shows while there is a picture, 200 tall, with the counts 12
 //   under it, also when it does not show.
-// - The body's art and each lit control's stand where the box places them,
-//   in the callout tone of the look, and the box serves each file.
+// - The pad at rest is the triggers, the body over them, and the sticks and
+//   the printed marks over that, each where the box places it, dimmed as one.
+// - Each lit control's art stands where the box places it, in the callout tone
+//   of the look, and the box serves each file.
 // - Each callout has its words at 12, on the side its control is nearest, in
 //   the order from the top, inside the frame and at least 12 apart, with its
 //   tick on the control's edge. The words are what the pane's rows name.
@@ -77,9 +79,20 @@
         near(f.height, 200, what + ": the frame's height");
         near(stats.top - f.bottom, 12, what + ": the room over the counts");
         check(calls.length > 0, what + ": the box sends a picture with no control");
-        var body = q(".gp-preview-body image"), pad = body.getBoundingClientRect(), scale = pad.width / pic.Width;
+        var under = list(pic.Under), over = list(pic.Over), rest = qa(".gp-preview-body image"), body = rest[under.length];
+        check(rest.length === under.length + 1 + over.length, what + ": the pad at rest has " + rest.length + " pictures, not " + (under.length + 1 + over.length));
+        check(over.length >= 2, what + ": the pad at rest has no sticks");
         check(body.getAttribute("href") === "/img/" + pic.Image, what + ": the body is another's");
         check(await served(body.getAttribute("href")), what + ": the box does not serve the body");
+        var pad = body.getBoundingClientRect(), scale = pad.width / pic.Width, parts = under.concat([null], over);
+        for (var k = 0; k < parts.length; k++) {
+            if (!parts[k]) continue;
+            var part = rest[k].getBoundingClientRect(), at = parts[k];
+            check(rest[k].getAttribute("href") === "/img/" + at.Image && await served("/img/" + at.Image), what + ": a part at rest is missing, " + at.Image);
+            near(part.left, pad.left + at.X * scale, what + ": the left of " + at.Image);
+            near(part.top, pad.top + at.Y * scale, what + ": the top of " + at.Image);
+            near(part.width, at.Width * scale, what + ": the width of " + at.Image);
+        }
         near(pad.height, pic.Height * scale, what + ": the pad's height");
         near(pad.left - stage.left, stage.right - pad.right, what + ": the pad's middle");
         check(scale <= 1.001 && pad.top >= stage.top + 3 && pad.bottom <= stage.bottom - 7, what + ": the pad leaves the frame");

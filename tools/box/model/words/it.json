@@ -432,5 +432,6 @@
   "MacroAction_TextBlock_Tooltip": "Digita il testo come pressioni di tasti quando la macro viene eseguita. Un carattere che non ha un tasto nel layout scelto in \u00abLayout della tastiera\u00bb, nelle Impostazioni, viene saltato. Gli a capo premono Invio. Le tabulazioni incollate premono Tab (il tasto Tab qui passa al campo successivo). Per le combinazioni di tasti resta \u00abPressione tasto\u00bb.",
   "MacroAction_ProfileShortcut_Tooltip": "Fa ci\u00f2 che fa una scorciatoia profilo: carica un profilo indicato, il successivo o il precedente, oppure disattiva e riattiva i controller virtuali.",
   "Settings_ThemeAddTip": "Inserisci un file tema nell'elenco. PadForge ne conserva una copia.",
+  "Colorway_AddTip": "Inserisci un file di colorazione nell'elenco. Puoi anche trascinarne uno sull'immagine. PadForge ne conserva una copia.",
   "AddController_VrNeedsSteamVr": "Serve SteamVR."
 }

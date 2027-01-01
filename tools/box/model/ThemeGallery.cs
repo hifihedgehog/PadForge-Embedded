@@ -189,7 +189,7 @@ namespace PadForge.Views.Controls
         void AskToRemove(ThemeTile tile, Action remove)
         {
             string file = tile.Id.StartsWith(ThemeManager.FilePrefix, StringComparison.Ordinal)
-                ? ThemeManager.ResolvePath(tile.Id[ThemeManager.FilePrefix.Length..]) : null;
+                ? BoxModel.PageRoot.ListedPath(tile.Id[ThemeManager.FilePrefix.Length..]) : null;
             if (Settings == null || !File.Exists(file))
             {
                 remove();
@@ -404,7 +404,9 @@ namespace BoxModel
             return type != null;
         }
 
-        static string TypeOf(byte[] b)
+        /// <summary>What a browser is told of a picture, by its first bytes, or
+        /// null for bytes no browser takes for one.</summary>
+        internal static string TypeOf(byte[] b)
         {
             if (b == null) return null;
             if (b.Length >= 8 && b[0] == 0x89 && b[1] == 0x50 && b[2] == 0x4E && b[3] == 0x47 && b[4] == 0x0D && b[5] == 0x0A && b[6] == 0x1A && b[7] == 0x0A)

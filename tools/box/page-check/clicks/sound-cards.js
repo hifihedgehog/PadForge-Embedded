@@ -10,13 +10,13 @@
 //   endpoint notice (InputManager.Step1.UpdateDevices.cs 2989-3061) and else
 //   once in 10 minutes, so a row that comes in seconds comes by the notice.
 // - Mute LED Mode at Follow Audio Device lists the card's two devices as the
-//   list opens, and one is picked (PadPage.xaml 12286-12318). The device's own
+//   list opens, and one is picked (PadPage.xaml 12294-12326). The device's own
 //   log carries the mute LED at byte 9 of its output report 0x02.
 // - Bass Shakers play to the card: Output Device lists it as the list opens,
 //   and the status line reads Playing to and its name.
 // - With the card gone the line reads PadForge's words for a missing device
 //   in the caution color, and the row goes offline (RumbleAudioService.cs,
-//   ReconcileCore, PadPage.xaml.cs 2884-2890). The pick stays.
+//   ReconcileCore, PadPage.xaml.cs 2895-2901). The pick stays.
 // - With the card back the line reads Playing to its name again and the row
 //   is online.
 // The controller is deleted at the end, whatever happened before, and the
@@ -38,7 +38,7 @@
     // The card's speaker, as the box names it (model/shims/
     // BoundaryAudioEndpoints.cs, Id).
     var ID = "playback:plughw:CARD=" + CARD + ",DEV=0";
-    // Strings.resx 5389 and 5365.
+    // Strings.resx 5677 and 5365.
     var PLAYING = "Playing to " + MIC + ".";
     var MISSING = "The selected output device is unavailable. Audio stays off until it returns.";
 
@@ -179,7 +179,7 @@
         var gone = B.waitFor(function () { return !online(); }, 40000, "the microphone's row to go offline").then(function () { stamp("the card's microphone is offline"); });
         await B.waitFor(function () { return status() === MISSING; }, 40000, "the status line to read a missing device");
         stamp("the status line reads the device missing");
-        if (!caution()) throw new Error("the missing device's words are not in the caution color");
+        await B.waitFor(caution, 3000, "the missing device's words in the caution color");
         await gone;
         await holds(P, "RumbleAudioEndpointId", ID, "RumbleAudioEndpointId");
         rec(8604, "with the sound card it plays on taken away, the status line reads PadForge's words for a missing device in the caution color, and the pick stays. Read on a fresh connection");

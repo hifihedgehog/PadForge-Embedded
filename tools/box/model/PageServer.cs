@@ -156,7 +156,7 @@ public sealed class PageServer
     /// <summary>How long a page whose queue was refused may hold the send in
     /// flight before its socket is aborted. PadForge gives a forwarded pad
     /// that stops answering the same 3 s (GamepadFreshness.DeadlineMs,
-    /// WebControllerServer.cs 2603).</summary>
+    /// WebControllerServer.cs 2621).</summary>
     const int StallMs = 3000;
 
     readonly Options _o;
@@ -405,6 +405,11 @@ public sealed class PageServer
                 await SendThemePicture(req, res, path[ThemePicturePath.Length..]);
                 return;
             }
+            if (path.StartsWith(ShellPicturePath, StringComparison.Ordinal))
+            {
+                await SendShellPicture(req, res, path[ShellPicturePath.Length..]);
+                return;
+            }
             if (path.StartsWith(PicturePath, StringComparison.Ordinal))
             {
                 await SendPicture(req, res, path[PicturePath.Length..]);
@@ -454,6 +459,10 @@ public sealed class PageServer
     /// tiles, by the key a tile's face names (ThemeGallery.cs).</summary>
     public const string ThemePicturePath = "/theme-picture/";
 
+    /// <summary>Where a page fetches a controller shell's picture, by the key
+    /// in the address a shell's look names (PageRoot.Shells.cs).</summary>
+    public const string ShellPicturePath = "/shell-picture/";
+
     /// <summary>Where a page fetches a picture the box decoded or drew, by
     /// the key in the address a member gave it (PagePictures.cs).</summary>
     public const string PicturePath = "/picture/";
@@ -468,6 +477,11 @@ public sealed class PageServer
     /// page keeps it.</summary>
     static Task SendThemePicture(HttpListenerRequest req, HttpListenerResponse res, string key) =>
         SendKeptPicture(req, res, () => ThemePictures.TryGet(key, out byte[] bytes, out string type) ? (bytes, type) : (null, null));
+
+    /// <summary>A shell's picture, as its file holds it, under a key made
+    /// from the bytes like a theme's.</summary>
+    static Task SendShellPicture(HttpListenerRequest req, HttpListenerResponse res, string key) =>
+        SendKeptPicture(req, res, () => OfferedShellPictures.TryGet(key, out byte[] bytes, out string type) ? (bytes, type) : (null, null));
 
     /// <summary>Answers a GET with a picture whose address always holds that
     /// picture, which the page may keep, or says it is not there.</summary>
@@ -1586,7 +1600,7 @@ public sealed class PageServer
             using var message = new MemoryStream();
             // A message over the cap stops being copied, is dropped whole at
             // its last frame, and the loop reads on, as PadForge's controller
-            // socket does (WebControllerServer.cs 1849-1878).
+            // socket does (WebControllerServer.cs 1854-1883).
             bool overflowed = false;
             long length = 0;
             try
@@ -1657,9 +1671,9 @@ public sealed class PageServer
         {
             // Disposal does not cancel, and CutStalled waits on this token
             // (as PadForge's deadline task does, WebControllerServer.cs
-            // 1927-1929). Canceled after the close, not before it, as
+            // 1932-1934). Canceled after the close, not before it, as
             // PadForge's picture page socket does (WebControllerServer.cs
-            // 2272-2282), whose receive task also reads on that token.
+            // 2280-2290), whose receive task also reads on that token.
             done.Cancel();
         }
     }
@@ -1670,7 +1684,7 @@ public sealed class PageServer
     /// until TCP gives up, and on a page that is still there but frozen,
     /// TCP never does. The token is canceled, which ends both loops, and the
     /// socket is aborted, as PadForge drops a socket it refuses
-    /// (WebControllerServer.cs 1733 and 1741).</summary>
+    /// (WebControllerServer.cs 1738 and 1746).</summary>
     async Task CutStalled(WebSocket ws, Outbox outbox, CancellationTokenSource done)
     {
         try

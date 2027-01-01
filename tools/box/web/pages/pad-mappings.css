@@ -148,15 +148,19 @@
 .pv-ring-line[hidden], .pv-ring-band[hidden] { display: none; }
 
 /* The touch sensors' capsules (TouchSensorStrip, 3607-3613): side by side,
-   centered at the picture's top, 8 under it, over the picture and under
-   the ring. A capsule is 3 from its neighbors, corners 10, a line of 1 and
+   centered at the picture's foot, 8 above it, over the picture and under
+   the ring. Where one line does not fit, the sticks stand over the grips,
+   and then each under the other (placeTouch). A capsule is 3 from its neighbors, corners 10, a line of 1 and
    9,2,9,3 inside, its label at 12 in the text color with a hand pointer
    (TouchSensorStrip.cs 185-197). At rest it fills with #888888 at 0x30 and
    its line takes it at 0x60, lit it fills with the accent, flashing with
    the accent's flash color, and under the pointer or while it flashes its
    line takes the accent's light (48-52 and 229-235, ThemeLook.cs 47-53). */
-.pv-touch-strip { position: absolute; top: 8px; left: 50%; z-index: 1; display: flex; transform: translateX(-50%); }
+.pv-touch-strip { position: absolute; bottom: 8px; left: 50%; z-index: 1; display: flex; width: max-content; transform: translateX(-50%); }
 .pv-touch-strip[hidden] { display: none; }
+.pv-touch-line { display: flex; }
+.pv-touch-line:empty { display: none; }
+.pv-touch-strip.two, .pv-touch-strip.each .pv-touch-line { flex-direction: column; align-items: center; row-gap: 4px; }
 .pv-touch {
     flex: none;
     box-sizing: border-box;
@@ -207,14 +211,55 @@
 .pv-toggle-glyph { display: flex; align-items: center; justify-content: center; width: 16px; height: 16px; }
 .pv-toggle .ui-symbol { display: block; flex: none; }
 
-/* The 2D view's corner tools (ControllerModel2DView.xaml 29-50): a row at
-   the view's top right, 8 in from the top and from the right, over the
-   drawing and the ring. The colorway picker is 130 wide at the least with
-   8 after it (35-41), and its reset 4 before and 8 after (42). Both center
-   on the row (ComboBox.xaml 165, App.xaml 754). */
-.pv-corner-tools { position: absolute; top: 8px; inset-inline-end: 8px; z-index: 3; display: flex; align-items: center; }
-.pv-colorway { min-width: 130px; margin-inline-end: 8px; }
-.pv-colorway-reset { margin-block: 0 0; margin-inline: 4px 8px; }
+/* The corner tools of the 2D and the 3D view (ControllerModel2DView.xaml
+   30-59, ControllerModelView.xaml 60-95): a row of buttons at the view's top
+   right, 8 in from the top and from the right, and under it the line of text
+   that says why the picked colorway is not the one that shows, 340 wide at
+   most. The 2D view's lie over the drawing and the ring, the 3D view's over
+   the legend, whose layer is at 1 and comes first. The pointer goes through
+   the text and what is beside it to the picture. */
+.pv-corner-tools, .model-corner-tools {
+    position: absolute;
+    top: 8px;
+    inset-inline-end: 8px;
+    z-index: 3;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    pointer-events: none;
+}
+.model-corner-tools { z-index: 1; }
+.pv-corner-buttons { display: flex; align-items: center; pointer-events: auto; }
+.model-colorway-note {
+    margin-top: 6px;
+    max-width: 340px;
+    overflow-wrap: anywhere;
+    color: var(--TextFillColorSecondaryBrush);
+    font-size: 12px;
+    line-height: var(--TallLine, 16px);
+    text-align: end;
+}
+.model-colorway-note[hidden] { display: none; }
+/* The colorway picker with its reset and the menu of the shells
+   (shell-picker.js), centered on the row: 130 wide at the least with 8 after
+   it, its reset 4 before and 8 after (ComboBox.xaml 165, App.xaml 754). A
+   family with one look has the menu alone. */
+.model-colorway { display: flex; align-items: center; min-width: 0; }
+.model-colorway[hidden] { display: none; }
+.model-colorway > .ui-combo { max-width: 240px; }
+.model-colorway > .ui-button.model-shell-more { margin-block: 0; margin-inline: 0 8px; }
+/* A line of its open list (ColorwayMenu.xaml, ColorwayLine): the controller
+   in the colorway in 60 by 40, 12 before the name, 4 after it, and under the
+   name what stops the colorway from being shown, in small secondary letters.
+   The heading over a kind of colorways has 10 by 3 around it
+   (ColorwayGroupHead), and the lines stand under it unindented. */
+.model-look { display: flex; align-items: center; min-height: 40px; max-width: 320px; min-width: 0; }
+.model-look-picture { flex: 0 0 60px; width: 60px; height: 40px; direction: ltr; }
+.model-look-picture > img { display: block; width: 60px; height: 40px; object-fit: contain; }
+.model-look-words { flex: 1 1 auto; min-width: 0; margin-inline: 12px 4px; }
+.model-look-name, .model-look-note { overflow: var(--NameCut); text-overflow: ellipsis; white-space: nowrap; }
+.model-look-note { margin-top: 1px; color: var(--TextFillColorSecondaryBrush); font-size: 12px; line-height: var(--TallLine, 16px); }
+.ui-combo-list:has(.model-look) .ui-combo-head { padding: 3px 10px; }
 /* The legend's toggle (ControllerModel2DView.xaml 43-49): an EmberIconButton
    (App.xaml 666-706), 4 before it, its tag glyph at 14. While the legend is
    on, the glyph and the edge are cold (UpdateAnnotationToggleChrome). */
@@ -323,8 +368,8 @@
    own order under the legend, the ring and the buttons. Only a control's
    outline takes the pointer, with the hand over it
    (ControllerModel2DView.xaml.cs 451-482). A finger's dot has a white line
-   (643-662). */
-.pv-stage > .pf-pad { isolation: isolate; }
+   (643-662). The drawing has the size refit gives it (pad-mappings.js). */
+.pv-stage > .pf-pad { flex: none; isolation: isolate; }
 .pf-pad svg.flat-picks { position: absolute; inset: 0; z-index: 5; width: 100%; height: 100%; pointer-events: none; }
 .flat-pick { fill: transparent; pointer-events: all; cursor: pointer; }
 .flat-finger { stroke: #FFFFFF; }
@@ -1369,7 +1414,8 @@ html[dir="rtl"] .pm-cells-in { transform: translateX(var(--pm-off, 0px)); }
    button at the other corner its place. */
 @media (max-width: 640.98px) {
     .pv-card-head { padding: 10px 12px; }
-    .pv-corner-tools, .model-corner-tools { flex-wrap: wrap; justify-content: flex-end; row-gap: 4px; max-width: calc(100% - 56px); }
+    .pv-corner-tools, .model-corner-tools { max-width: calc(100% - 56px); }
+    .pv-corner-buttons { flex-wrap: wrap; justify-content: flex-end; row-gap: 4px; }
     .pm-outrow, .pm-pairsrow, .pm-pairwrap { flex-wrap: wrap; row-gap: 6px; }
     .pm-outrow > *, .pm-pairs { flex: 0 1 auto; max-width: 100%; }
     .pm-pairs { flex: 1 1 200px; }

@@ -428,5 +428,6 @@
   "MacroAction_TextBlock_Tooltip": "Gintatayp an teksto komo mga keystroke kun nadalagan an macro. Diri iginlalakip an karakter nga waray key ha layout ha ilarom han Layout han keyboard ha Mga setting. An mga bag-o nga linya nagpipindot han Enter. An mga gin-paste nga tab nga karakter nagpipindot han Tab (an pagtayp han Tab dinhi nagbabalhin ha sunod nga field). Gamita an Pagpidlit hin key para ha mga kombinasyon han key.",
   "MacroAction_ProfileShortcut_Tooltip": "Ginbubuhat an ginbubuhat han profile shortcut: nag-load hin profile nga may ngaran, an sunod o an nauna, o nagsasarado ngan nagbubukas han mga virtual controller.",
   "Settings_ThemeAddTip": "Ilista an usa nga file han tema. Nagtitipig an PadForge hin kopya hini.",
+  "Colorway_AddTip": "Ilista an usa nga file han kombinasyon han kolor. Puydi mo liwat ihulog an file ha litrato. Nagtitipig an PadForge hin kopya hini.",
   "AddController_VrNeedsSteamVr": "Kinahanglan an SteamVR."
 }

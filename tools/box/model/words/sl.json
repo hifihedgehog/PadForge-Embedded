@@ -432,5 +432,6 @@
   "MacroAction_TextBlock_Tooltip": "Ko se makro izvede, vtipka besedilo kot pritiske tipk. Znak, ki nima tipke v razporeditvi, izbrani pod \u201eRazporeditev tipkovnice\u201c v razdelku Nastavitve, se izpusti. Nove vrstice pritisnejo Enter. Prilepljeni tabulatorji pritisnejo Tab (\u010de tu pritisnete Tab, se premaknete v naslednje polje). Za kombinacije tipk uporabite \u201ePritisk tipke\u201c.",
   "MacroAction_ProfileShortcut_Tooltip": "Naredi to, kar naredi bli\u017enjica profila: nalo\u017ei imenovan profil, naslednjega ali prej\u0161njega, ali izklopi in vklopi virtualne krmilnike.",
   "Settings_ThemeAddTip": "Dodajte datoteko teme na seznam. PadForge hrani njeno kopijo.",
+  "Colorway_AddTip": "Dodajte datoteko barvne sheme na seznam. Lahko jo tudi spustite na sliko. PadForge hrani njeno kopijo.",
   "AddController_VrNeedsSteamVr": "Potrebuje SteamVR."
 }

@@ -686,6 +686,19 @@
     // SelectedItem.(TextSearch.Text) does (PadPage.xaml 603, the Adaptive
     // Triggers pickers).
     //
+    // select.boxTyped is a picker's own handler of typed characters, as
+    // PadForge's colorway picker has one (Picker_PreviewTextInput,
+    // Views/Controls/ColorwayMenu.xaml.cs), in place of the text search. It
+    // is given the character and the place of the item that is lit, or of
+    // the pick while the list is closed, and gives the place to go to, or
+    // -1 for none.
+    //
+    // select.boxKey is a picker's own handler of keys, as the same picker
+    // has one (Picker_PreviewKeyDown). It is given the key's event and the
+    // same place before the box reads the key, and gives what the key does,
+    // or null for a key it leaves to the box. An open list closes first and
+    // picks nothing.
+    //
     // data-popup-class names classes the open list's popup takes, for a
     // template that draws its own popup, which takes no least width from
     // the box, data-popup-animation="fade" is that Popup's PopupAnimation
@@ -1823,6 +1836,17 @@
             if (popup) highlight(i);
             else pick(i);
         });
+        // A character typed, to the picker's own handler where it has one.
+        function type(ch, e) {
+            if (!select.boxTyped) {
+                if (searches) search.type(ch, e);
+                return;
+            }
+            var to = select.boxTyped(ch, popup && hi >= 0 ? hi : select.selectedIndex);
+            if (!(to >= 0)) return;
+            if (popup) highlight(to);
+            else pick(to);
+        }
 
         // A left press on the box opens or closes the list as it goes down,
         // since the box is the ToggleButton that WPF-UI lays over the
@@ -1846,7 +1870,13 @@
         // and F4 without it, open a closed list, and close an open one with
         // its highlighted item picked (KeyboardToggleDropDown, 1807-1838).
         box.addEventListener("keydown", function (e) {
-            var k = e.key;
+            var k = e.key, act = select.boxKey ? select.boxKey(e, popup ? hi : select.selectedIndex) : null;
+            if (act) {
+                e.preventDefault();
+                close();
+                act();
+                return;
+            }
             var toggles = e.altKey ? k === "ArrowUp" || k === "ArrowDown" : k === "F4";
             // A character typed, AltGr's too, which WPF raises as TextInput.
             var typed = k.length === 1 && !e.metaKey &&
@@ -1882,7 +1912,7 @@
                     // its match with the list closed. Space does not press
                     // the box as a button, whether the search is on or off.
                     e.preventDefault();
-                    if (searches) search.type(k, e);
+                    type(k, e);
                 }
                 return;
             }
@@ -1926,7 +1956,7 @@
             }
             else if (typed && (searches || k === " ")) {
                 e.preventDefault();
-                if (searches) search.type(k, e);
+                type(k, e);
             }
         });
         // OnMouseWheel (ComboBox.cs 1133-1169, registered at 51 to run for

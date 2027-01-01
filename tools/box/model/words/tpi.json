@@ -411,5 +411,6 @@
   "Box_Import_NoScreenKeyboard": "PadForge i nogat kibod long skrin long dispela masin.",
   "Box_Import_OwnKeyboard": "Samting i konek long dispela masin i kamap long kompiuta long hap i gat mapin tasol.",
   "MacroAction_TextBlock_Tooltip": "I taipim tok olsem ol ki taim makro i ran. Leta i no gat ki long leaut aninit long Leaut bilong kibod long Ol seting bai i no taip. Nupela lain i presim Enter. Ol tab yu pestim i presim Tab (taim yu taipim Tab long hia, em i go long neks fil). Yusim Presim ki bilong ol ki wantaim.",
+  "Colorway_AddTip": "Putim wanpela fail bilong set bilong kala long lis. Yu ken pulim fail i kam putim long piksa tu. PadForge i holim wanpela kopi bilong en.",
   "AddController_VrNeedsSteamVr": "I mas gat SteamVR."
 }

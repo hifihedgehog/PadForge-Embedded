@@ -7,7 +7,7 @@
 // the size of the card's picture and of its cut, the time LiveArt.From took,
 // and what the art holds in memory. --out writes each picture at rest as a
 // PNG file. The names' letter case counts on the box, where WPF's table
-// ignores it (EmbeddedBitmaps.cs 53-54).
+// ignores it (EmbeddedBitmaps.cs 55-56).
 using System.Diagnostics;
 using PadForge.Common;
 using PadForge.Models2D;

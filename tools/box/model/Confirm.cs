@@ -19,7 +19,7 @@ namespace PadForge.ViewModels
 
         /// <summary>The confirm the pad's page has open, which the page
         /// shows, or null while none is open. PadForge's pad page asks it
-        /// before a layer's delete (PadPage.xaml.cs 4036-4038).</summary>
+        /// before a layer's delete (PadPage.xaml.cs 4047-4049).</summary>
         public Views.ConfirmDialog ConfirmDialog
         {
             get => _confirmDialog;

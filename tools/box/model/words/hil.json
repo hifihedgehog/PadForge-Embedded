@@ -431,5 +431,6 @@
   "MacroAction_TextBlock_Tooltip": "Gina-type ang teksto bilang mga keystroke kon magdalagan ang macro. Indi ginalakip ang character nga wala sing key sa layout sa idalom sang Layout sang keyboard sa Mga Setting. Ang mga bag-o nga linya nagapindot sang Enter. Ang mga gin-paste nga tab character nagapindot sang Tab (ang pag-type sang Tab diri nagabalhin sa masunod nga field). Gamita ang Pagpindot sang key para sa mga kombinasyon sang key.",
   "MacroAction_ProfileShortcut_Tooltip": "Ginahimo ang ginahimo sang shortcut sang profile: nagaload sang profile nga may ngalan, ang masunod ukon ang nagligad, ukon nagapa-off kag nagapa-on sang mga virtual controller.",
   "Settings_ThemeAddTip": "Ilista ang theme file. Nagatipig ang PadForge sang kopya sini.",
+  "Colorway_AddTip": "Ilista ang file sang kombinasyon sang kolor. Mahimo mo man ihulog ang file sa litrato. Nagatipig ang PadForge sang kopya sini.",
   "AddController_VrNeedsSteamVr": "Kinahanglan ang SteamVR."
 }

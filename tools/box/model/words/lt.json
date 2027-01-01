@@ -432,5 +432,6 @@
   "MacroAction_TextBlock_Tooltip": "Vykdant makrokomand\u0105, tekstas \u012fvedamas klavi\u0161\u0173 paspaudimais. Simbolis, neturintis klavi\u0161o i\u0161d\u0117styme, pasirinktame skyriaus \u201eNustatymai\u201c parinktyje \u201eKlaviat\u016bros i\u0161d\u0117stymas\u201c, praleid\u017eiamas. Nauja eilut\u0117 paspaud\u017eia Enter. \u012eklijuoti tabuliavimo simboliai paspaud\u017eia Tab (\u010dia paspaudus Tab pereinama \u012f kit\u0105 lauk\u0105). Klavi\u0161\u0173 deriniams naudokite \u201eKlavi\u0161o paspaudimas\u201c.",
   "MacroAction_ProfileShortcut_Tooltip": "Atlieka tai, k\u0105 profilio nuoroda: \u012fkelia pavadint\u0105 profil\u012f, kit\u0105 ar ankstesn\u012f, arba i\u0161jungia ir \u012fjungia virtualius valdiklius.",
   "Settings_ThemeAddTip": "\u012etraukite temos fail\u0105 \u012f s\u0105ra\u0161\u0105. \u201ePadForge\u201c saugo jo kopij\u0105.",
+  "Colorway_AddTip": "\u012etraukite spalv\u0173 derinio fail\u0105 \u012f s\u0105ra\u0161\u0105. Taip pat galite j\u012f nutempti ant paveiksl\u0117lio. \u201ePadForge\u201c saugo jo kopij\u0105.",
   "AddController_VrNeedsSteamVr": "Reikia SteamVR."
 }

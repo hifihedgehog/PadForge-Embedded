@@ -30,7 +30,8 @@ public sealed partial class PageRoot
         gw.Only[typeof(WorkshopPresetChipItem)] = new[] { "Label", "IsIncluded" };
         gw.Only[typeof(WorkshopManifestRowItem)] = new[] { "Source", "Target", "Reason", "DotColor" };
         // The controller preview's picture (WorkshopControllerPreview.Render).
-        gw.Only[typeof(WorkshopPreviewPicture)] = new[] { "Width", "Height", "Image", "Callouts" };
+        gw.Only[typeof(WorkshopPreviewPicture)] = new[] { "Width", "Height", "Image", "Under", "Over", "Callouts" };
+        gw.Only[typeof(WorkshopPreviewPart)] = new[] { "Image", "X", "Y", "Width", "Height" };
         gw.Only[typeof(WorkshopPreviewCallout)] = new[] { "Image", "X", "Y", "Width", "Height", "Text" };
         // A tab's radio (GetProfilesDialog.xaml 68-76). arg: { "tab": the
         // tab's Tag, Starters, Community or File }.

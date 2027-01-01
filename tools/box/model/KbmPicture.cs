@@ -230,7 +230,7 @@ namespace PadForge.ViewModels
         bool _kbmPictureWired, _kbmPictureShows;
 
         /// <summary>The slot's picture while it is a Keyboard + Mouse one, or
-        /// null (ApplyViewMode, PadPage.xaml.cs 881-891).</summary>
+        /// null (ApplyViewMode, PadPage.xaml.cs 892-902).</summary>
         public PadForge.Views.KBMPreviewView KbmPicture => _kbmPicture;
 
         /// <summary>Makes the picture, and again on a new type. Wires

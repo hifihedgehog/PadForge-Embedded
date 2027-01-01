@@ -432,5 +432,6 @@
   "MacroAction_TextBlock_Tooltip": "Itina-type ang text bilang mga keystroke kapag tumakbo ang macro. Hindi isinasama ang character na walang key sa layout sa ilalim ng Layout ng Keyboard sa Settings. Ang mga bagong linya ay pumipindot ng Enter. Ang mga na-paste na tab character ay pumipindot ng Tab (ang pag-type ng Tab dito ay lilipat sa susunod na field). Gamitin ang Pindot ng Key para sa mga key combo.",
   "MacroAction_ProfileShortcut_Tooltip": "Ginagawa ang ginagawa ng profile shortcut: nilo-load ang pinangalanang profile, ang susunod o ang nauna, o ino-off at ino-on ang mga virtual controller.",
   "Settings_ThemeAddTip": "Ilista ang isang theme file. Nagtatago ang PadForge ng kopya nito.",
+  "Colorway_AddTip": "Ilista ang isang colorway file. Maaari ka ring mag-drop ng isa sa larawan. Nagtatago ang PadForge ng kopya nito.",
   "AddController_VrNeedsSteamVr": "Kailangan ng SteamVR."
 }

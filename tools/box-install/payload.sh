@@ -11,7 +11,8 @@
 # from the folder INPUTS. SDL is sdl-build.sh's box build of the fork. The art
 # is PadForge's 2D pictures and its 3D models at the commit
 # tools/box/padforge.source names, the models packed into 40 bundles for every
-# colorway and appearances.json.
+# colorway, with appearances.json, and shells.json with the pictures that the
+# page puts a controller shell together with.
 # The speech recognizer for voice macros
 # and its packed English model are in INPUTS/vosk, made by tools/libvosk's two
 # scripts, and the decoder of AAC, M4A and WMA sound files is in

@@ -5,9 +5,19 @@
 // header's Preset writes ProfileId. What it checks:
 // - The 2026 Steam Controller's preset shows four capsules in the role
 //   order, each with its label as its words, its tooltip and its name,
-//   centered at the picture's top, 8 under it.
+//   centered at the picture's foot, 8 above it.
 // - The Steam Deck's preset shows the two stick tops, and an Xbox 360
 //   preset none.
+// - In the 2D view the art of both keeps the room PadForge keeps around it
+//   (PictureRoom, ControllerModelFraming.cs 251-258), so the capsules begin
+//   under its foot.
+// - At the sizes of PadForge's own window, of its least one and of a phone,
+//   in both views, the row stands inside the picture and meets neither the
+//   buttons in its corners nor a label, and every capsule takes the pointer
+//   at its middle. Where one line does not fit, the sticks stand over the
+//   grips, and with words too long for that each capsule has its own line.
+//   The 2D view's art ends above the row.
+// - The readout of a label the pointer is on stands above the row.
 // - The pointer over a capsule lights its line.
 // - A press on a capsule sends ControllerElementRecordRequested once with
 //   the role's raw row, the bar under the picture shows the pick, the ring
@@ -18,7 +28,7 @@
     var B = window.BoxClick, M = window.padforge && window.padforge.model, S = window.BoxShell;
     var args = window.__boxClick || {};
     var out = B.result("Views/PadPage.xaml");
-    var startHash = location.hash, made = [], padId = null;
+    var startHash = location.hash, made = [], padId = null, flat = null;
     // PadForge's words (Strings.resx at bb59658c8, line by key).
     var W = {
         LeftStickTouch: "Left Stick Touch", // 3187
@@ -40,6 +50,101 @@
         M.set(P(), "ProfileId", id);
         await B.waitFor(function () { return P().ProfileId === id && roles() === want.join("|"); }, 10000, what);
         await B.sleep(200);
+    }
+
+    // The 2D view's art in the picture: 8 percent of the height clear above
+    // and below it, at least 46 above and 50 below, and 5 percent of the
+    // width at each side, as large as that room takes and in its middle.
+    async function roomAround(what) {
+        function drawn() {
+            var p = document.querySelector(".pv-stage > .pf-pad"), i = p && p.querySelector("img.pf-base");
+            return i && i.complete && i.naturalWidth > 0 && p.getBoundingClientRect().width > 50 ? p : null;
+        }
+        await B.waitFor(drawn, 15000, what + "'s 2D picture");
+        await B.sleep(200);
+        // The view draws its art anew while the preset's rows come in.
+        var art = await B.waitFor(drawn, 5000, what + "'s 2D picture");
+        var g = document.querySelector(".pv-stage").getBoundingClientRect(), a = art.getBoundingClientRect(), s = strip().getBoundingClientRect();
+        var top = Math.max(46, 0.08 * g.height), bottom = Math.max(50, 0.08 * g.height, g.bottom - s.top + 6), side = 0.05 * g.width;
+        var clear = [a.top - g.top, g.bottom - a.bottom, a.left - g.left, g.right - a.right];
+        var told = what + "'s art keeps " + clear.map(function (v) { return v.toFixed(1); }).join(", ") + " clear above, below, left and right in a picture of "
+            + Math.round(g.width) + " by " + Math.round(g.height);
+        if (clear[0] < top - 1 || clear[1] < bottom - 1 || clear[2] < side - 1 || clear[3] < side - 1) throw new Error(told);
+        if (Math.min(clear[0] + clear[1] - top - bottom, clear[2] + clear[3] - 2 * side) > 2.5) throw new Error(told + ", smaller than its room");
+        if (Math.abs(clear[0] - top - (clear[1] - bottom)) > 2 || Math.abs(clear[2] - clear[3]) > 2) throw new Error(told + ", off its room's middle");
+        if (!(s.top > a.bottom)) throw new Error(told + ", and the capsules begin " + (a.bottom - s.top).toFixed(1) + " above its foot");
+        out.notes.push(told);
+    }
+
+    // A label shows for each control that has a source, and this controller
+    // has no device, so the page alone is told that every row has one.
+    function allLabeled() {
+        list(P() && P().Mappings).forEach(function (m) { if (m && m.HasAnySource !== true) M.receive({ op: "change", id: m.$id, prop: "HasAnySource", value: true }); });
+    }
+
+    // Each capsule of the row on a page of this size: inside the picture,
+    // clear of the buttons in its corners and of the labels, and on top at
+    // its middle. Every line of the row is centered, and no grip shares a
+    // line with a stick where there are two.
+    var seen = "";
+    async function rowFits(what, w, hgt, art) {
+        var stage = document.querySelector(".pv-stage"), told = null;
+        await B.viewSize(w, hgt);
+        function fault() {
+            allLabeled();
+            stage = document.querySelector(".pv-stage");
+            if (strip()) strip().scrollIntoView({ block: "center" });
+            var g = stage.getBoundingClientRect(), list = caps(), pad = art && document.querySelector(".pv-stage > .pf-pad");
+            if (list.length !== FOUR.length) return list.length + " capsules";
+            if (art && !(pad && pad.getBoundingClientRect().width > 50)) return "no 2D picture";
+            var buttons = all(stage, ".pv-toggle, .pv-corner-buttons").filter(shown), labels = all(stage, ".pv-legend-chip").filter(shown);
+            if (!buttons.length) return "no buttons in the corners";
+            if (!labels.length) return "no labels";
+            var lines = {};
+            for (var i = 0; i < list.length; i++) {
+                var r = list[i].getBoundingClientRect(), name = list[i].textContent;
+                function met(e) { var b = e.getBoundingClientRect(); return b.left < r.right && b.right > r.left && b.top < r.bottom && b.bottom > r.top; }
+                if (r.left < g.left + 7.5 || r.right > g.right - 7.5 || r.top < g.top || r.bottom > g.bottom - 7.5) return name + " runs past the picture";
+                if (buttons.some(met)) return name + " meets the buttons in a corner";
+                if (labels.some(met)) return name + " meets the label " + labels.filter(met)[0].textContent;
+                var top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+                if (top !== list[i]) return name + " lies under " + (top ? top.tagName.toLowerCase() + "." + top.getAttribute("class") : "nothing");
+                if (pad && r.top <= pad.getBoundingClientRect().bottom) return name + " begins above the art's foot";
+                (lines[Math.round(r.top)] = lines[Math.round(r.top)] || []).push({ left: r.left, right: r.right, stick: /Stick/.test(list[i].getAttribute("data-role")) });
+            }
+            var tops = Object.keys(lines).map(Number).sort(function (a, b) { return a - b; });
+            for (var k = 0; k < tops.length; k++) {
+                var on = lines[tops[k]], off = (on[0].left + on[on.length - 1].right) / 2 - (g.left + g.right) / 2;
+                if (Math.abs(off) > 1) return "line " + (k + 1) + " of the row is " + off.toFixed(1) + " off center";
+                if (tops.length > 1 && on.some(function (c) { return c.stick !== on[0].stick; })) return "a stick and a grip share a line";
+            }
+            if (tops.length > 1 && !lines[tops[0]][0].stick) return "the grips stand over the sticks";
+            seen = tops.length + (tops.length > 1 ? " lines" : " line") + " in " + Math.round(g.width) + " by " + Math.round(g.height) + " with " + labels.length + " labels";
+            return null;
+        }
+        await B.waitFor(function () { told = fault(); return !told; }, 8000, "the row to fit").catch(function () {
+            throw new Error(what + " on a page of " + w + " by " + hgt + ": " + told);
+        });
+        out.notes.push(what + " on a page of " + w + " by " + hgt + ": " + seen);
+    }
+
+    // The readout of a label, which stands above the row.
+    async function readoutClears(what) {
+        var stage = document.querySelector(".pv-stage"), r = null, box = null;
+        function readout() { var b = stage.querySelector(".pv-legend-strip"); return shown(b) && b; }
+        // The picture can still settle after the page took its new size, and
+        // the labels are made anew with a row that changed, so each try
+        // looks for the first label again.
+        for (var tries = 0; tries < 6 && !box; tries++) {
+            r = all(stage, ".pv-legend-chip").filter(shown)[0].getBoundingClientRect();
+            await B.mouse("mouseMoved", r.left + r.width / 2, r.top + r.height / 2, 0);
+            box = await B.waitFor(readout, 600, "").catch(function () { return null; });
+        }
+        if (!box) throw new Error(what + " shows no readout of a label");
+        var b = box.getBoundingClientRect(), s = strip().getBoundingClientRect();
+        if (b.bottom > s.top - 2) throw new Error(what + "'s readout of a label ends " + (b.bottom - s.top).toFixed(1) + " under the row's top");
+        await B.mouse("mouseMoved", r.left + r.width / 2, stage.getBoundingClientRect().top - 4, 0);
+        await B.waitFor(function () { return !shown(box); }, 3000, "the readout gone");
     }
 
     try {
@@ -68,11 +173,37 @@
         if (JSON.stringify(words) !== JSON.stringify(want)) throw new Error("the capsules read " + JSON.stringify(words));
         var sr = strip().getBoundingClientRect(), gr = stage.getBoundingClientRect();
         var mid = sr.left + sr.width / 2 - (gr.left + gr.width / 2);
-        if (Math.abs(sr.top - gr.top - 8) > 0.5 || Math.abs(mid) > 0.5) throw new Error("the strip stands " + (sr.top - gr.top) + " under the top and " + mid + " off center");
+        if (Math.abs(gr.bottom - sr.bottom - 8) > 0.5 || Math.abs(mid) > 0.5) throw new Error("the strip stands " + (gr.bottom - sr.bottom) + " above the foot and " + mid + " off center");
+
+        // -- The room around the 2D view's art --
+        B.step("the 2D view");
+        flat = M.root().Main.Settings.Use2DControllerView === true;
+        M.set(M.root().Main.Settings, "Use2DControllerView", true);
+        await roomAround("the 2026 pad");
 
         // -- The other presets --
         B.step("the other presets");
         await preset("steam-deck", ["LeftStickTouch", "RightStickTouch"], "the Steam Deck's two capsules");
+        await roomAround("the Steam Deck");
+
+        // -- Pages of other sizes --
+        B.step("pages of other sizes");
+        await preset("steam-controller-2", FOUR, "four capsules on other pages");
+        for (var look = 0; look < 2; look++) {
+            M.set(M.root().Main.Settings, "Use2DControllerView", look === 0);
+            await B.waitFor(function () { return shown(document.querySelector(look === 0 ? ".pv-corner-tools" : ".model-corner-tools")); }, 15000, "the other view");
+            var seenIn = look === 0 ? "the 2D view" : "the 3D view";
+            await rowFits(seenIn, 1100, 720, look === 0);
+            await readoutClears(seenIn);
+            await rowFits(seenIn, 900, 600, look === 0);
+            await rowFits(seenIn, 390, 844, look === 0);
+            caps().forEach(function (c) { c.textContent += ", in a language of very long words"; });
+            await rowFits(seenIn, 380, 844, look === 0);
+            if (!/^4 lines/.test(seen)) throw new Error(seenIn + " with long words has " + seen);
+            caps().forEach(function (c) { c.textContent = W[c.getAttribute("data-role")]; });
+            await B.viewSize();
+        }
+        M.set(M.root().Main.Settings, "Use2DControllerView", flat);
         await preset("xbox-360-wired", [], "no capsule on an Xbox 360 preset");
         if (strip() && shown(strip())) throw new Error("the strip shows on an Xbox 360 preset");
         await preset("steam-controller-2", FOUR, "four capsules again");
@@ -82,7 +213,7 @@
         var cap = caps()[2], r = cap.getBoundingClientRect();
         await B.mouse("mouseMoved", r.left + r.width / 2, r.top + r.height / 2, 0);
         await B.waitFor(function () { return cap.classList.contains("edge"); }, 2000, "the line lit under the pointer");
-        await B.mouse("mouseMoved", r.left + r.width / 2, r.bottom + 40, 0);
+        await B.mouse("mouseMoved", r.left + r.width / 2, r.top - 40, 0);
         await B.waitFor(function () { return !cap.classList.contains("edge"); }, 2000, "the line back at rest");
 
         // -- A press --
@@ -113,8 +244,10 @@
             throw new Error("the ring does not stand around the capsule");
         out.notes.push("the press sent the left grip's raw row, the bar showed the pick and the ring stood around the capsule");
         out.records.push({ line: 3613, check: "the 2026 Steam Controller's preset shows four capsules, Left Stick Touch, Right Stick "
-            + "Touch, Left Grip Touch and Right Grip Touch, centered 8 under the picture's top, the Steam Deck's the two stick "
-            + "tops and an Xbox 360 preset none. The pointer lights a capsule's line, and a press sends "
+            + "Touch, Left Grip Touch and Right Grip Touch, centered 8 above the picture's foot, the Steam Deck's the two stick "
+            + "tops and an Xbox 360 preset none. In the 2D view both arts keep PadForge's room, and the capsules begin under "
+            + "them. On pages of three sizes the row meets neither the corners' buttons nor a label, on two lines where one does "
+            + "not fit, and a label's readout stands above it. The pointer lights a capsule's line, and a press sends "
             + "ControllerElementRecordRequested with the role's raw row, after which the bar shows the pick and the ring stands "
             + "around the capsule" });
         out.ok = true;
@@ -123,6 +256,8 @@
         out.error = String(e && e.message || e);
     } finally {
         try {
+            if (flat !== null) M.set(M.root().Main.Settings, "Use2DControllerView", flat);
+            await B.viewSize();
             var left = S.navItems().map(function (n) { return n.PadIndex; }).filter(function (p) { return made.indexOf(p) >= 0; });
             left.sort(function (x, y) { return y - x; });
             for (var j = 0; j < left.length; j++) {

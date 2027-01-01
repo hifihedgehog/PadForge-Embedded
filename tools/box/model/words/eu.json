@@ -432,5 +432,6 @@
   "MacroAction_TextBlock_Tooltip": "Testua tekla-sakatze gisa idazten du makroa exekutatzean. Ezarpenak ataleko \u00abTeklatuaren diseinua\u00bb aukeran hautatutako diseinuan teklarik ez duen karakterea kanpoan uzten da. Lerro-jauziek Sartu sakatzen dute. Itsatsitako tabulazio-karaktereek Tab sakatzen dute (hemen Tab idazteak hurrengo eremura eramaten du). Erabili \u00abTekla-sakatzea\u00bb ekintza tekla-konbinazioetarako.",
   "MacroAction_ProfileShortcut_Tooltip": "Profil-lasterbide batek egiten duena egiten du: izendatutako profil bat kargatzen du, hurrengoa edo aurrekoa, edo kontrolagailu birtualak itzali eta pizten ditu.",
   "Settings_ThemeAddTip": "Gehitu gai-fitxategi bat zerrendara. PadForge-k haren kopia bat gordetzen du.",
+  "Colorway_AddTip": "Gehitu kolore-konbinazioen fitxategi bat zerrendara. Irudira ere arrasta dezakezu. PadForge-k haren kopia bat gordetzen du.",
   "AddController_VrNeedsSteamVr": "SteamVR behar du."
 }

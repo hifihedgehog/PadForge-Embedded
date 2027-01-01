@@ -432,5 +432,6 @@
   "MacroAction_TextBlock_Tooltip": "Makro \u00e7al\u0131\u015ft\u0131\u011f\u0131nda metni tu\u015f vuru\u015flar\u0131 olarak yazar. Ayarlar sayfas\u0131nda Klavye d\u00fczeni alt\u0131nda se\u00e7ilen d\u00fczende tu\u015fu olmayan bir karakter atlan\u0131r. Yeni sat\u0131rlar Enter'a basar. Yap\u0131\u015ft\u0131r\u0131lan sekme karakterleri Tab'a basar (burada Tab'a basmak sonraki alana ge\u00e7er). Tu\u015f kombinasyonlar\u0131 i\u00e7in Tu\u015f basma eylemini kullan\u0131n.",
   "MacroAction_ProfileShortcut_Tooltip": "Bir profil k\u0131sayolunun yapt\u0131\u011f\u0131n\u0131 yapar: ad\u0131 verilen bir profili, sonrakini veya \u00f6ncekini y\u00fckler ya da sanal kumandalar\u0131 kapat\u0131p a\u00e7ar.",
   "Settings_ThemeAddTip": "Bir tema dosyas\u0131n\u0131 listeye ekleyin. PadForge dosyan\u0131n bir kopyas\u0131n\u0131 saklar.",
+  "Colorway_AddTip": "Bir renk se\u00e7ene\u011fi dosyas\u0131n\u0131 listeye ekleyin. Dosyay\u0131 resmin \u00fczerine de b\u0131rakabilirsiniz. PadForge dosyan\u0131n bir kopyas\u0131n\u0131 saklar.",
   "AddController_VrNeedsSteamVr": "SteamVR gerekir."
 }

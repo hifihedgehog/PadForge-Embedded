@@ -416,5 +416,6 @@
   "MacroAction_TextBlock_Tooltip": "Manoratra ny lahatsoratra ho fanindriana bokotra rehefa mandeha ny macro. Avela ny litera tsy manana bokotra ao amin'ny layout voafidy eo ambanin'ny Layout an'ny fitendry ao amin'ny Fikirakirana. Ny fiverenana andalana dia manindry Enter. Ny tab napetaka dia manindry Tab (ny fanoratana Tab eto dia mifindra amin'ny saha manaraka). Ampiasao ny Fanindriana bokotra fitendry ho an'ny fitambaran-bokotra.",
   "MacroAction_ProfileShortcut_Tooltip": "Manao izay ataon'ny shortcut profil: mampandeha profil voatonona anarana, ny manaraka na ny teo aloha, na mamono sy mandefa ny controller virtoaly.",
   "Settings_ThemeAddTip": "Ampidiro ao amin'ny lisitra ny rakitra endrika iray. Mitahiry dika mitovy aminy ny PadForge.",
+  "Colorway_AddTip": "Ampidiro ao amin'ny lisitra ny rakitra fitambaran-doko iray. Azonao apetraka eo ambonin'ny sary koa ny rakitra. Mitahiry dika mitovy aminy ny PadForge.",
   "AddController_VrNeedsSteamVr": "Mila SteamVR."
 }

@@ -432,5 +432,6 @@
   "MacroAction_TextBlock_Tooltip": "Huandika maandishi kama mibonyezo ya vitufe makro inapoendeshwa. Herufi isiyo na kitufe katika mpangilio ulio chini ya Mpangilio wa Kibodi kwenye Mipangilio huachwa. Mistari mipya hubonyeza Enter. Herufi za tab zilizobandikwa hubonyeza Tab (kuandika Tab hapa huhamia sehemu inayofuata). Tumia kitendo cha kubonyeza kitufe kwa mchanganyiko wa vitufe.",
   "MacroAction_ProfileShortcut_Tooltip": "Hufanya kile ambacho njia ya mkato ya wasifu hufanya: hupakia wasifu uliotajwa, unaofuata au uliotangulia, au huzima na kuwasha vidhibiti pepe.",
   "Settings_ThemeAddTip": "Orodhesha faili ya mandhari. PadForge huweka nakala yake.",
+  "Colorway_AddTip": "Orodhesha faili ya mpangilio wa rangi. Unaweza pia kudondosha moja kwenye picha. PadForge huweka nakala yake.",
   "AddController_VrNeedsSteamVr": "Inahitaji SteamVR."
 }

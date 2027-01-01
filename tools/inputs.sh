@@ -7,7 +7,8 @@
 #   vosk/     the speech recognizer (libvosk/build-libvosk.sh) and PadForge's
 #             English model, packed (libvosk/pack-model.py)
 #   assets/   PadForge's 2D pictures as they are and its 3D models packed for
-#             the browser (box/pack3d.py), listed in assets.sha256
+#             the browser with what controller shells are laid over
+#             (box/pack3d.py), listed in assets.sha256
 #
 #   usage: [SOURCES=...] [INPUTS=...] inputs.sh
 #

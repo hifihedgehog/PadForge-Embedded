@@ -432,5 +432,6 @@
   "MacroAction_TextBlock_Tooltip": "Tasteaz\u0103 textul ca ap\u0103s\u0103ri de taste c\u00e2nd ruleaz\u0103 macrocomanda. Un caracter care nu are tast\u0103 \u00een aspectul ales la Aspectul tastaturii din Set\u0103ri este omis. R\u00e2ndurile noi apas\u0103 Enter. Caracterele tab lipite apas\u0103 Tab (ap\u0103sarea tastei Tab aici trece la c\u00e2mpul urm\u0103tor). Folosi\u021bi Ap\u0103sare tast\u0103 pentru combina\u021bii de taste.",
   "MacroAction_ProfileShortcut_Tooltip": "Face ce face o comand\u0103 rapid\u0103 de profil: \u00eencarc\u0103 un profil indicat prin nume, pe urm\u0103torul sau pe cel anterior, ori dezactiveaz\u0103 \u0219i reactiveaz\u0103 controlerele virtuale.",
   "Settings_ThemeAddTip": "Ad\u0103uga\u021bi un fi\u0219ier de tem\u0103 \u00een list\u0103. PadForge p\u0103streaz\u0103 o copie a lui.",
+  "Colorway_AddTip": "Ad\u0103uga\u021bi un fi\u0219ier de combina\u021bie de culori \u00een list\u0103. Pute\u021bi \u0219i s\u0103 trage\u021bi unul peste imagine. PadForge p\u0103streaz\u0103 o copie a lui.",
   "AddController_VrNeedsSteamVr": "Necesit\u0103 SteamVR."
 }

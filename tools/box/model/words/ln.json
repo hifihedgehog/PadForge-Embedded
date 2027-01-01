@@ -427,5 +427,6 @@
   "MacroAction_TextBlock_Tooltip": "Ekomaka makomi lokola ba touche tango macro ezali kotambola. Lettre oyo ezali na touche te na disposition oyo ezali na nse ya Disposition ya Clavier na Ba param\u00e8tre etikalaka. Ba ligne ya sika efinaka Enter. Ba caract\u00e8re ya tab oyo etiami efinaka Tab (kofina Tab awa ekendaka na esika oyo elandi). Salela Kofina touche mpo na ba combinaison ya ba touche.",
   "MacroAction_ProfileShortcut_Tooltip": "Esalaka oyo raccourci ya profil esalaka: efungolaka profil ya nkombo moko, oyo elandi to oyo ya liboso, to ezimisaka mpe epelisaka ba manette virtuelle.",
   "Settings_ThemeAddTip": "Tia fichier ya th\u00e8me na liste. PadForge ebombaka copie na yango.",
+  "Colorway_AddTip": "Tia fichier ya coloris na liste. Okoki mpe kotia yango likolo ya elili. PadForge ebombaka copie na yango.",
   "AddController_VrNeedsSteamVr": "Esengeli SteamVR."
 }

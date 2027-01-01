@@ -78,20 +78,22 @@ namespace PadForge.Models3D
     {
         internal System.Windows.Int32Rect Cut { get; set; }
 
+        internal bool WearsShell => false;
+
         internal ulong ButtonsFor(string profileId) => 0;
     }
 
     /// <summary>Models3D/ControllerStill.cs, left out with LiveModel.</summary>
     internal static class ControllerStill
     {
-        /// <summary>Null, as ControllerStill.cs 31-36 gives for a family that
+        /// <summary>Null, as ControllerStill.cs 33-39 gives for a family that
         /// lists no finish. The box has no model.</summary>
         internal static string FinishFor(string family, string chosen) => null;
 
         /// <summary>No picture: the models are not on the box.</summary>
         internal static System.Windows.Media.Imaging.BitmapSource Render(string family, string finish) => null;
 
-        /// <summary>ControllerStill.cs 71-72, 133-150: nothing for a picture
+        /// <summary>ControllerStill.cs 74-75, 166-183: nothing for a picture
         /// this class did not draw, and on the box it draws none.</summary>
         internal static LiveModel LiveModelOf(System.Windows.Media.Imaging.BitmapSource still) => null;
 

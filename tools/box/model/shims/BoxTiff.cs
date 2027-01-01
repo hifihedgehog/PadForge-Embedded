@@ -19,7 +19,7 @@ namespace BoxModel
         /// <summary>One picture of a file, as its directory describes it.</summary>
         sealed class Page
         {
-            internal int Width, Height, Bits = 1, Samples = 1, Color, Packing = 1, Extra;
+            internal int Width, Height, Turn, Bits = 1, Samples = 1, Color, Packing = 1, Extra;
             internal bool Apart, Differences;
             // A strip is a block as wide as the picture.
             internal int BlockWidth, BlockHeight;
@@ -30,11 +30,12 @@ namespace BoxModel
         internal static bool Is(byte[] file) => file.Length > 8
             && (file[0] == 'I' && file[1] == 'I' && file[2] == 42 && file[3] == 0 || file[0] == 'M' && file[1] == 'M' && file[2] == 0 && file[3] == 42);
 
-        /// <summary>The size of the file's largest picture, or zeros when this
-        /// reads none of them.</summary>
-        internal static (int Width, int Height) SizeOf(byte[] file)
+        /// <summary>The size of the file's largest picture and how it stands
+        /// (BoxPictures.Picture.Turn), or zeros when this reads none of
+        /// them.</summary>
+        internal static (int Width, int Height, int Turn) SizeOf(byte[] file)
         {
-            try { return Largest(file) is { } page ? (page.Width, page.Height) : default; }
+            try { return Largest(file) is { } page ? (page.Width, page.Height, page.Turn) : default; }
             catch (Exception e) when (Broken(e)) { return default; }
         }
 
@@ -122,6 +123,7 @@ namespace BoxModel
                     case 259: page.Packing = one; break;
                     case 262: page.Color = one; break;
                     case 273: case 324: page.Starts = v; break;
+                    case 274: page.Turn = one; break;
                     case 277: page.Samples = one; break;
                     case 278: case 323: page.BlockHeight = one; break;
                     case 279: case 325: page.Lengths = v; break;

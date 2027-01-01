@@ -432,5 +432,6 @@
   "MacroAction_TextBlock_Tooltip": "Skriver teksten som tastetryk, n\u00e5r makroen k\u00f8rer. Et tegn, der ikke har en tast i det layout, der er valgt under Tastaturlayout i Indstillinger, udelades. Linjeskift trykker p\u00e5 Enter. Indsatte tabulatortegn trykker p\u00e5 Tab (et tryk p\u00e5 Tab her flytter til n\u00e6ste felt). Brug Tastetryk til tastekombinationer.",
   "MacroAction_ProfileShortcut_Tooltip": "G\u00f8r det, en profilgenvej g\u00f8r: indl\u00e6ser en navngivet profil, den n\u00e6ste eller den forrige, eller sl\u00e5r de virtuelle controllere fra og til.",
   "Settings_ThemeAddTip": "F\u00f8j en temafil til listen. PadForge gemmer en kopi af den.",
+  "Colorway_AddTip": "F\u00f8j en farvevariantfil til listen. Du kan ogs\u00e5 slippe en p\u00e5 billedet. PadForge gemmer en kopi af den.",
   "AddController_VrNeedsSteamVr": "Kr\u00e6ver SteamVR."
 }

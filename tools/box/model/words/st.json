@@ -401,5 +401,6 @@
   "MacroAction_TextBlock_Tooltip": "E ngola mongolo ka di-keystroke ha macro e sebetsa. Tlhaku e senang konopo moralong o ka tlasa Moralo wa Keyboard ho Disetting e a siuwa. Mela e metjha e tobetsa Enter. Ditlhaku tsa tab tse kgomareditsweng di tobetsa Tab (ho tobetsa Tab mona ho ya field e latelang). Sebedisa Ho tobetsa senotlolo bakeng sa di-combo tsa di-key.",
   "MacroAction_ProfileShortcut_Tooltip": "E etsa seo tsela e kgutshwane ya profaele e se etsang: e bula profaele e nang le lebitso, e latelang kapa e fetileng, kapa e tima le ho bulela di-controller tsa virtual.",
   "Settings_ThemeAddTip": "Kenya faele ya thimi lenaneng. PadForge e boloka khopi ya yona.",
+  "Colorway_AddTip": "Kenya faele ya mebala lenaneng. O ka boela wa e hulela hodima setshwantsho. PadForge e boloka khopi ya yona.",
   "AddController_VrNeedsSteamVr": "E hloka SteamVR."
 }

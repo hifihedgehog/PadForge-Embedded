@@ -56,6 +56,15 @@
 // (ControllerStill.Render): the model at rest from where the camera
 // starts, 1056 by 696, cut to the part that is drawn and made to fit 352
 // by 232 (StagePictures.Fit). done gets { url, width, height, cut }.
+//
+// A key names a bundle, or a bundle and a shell laid over it:
+// "xboxseries|3fa9c1...". BoxModel3D.colorwayKey(family, appearances,
+// profileId) gives the key of what a pad wears, and BoxModel3D.lookKey
+// (family, look) the key of a look no pad wears yet (the shell builder's).
+// BoxModel3D.appearancesOf(family) lists a family's colorways and shells.
+// shell-paint.js puts a shell together. "switchpro" in place of
+// "switch2pro" is the same model with the first Switch Pro Controller's
+// print.
 (function () {
     "use strict";
 
@@ -107,7 +116,6 @@
 
     // PadForge's words (Resources/Strings/Strings.resx, line by key).
     var WORDS = BoxWords({
-        Pad_Colorway: "Colorway",                    // 3799
         Pad_ResetView: "Reset View",                 // 3800
         Pad_ToggleAnnotations: "Mapping Annotations" // 3801
     });
@@ -330,13 +338,15 @@
 
     // Where the camera stands in a view of this size (Fit, 180-223): how
     // far from the model and how far above its center the point it looks
-    // at lies. No model or no size gets the classic camera.
-    function fit(o, w, h) {
+    // at lies. No model or no size gets the classic camera. What the page
+    // lays over the view's foot can ask for more room there (foot, in CSS
+    // pixels).
+    function fit(o, w, h, foot) {
         if (!o || !(w > 0) || !(h > 0)) return { distance: CLASSIC_DISTANCE, lift: 0 };
         var halfWidth = Math.tan(FIELD_OF_VIEW * Math.PI / 360);
         var halfHeight = halfWidth * h / w;
         var top = Math.max(TOP_CLEAR, CLEAR_SHARE * h) / h;
-        var bottom = Math.max(BOTTOM_CLEAR, CLEAR_SHARE * h) / h;
+        var bottom = Math.max(BOTTOM_CLEAR, CLEAR_SHARE * h, foot || 0) / h;
         var sideRoom = halfWidth * (1 - 2 * SIDE_SHARE);
         var topRoom = halfHeight * (1 - 2 * top);
         var bottomRoom = halfHeight * (1 - 2 * bottom);
@@ -520,14 +530,19 @@
     var looks = null;      // a promise of the list, null again after a failure
     var lookList = null;   // the list, once an answer or a failure came
 
+    function shellBases() { return window.BoxShellPaint ? window.BoxShellPaint.bases() : Promise.resolve({}); }
+
     function appearanceList() {
         if (!looks) {
             looks = fetch("/models/appearances.json", { credentials: "same-origin", cache: "no-cache" }).then(function (r) {
                 if (!r.ok) throw new Error("the colorway list answered " + r.status);
                 return r.json();
             }).then(function (v) {
-                lookList = v && typeof v === "object" && !Array.isArray(v) ? v : {};
-                return lookList;
+                // The families' files for their shells come with it.
+                return shellBases().then(function () {
+                    lookList = v && typeof v === "object" && !Array.isArray(v) ? v : {};
+                    return lookList;
+                });
             }).catch(function () {
                 looks = null;
                 lookList = {};
@@ -537,35 +552,119 @@
         return looks;
     }
 
+    // The colorways of a family as the box lists them, which are the lines of
+    // PadForge's own picker in its order (root.Shells, PageRoot.Shells.cs,
+    // and ColorwayChoices.cs 109-123), or null before the box's first list.
+    function choicesOf(family) {
+        var m = window.padforge && window.padforge.model, root = m && m.root ? m.root() : null;
+        var families = root && root.Shells && Array.isArray(root.Shells.Families) ? root.Shells.Families : [];
+        for (var i = 0; i < families.length; i++) {
+            var f = families[i];
+            if (f && lowerOf(f.Family) === lowerOf(family)) return Array.isArray(f.Choices) && f.Choices.length ? f.Choices.filter(Boolean) : null;
+        }
+        return null;
+    }
+
+    // The key of a family's model in a look, or null for a family that
+    // takes no shell. The look is kept under its key, since a key is all
+    // that the views and the cards hand around.
+    var dressed = {};      // key to { entry, look }
+
+    function lookKey(family, look) {
+        var paint = window.BoxShellPaint, entry = paint ? paint.base(family) : null;
+        if (!entry || !look || !look.Key) return null;
+        var key = entry.base + "|" + look.Key;
+        dressed[key] = { entry: entry, look: look };
+        return key;
+    }
+
+    // The first Switch Pro Controller wears the Switch 2 Pro's model with a
+    // print of its own, so what shows one at rest has a key of its own
+    // (StillFamily, StagePictures.cs, and Create's "SwitchPro",
+    // ControllerModelBase.cs). Its bundle and its shells are the other's.
+    var FIRST_SWITCH = /^switchpro(?=\||$)/;
+
+    function hasOwnPrint(key) { return FIRST_SWITCH.test(key); }
+
+    function shellOf(key) { return key == null ? null : dressed[key.replace(FIRST_SWITCH, "switch2pro")] || null; }
+
+    // The bundle a key names.
+    function bundleOf(key) {
+        if (key == null) return key;
+        var bar = key.indexOf("|");
+        return (bar < 0 ? key : key.slice(0, bar)).replace(FIRST_SWITCH, "switch2pro");
+    }
+
+    // Everything a family's model can wear, in the order PadForge shows it:
+    // its colors, its special editions and the user's own files. Each is
+    // { id, name, kind, group, note, tip, key, isFile, own, fault, item }: the
+    // id a pad's store holds, the kind and the words of the heading it stands
+    // under, the line under its name or null, its story or null, the key it
+    // is drawn under or null when it cannot be, whether it is a file of the
+    // user's, whether it is the look the controller has without a choice, the
+    // words for what is wrong with it or null, and the box's own object for a
+    // shell. Before the box's first list a family has the colorways its class
+    // lists, the controller's own look first.
+    function appearancesOf(family) {
+        var own = lookList && lookList[family], keys = Object.create(null), out = [];
+        var ids = own && Array.isArray(own.ids) ? own.ids : [];
+        ids.forEach(function (id, i) { keys[id] = Array.isArray(own.keys) ? own.keys[i] : null; });
+        var choices = choicesOf(family);
+        if (!choices) {
+            ids.forEach(function (id, i) {
+                out.push({
+                    id: id, name: Array.isArray(own.names) && own.names[i] != null ? String(own.names[i]) : "", kind: "Colors",
+                    group: null, note: null, tip: null, key: keys[id], isFile: false, own: i === 0, fault: null, item: null
+                });
+            });
+            return out;
+        }
+        var shells = !!(window.BoxShellPaint && window.BoxShellPaint.base(family));
+        choices.forEach(function (c) {
+            var id = c.Id == null ? "" : String(c.Id), file = c.IsFile === true, painted = file || !!c.Look;
+            // A box without the family's files for shells draws none.
+            if (painted && !shells) return;
+            out.push({
+                id: id, name: c.Name == null ? "" : String(c.Name), kind: c.Kind, group: c.Group || null, note: c.Note || null, tip: c.Tip || null,
+                key: painted ? lookKey(family, c.Look) : id in keys ? keys[id] : bundleKey(family),
+                isFile: file, own: c.IsOwn === true, fault: file && c.Note ? String(c.Note) : null, item: painted ? c : null
+            });
+        });
+        return out;
+    }
+
     // ResolveAppearance (ControllerModelView.xaml.cs 303-309) and FinishFor
-    // (ControllerStill.cs 31-36) over a family's list: the colorway a store
-    // names when the list has it, or the list's first, with the list and
-    // the bundle each colorway is packed under. Null for a family with no
-    // list, or before the list has come.
+    // (ControllerStill.cs 31-36) over a family's list: the colorway or shell
+    // a store names when the list has it, or the controller's own look (Picked,
+    // ColorwayChoices.cs), with the list and the key each is drawn under. Null
+    // for a family with no list, or before the list has come.
     function appearanceOf(family, appearances) {
-        var list = lookList && lookList[family];
-        var ids = list && Array.isArray(list.ids) ? list.ids : [];
-        if (!ids.length) return null;
-        var chosen = modelAppearanceIn(appearances, family);
-        var at = chosen != null ? ids.indexOf(chosen) : -1;
+        var list = appearancesOf(family);
+        if (!list.length) return null;
+        var chosen = modelAppearanceIn(appearances, family), at = Math.max(0, list.findIndex(function (a) { return a.own; }));
+        // A file's id is found in any case (ColorwayChoices.cs 215-218).
+        if (chosen) list.forEach(function (a, i) { if (a.id === chosen || a.isFile && lowerOf(a.id) === lowerOf(chosen)) at = i; });
         return {
-            family: family, ids: ids, at: at >= 0 ? at : 0,
-            names: Array.isArray(list.names) ? list.names : [],
-            keys: Array.isArray(list.keys) ? list.keys : []
+            family: family, list: list, at: at,
+            ids: list.map(function (a) { return a.id; }),
+            names: list.map(function (a) { return a.name; }),
+            keys: list.map(function (a) { return a.key; })
         };
     }
 
     // The bundle a family's model is drawn from in the colorway a store
     // names, as a Home card's still takes it (StagePictures.StillFor,
     // StagePictures.cs 141-146), or null until the list has come
-    // (colorways()). A family with no list draws its one bundle.
-    function colorwayKey(name3D, appearances) {
+    // (colorways()). A family with no list draws its one bundle. profileId
+    // is the preset the model stands for.
+    function colorwayKey(name3D, appearances, profileId) {
         if (lookList === null) return null;
-        var look = appearanceOf(name3D, appearances);
-        return look && look.keys[look.at] ? look.keys[look.at] : bundleKey(name3D);
+        var look = appearanceOf(name3D, appearances), key = look && look.keys[look.at] ? look.keys[look.at] : bundleKey(name3D);
+        return name3D === "Switch2Pro" && !hasExtraControls(name3D, profileId) ? key.replace("switch2pro", "switchpro") : key;
     }
 
     function bundle(key) {
+        key = bundleOf(key);
         if (!bundles[key]) {
             var p = modelList().then(function (files) {
                 if (!Object.prototype.hasOwnProperty.call(files, key)) throw new Error("the box has no model named " + key);
@@ -625,6 +724,11 @@
                 out.normals = new Float32Array(buf, body + m.normal, 3 * m.vertices);
                 out.uvs = m.uv != null ? new Float32Array(buf, body + m.uv, 2 * m.vertices) : null;
                 out.index = new Uint32Array(buf, body + m.index, m.indices);
+                out.sides = m.sides != null ? new Uint8Array(buf, body + m.sides, m.indices / 3) : null;
+                if (m.pieces) {
+                    out.piece = new Uint32Array(buf, body + m.piece, 9 * m.pieces);
+                    out.added = { positions: new Float32Array(buf, body + m.addedPosition, 3 * m.added), normals: new Float32Array(buf, body + m.addedNormal, 3 * m.added) };
+                }
             }
             return out;
         });
@@ -685,11 +789,15 @@
 
     // Builds a view's own model from a bundle: its groups and geometries,
     // its materials, and its maps. extraControls wires the extra controls
-    // as buttons (ControllerModelBase.RegisterExtraButton, 603-607).
+    // as buttons (ControllerModelBase.RegisterExtraButton, 603-607). A model
+    // without them may wear another print (pack3d.py take_bare).
     function buildModel(b, extraControls) {
-        var head = b.head;
+        var head = b.head, bare = {};
+        if (!extraControls) (head.extra.meshes || []).forEach(function (r) { bare[r[0] + " " + r[1]] = r[2]; });
         var accent = highlightAccent();
-        var materials = [];
+        // Every group has materials of its own, and so has every sign on
+        // one, so that a shell can change one without another.
+        var materials = head.groups.map(function () { return []; });
         function brushOf(e) {
             var o = e.opacity == null ? 1 : e.opacity;
             if (e.image != null) return { kind: "image", texture: e.image, alpha: b.alpha[e.image], opacity: o };
@@ -698,9 +806,9 @@
             if (e.theme) return solidBrush(themeColor(e.theme) || e.fallback.slice(), o);
             throw new Error("the model names a brush this page does not draw");
         }
-        function material(i) {
+        function material(i, kept) {
             if (i == null) return null;
-            if (materials[i]) return materials[i];
+            if (kept[i]) return kept[i];
             var e = head.materials[i];
             var m;
             if (e.type === "diffuse") {
@@ -710,24 +818,30 @@
                 m = { kind: "specular", brush: brushOf(e.brush), power: e.power, color: [255, 255, 255, 255] };
             } else if (e.type === "group") {
                 m = { kind: "group", children: [] };
-                materials[i] = m;
-                m.children = e.children.map(material);
+                m.children = e.children.map(function (c) { return material(c, kept); });
             } else {
                 throw new Error("the model names a material this page does not draw");
             }
-            materials[i] = m;
+            kept[i] = m;
             return m;
         }
         var riders = new Set(), covering = new Set();
         var groups = head.groups.map(function (g, gi) {
             var group = { name: g.name, index: gi, transform: null, children: [] };
-            group.children = g.children.map(function (c) {
-                var geo = { mesh: b.meshes[c.mesh], material: material(c.material), back: material(c.back), group: group };
+            if (g.of == null) group.children = g.children.map(function (c, ci) {
+                var kept = c.rider ? [] : materials[gi], other = bare[gi + " " + ci];
+                var geo = { mesh: b.meshes[other === undefined ? c.mesh : other], material: material(c.material, kept), back: material(c.back, kept), group: group };
+                geo.rest = [geo.material, geo.back];
                 if (c.rider) riders.add(geo);
                 if (c.covering) covering.add(geo);
                 return geo;
             });
             return group;
+        });
+        // A bumper that the scene draws a second time, before the triggers,
+        // is the same geometry both times, so what lights it lights both.
+        head.groups.forEach(function (g, gi) {
+            if (g.of != null) groups[gi].children = g.children.map(function (ci) { return groups[g.of].children[ci]; });
         });
         function group(i) { return i == null ? null : groups[i]; }
         var buttonMap = new Map(head.buttonMap.map(function (e) { return [e[0], e[1].map(group)]; }));
@@ -754,8 +868,8 @@
         return {
             key: head.key, family: head.family, name: head.model, modelScale: head.modelScale, bounds: head.bounds,
             scene: head.scene.map(group), groups: groups,
-            defaults: new Map(head.defaults.map(function (e) { return [group(e[0]), material(e[1])]; })),
-            highlights: new Map(head.highlights.map(function (e) { return [group(e[0]), material(e[1])]; })),
+            defaults: new Map(head.defaults.map(function (e) { return [group(e[0]), material(e[1], materials[e[0]])]; })),
+            highlights: new Map(head.highlights.map(function (e) { return [group(e[0]), material(e[1], materials[e[0]])]; })),
             buttonMap: buttonMap, clickMap: clickMap,
             clickTarget: function (g) {
                 for (var i = 0; i < clickMap.length; i++) if (clickMap[i][0] === g) return clickMap[i][1];
@@ -767,6 +881,252 @@
             insets: head.touch.insets, surfaces: [surface(head.touch.surfaces[0]), surface(head.touch.surfaces[1])],
             textures: head.textures, bundle: b
         };
+    }
+
+    // ---------------------------------------------------------------
+    // A shell's part of a model that is no picture (ShellLook.cs, and
+    // ControllerModelBase.PaintParts)
+    // ---------------------------------------------------------------
+
+    var GLOSS_SHARE = 0.6, GLOSS_POWER = 40;
+
+    // Makes a material another one in place. A part, its defaults and its
+    // glow all know a material by the object itself.
+    function become(m, other) {
+        Object.keys(m).forEach(function (k) { delete m[k]; });
+        Object.assign(m, other);
+    }
+
+    // ShellLook.Shine: a shell's gloss over a material.
+    function shine(m, gloss) {
+        if (!(gloss > 0)) return m;
+        return {
+            kind: "group", children: [m, {
+                kind: "specular", brush: solidBrush([255, 255, 255, 255], gloss * GLOSS_SHARE), power: GLOSS_POWER,
+                color: [255, 255, 255, 255]
+            }]
+        };
+    }
+
+    // ControllerModelBase.Recolored: a material in another color. It stays
+    // as clear as it was, and a highlight over it stays.
+    function recolored(m, rgb) {
+        function plain(l) { return diffuse(solidBrush([l.brush.kind === "solid" ? l.brush.color[0] : 255].concat(rgb))); }
+        if (m.kind !== "group") return plain(m);
+        return { kind: "group", children: m.children.map(function (l) { return l.kind === "diffuse" ? plain(l) : l; }) };
+    }
+
+    // Everything a part wears at rest: its two sides and, for one that is
+    // no sign on another part, the default of its group.
+    function restOf(model, geo) {
+        var out = geo.rest.slice();
+        if (!model.riders.has(geo)) out.push(model.defaults.get(geo.group) || null);
+        return out.filter(function (m, i) { return !!m && out.indexOf(m) === i; });
+    }
+
+    // LayHalves: a body with the coordinates of a picture of its two
+    // halves. A triangle of the front lies in the left half, by its place in
+    // the box, and one of the back in the right half, from right to left. A
+    // corner that both use is there twice. The bundle says which half each
+    // triangle belongs to. One that the line between the halves crosses
+    // comes in three pieces, whose corners count on behind the mesh's own.
+    function layHalves(mesh, box, width) {
+        var I = mesh.index, whole = mesh.vertices, inside = 0.5 / width, cut = 0;
+        var pos = [], nrm = [], uv = [], index = [], many = whole + (mesh.piece ? mesh.added.positions.length / 3 : 0);
+        var at = [new Int32Array(many).fill(-1), new Int32Array(many).fill(-1)];
+        function between(v, lo, hi) { return Math.min(hi, Math.max(lo, v)); }
+        function corner(v, side) {
+            if (at[side][v] < 0) {
+                var from = v < whole ? mesh : mesh.added, k = 3 * (v < whole ? v : v - whole), P = from.positions, N = from.normals;
+                at[side][v] = pos.length / 3;
+                pos.push(P[k], P[k + 1], P[k + 2]);
+                nrm.push(N[k], N[k + 1], N[k + 2]);
+                var across = between((P[k] - box[0]) / (box[1] - box[0]), 0, 1) / 2;
+                uv.push(side ? between(1 - across, 0.5 + inside, 1 - inside) : between(across, inside, 0.5 - inside),
+                    between((box[3] - P[k + 2]) / (box[3] - box[2]), 0, 1));
+            }
+            index.push(at[side][v]);
+        }
+        for (var t = 0; 3 * t < I.length; t++) {
+            var side = mesh.sides[t], k;
+            if (side < 2) {
+                for (k = 0; k < 3; k++) corner(I[3 * t + k], side);
+                continue;
+            }
+            // The first piece has the corner that is alone in its half.
+            for (k = 0; k < 9; k++) corner(mesh.piece[9 * cut + k], k < 3 ? side - 2 : 3 - side);
+            cut++;
+        }
+        return {
+            vertices: pos.length / 3, indices: index.length, positions: new Float32Array(pos), normals: new Float32Array(nrm),
+            uvs: new Float32Array(uv), index: new Uint32Array(index), min: mesh.min, max: mesh.max
+        };
+    }
+
+    // ShellComposer.ComposeInside: the look whose halves are what the body
+    // shows from inside. Through a gap in the back one looks at the inside of
+    // the front, which has the color of what is around the gap.
+    function insideOut(look) {
+        var paint = window.BoxShellPaint, other = {};
+        other[paint.SHELL] = paint.BACK;
+        other[paint.BACK] = paint.SHELL;
+        return {
+            Colors: (Array.isArray(look.Colors) ? look.Colors : []).filter(function (c) { return other[c[0]]; })
+                .map(function (c) { return [other[c[0]], c[1]]; })
+        };
+    }
+
+    // AddLinings: the sheet close behind a touchpad, its own ground that
+    // looks to the back, or all of it for one that is no more than a sheet.
+    function sheetBehind(mesh) {
+        var P = mesh.positions, I = mesh.index, CLEAR = 0.35, BEHIND = 0.3;
+        function looking(way) {
+            var found = [];
+            for (var t = 0; t + 2 < I.length; t += 3) {
+                var a = 3 * I[t], b = 3 * I[t + 1], c = 3 * I[t + 2];
+                var look = cross([P[b] - P[a], P[b + 1] - P[a + 1], P[b + 2] - P[a + 2]], [P[c] - P[a], P[c + 1] - P[a + 1], P[c + 2] - P[a + 2]]);
+                if (way * look[1] > CLEAR * Math.sqrt(dot(look, look))) found.push(I[t], I[t + 1], I[t + 2]);
+            }
+            return found;
+        }
+        var rear = looking(1), places = new Float32Array(P);
+        if (!rear.length) rear = looking(-1);
+        for (var v = 1; v < places.length; v += 3) places[v] += BEHIND;
+        function moved(p) { return p && [p[0], p[1] + BEHIND, p[2]]; }
+        return {
+            vertices: mesh.vertices, indices: rear.length, positions: places, normals: mesh.normals, uvs: null,
+            index: new Uint32Array(rear), min: moved(mesh.min), max: moved(mesh.max)
+        };
+    }
+
+    // Takes off what putOn put on a model.
+    function takeOff(model) {
+        (model.plain || []).forEach(function (p) { become(p[0], p[1]); });
+        model.plain = [];
+        (model.halved || []).forEach(function (geo) { geo.mesh = geo.whole; });
+        model.halved = [];
+        (model.lined || []).forEach(function (l) {
+            l.geo.back = l.back;
+            l.geo.rest = l.rest;
+        });
+        model.lined = [];
+        if (model.linings) model.scene.splice(model.scene.indexOf(model.linings), 1);
+        model.linings = null;
+    }
+
+    // The geometry a row of shells.json names, or undefined.
+    function named(model, row) {
+        return model.groups[row[0]] && model.groups[row[0]].children[row[1]];
+    }
+
+    // A look's colors by the parts' numbers, as [r, g, b] bytes.
+    function givenBy(look) {
+        var out = {};
+        (Array.isArray(look.Colors) ? look.Colors : []).forEach(function (pair) {
+            var m = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(pair[1]);
+            if (m) out[pair[0]] = [parseInt(m[1], 16), parseInt(m[2], 16), parseInt(m[3], 16)];
+        });
+        return out;
+    }
+
+    // The parts of a family without an atlas that take a picture of their
+    // two halves (PaintParts), each as { geo, part (its number), own (the
+    // color the halves have where the shell gives none) }: the body, and
+    // every part that a side picture names. A field of the body in a color
+    // of its own keeps it until the shell says what lies there.
+    function halvedBy(model, entry, look) {
+        var paint = window.BoxShellPaint, given = givenBy(look), out = [];
+        function add(row, part) {
+            var geo = named(model, row), own = geo && ownColor(geo);
+            if (own) out.push({ geo: geo, part: part, own: own });
+        }
+        entry.body.forEach(function (row) {
+            if (!row[2] || given[paint.SHELL] || paint.liesOn(look, paint.SHELL)) add(row, paint.SHELL);
+        });
+        (entry.parts || []).forEach(function (row) { if (row[3] && paint.liesOn(look, row[2])) add(row, row[2]); });
+        out.forEach(function (h) { h.own = h.part === paint.SHELL ? out[0].own : h.own; });
+        return out;
+    }
+
+    // The color a part has by itself, or null for one that wears a picture.
+    function ownColor(geo) {
+        var own = layersOf(geo.rest[0], []).find(function (l) { return l.kind === "diffuse"; });
+        return own && own.brush.kind === "solid" ? own.brush.color : null;
+    }
+
+    // Puts on a model what a shell gives it beside its pictures: the gloss
+    // over what wears the body's picture (image, its place among the
+    // model's, or null for a family without an atlas), the pictures of two
+    // halves (halvedBy, each with its texture's place and, for the body, that
+    // of its inside), the sheets behind the touchpads, and the color of each
+    // other part that has one of its own.
+    function putOn(model, shell, image, halved) {
+        var entry = shell.entry, look = shell.look, gloss = +look.Gloss || 0, colors = givenBy(look), paint = window.BoxShellPaint;
+        model.plain = [];
+        model.halved = [];
+        model.lined = [];
+        // Through the gaps of the back one looks at the rear of the
+        // touchpads, which stays as dark as it was.
+        if (image == null && (colors[paint.TOUCHPAD] || paint.liesOn(look, paint.TOUCHPAD))) {
+            var sheets = { name: "linings", index: -1, transform: null, children: [] };
+            (entry.parts || []).forEach(function (p) {
+                var geo = named(model, p);
+                if (p[2] !== paint.TOUCHPAD || !geo || model.riders.has(geo)) return;
+                if (!geo.sheet) geo.sheet = sheetBehind(geo.whole || geo.mesh);
+                var own = Object.assign({}, model.defaults.get(geo.group) || geo.rest[0]);
+                sheets.children.push({ mesh: geo.sheet, material: own, back: own, rest: [own, own], group: sheets });
+            });
+            if (sheets.children.length) model.scene.push(model.linings = sheets);
+        }
+        function change(m, other) {
+            if (!m || model.plain.some(function (p) { return p[0] === m; })) return;
+            model.plain.push([m, Object.assign({}, m)]);
+            become(m, other(model.plain[model.plain.length - 1][1]));
+        }
+        // A part with a gloss of its own over the picture, the front cover of
+        // the DualSense Edge, keeps that one alone: it is the stronger one
+        // under every shell (ControllerModelDualSenseEdge.cs 43-47).
+        if (image != null && gloss > 0) model.groups.forEach(function (g) {
+            g.children.forEach(function (geo) {
+                restOf(model, geo).forEach(function (m) {
+                    var layers = layersOf(m, []);
+                    if (layers.some(function (l) { return l.kind === "specular"; })) return;
+                    layers.forEach(function (l) {
+                        if (isImage(l) && l.brush.texture === image) change(l, function (was) { return shine(was, gloss); });
+                    });
+                });
+            });
+        });
+        function wearing(texture) { return diffuse({ kind: "image", texture: texture, alpha: false, opacity: 1 }); }
+        function lay(geo, texture, inside) {
+            if (!geo.whole) geo.whole = geo.mesh;
+            if (!geo.laid) geo.laid = layHalves(geo.whole, entry.box, paint.halvesWidth);
+            geo.mesh = geo.laid;
+            model.halved.push(geo);
+            restOf(model, geo).forEach(function (m) {
+                change(m, function () { return shine(wearing(texture), gloss); });
+            });
+            if (inside == null) return;
+            model.lined.push({ geo: geo, back: geo.back, rest: geo.rest });
+            geo.back = wearing(inside);
+            geo.rest = [geo.rest[0], geo.back];
+        }
+        halved.forEach(function (h) { lay(h.geo, h.texture, h.inside); });
+        // A sign that wears a picture has the shell's already, a part that
+        // shines by itself gets no second highlight, and a sign beside an
+        // atlas shines as little as one in it.
+        (Array.isArray(entry.parts) ? entry.parts : []).forEach(function (p) {
+            var c = colors[p[2]], geo = named(model, p);
+            if (!c || !geo || model.halved.indexOf(geo) >= 0) return;
+            var sign = model.riders.has(geo);
+            restOf(model, geo).forEach(function (m) {
+                if (sign && (m.kind !== "diffuse" || m.brush.kind !== "solid")) return;
+                change(m, function (was) {
+                    var made = recolored(was, c);
+                    return sign || image != null || was.kind !== "diffuse" ? made : shine(made, gloss);
+                });
+            });
+        });
     }
 
     // The point at normalized (u, v) on a touch face, lifted off it along
@@ -1172,6 +1532,30 @@
         return [c[1] / 255 * a, c[2] / 255 * a, c[3] / 255 * a, a];
     }
 
+    // The meshes of a bundle that a picture is drawn on, by its index, in
+    // the order of their files' names with the body's own last: where two
+    // share a place of the picture, the first one's place on the controller
+    // counts. The motors are left out (ShellAtlasMap.ReadPlaces).
+    function wearers(b, texture) {
+        function wears(i) {
+            var m = i == null ? null : b.head.materials[i];
+            if (!m) return false;
+            if (m.type === "group") return m.children.some(wears);
+            return !!m.brush && m.brush.image === texture;
+        }
+        var out = [];
+        function isBody(g) { return g.name.indexOf("MainBody") >= 0 ? 1 : 0; }
+        b.head.groups.filter(function (g) { return g.of == null && g.name.indexOf("Motor") !== 0; }).sort(function (g, h) {
+            return isBody(g) - isBody(h) || (g.name < h.name ? -1 : g.name > h.name ? 1 : 0);
+        }).forEach(function (g) {
+            g.children.forEach(function (c) {
+                var mesh = b.meshes[c.mesh];
+                if (mesh.indices && mesh.uvs && wears(c.material) && out.indexOf(mesh) < 0) out.push(mesh);
+            });
+        });
+        return out;
+    }
+
     // One canvas's drawing: its context, its program, the meshes and
     // textures it has taken, and the frame it draws.
     function makeStage(canvas, onLost, onRestored) {
@@ -1183,6 +1567,9 @@
         UNIFORMS.forEach(function (n) { uni[n] = gl.getUniformLocation(prog, n); });
         var meshGl = new Map();     // mesh to { vao, vbo, ibo }
         var textures = [];          // a model's textures, by its index
+        var sizes = [];             // each one's width and height
+        var undressed = {};         // a model's own texture by the index a shell took
+        var shellPainter = null;
         var lost = false, released = false;
         // Preventing the default asks the browser to give the context back.
         // The context release() drops is gone for good.
@@ -1283,6 +1670,7 @@
                     if (anisotropic)
                         gl.texParameterf(gl.TEXTURE_2D, anisotropic.TEXTURE_MAX_ANISOTROPY_EXT,
                             Math.min(4, gl.getParameter(anisotropic.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));
+                    sizes.push([bmp.width, bmp.height]);
                     bmp.close();
                     textures.push(tex);
                 });
@@ -1290,8 +1678,111 @@
         }
 
         function dropTextures() {
-            if (!lost) textures.forEach(function (t) { gl.deleteTexture(t); });
+            if (!lost) {
+                textures.forEach(function (t) { gl.deleteTexture(t); });
+                Object.keys(undressed).forEach(function (i) { gl.deleteTexture(undressed[i]); });
+            }
             textures = [];
+            sizes = [];
+            undressed = {};
+        }
+
+        // Gives a texture the ways of a model's own (takeTextures).
+        function readAsTheOthers(tex) {
+            gl.bindTexture(gl.TEXTURE_2D, tex);
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+            if (anisotropic)
+                gl.texParameterf(gl.TEXTURE_2D, anisotropic.TEXTURE_MAX_ANISOTROPY_EXT,
+                    Math.min(4, gl.getParameter(anisotropic.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));
+        }
+
+        // Puts a shell (shellOf) on a model whose textures are up, or takes
+        // it off with none. keep holds on to the model's own pictures, so
+        // that another shell can go on without loading them again. A shell
+        // that cannot be painted, as when one of its pictures does not come,
+        // leaves the model as it is by itself (ShellComposer.Compose answers
+        // nothing then, and the view shows the family's first look).
+        function dress(model, shell, wanted, keep) {
+            var paint = window.BoxShellPaint;
+            return (shell ? paint.load(shell.entry, shell.look) : Promise.resolve(null)).catch(function () { return null; }).then(function (loaded) {
+                if (lost) {
+                    paint.close(loaded);
+                    throw new Error("the graphics context was lost");
+                }
+                if (wanted && !wanted()) {
+                    paint.close(loaded);
+                    return;
+                }
+                Object.keys(undressed).forEach(function (i) {
+                    gl.deleteTexture(textures[i]);
+                    textures[i] = undressed[i];
+                });
+                undressed = {};
+                takeOff(model);
+                while (textures.length > model.textures.length) {
+                    gl.deleteTexture(textures.pop());
+                    sizes.pop();
+                }
+                if (!loaded) return;
+                try {
+                    paintOn(model, shell, loaded, keep);
+                } catch (e) {
+                    // Nothing is on the model before all of it is painted.
+                    if (gl.isContextLost()) throw e;
+                } finally {
+                    paint.close(loaded);
+                }
+            });
+        }
+
+        function paintOn(model, shell, loaded, keep) {
+            var paint = window.BoxShellPaint, entry = shell.entry, look = shell.look;
+            function own(file) {
+                var i = model.textures.findIndex(function (t) { return t.file === file; });
+                return i < 0 ? null : { at: i, texture: textures[i], width: sizes[i][0], height: sizes[i][1] };
+            }
+            if (!shellPainter) shellPainter = paint.painter(gl);
+            if (!entry.regions) {
+                // Parts of one region and one color share a picture.
+                var halved = halvedBy(model, entry, look), made = {}, turned = insideOut(look);
+                function picture(h, what, name) {
+                    var key = name + h.part + " " + h.own;
+                    if (!(key in made)) {
+                        var tex = shellPainter.halves({
+                            entry: entry, look: what, loaded: loaded, part: h.part,
+                            own: [h.own[1] / 255, h.own[2] / 255, h.own[3] / 255]
+                        });
+                        readAsTheOthers(tex);
+                        made[key] = textures.push(tex) - 1;
+                        sizes.push([paint.halvesWidth, 0]);
+                    }
+                    return made[key];
+                }
+                halved.forEach(function (h) {
+                    h.texture = picture(h, look, "");
+                    if (h.part === paint.SHELL) h.inside = picture(h, turned, "inside ");
+                });
+                putOn(model, shell, null, halved);
+                return;
+            }
+            var worn = {};
+            paint.atlases.forEach(function (name) { if (entry[name]) worn[name] = own(entry[name]); });
+            if (!worn.body) throw new Error("the model has no picture named " + entry.body);
+            var painted = shellPainter.paint({
+                entry: entry, look: look, loaded: loaded, own: worn,
+                meshes: wearers(model.bundle, worn.body.at).map(function (mesh) { return { vao: meshOf(mesh).vao, count: mesh.indices }; })
+            });
+            putOn(model, shell, worn.body.at, []);
+            Object.keys(painted).forEach(function (name) {
+                var at = worn[name].at;
+                readAsTheOthers(painted[name]);
+                if (keep) undressed[at] = worn[name].texture;
+                else gl.deleteTexture(worn[name].texture);
+                textures[at] = painted[name];
+            });
         }
 
         function setBrush(brush) {
@@ -1382,6 +1873,7 @@
             released = true;
             meshGl.forEach(function (m, mesh) { dropMesh(mesh); });
             dropTextures();
+            if (shellPainter && !lost) shellPainter.release();
             if (!lost) {
                 gl.deleteProgram(prog);
                 if (lose) lose.loseContext();
@@ -1390,7 +1882,7 @@
         }
 
         return {
-            gl: gl, draw: draw, takeTextures: takeTextures, dropMesh: dropMesh, release: release,
+            gl: gl, draw: draw, takeTextures: takeTextures, dress: dress, dropMesh: dropMesh, release: release,
             isLost: function () { return lost; },
             error: function () { var e = gl.getError(); return e === gl.NO_ERROR || gl.isContextLost() ? 0 : e; }
         };
@@ -1625,16 +2117,18 @@
         return new Float64Array(kept);
     }
 
-    // GatherCover (185-252) over the model's parts: the control's own parts
-    // are passed over, and a mesh wears what its part wears at rest, or
-    // else what it wears now. Nothing is kept of a mesh with no material
-    // or one light passes through. A triangle that reaches into the box
-    // is kept as three places among the corners.
+    // GatherCover (185-257) over the model's parts: the control's own parts
+    // are passed over, where the scene draws one a second time too, and a
+    // mesh wears what its part wears at rest, or else what it wears now.
+    // Nothing is kept of a mesh with no material or one light passes
+    // through. A triangle that reaches into the box is kept as three places
+    // among the corners.
     function gatherCover(model, parts, from, to, corners, cornerOf) {
         model.scene.forEach(function (g) {
             if (parts.indexOf(g) >= 0) return;
             var worn = model.defaults.get(g) || null;
             g.children.forEach(function (geo) {
+                if (parts.indexOf(geo.group) >= 0) return;
                 var wears = worn || geo.material;
                 if (!wears || isSeeThrough(wears)) return;
                 var P = geo.mesh.positions, I = geo.mesh.index;
@@ -1651,7 +2145,7 @@
                     if (!place) place = new Int32Array(points);
                     cornerOf.push(placeOf(ia), placeOf(ib), placeOf(ic));
                 }
-                // PlaceOf (254-262): where a point stands among the
+                // PlaceOf (259-267): where a point stands among the
                 // corners, plus one. Zero is a point not yet named.
                 function placeOf(k) {
                     if (place[k] === 0) {
@@ -1664,7 +2158,7 @@
         });
     }
 
-    // TryGetBox (269-384): the box of the control's points that nothing
+    // TryGetBox (274-389): the box of the control's points that nothing
     // stands in front of, or of all its points when fewer than three show.
     // Null for a control with no points, or with a point at or behind the
     // eye.
@@ -1767,7 +2261,7 @@
         return r;
     }
 
-    // CellsFor (390-393): none for fewer than 64 triangles or a box with
+    // CellsFor (395-398): none for fewer than 64 triangles or a box with
     // no width or height, else about four triangles to a cell, 4 to 32 a
     // side.
     function cellsFor(triangles, whole) {
@@ -1776,14 +2270,14 @@
         return Math.min(32, Math.max(4, Math.floor(Math.sqrt(triangles / 4))));
     }
 
-    // Cell (402-406): the cell a place along the box falls in, held to the
+    // Cell (407-411): the cell a place along the box falls in, held to the
     // cells before it is made a whole number.
     function cellOf(place, from, size, cells) {
         var cell = (place - from) * cells / size;
         return cell >= cells ? cells - 1 : cell > 0 ? Math.floor(cell) : 0;
     }
 
-    // CellsOf (408-421): the cells a triangle's box lies over, as x0, x1,
+    // CellsOf (413-426): the cells a triangle's box lies over, as x0, x1,
     // y0, y1. A corner that is no number gives its box no order, and one
     // cell holds the triangle.
     function cellsOf(cornerAt, cornerOf, triangle, whole, cells, out) {
@@ -1798,7 +2292,7 @@
         if (out[3] < out[2]) out[3] = out[2];
     }
 
-    // IsHidden (427-450): whether one of the listed triangles lies over the
+    // IsHidden (432-455): whether one of the listed triangles lies over the
     // point nearer than nearest. Distance from the eye runs straight across
     // a triangle on the screen only as its inverse.
     function isHidden(cornerAt, cornerOf, list, from, to, x, y, nearest) {
@@ -1868,7 +2362,9 @@
 
     // ModelAppearanceIn (PadViewModel.cs 7030-7040): the colorway a pad's
     // store ("family=id,family=id", Model3DAppearances) names for a
-    // family, or null. GetModelAppearance (7023) reads the pad's own.
+    // family, or null. GetModelAppearance (7023) reads the pad's own. The
+    // store writes a comma of an id as %2C and a percent sign as %25, which
+    // the path of a user's own shell may hold (AppearanceFromList).
     function modelAppearanceIn(appearances, family) {
         if (typeof appearances !== "string" || !appearances || family == null) return null;
         var pairs = appearances.split(",");
@@ -1876,7 +2372,7 @@
             var pair = pairs[i];
             if (!pair) continue;
             var eq = pair.indexOf("=");
-            if (eq > 0 && pair.slice(0, eq).trim() === family) return pair.slice(eq + 1).trim();
+            if (eq > 0 && pair.slice(0, eq).trim() === family) return pair.slice(eq + 1).trim().replace(/%2C/gi, ",").replace(/%25/g, "%");
         }
         return null;
     }
@@ -1887,7 +2383,7 @@
 
     function pageView(host, canvas) {
         var api = {
-            bind: bind, unbind: unbind, dispose: dispose, pickBounds: pickBounds,
+            bind: bind, unbind: unbind, dispose: dispose, pickBounds: pickBounds, keepClear: keepClear,
             onRecordRequested: null, onPickBoundsChanged: null, onFailed: null, onRestored: null,
             onAnnotationChipNavigate: null, onAnnotationsToggled: null
         };
@@ -1903,6 +2399,7 @@
         // State (52-135).
         var vm = null, offVm = null;
         var currentModel = null, currentKey = null, currentExtra = false, loading = null;
+        var painting = null;     // the shell that goes on the model that is drawn
         var askedAgain = false;  // whether the view asked for a list that had failed
         var currentLook = null;  // the family's colorways and the one drawn (_currentModelAppearance, 298)
         var dirty = false, needsDraw = true;
@@ -1916,7 +2413,7 @@
         var leftDragStart = null, rightDragLast = null, leftPointer = null, rightPointer = null;
         var modelYaw = 0, modelPitch = 0;
         var touchDragId = null, touchSecondId = null, touchSecondLast = null, pinchStartDist = 0, pinchMidpoint = null;
-        var modelOutline = null, cameraIsDefault = true;
+        var modelOutline = null, cameraIsDefault = true, touchRow = null;
         var camera = { position: cameraAt(CLASSIC_DISTANCE, 0), look: LOOK.slice(), up: UP.slice(), fieldOfView: FIELD_OF_VIEW };
         var stickTransforms = new Map(), stickParts = new Map(), pickShapes = new Map();
         var lastToScreen = null;
@@ -1943,12 +2440,23 @@
         // ApplyDefaultCamera (215-224).
         function applyDefaultCamera() {
             var size = viewSize();
-            var f = fit(modelOutline, size[0], size[1]);
+            var f = fit(modelOutline, size[0], size[1], touchRow && touchRow.room);
             camera.position = cameraAt(f.distance, f.lift);
             camera.look = LOOK.slice();
             camera.up = UP.slice();
             camera.fieldOfView = FIELD_OF_VIEW;
             needsDraw = true;
+        }
+
+        // The page's row of touch sensors at the view's foot, or null
+        // (pad-mappings.js, placeTouch): the model and the labels end above
+        // it.
+        function keepClear(row) {
+            if (disposed) return;
+            var was = touchRow;
+            touchRow = row;
+            if ((was && was.room) !== (row && row.room) && cameraIsDefault) applyDefaultCamera();
+            reprojectAnnotations();
         }
 
         // Bind (230-244).
@@ -1963,9 +2471,34 @@
                 startFrames();
                 var m = window.padforge && window.padforge.model;
                 if (m && vm.$id !== undefined) offVm = m.on(vm, "*", onVmPropertyChanged);
+                watchShells();
                 ensureModel();
                 rebuildAnnotations();
             }
+        }
+
+        // ShellCatalog.Changed: the user's list or one of its files
+        // changed. A view that shows one of them draws it anew.
+        var offShells = [];
+        function watchShells() {
+            leaveShells();
+            var m = window.padforge && window.padforge.model, root = m && m.root ? m.root() : null;
+            if (!root || !m.on) return;
+            function hear(o, prop) {
+                if (o && o.$id !== undefined) offShells.push(m.on(o, prop, function () {
+                    watchShells();
+                    ensureModel();
+                }));
+            }
+            hear(root, "Shells");
+            if (!root.Shells) return;
+            hear(root.Shells, "*");
+            (Array.isArray(root.Shells.Families) ? root.Shells.Families : []).forEach(function (f) { hear(f, "*"); });
+        }
+
+        function leaveShells() {
+            offShells.forEach(function (off) { off(); });
+            offShells = [];
         }
 
         // OnVmPropertyChanged (246-286).
@@ -2000,9 +2533,25 @@
             var look = resolveAppearance(needed);
             var key = look && look.keys[look.at] ? look.keys[look.at] : bundleKey(needed);
             var extra = hasExtraControls(needed, vm.ProfileId);
-            if ((currentModel || loading) && currentKey === key && currentExtra === extra) return;
+            if ((currentModel || loading) && currentKey === key && currentExtra === extra) {
+                // The list may have changed around the one drawn.
+                currentLook = look;
+                updateAppearancePicker(look);
+                return;
+            }
             currentLook = look;
             updateAppearancePicker(look);
+            // Another shell over the model that is drawn: the model stays,
+            // as the camera and the turn do, and takes the new pictures.
+            if (currentModel && stage && currentExtra === extra && bundleOf(currentKey) === bundleOf(key)
+                && window.BoxShellPaint && window.BoxShellPaint.base(needed)) {
+                currentKey = key;
+                var turn = painting = {};
+                stage.dress(currentModel, shellOf(key), function () { return painting === turn && !disposed; }, true).then(function () {
+                    if (painting === turn) needsDraw = true;
+                }).catch(function () { if (painting === turn) fail(); });
+                return;
+            }
             stickTransforms.clear();
             stickParts.clear();
             pickShapes.clear();
@@ -2021,7 +2570,9 @@
             bundle(key).then(function (b) {
                 if (loading !== ticket || disposed) return null;
                 var model = buildModel(b, extra);
-                return stage.takeTextures(model, function () { return loading === ticket && !disposed; })
+                var wanted = function () { return loading === ticket && !disposed; };
+                return stage.takeTextures(model, wanted)
+                    .then(function () { if (shellOf(key) && wanted()) return stage.dress(model, shellOf(key), wanted, true); })
                     .then(function () { return model; });
             }).then(function (model) {
                 if (!model || loading !== ticket || disposed) return;
@@ -2050,7 +2601,7 @@
         function dropModel() {
             if (currentModel && stage) {
                 currentModel.groups.forEach(function (g) {
-                    g.children.forEach(function (geo) { stage.dropMesh(geo.mesh); });
+                    g.children.forEach(function (geo) { [geo.mesh, geo.whole, geo.laid, geo.sheet].forEach(stage.dropMesh); });
                 });
             }
             [finger0, finger1, arrowVisual, quadrantRingVisual, hoverQuadrantVisual].forEach(function (v) {
@@ -2058,6 +2609,7 @@
             });
             currentModel = null;
             loading = null;
+            painting = null;
             finger0 = finger1 = null;
             arrowVisual = null;
             quadrantRingVisual = null;
@@ -2313,7 +2865,7 @@
             currentModel.scene.forEach(function (g) {
                 var world = g.transform ? mul(visual, g.transform.m) : visual;
                 g.children.forEach(function (geo) {
-                    out.push({ mesh: geo.mesh, material: geo.material, back: geo.back, world: world, geo: geo, group: g });
+                    out.push({ mesh: geo.mesh, material: geo.material, back: geo.back, world: world, geo: geo, group: geo.group });
                 });
             });
             // The visual's children after its content, in the order they
@@ -2614,7 +3166,7 @@
             lg.strip.style.maxWidth = Math.max(120, w - 2 * edge) + "px";
             lg.strip.hidden = false;
             lg.strip.style.left = Math.max(8, (w - lg.strip.offsetWidth) / 2) + "px";
-            lg.strip.style.top = Math.max(8, lg.layer.clientHeight - lg.strip.offsetHeight - 10) + "px";
+            lg.strip.style.top = legendDetailTop(lg.layer.clientHeight, lg.strip.offsetHeight, touchRow) + "px";
             lg.shown = row;
         }
         function hideAnnotationDetail() {
@@ -2655,11 +3207,10 @@
                 chip.at = p;
                 (p.x < w / 2 ? left : right).push(chip);
             });
-            // CornerBottom (797-803).
-            var corner = cornerTools && cornerTools.offsetHeight > 0 ? 8 + cornerTools.offsetHeight : 0;
-            legendLayoutColumn(left, true, w, hgt, corner);
-            legendLayoutColumn(right, false, w, hgt, corner);
-            legendNeeds(lg.layer, Math.max(left.length, right.length), corner);
+            var corner = legendCorner(cornerTools, cornerButtons);
+            corner.leftFoot = legendLayoutColumn(left, true, w, hgt, corner.left, touchRow);
+            corner.rightFoot = legendLayoutColumn(right, false, w, hgt, corner.right, touchRow);
+            legendNeeds(lg.layer, left.length, right.length, corner);
         }
 
         // UpdateAnnotationChipLights and LightChip (883-903).
@@ -3110,44 +3661,15 @@
 
         // ResolveAppearance (303-309) over the family's list
         // (AppearanceRegistry, 295-296): the colorway the pad's store names
-        // when the list has it, or the list's first. Null for a family with
-        // no list.
+        // when the list has it, or the controller's own look. Null for a
+        // family with no list.
         function resolveAppearance(family) {
             return appearanceOf(family, vm ? vm.Model3DAppearances : null);
         }
 
-        // UpdateAppearancePicker (311-327): hidden for a family of one
-        // colorway or none, and otherwise the family's names with the one
-        // drawn picked. Its reset shows with it (ControllerModelView.xaml 72).
+        // UpdateAppearancePicker (311-327), on the picker of shell-picker.js.
         function updateAppearancePicker(look) {
-            if (!colorway) return;
-            var show = !!look && look.ids.length >= 2;
-            colorway.hidden = !show;
-            if (!show) return;
-            appearancePicker.textContent = "";
-            look.ids.forEach(function (id, i) {
-                var opt = document.createElement("option");
-                opt.value = String(i);
-                opt.textContent = look.names[i] != null ? String(look.names[i]) : "";
-                appearancePicker.appendChild(opt);
-            });
-            appearancePicker.selectedIndex = look.at;
-            if (window.BoxUI && window.BoxUI.refresh) window.BoxUI.refresh(appearancePicker);
-        }
-
-        // AppearancePicker_SelectionChanged (329-338): the pick goes to the
-        // pad's store through the box, whose change brings the view's
-        // EnsureModel round with the colorway's bundle. PadForge takes the
-        // family from the model it built at once (331-332). The page builds
-        // a model when its bundle has come, which takes seconds, and the
-        // picker lists the family the view loads from the moment it asks
-        // for it, so a pick is taken for that family while it loads.
-        function pickAppearance(i) {
-            if (!vm || !currentLook) return;
-            if (i < 0 || i >= currentLook.ids.length) return;
-            var m = window.padforge && window.padforge.model, name = "AppearancePicker_SelectionChanged";
-            if (m && Array.isArray(vm.$commands) && vm.$commands.indexOf(name) >= 0)
-                m.invoke(vm, name, { family: currentLook.family, id: currentLook.ids[i] });
+            if (colorway) colorway.show(look);
         }
 
         // ResetView_Click (2135-2148).
@@ -3160,63 +3682,34 @@
             reprojectAnnotations();
         }
 
-        // The corner tools (ControllerModelView.xaml 56-86): a row at the
-        // view's top right, 8 in from the top and from the right. The
-        // colorway picker (65-71) is 130 wide at the least with 8 after it,
-        // hidden until a family lists two colorways, and its reset (72)
-        // shows with it, 4 before and 8 after. Both center on the row
-        // (ComboBox.xaml 165, App.xaml 754). The reset picks the first
-        // (ResetAppearance_Click, DialogSettingResets.cs 155), which changes
-        // the pick only when another is picked. The legend's toggle follows
-        // (73-81). Reset View is a plain Button (82-85), so it takes the
-        // app's button style, with a padding of 8 by 4.
-        var cornerTools = null, colorway = null, appearancePicker = null;
+        // The corner tools (ControllerModelView.xaml 60-95): a row of
+        // buttons at the view's top right, and under it the line of text that
+        // says why the picked colorway is not the one that shows
+        // (pad-mappings.css). The colorway picker (67-74) comes first, with
+        // its reset and the menu of the shells (shell-picker.js), all
+        // centered on the row (ComboBox.xaml 165, App.xaml 754). The legend's
+        // toggle follows (77-85). Reset View is a plain Button (86-89), so it
+        // takes the app's button style, with a padding of 8 by 4. They come
+        // after the legend's layer in the view and lie over it, since a short
+        // picture gives the corner's room to the legend (LegendColumn.cs
+        // 20-24).
+        var cornerTools = null, cornerButtons = null, cornerWatch = null, colorway = null;
         function buildCornerTools(parent) {
             if (!parent) return;
             cornerTools = document.createElement("div");
             cornerTools.className = "model-corner-tools";
-            cornerTools.style.position = "absolute";
-            cornerTools.style.top = "8px";
-            cornerTools.style.insetInlineEnd = "8px";
-            cornerTools.style.display = "flex";
-            cornerTools.style.alignItems = "center";
-            // Over the legend, which takes the corner's room in a short
-            // picture (LegendColumn.cs 20-24): the buttons come after the
-            // legend's canvas in the view (ControllerModelView.xaml 55-86).
-            // The legend's layer is at 1 and comes first in the host.
-            cornerTools.style.zIndex = "1";
-            colorway = document.createElement("div");
-            colorway.className = "model-colorway";
-            colorway.style.display = "flex";
-            colorway.style.alignItems = "center";
-            colorway.hidden = true;
-            appearancePicker = document.createElement("select");
-            appearancePicker.setAttribute("data-ui", "ComboBox");
-            appearancePicker.setAttribute("aria-label", WORDS.Pad_Colorway);
-            appearancePicker.setAttribute("data-tip", WORDS.Pad_Colorway);
-            appearancePicker.style.minWidth = "130px";
-            appearancePicker.style.marginInlineEnd = "8px";
-            appearancePicker.addEventListener("change", function () { pickAppearance(appearancePicker.selectedIndex); });
-            var colorwayReset = document.createElement("button");
-            colorwayReset.type = "button";
-            colorwayReset.className = "ui-button quiet-reset";
-            colorwayReset.setAttribute("data-ui", "SettingResetButton");
-            colorwayReset.setAttribute("data-setting-label", WORDS.Pad_Colorway);
-            colorwayReset.style.marginBlock = "0";
-            colorwayReset.style.marginInline = "4px 8px";
-            colorwayReset.addEventListener("click", function (e) {
-                e.stopPropagation();
-                if (appearancePicker.selectedIndex === 0) return;
-                appearancePicker.selectedIndex = 0;
-                if (window.BoxUI && window.BoxUI.refresh) window.BoxUI.refresh(appearancePicker);
-                pickAppearance(0);
-            });
-            colorway.appendChild(appearancePicker);
-            colorway.appendChild(colorwayReset);
-            cornerTools.appendChild(colorway);
-            // The legend's toggle (73-81): an EmberIconButton with the tag
+            cornerButtons = document.createElement("div");
+            cornerButtons.className = "pv-corner-buttons";
+            cornerTools.appendChild(cornerButtons);
+            colorway = window.BoxShellPicker ? window.BoxShellPicker.create({ pad: function () { return vm; } }) : null;
+            if (colorway) {
+                cornerButtons.appendChild(colorway.el);
+                cornerTools.appendChild(colorway.note);
+                colorway.takeDrops(parent);
+            }
+            // The legend's toggle (77-85): an EmberIconButton with the tag
             // glyph at 14, 8 after it, before Reset View. Its layer lies
-            // over the model and under the corner's buttons (55-58).
+            // over the model and under the corner's buttons (52-55).
             legendToggle = document.createElement("button");
             legendToggle.type = "button";
             legendToggle.className = "ui-button icon pv-legend-toggle";
@@ -3226,7 +3719,7 @@
             legendToggle.setAttribute("aria-label", WORDS.Pad_ToggleAnnotations);
             if (window.BoxUI && window.BoxUI.kindIcon) legendToggle.appendChild(window.BoxUI.kindIcon(String.fromCharCode(0xE8EC), null, 14));
             legendToggle.addEventListener("click", annotationToggleClick);
-            cornerTools.appendChild(legendToggle);
+            cornerButtons.appendChild(legendToggle);
             var reset = document.createElement("button");
             reset.type = "button";
             reset.className = "ui-button";
@@ -3240,10 +3733,15 @@
                 e.stopPropagation();
                 resetView();
             });
-            cornerTools.appendChild(reset);
+            cornerButtons.appendChild(reset);
             if (window.BoxUI && window.BoxUI.upgrade) window.BoxUI.upgrade(cornerTools);
             parent.appendChild(legendLayer().layer);
             parent.appendChild(cornerTools);
+            // The labels make room for the corner as it grows
+            // (ControllerModelView.xaml.cs 229).
+            if (typeof ResizeObserver !== "function") return;
+            cornerWatch = new ResizeObserver(reprojectAnnotations);
+            cornerWatch.observe(cornerTools);
         }
 
         // Unbind (2154-2168).
@@ -3254,6 +3752,7 @@
                 offVm();
                 offVm = null;
             }
+            leaveShells();
             teardownAnnotations();
             dropModel();
             currentKey = null;
@@ -3274,9 +3773,10 @@
             disposed = true;
             window.removeEventListener("padforge-look-applied", onLook);
             if (sizeWatch) sizeWatch.disconnect();
+            if (cornerWatch) cornerWatch.disconnect();
             if (stage) stage.release();
             if (cornerTools && cornerTools.parentNode) cornerTools.parentNode.removeChild(cornerTools);
-            cornerTools = null;
+            cornerTools = cornerButtons = null;
             if (legend && legend.layer.parentNode) legend.layer.parentNode.removeChild(legend.layer);
             legend = null;
         }
@@ -3671,9 +4171,12 @@
         }
         bundle(key).then(function (b) {
             if (disposed || !stage) return null;
-            // A still marks every extra control (ControllerStill.cs 48).
-            var m = buildModel(b, true);
-            return stage.takeTextures(m).then(function () { return m; });
+            // A still marks every extra control (ControllerStill.cs 48), and
+            // the first Switch Pro Controller has none.
+            var m = buildModel(b, !hasOwnPrint(key));
+            return stage.takeTextures(m).then(function () {
+                if (shellOf(key) && stage && !disposed) return stage.dress(m, shellOf(key), null, false);
+            }).then(function () { return m; });
         }).then(function (m) {
             if (!m || disposed || !stage) return;
             model = m;
@@ -3873,6 +4376,134 @@
     // BoxModel3D.create: a Home card's moving model.
     function create(canvas, key, callbacks) { return liveView(canvas, key, callbacks, null); }
 
+    // BoxModel3D.turntable: one model in several pictures, each seen from
+    // straight ahead, as a colorway's picture for that side is cut, and
+    // turned on its own (Views/Controls/ColorwayPreview.cs), which takes
+    // another shell while it stands there. pictures are [{ canvas, yaw }],
+    // yaw the side it shows at rest. The model is drawn on a canvas of its
+    // own and copied into each, so all of them take the memory of one. wear
+    // paints one shell at a time: a key that comes while one is painted
+    // waits, and the last one is painted next.
+    var STRAIGHT_VIEW = 24, MOST_TILT = 90;        // (ColorwayPreview.cs 21)
+    var STRAIGHT = [0, 1, 0], STRAIGHT_LIGHTS = lights(STRAIGHT);
+
+    function turntable(pictures, key, cb) {
+        cb = cb || {};
+        var disposed = false, failed = false, told = false, frame = 0, busy = false;
+        var canvas = document.createElement("canvas");
+        var stage = null, model = null, instance = null, center = null, size = null;
+        var wanted = key, worn = null;
+        var views = pictures.map(function (p) { return { canvas: p.canvas, home: p.yaw || 0, yaw: p.yaw || 0, pitch: 0 }; });
+
+        function release() {
+            if (frame) cancelAnimationFrame(frame);
+            frame = 0;
+            if (stage) stage.release();
+            stage = null;
+        }
+
+        function fail(why) {
+            if (failed || disposed) return;
+            failed = true;
+            release();
+            setTimeout(function () { if (!disposed && cb.failed) cb.failed(why && why.message ? why.message : String(why)); }, 0);
+        }
+
+        function redraw() { if (!frame && !disposed && stage && instance && worn !== null) frame = requestAnimationFrame(draw); }
+
+        // Draws one picture, and says whether it had room for it.
+        function paint(v) {
+            var w = v.canvas.clientWidth, h = v.canvas.clientHeight, dpr = window.devicePixelRatio || 1;
+            if (!w || !h) return false;
+            var pw = Math.round(w * dpr), ph = Math.round(h * dpr);
+            [canvas, v.canvas].forEach(function (c) {
+                if (pw === c.width && ph === c.height) return;
+                c.width = pw;
+                c.height = ph;
+            });
+            // As far off as shows the whole controller, however it is turned
+            // about its upright line (Fit, 96-103).
+            var half = Math.tan(STRAIGHT_VIEW * Math.PI / 360);
+            var away = Math.max(size[0] / 2 / half, size[2] / 2 / (half * h / w)) * 1.08 + size[1] / 2;
+            var camera = { position: [0, -away, 0], look: STRAIGHT, up: UP, fieldOfView: STRAIGHT_VIEW };
+            var fr = frameFor(camera, w, h, instance.items(mul(turnX(v.pitch), mul(turnZ(v.yaw), center))));
+            if (fr) fr.lights = STRAIGHT_LIGHTS;
+            stage.draw(fr);
+            var ctx = v.canvas.getContext("2d");
+            ctx.clearRect(0, 0, pw, ph);
+            ctx.drawImage(canvas, 0, 0);
+            return true;
+        }
+
+        function draw() {
+            frame = 0;
+            if (disposed || !stage || !instance) return;
+            var drawn = views.filter(paint).length;
+            if (told || !drawn) return;
+            told = true;
+            var err = stage.error();
+            if (err) fail("graphics error 0x" + err.toString(16));
+            else setTimeout(function () { if (!disposed && cb.ready) cb.ready(); }, 0);
+        }
+
+        // Brings the model into the look that is wanted: another bundle is
+        // loaded, and another shell over the same one is painted on it.
+        function next() {
+            if (busy || disposed || failed || !stage || wanted === null || wanted === worn) return;
+            busy = true;
+            var now = wanted, same = model && bundleOf(worn) === bundleOf(now);
+            (same ? Promise.resolve(model) : bundle(now).then(function (b) {
+                var m = buildModel(b, true);
+                return stage ? stage.takeTextures(m).then(function () { return m; }) : null;
+            })).then(function (m) {
+                if (!m || !stage) return null;
+                return stage.dress(m, shellOf(now), function () { return !disposed; }, true).then(function () { return m; });
+            }).then(function (m) {
+                busy = false;
+                if (!m || disposed || !stage) return;
+                if (m !== model) {
+                    model = m;
+                    instance = liveInstance(m);
+                    var lo = m.bounds[0], hi = m.bounds[1];
+                    center = translation(-(lo[0] + hi[0]) / 2, -(lo[1] + hi[1]) / 2, -(lo[2] + hi[2]) / 2);
+                    size = [hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]];
+                }
+                worn = now;
+                redraw();
+                next();
+            }).catch(fail);
+        }
+
+        try {
+            stage = makeStage(canvas, function () { fail("the graphics context was lost"); });
+        } catch (e) {
+            fail(e);
+        }
+        next();
+        return {
+            wear: function (k) {
+                wanted = k;
+                next();
+            },
+            turn: function (i, yaw, pitch) {
+                views[i].yaw += yaw;
+                views[i].pitch = Math.min(MOST_TILT, Math.max(-MOST_TILT, views[i].pitch + pitch));
+                redraw();
+            },
+            putBack: function (i) {
+                views[i].yaw = views[i].home;
+                views[i].pitch = 0;
+                redraw();
+            },
+            resize: redraw,
+            dispose: function () {
+                if (disposed) return;
+                disposed = true;
+                release();
+            }
+        };
+    }
+
     // ---------------------------------------------------------------
     // Stills (Models3D/ControllerStill.cs, Common/StagePictures.cs)
     // ---------------------------------------------------------------
@@ -3928,6 +4559,17 @@
         }, function (e) {
             if (failed) failed(e && e.message ? e.message : String(e));
         });
+    }
+
+    // A still for a line of the colorway list (ColorwayPictures.cs). A
+    // colorway that is no shell has a bundle of its own, some megabytes of
+    // it, and what was loaded for the line alone is let go again.
+    function small(key, done, failed) {
+        var held = !!bundles[key];
+        still(key, function (s) {
+            if (!held) delete bundles[key];
+            if (done) done(s);
+        }, failed);
     }
 
     function makeStill(key) {
@@ -4036,15 +4678,19 @@
     // ControllerModelView.Annotations.cs 805-857): a column's chips beside
     // their controls, clear of each other and of the corners' buttons, in an
     // order where no two leaders cross, each leader from its control to its
-    // chip's near edge. A chip is { at: its control's point, el, leader }.
-    function legendLayoutColumn(chips, leftSide, w, hgt, corner) {
-        if (!chips.length) return;
+    // chip's near edge. A chip is { at: its control's point, el, leader }. A
+    // column that reaches into the row of touch sensors at the picture's foot
+    // (row, pad-mappings.js, placeTouch) ends above it. Returns how much of
+    // the foot it leaves to the row.
+    function legendLayoutColumn(chips, leftSide, w, hgt, corner, row) {
+        if (!chips.length) return 0;
         chips.sort(function (a, b) { return a.at.y - b.at.y; });
         var edge = LEGEND.edgeMargin, half = LEGEND.chipHeight / 2;
         var heights = chips.map(function (c) { return c.at.y; });
         var anchors = chips.map(function (c) { return c.at; });
         var ends = chips.map(function (c) { var cw = c.el.offsetWidth; return leftSide ? edge + cw : w - edge - cw; });
-        var tops = legendTops(heights, hgt, corner);
+        var foot = row && ends.some(function (x) { return leftSide ? x + LEGEND.gap > row.left : x - LEGEND.gap < row.right; }) ? row.height : 0;
+        var tops = legendTops(heights, hgt - foot, corner);
         var order = legendOrder(anchors, ends, tops);
         for (var place = 0; place < chips.length; place++) {
             var chip = chips[order[place]];
@@ -4056,17 +4702,38 @@
             chip.leader.setAttribute("x2", ends[order[place]]);
             chip.leader.setAttribute("y2", tops[place] + half);
         }
+        return foot;
     }
 
-    // The height at which the longer column clears the corners' buttons and
-    // the picture's foot. PadForge's window lets a column run past a low
-    // picture's top, which a phone's picture is with a control picked, so
-    // the page gives the picture this much (pad-mappings.js, sizePicture).
-    // The gap is one over the least, so that a height a little short of it
-    // still counts as enough (legendTops). Its layer keeps the number and
-    // says when it changes.
-    function legendNeeds(layer, count, corner) {
-        var need = count ? Math.ceil(Math.max(LEGEND.edgeMargin, corner + LEGEND.gap) + count * LEGEND.chipHeight + (count - 1) * (LEGEND.leastGap + 1) + LEGEND.edgeMargin) : 0;
+    // Where the readout of a label the pointer is on stands
+    // (PositionAnnotationDetailStrip): 10 above the picture's foot, or 10
+    // above the row of touch sensors there.
+    function legendDetailTop(hgt, height, row) { return Math.max(8, hgt - (row ? row.height : 0) - height - 10); }
+
+    // CornerBottom (ControllerModelView.Annotations.cs 805-810,
+    // ControllerModel2DView.Annotations.cs 776-781): how far down what
+    // stands in the picture's upper corners reaches. On their own side these
+    // are the view's buttons and the line of text under them, on the other
+    // the page's view switch, which stands in the same band as the buttons. A
+    // right-to-left language has the view's buttons at the left. Nothing
+    // before the view is laid out.
+    function legendCorner(tools, buttons) {
+        function reach(el) { return el && el.offsetHeight > 0 ? 8 + el.offsetHeight : 0; }
+        var own = reach(tools), other = reach(buttons);
+        return tools && getComputedStyle(tools).direction === "rtl" ? { left: own, right: other } : { left: other, right: own };
+    }
+
+    // The height at which both columns clear the corners and the picture's
+    // foot. PadForge's window lets a column run past a low picture's top,
+    // which a phone's picture is with a control picked, so the page gives the
+    // picture this much (pad-mappings.js, sizePicture). The gap is one over
+    // the least, so that a height a little short of it still counts as enough
+    // (legendTops). Its layer keeps the number and says when it changes.
+    function legendNeeds(layer, left, right, corner) {
+        function needed(count, from, foot) {
+            return count ? Math.ceil(Math.max(LEGEND.edgeMargin, from + LEGEND.gap) + count * LEGEND.chipHeight + (count - 1) * (LEGEND.leastGap + 1) + LEGEND.edgeMargin + foot) : 0;
+        }
+        var need = Math.max(needed(left, corner.left, corner.leftFoot), needed(right, corner.right, corner.rightFoot));
         if (layer.boxNeeds === need) return;
         layer.boxNeeds = need;
         layer.dispatchEvent(new CustomEvent("legendneeds", { bubbles: true }));
@@ -4342,11 +5009,11 @@
     }
 
     window.BoxModel3D = {
-        supported: supported, drawsIn3D: drawsIn3D, view: view, create: create, still: still,
+        supported: supported, drawsIn3D: drawsIn3D, view: view, create: create, turntable: turntable, still: still, small: small,
         drawWidth: DRAW_W, drawHeight: DRAW_H,
         assetFolders: assetFolders, modelAppearanceIn: modelAppearanceIn,
-        colorways: appearanceList, colorwayKey: colorwayKey,
-        legend: { edgeMargin: LEGEND.edgeMargin, layoutColumn: legendLayoutColumn, needs: legendNeeds },
+        colorways: appearanceList, colorwayKey: colorwayKey, appearancesOf: appearancesOf, lookKey: lookKey,
+        legend: { edgeMargin: LEGEND.edgeMargin, corner: legendCorner, layoutColumn: legendLayoutColumn, needs: legendNeeds, detailTop: legendDetailTop },
         tag: { analogLevel: tagAnalogLevel, stepOf: tagStepOf, paint: tagPaint },
         annotationDetail: annotationDetail,
         buttonRoles: ROLES.slice()

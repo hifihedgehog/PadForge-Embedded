@@ -333,15 +333,15 @@ static class ImportCheck
         File.Delete(settings + ".unreadable-20260101-000000");
         Is("with whole settings the ones nobody names go", Sweep(), "a (2).png, b & c.png, d.wav, " + umlaut);
 
-        // The packages and themes that lie beside the settings. A profile
-        // that names one keeps it.
+        // The packages, themes and shells that lie beside the settings. A
+        // profile that names one keeps it.
         string beside = Path.Combine(folder, "beside");
         Directory.CreateDirectory(beside);
-        foreach (string name in new[] { "Bells.pfsounds", "Drums.pfsounds", "Coins.pficons", "Ocean.pftheme", "Dusk.PFTHEME", "box.json", "notes.txt" })
+        foreach (string name in new[] { "Bells.pfsounds", "Drums.pfsounds", "Coins.pficons", "Ocean.pftheme", "Dusk.PFTHEME", "Coral.pfshell", "Slate.pfshell", "box.json", "notes.txt" })
             File.WriteAllText(Path.Combine(beside, name), name);
-        File.WriteAllText(settings, "<S><Pack Path=\"Bells.pfsounds\"/><Profile><Theme>Ocean.pftheme</Theme></Profile></S>");
+        File.WriteAllText(settings, "<S><Pack Path=\"Bells.pfsounds\"/><Profile><Theme>Ocean.pftheme</Theme><Shell Path=\"Coral.pfshell\"/></Profile></S>");
         PageRoot.SweepPackages(beside, settings, line => Console.WriteLine("     " + line));
-        Is("the packages and themes nobody names go, and no other file", In(beside), "Bells.pfsounds, Ocean.pftheme, box.json, notes.txt");
+        Is("the packages, themes and shells nobody names go, and no other file", In(beside), "Bells.pfsounds, Coral.pfshell, Ocean.pftheme, box.json, notes.txt");
         Directory.Delete(folder, recursive: true);
     }
 

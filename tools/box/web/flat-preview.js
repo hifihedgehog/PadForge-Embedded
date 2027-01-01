@@ -128,6 +128,24 @@
         };
     }
 
+    // FingerPoint (Views/ControllerModel2DView.xaml.cs) and PadFrame.At
+    // (Models2D/PadFrame.cs): the drawing's point a finger's reading, 0 to 1
+    // from the pad's left and top, stands for. A reading runs along the pad's
+    // own edges. A pad that lies at an angle has a frame, its middle, its size
+    // along those edges and its turn clockwise in degrees. Every other pad's
+    // edges are its box's. The point is pulled onto the touch area, where the
+    // pad's art gave one.
+    function fingerAt(pad, area, f) {
+        var at = { x: f.x, y: f.y }, frame = pad.frame;
+        if (frame) {
+            var turn = frame.angle * Math.PI / 180, cos = Math.cos(turn), sin = Math.sin(turn);
+            var across = (f.x - 0.5) * frame.w, down = (f.y - 0.5) * frame.h;
+            at = { x: (frame.cx + across * cos - down * sin - pad.x) / pad.w, y: (frame.cy + across * sin + down * cos - pad.y) / pad.h };
+        }
+        if (area) at = area(at.x, at.y);
+        return { x: pad.x + at.x * pad.w, y: pad.y + at.y * pad.h };
+    }
+
     // Which ring a stick's axes and its button are drawn as
     // (ResolveFlashTarget, 1125-1132), and whether a target is one of a
     // stick's (1134-1135).
@@ -186,7 +204,8 @@
             img.src = "/img/" + c.image;
         });
 
-        // A stick's cap, of which a part shows (550-566).
+        // A stick's cap, of which a part shows (550-566). It lies on the
+        // cap, so it moves with it (lean).
         all.forEach(function (ov) {
             if (ov.type !== "stickClick" || !hasArt(ov)) return;
             var clip = "flat-clip-" + id + "-" + ov.target;
@@ -196,7 +215,8 @@
             img.setAttribute("opacity", FAINT);
             caps[ov.target === "LeftThumbButton" ? "LeftThumbRing" : "RightThumbRing"] = {
                 aim: function (way) { shape.setAttribute("d", part(ov, way)); },
-                show: function (on) { show(img, on); }
+                show: function (on) { show(img, on); },
+                move: function (x, y) { img.setAttribute("transform", "translate(" + x + " " + y + ")"); }
             };
         });
 
@@ -366,10 +386,17 @@
                     var pad = fingers[i], f = touch && touch.fingers[i];
                     show(dot, !!pad && !!f && f.down);
                     if (!pad || !f || !f.down) return;
-                    var at = areas[pad.target] ? areas[pad.target](f.x, f.y) : f;
-                    dot.setAttribute("cx", pad.x + at.x * pad.w);
-                    dot.setAttribute("cy", pad.y + at.y * pad.h);
+                    var at = fingerAt(pad, areas[pad.target], f);
+                    dot.setAttribute("cx", at.x);
+                    dot.setAttribute("cy", at.y);
                 });
+            },
+            // Each stick's part where its cap stands, up positive on the
+            // wire (_stickTransforms).
+            lean: function (pose) {
+                var travel = layout.stickMaxTravel || 0;
+                if (caps.LeftThumbRing) caps.LeftThumbRing.move(pose.lx * travel, -pose.ly * travel);
+                if (caps.RightThumbRing) caps.RightThumbRing.move(pose.rx * travel, -pose.ry * travel);
             },
             // TryGetPickBounds (575-602), in the host's own pixels. A stick is
             // round, and so is a button about as wide as it is tall.

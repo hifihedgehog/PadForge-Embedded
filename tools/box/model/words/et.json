@@ -432,5 +432,6 @@
   "MacroAction_TextBlock_Tooltip": "Makro k\u00e4ivitamisel tr\u00fckib teksti klahvivajutustena. M\u00e4rk, millel pole klahvi jaotises S\u00e4tted s\u00e4tte Klaviatuuripaigutus all valitud paigutuses, j\u00e4etakse v\u00e4lja. Reavahetused vajutavad klahvi Enter. Kleebitud tabeldusm\u00e4rgid vajutavad klahvi Tab (Tab-klahvi vajutamine siin viib j\u00e4rgmisele v\u00e4ljale). Klahvikombinatsioonide jaoks kasutage toimingut Klahvivajutus.",
   "MacroAction_ProfileShortcut_Tooltip": "Teeb seda, mida profiili otsetee: laadib nimetatud profiili, j\u00e4rgmise v\u00f5i eelmise, v\u00f5i l\u00fclitab virtuaalsed kontrollerid v\u00e4lja ja sisse.",
   "Settings_ThemeAddTip": "Lisage kujundusfail loendisse. PadForge hoiab sellest koopiat.",
+  "Colorway_AddTip": "Lisage v\u00e4rvilahenduse fail loendisse. V\u00f5ite selle ka pildile lohistada. PadForge hoiab sellest koopiat.",
   "AddController_VrNeedsSteamVr": "Vajab SteamVR-i."
 }

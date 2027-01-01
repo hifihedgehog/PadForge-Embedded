@@ -432,5 +432,6 @@
   "MacroAction_TextBlock_Tooltip": "Wpisuje tekst jako naci\u015bni\u0119cia klawiszy podczas dzia\u0142ania makra. Znak, kt\u00f3ry nie ma klawisza w uk\u0142adzie wybranym pod nag\u0142\u00f3wkiem Uk\u0142ad klawiatury w sekcji Ustawienia, jest pomijany. Znaki nowego wiersza naciskaj\u0105 Enter. Wklejone znaki tabulacji naciskaj\u0105 Tab (naci\u015bni\u0119cie tutaj klawisza Tab przenosi do nast\u0119pnego pola). Do kombinacji klawiszy u\u017cyj akcji Naci\u015bni\u0119cie klawisza.",
   "MacroAction_ProfileShortcut_Tooltip": "Robi to, co skr\u00f3t profilu: wczytuje wskazany profil, nast\u0119pny lub poprzedni, albo wy\u0142\u0105cza i w\u0142\u0105cza wirtualne kontrolery.",
   "Settings_ThemeAddTip": "Dodaj plik motywu do listy. PadForge przechowuje jego kopi\u0119.",
+  "Colorway_AddTip": "Dodaj plik kolorystyki do listy. Mo\u017cesz te\u017c upu\u015bci\u0107 go na obraz. PadForge przechowuje jego kopi\u0119.",
   "AddController_VrNeedsSteamVr": "Wymaga SteamVR."
 }
