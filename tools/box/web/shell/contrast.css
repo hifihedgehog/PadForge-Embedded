@@ -1,0 +1,191 @@
+/* High contrast: Windows' contrast themes, which a browser hands the page
+   as forced colors. The browser draws words, lines and grounds in the
+   system's colors then and takes every other ground off, and with it what a
+   part says by a color alone: a switch, a slider, a bar, a light, the mark
+   of the picked entry. These are drawn here in the system's colors, by the
+   roles PadForge gives them in its look for high contrast (EmberTheme.cs,
+   ApplyContrast) and WPF-UI in its dictionaries for it (HCBlack.xaml
+   269-533): ember is the highlight color, the ink on it the highlight's
+   text, lines and words the window's text. A light that is off is an
+   outline, since a theme's gray can be as bright as its highlight.
+   What shows a color, a field of it or a picture of a look, keeps the color
+   it shows.
+   index.html loads this sheet last and only for forced colors. */
+
+.nav-item .pick-bar,
+#page-settings .st-pick-bar,
+#page-settings .st-progress-glow,
+#page-settings .st-update-progress-fill,
+.section-strip-button .section-underline,
+.slot-insert,
+.home-insert,
+.home-light,
+.home-waiting-dot,
+.dv-activity-fill,
+.dv-row.selected::after,
+.pad-device-light,
+.pm-light,
+.pm-bar,
+.pm-record-mark,
+.pv-linedot,
+.sl-light,
+.instrument-fill,
+.activity-fill,
+.level-fill,
+.led-pip,
+.legend-dot,
+.macros-list-dot,
+.macro-actions-record-mark,
+.sh-record-mark,
+.pr-sc-mark,
+.fs-progress-fill,
+.ex-dot,
+.ex-pl-dot,
+.sw-track,
+.ui-slider,
+.range-slider-track,
+.range-slider-fill,
+.range-thumb,
+.ui-combo-item.selected::before,
+.ui-scrollbar-thumb::before {
+    forced-color-adjust: none;
+    --AccentFillColorDefaultBrush: Highlight;
+    --EmberBrush: Highlight;
+    --EmberBarBrush: Highlight;
+    --EmberColor: Highlight;
+    --EmberHotBrush: Highlight;
+    --EmberInkBrush: HighlightText;
+    --ColdBrush: Highlight;
+    --ColdDeepBrush: CanvasText;
+    --WaitBrush: CanvasText;
+    --WaitEdgeBrush: CanvasText;
+    --ControlElevationBorderBrush: CanvasText;
+    --QuietGlyphBrush: GrayText;
+    --SteelFieldBrush: Canvas;
+    --SteelGroundBrush: Canvas;
+    --SteelLineBrush: GrayText;
+    --SteelLineSoftBrush: CanvasText;
+    --SteelMarkBrush: GrayText;
+    --TextFillColorSecondaryBrush: CanvasText;
+    --TextFillColorTertiaryBrush: GrayText;
+    --ScrollBarThumbFill: ButtonText;
+    --SliderTrackFill: GrayText;
+    --SliderTrackFillPointerOver: GrayText;
+    --SliderOuterThumbBackground: Canvas;
+    --SliderThumbBackground: CanvasText;
+    --SliderThumbBackgroundPointerOver: Highlight;
+}
+.range-slider-fill { --SliderThumbBackground: Highlight; }
+
+/* A switch that is off has its track in the window text's color and its
+   knob in the window's (SwitchOffKnobBrush, EmberTheme.cs). */
+.sw-track { --SteelLineBrush: CanvasText; --TextFillColorSecondaryBrush: Canvas; }
+
+.home-light,
+.pad-device-light,
+.pm-light,
+.sl-light,
+.led-pip,
+.ex-dot,
+.macros-list-dot {
+    box-shadow: inset 0 0 0 1px CanvasText;
+    --QuietGlyphBrush: Canvas;
+    --SteelLineBrush: Canvas;
+    --SteelMarkBrush: Canvas;
+    --TextFillColorTertiaryBrush: Canvas;
+}
+
+/* The dot of a picked ring, whose ground the browser takes off. */
+.ui-radio-ring::after,
+.pr-cf-mark::after { forced-color-adjust: none; --TextOnAccentFillColorPrimary: Highlight; }
+
+/* A button that stays pressed, a picked chip, and the entry that an open
+   menu or list stands on. */
+.ui-toggle-button[aria-pressed="true"]:not(:disabled),
+.pm-toggle[aria-pressed="true"]:not(:disabled),
+.ui-button.icon.pv-legend-toggle.on,
+#page-extras .ui-button.ex-mg-swatch[aria-pressed="true"]:not(:disabled),
+#page-extras .ui-button.ex-os-swatch[aria-pressed="true"]:not(:disabled),
+.tb-dialog .ui-button.tb-swatch[aria-pressed="true"],
+.gp-dialog .gp-chip[aria-pressed="true"],
+.type-bar-choice.active,
+.type-bar-choice.active:hover,
+.type-bar-choice.active:active,
+.dv-chip.checked,
+.dv-chip.checked:hover:not(:disabled),
+.kit-menu-item.current,
+.kit-menu-item:not([aria-disabled]):hover,
+.pr-menu-item.current,
+.pr-menu-item:not([aria-disabled]):hover,
+.ui-combo-item.highlight { forced-color-adjust: none; border-color: Highlight; background: Highlight; color: HighlightText; }
+:is(.kit-menu-item.current, .kit-menu-item:hover, .pr-menu-item.current, .pr-menu-item:hover, .ui-combo-item.highlight) * { color: inherit; }
+.ui-combo-item.highlight.selected::before { --AccentFillColorDefaultBrush: HighlightText; }
+
+/* What a ground or a ring in the ember color tells from the others, a picked
+   row, card or part of a segmented switch and a phrase that was just heard:
+   a line in the highlight color, 2 wide and inside, as PadForge draws it
+   (PickLineBrush, EmberTheme.cs 537-548), so that the ring of the keyboard's
+   focus stays what it is. */
+.segment[aria-checked="true"],
+.slot-pill.picked,
+.slot-pill.picked:hover,
+.pad-device.selected,
+.pf-switcher-row.active,
+.search-row.selected,
+.rv-part.selected,
+.rd-voice .rd-row.lit,
+.at-mode-popup .ui-combo-item.at-mode-card.selected,
+.pad-kit .pkg-row.selected,
+.macros-section .macros-list-item.selected,
+.macro-actions-step.picked,
+.icon-picker-tile.current,
+.icon-picker-tile.current:hover,
+.pr-cf-row.ps-row[aria-selected="true"],
+.pr-cf-row.sdl-pick[aria-selected="true"],
+.bp-dialog .bp-pick.picked,
+.tf-dialog .tf-item.picked,
+.pr-card.active,
+.gp-dialog .gp-starter.picked,
+.gp-dialog .gp-pick.picked,
+.dv-chip.partly,
+#page-extras .ex-os-spot.on {
+    border-color: Highlight;
+    &:not(:focus-visible) { outline: 2px solid Highlight; outline-offset: -2px; }
+}
+
+/* The rim of a chip that is ember otherwise (Ember66Brush). */
+.pm-chip,
+.sticks-section .legend-chip.out { border-color: Highlight; }
+
+/* An entry that is off. */
+.kit-menu-item[aria-disabled],
+.ui-combo-item[aria-disabled="true"] { color: GrayText; }
+
+/* A look's tile has a ring while it is picked. */
+#page-settings .tg-ring { forced-color-adjust: none; }
+#page-settings .tg-item[aria-selected="true"] .tg-ring { border-color: Highlight; }
+
+/* What shows a color. */
+.tg-face,
+.tg-picture,
+.tg-pill,
+.tg-text,
+.tg-dot,
+.tb-chip,
+.tb-ground,
+.ui-color-picker,
+.lightbar-swatch,
+.lightbar-hex-swatch,
+.lighting-block-swatch,
+.lighting-entry-swatch,
+.macro-actions-swatch,
+.sh-swatch,
+.color-swatch,
+.ex-mg-chip,
+.ex-os-chip,
+.key-lights-canvas,
+.key-colors-layer-dot,
+.pm-layer-dot,
+.dv-touchdot,
+.gp-dot,
+.legend-mark { forced-color-adjust: none; }
