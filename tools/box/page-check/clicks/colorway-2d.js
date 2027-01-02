@@ -13,6 +13,8 @@
 //   triggers (69-70).
 // - The reset picks Robot White: the store names Robot, and the view draws
 //   the stock base and triggers.
+// - An Xbox 360 controller is drawn in the colorway picked for it, under
+//   either spelling of its family.
 // The run puts the page's 2D or 3D choice back. The store keeps its last
 // pick, so copy the box's settings first and put them back after.
 (async function () {
@@ -115,6 +117,71 @@
             + "with XboxSeries and Robot, the box's store names Robot, read on a fresh connection, and the view draws the stock base and "
             + "triggers. A reset with Robot White picked sends nothing" });
         out.notes.push("store after: " + JSON.stringify(store(pad)));
+        await testOne(pad);
+        await test360(pad);
+    }
+
+    // The 2D art of the Xbox One controller has the blue of 2016 and the red
+    // of 2017 under the ids of two later colors (DrawnId, ColorwayChoices.cs).
+    async function testOne(pad) {
+        var before = pad.ProfileId;
+        M.set(pad, "ProfileId", "xbox-one-s-full");
+        try {
+            await B.waitFor(function () { return stageImgs().some(function (i) { return /\/XBOXONE\/[^/]+$/.test(i.getAttribute("src") || "") && i.complete && i.naturalWidth > 0; }); },
+                20000, "the Xbox One controller's 2D drawing");
+            for (var c of [["Blue", "XB1_S_base_ShockBlue.png"], ["Red", "XB1_S_base_PulseRed.png"]]) {
+                M.invoke(pad, "AppearancePicker_SelectionChanged", { family: "XboxSeries", id: c[0] });
+                await B.waitFor(function () { return new RegExp("(^|,)XboxSeries=" + c[0] + "(,|$)").test(store(pad)); }, 8000, "the store to name " + c[0]);
+                await B.waitFor(function () { return drawn(c[1]); }, 10000, "the Xbox One controller's drawing in " + c[0]);
+                var picker = await B.waitFor(function () {
+                    var p = document.querySelector(".pv-corner-tools .model-colorway select");
+                    return p && p.boxCombo && B.comboShows(p) === c[0] && p;
+                }, 8000, "the picker to name " + c[0]);
+                var twice = names(picker).filter(function (n, i, all) { return all.indexOf(n) !== i; });
+                if (twice.length) throw new Error("the 2D list has " + twice.join(", ") + " twice");
+            }
+            out.records.push({ line: 35, check: "an Xbox One controller that wears Blue or Red is drawn in it in the 2D view, whose list names each color once" });
+        } finally {
+            M.invoke(pad, "AppearancePicker_SelectionChanged", { family: "XboxSeries", id: "Robot" });
+            M.set(pad, "ProfileId", before);
+            await B.waitFor(function () { return pad.ProfileId === before && !/XboxSeries=(Blue|Red)/.test(store(pad)); }, 8000, "the preset and the store to go back");
+        }
+    }
+
+    // The 2D art and the 3D model of the Xbox 360 spell its family
+    // differently, and it is one controller (IsFamily, PadViewModel.cs). The
+    // views, the builder and a file that is added each write their own.
+    async function test360(pad) {
+        var M3 = window.BoxModel3D, before = pad.ProfileId;
+        M.set(pad, "ProfileId", "xbox-360-wired");
+        try {
+            await B.waitFor(function () { return drawn("XB360_base.png"); }, 20000, "the Xbox 360's 2D drawing");
+            var picker = await B.waitFor(function () {
+                var p = document.querySelector(".pv-corner-tools .model-colorway select");
+                return p && p.boxCombo && names(p).indexOf("Black") >= 0 && p;
+            }, 8000, "the Xbox 360's colorway picker");
+            await B.comboPick(picker, function (o) { return o.textContent === "Black"; }, "the Xbox 360's colorway picker");
+            await B.waitFor(function () { return /(^|,)Xbox360=Black(,|$)/i.test(store(pad)); }, 8000, "the store to name Black");
+            out.notes.push("store with the Xbox 360: " + JSON.stringify(store(pad)));
+            await B.waitFor(function () { return drawn("XB360_base_Black.png") && drawn("XB360_LeftStick_Black.png") && !anyDrawn("XB360_base.png"); }, 10000, "the Xbox 360's drawing in Black");
+            await M3.colorways();
+            var painted = M3.appearancesOf("XBOX360").filter(function (a) { return a.item && !a.own && a.key; })[0];
+            if (!painted) throw new Error("the Xbox 360 has no colorway that is painted");
+            for (var spelling of ["Xbox360", "XBOX360"]) {
+                M.invoke(pad, "AppearancePicker_SelectionChanged", { family: spelling, id: painted.id });
+                await B.waitFor(function () { return store(pad).indexOf(spelling + "=" + painted.id) >= 0; }, 8000, "the store to name " + spelling);
+                var key = M3.colorwayKey("XBOX360", store(pad), pad.ProfileId);
+                if (key !== painted.key) throw new Error("the 3D view draws " + key + " for " + store(pad));
+                await B.waitFor(function () { return picker.isConnected ? B.comboShows(picker) === painted.name : B.comboShows(document.querySelector(".pv-corner-tools .model-colorway select")) === painted.name; },
+                    8000, "the 2D view's picker to name " + painted.name + " for " + spelling);
+            }
+            out.records.push({ line: 35, check: "an Xbox 360 controller picked Black in the 2D view is drawn in black with its sticks, and a colorway stored under "
+                + "either spelling of its family is the one the 3D view draws and the 2D view's picker names" });
+        } finally {
+            M.invoke(pad, "AppearancePicker_SelectionChanged", { family: "Xbox360", id: "" });
+            M.set(pad, "ProfileId", before);
+            await B.waitFor(function () { return pad.ProfileId === before && !/Xbox360/i.test(store(pad)); }, 8000, "the preset and the store to go back");
+        }
     }
 
     try {

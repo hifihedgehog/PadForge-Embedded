@@ -468,6 +468,16 @@ static class RoomCheck
         SettingsManager.SlotEnabled[loudAt] = false;
         Wait(20, () => s_port.Says() == Ds4Ids);
         Expect("and it comes once the DualSense is off, too", s_port.Says() == Ds4Ids, "[" + s_port.Says() + "]");
+
+        // Reset to Defaults deletes every controller, and what was picked for
+        // an Xbox 360 pad's layout goes with them.
+        var bars = pads.Select(v => v.Xbox360LayoutBar).ToArray();
+        int Picked() => bars.Count(b => b.Layout == BoxModel.Xbox360Layouts.Alone);
+        int picked = Picked();
+        s_core.ViewModel.Settings.ResetCommand.Execute(null);
+        s_core.Pump(TimeSpan.FromSeconds(2));
+        Expect("a reset takes the picked layouts with the controllers", picked > 0 && Picked() == 0 && !SettingsManager.SlotCreated.Any(c => c),
+            picked + " picked, then " + Picked() + ", with " + SettingsManager.SlotCreated.Count(c => c) + " controllers left");
     }
 
     /// <summary>A real G29 sends the highest value for a pedal that nobody

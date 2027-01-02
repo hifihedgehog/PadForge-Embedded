@@ -117,7 +117,9 @@
 .kit-menu-item:not([aria-disabled]):hover,
 .pr-menu-item.current,
 .pr-menu-item:not([aria-disabled]):hover,
-.ui-combo-item.highlight { forced-color-adjust: none; border-color: Highlight; background: Highlight; color: HighlightText; }
+.ui-combo-item.highlight,
+.pv-touch.lit,
+.pv-touch.flash { forced-color-adjust: none; border-color: Highlight; background: Highlight; color: HighlightText; }
 :is(.kit-menu-item.current, .kit-menu-item:hover, .pr-menu-item.current, .pr-menu-item:hover, .ui-combo-item.highlight) * { color: inherit; }
 .ui-combo-item.highlight.selected::before { --AccentFillColorDefaultBrush: HighlightText; }
 

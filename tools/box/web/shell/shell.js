@@ -232,10 +232,20 @@
         return null;
     }
 
+    // The id of the 2D art that shows a pad's colorway (DrawnId,
+    // ColorwayChoices.cs). The blue of 2016 and the red of 2017 stand in the
+    // art of the Xbox One controller under the ids of two later colors, and
+    // the 3D view has both under ids of their own.
+    function drawnId(folder, id) {
+        if (folder !== "XBOXONE") return id;
+        return id === "Blue" ? "ShockBlue" : id === "Red" ? "PulseRed" : id;
+    }
+    Shell.drawnId = drawnId;
+
     function colorwayOf(pad, folder) {
         var cs = colorwaySetOf(folder);
         if (!cs) return null;
-        var chosen = window.BoxModel3D ? window.BoxModel3D.modelAppearanceIn(pad.Model3DAppearances, cs.family) : null;
+        var chosen = drawnId(folder, window.BoxModel3D ? window.BoxModel3D.modelAppearanceIn(pad.Model3DAppearances, cs.family) : null);
         for (var i = 0; i < cs.set.length; i++) {
             if (cs.set[i] && cs.set[i].Id === chosen) return cs.set[i];
         }

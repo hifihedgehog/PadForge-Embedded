@@ -843,6 +843,19 @@ static class ShellCheck
         (double, double)[] inside = [(0.3, 0.5), (0.7, 0.5), (0.4, 0.05)];
         Is("a picture out of a file fills its side", Until(() => At(Front(tall), inside) == "RG-") ? "RG-" : At(Front(tall), inside), "RG-");
         On(() => { tall.Close(); return true; });
+
+        // A builder that is closed while it cuts a picture makes no look any
+        // more, and nothing keeps it.
+        object Held(object of, string field) => typeof(PadForge.Views.ShellBuilderDialog).GetField(field, System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).GetValue(of);
+        var (shut, cuts) = On(() =>
+        {
+            var one = new PadForge.Views.ShellBuilderDialog(ShellDraft.Open(ShellFile.Parse(Pictures(Halves(300, 300), front, layout))), atName: false, null, System.Windows.Threading.Dispatcher.CurrentDispatcher) { FrontSize = 50 };
+            one.Close();
+            return (one, (bool)Held(one, "_cutting"));
+        });
+        Is("a builder is closed while it cuts a picture", cuts);
+        Is("  the cut ends", Until(() => On(() => !(bool)Held(shut, "_cutting"))));
+        Is("  and the builder's clock stands still after it", Until(() => On(() => !((System.Windows.Threading.DispatcherTimer)Held(shut, "_lookTimer")).IsEnabled)));
     }
 
     /// <summary>A PNG whose left half is red and whose right half is

@@ -4,8 +4,9 @@
 // stays where the layout put it (TextDirection.cs 11-31, 170-195, 264-283).
 // A right-to-left line draws such a text differently where it has a
 // bracket, anything but a letter first or anything but a letter or digit
-// last, or where its block cuts it with an ellipsis (208-228), and it draws
-// a number label such as "#1" differently too (230-241).
+// last, or where its block cuts it with an ellipsis, and it draws a number
+// with a sign differently too, such as "#1" and "-6.5" (HasSignedNumber). A
+// box that holds a number is turned for the same reason (HoldsNumber).
 //
 // The unit is an element whose children are all text, the page's
 // counterpart of a TextBlock, or text and runs: a child that lays out
@@ -14,7 +15,8 @@
 // as is one drawn turned (264-270). The browser's line breaking has the
 // bracket-pair rule WPF lacks (TextDirection.cs 15-21), so Latin bracketed
 // stretches inside right-to-left text need no runs of their own
-// (BidiText.cs), and this leaves them to it.
+// (BidiText.cs), and this leaves them to it. A name that begins with a
+// number does need one (keepNames).
 //
 // UiLanguage sets TextDirection.Watch on every right-to-left window
 // (UiLanguage.cs 32-35). Here the page's own direction decides, and the
@@ -57,12 +59,109 @@
         return !isLetter(t.charAt(0)) || !isLetterOrDigit(t.charAt(t.length - 1));
     }
 
-    // HasNumberSign (230-241).
-    function hasNumberSign(text) {
+    // HasSignedNumber: a sign before a number, a slot's "#1" or a value's
+    // minus or plus, as in "-6.5". What stands between two numbers, as in
+    // "10-20", is no sign.
+    function hasSignedNumber(text) {
         for (var i = 0; i + 1 < text.length; i++) {
-            if (text.charAt(i) === "#" && DIGIT.test(text.charAt(i + 1))) return true;
+            if (!DIGIT.test(text.charAt(i + 1))) continue;
+            var c = text.charAt(i);
+            if (c === "#" || (c === "-" || c === "+" || c === "\u2212") && (i === 0 || !isLetterOrDigit(text.charAt(i - 1)))) return true;
         }
         return false;
+    }
+
+    // FindNumberedName (BidiText.cs): in text[first..last], which holds no
+    // bracket and no right-to-left letter, the name that a right-to-left line
+    // draws with its number on the other side, as [first, last], or null. It
+    // is a file's name, spaces and all, where the words from the first number
+    // to the next comma or full stop end in an extension, and otherwise the
+    // one word with the first letter, as in "64-bit". A digit right before the
+    // letter stays with it, and so does one sign between two digits. Numbers
+    // with their units, such as "1920 x 1080", keep the line's order.
+    var STOPS = ".,;:!?\u060C\u061B\u061F\u06D4";
+    function numberedName(text, first, last) {
+        function at(i) { return text.charAt(i); }
+        function space(i) { return /\s/.test(at(i)); }
+        while (first <= last && !isLetterOrDigit(at(first))) first++;
+        var letter = first, end, start, dot, k, named = false;
+        while (letter <= last && !isLetter(at(letter))) letter++;
+        if (letter > last || letter === first) return null;
+        end = letter;
+        while (end < last && !(STOPS.indexOf(at(end)) >= 0 && space(end + 1))) end++;
+        while (!isLetterOrDigit(at(end))) end--;
+        for (dot = end; dot > first && isLetterOrDigit(at(dot)); dot--) named = named || isLetter(at(dot));
+        if (!(named && end - dot <= 5 && dot > first && at(dot) === "." && !space(dot - 1))) {
+            start = end = letter;
+            while (start > first && !space(start - 1)) start--;
+            while (end < last && !space(end + 1)) end++;
+            while (!isLetterOrDigit(at(start))) start++;
+            while (!isLetterOrDigit(at(end))) end--;
+            first = start;
+        }
+        for (k = first; k < letter; k++) {
+            if (!DIGIT.test(at(k)) && !("+-.,:/".indexOf(at(k)) >= 0 && DIGIT.test(at(k - 1)) && DIGIT.test(at(k + 1)))) return [first, end];
+        }
+        return null;
+    }
+
+    // The names of that kind in a text with right-to-left letters. The
+    // browser draws "64 Audio U12t.txt" there as "Audio U12t.txt 64", as WPF
+    // does. PadForge puts such a name into a left-to-right Run (Split,
+    // BidiText.cs), and a name with a bracket pair goes there whole from its
+    // number on. Here it goes between Unicode's two signs for that, so the
+    // page keeps its own text nodes.
+    var ISOLATE = "\u2066", POP = "\u2069";
+    function keepNames(el) {
+        for (var n = el.firstChild; n; n = n.nextSibling) {
+            var t = n.nodeType === 3 ? n.nodeValue : "", out = "", done = 0, i = 0;
+            if (!DIGIT.test(t) || t.indexOf(ISOLATE) >= 0) continue;
+            while (i < t.length) {
+                var j = i, from = i, cuts = [], open = [];
+                // A bracket whose partner stands outside the stretch cuts it.
+                for (; j < t.length && !rightToLeftLetter(t.charAt(j)); j++) {
+                    if (/[([{]/.test(t.charAt(j))) open.push(j);
+                    else if (/[)\]}]/.test(t.charAt(j)) && open.pop() === undefined) cuts.push(j);
+                }
+                cuts.concat(open, j).sort(function (a, b) { return a - b; }).forEach(function (cut) {
+                    var name = nameIn(t, from, cut - 1);
+                    if (name) {
+                        out += t.slice(done, name[0]) + ISOLATE + t.slice(name[0], name[1] + 1) + POP;
+                        done = name[1] + 1;
+                    }
+                    from = cut + 1;
+                });
+                i = j + 1;
+            }
+            if (done) n.nodeValue = out + t.slice(done);
+        }
+    }
+    function nameIn(t, first, last) {
+        while (first <= last && !isLetterOrDigit(t.charAt(first)) && !/[([{]/.test(t.charAt(first))) first++;
+        while (last >= first && !isLetterOrDigit(t.charAt(last)) && !/[)\]}]/.test(t.charAt(last))) last--;
+        if (!BRACKETS.test(t.slice(first, last + 1))) return numberedName(t, first, last);
+        return DIGIT.test(t.charAt(first)) ? [first, last] : null;
+    }
+
+    // A box that holds a number (HoldsNumber), which its inputmode says here.
+    // Its digits run as the browser runs a text by itself, so a sign stands
+    // before its number, and they keep the side they stood at. The box keeps
+    // the page's direction, and its margins and paddings with it.
+    function holdsNumber(el) { return el.tagName === "INPUT" && /^(decimal|numeric)$/.test(el.getAttribute("inputmode") || ""); }
+    function turnBox(el) {
+        if (flipped.has(el)) return;
+        var align = getComputedStyle(el).textAlign;
+        flipped.set(el, { unicodeBidi: el.style.unicodeBidi, textAlign: el.style.textAlign });
+        el.style.unicodeBidi = "plaintext";
+        if (align === "start") el.style.textAlign = "right";
+        else if (align === "end") el.style.textAlign = "left";
+    }
+    function unturnBox(el) {
+        var saved = flipped.get(el);
+        if (!saved) return;
+        flipped.delete(el);
+        el.style.unicodeBidi = saved.unicodeBidi;
+        el.style.textAlign = saved.textAlign;
     }
 
     // FirstStrongDirection (243-251): the direction of the text's first
@@ -151,19 +250,25 @@
     // Apply (170-206), for one unit.
     function apply(el) {
         if (!el || el.nodeType !== 1 || el.namespaceURI === SVG || SKIP[el.tagName]) return;
+        var parent = el.parentElement;
+        if (holdsNumber(el)) {
+            if (parent && getComputedStyle(parent).direction === "rtl") turnBox(el);
+            else unturnBox(el);
+            return;
+        }
         var text = ownText(el);
         if (text == null) { unflip(el); return; }
-        var parent = el.parentElement;
         if (!parent || getComputedStyle(parent).direction !== "rtl") { unflip(el); return; }
         if (wouldFlip(text, false) || (wouldFlip(text, true) && getComputedStyle(el).textOverflow === "ellipsis")) { flip(el); return; }
         unflip(el);
+        if (letters(text).rtl) keepNames(el);
     }
 
     // Whether Apply flips a text (183-195), for a block that trims or not.
     function wouldFlip(text, trims) {
         text = text || "";
         var has = letters(text);
-        if (has.rtl || !(has.ltr || hasNumberSign(text))) return false;
+        if (has.rtl || !(has.ltr || hasSignedNumber(text))) return false;
         return needsLeftToRight(text) || (!!trims && text.trim().length > 0);
     }
 
@@ -203,7 +308,7 @@
                 if (r.type === "characterData") return;
                 r.addedNodes.forEach(scheduleTree);
             });
-        }).observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ["dir"] });
+        }).observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ["dir", "inputmode"] });
         scheduleTree(document.body);
     }
 

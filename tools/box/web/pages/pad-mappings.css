@@ -155,8 +155,11 @@
    (TouchSensorStrip.cs 185-197). At rest it fills with #888888 at 0x30 and
    its line takes it at 0x60, lit it fills with the accent, flashing with
    the accent's flash color, and under the pointer or while it flashes its
-   line takes the accent's light (48-52 and 229-235, ThemeLook.cs 47-53). */
-.pv-touch-strip { position: absolute; bottom: 8px; left: 50%; z-index: 1; display: flex; width: max-content; transform: translateX(-50%); }
+   line takes the accent's light (48-52 and 229-235, ThemeLook.cs 47-53).
+   The picture over the row is the same one in every language, so the left
+   sensors stand at the left in a right-to-left one too. */
+.pv-touch-strip { position: absolute; bottom: 8px; left: 50%; z-index: 1; display: flex; width: max-content; direction: ltr; transform: translateX(-50%); }
+html[dir="rtl"] .pv-touch { direction: rtl; }
 .pv-touch-strip[hidden] { display: none; }
 .pv-touch-line { display: flex; }
 .pv-touch-line:empty { display: none; }
@@ -174,8 +177,9 @@
     white-space: nowrap;
     cursor: pointer;
 }
-.pv-touch.lit { background: var(--EmberColor); }
-.pv-touch.flash { background: var(--EmberFlashColor, #FFA500); }
+/* The words on the accent are in its ink, as they are on a button. */
+.pv-touch.lit { background: var(--EmberColor); color: var(--EmberInkBrush); }
+.pv-touch.flash { background: var(--EmberFlashColor, #FFA500); color: var(--EmberInkBrush); }
 .pv-touch.edge { border-color: var(--EmberLightColor, #FFA24D); }
 
 /* The 2D/3D button at a model's top left: PadForge's ViewModeToggle

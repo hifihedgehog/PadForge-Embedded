@@ -32,6 +32,8 @@
    picker stands 6 under its row and 8 over the next (88). */
 .sb-dialog .sb-words:has(+ .sb-words) { margin-bottom: 8px; }
 .sb-dialog .sh-unit { min-width: 12px; }
+/* An empty box says that the color stays as it is, in up to 16 letters. */
+.tb-dialog.sb-dialog .text-box.tb-hex { width: clamp(132px, 42vw, 160px); }
 .tb-dialog.sb-dialog .ui-color-picker.tb-plate { margin-bottom: 8px; }
 
 /* A letter's swatch has the mark of its button on it, 12 and SemiBold. */

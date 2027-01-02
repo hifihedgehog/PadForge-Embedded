@@ -101,7 +101,8 @@
 
     // What the 2D view offers (For2D, ColorwayChoices.cs): the colorways that
     // the folder of its art has, in the box's order, and the one the pad wears
-    // when only the 3D view can show it. Null while the family has no list.
+    // when only the 3D view can show it. The line of the one it wears has the
+    // id the pad's store holds. Null while the family has no list.
     // The pictures in the list are the 3D view's, and for the DualSense Edge,
     // which its art shows in colors of the DualSense, that one's.
     function for2D(family, folder, appearances) {
@@ -110,9 +111,9 @@
         var art = shown.filter(function (f) { return f && f.Folder === folder && Array.isArray(f.Choices); })[0];
         var also = M3 && family === "DualSenseEdge" ? M3.appearancesOf("DualSense") : [];
         function known(of, id) { return of.filter(function (a) { return a.id === id; })[0] || null; }
-        var chosen = M3 ? M3.modelAppearanceIn(appearances, family) : null;
+        var chosen = M3 ? M3.modelAppearanceIn(appearances, family) : null, worn = chosen && global.BoxShell.drawnId(folder, chosen);
         var out = (art ? art.Choices : []).filter(Boolean).map(function (c) {
-            var id = String(c.Id), a = known(all, id), seen = a || (c.IsOwn === true ? own : known(also, id));
+            var id = worn && String(c.Id) === worn ? chosen : String(c.Id), a = known(all, id), seen = a || (c.IsOwn === true ? own : known(also, id));
             return {
                 id: id, name: c.Name == null ? "" : String(c.Name), kind: c.Kind, group: c.Group || null, note: null, tip: c.Tip || null,
                 key: seen ? seen.key : null, isFile: false, own: c.IsOwn === true, fault: null, item: a ? a.item : null

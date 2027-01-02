@@ -80,10 +80,19 @@
         return b.left >= box.left - 0.5 && b.right <= box.right + 0.5;
     }
 
+    // Whether a box runs its number by itself, so that a sign stands before
+    // it, with the digits at a side named outright.
+    function numberReads(box, side) {
+        var cs = box.ownerDocument.defaultView.getComputedStyle(box);
+        return cs.unicodeBidi === "plaintext" && (side ? cs.textAlign === side : !/^(start|end)$/.test(cs.textAlign));
+    }
+
     // -- The probe --
     // TextDirection's examples (TextDirection.cs 17-31, 216-241): a name
     // with a year in brackets, a name and its license before Arabic, a
-    // number label, a sentence, a value and its unit, and a cut name.
+    // number label, a value with its minus, a sentence, a value and its
+    // unit, a file's name that begins with a number in Arabic, without and
+    // with brackets, and a cut name.
     function probe() {
         var host = document.createElement("div");
         host.dir = "rtl";
@@ -94,6 +103,9 @@
             { key: "bracketed year", text: "Xbox One Controller (2015)" },
             { key: "license before Arabic", text: "Igor Budzhak (MIT) " + arabic, upTo: 18 },
             { key: "number label", text: "#1" },
+            { key: "minus", text: "-6.5" },
+            { key: "name with its number", text: arabic + " 64 Audio U12t.txt", from: 5 },
+            { key: "the same with brackets", text: arabic + " 64 Audio U12t (1).txt", from: 5 },
             { key: "sentence", text: "Choose your preferred display language." },
             { key: "value and unit", text: "100 Hz" },
             { key: "cut name", text: "Nintendo Switch Pro Controller", cut: true }
@@ -104,7 +116,7 @@
             el.textContent = c.text;
             if (c.cut) el.style.cssText = "width:90px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis";
             host.appendChild(el);
-            var read = function () { return c.cut ? showsStart(el) : readsLeftToRight(el.firstChild, 0, c.upTo || c.text.length); };
+            var read = function () { return c.cut ? showsStart(el) : readsLeftToRight(el.firstChild, c.from || 0, c.upTo || c.text.length); };
             var r = { browser: read() };
             if (window.BoxPageText) {
                 window.BoxPageText.apply(el);
@@ -112,6 +124,17 @@
                 r.after = read();
             }
             res[c.key] = r;
+        });
+        // A box that holds a number, at the side its text starts from and
+        // at the other one.
+        ["start", "end"].forEach(function (side) {
+            var box = document.createElement("input");
+            box.setAttribute("inputmode", "decimal");
+            box.style.textAlign = side;
+            box.value = "-6.5";
+            host.appendChild(box);
+            if (window.BoxPageText) window.BoxPageText.apply(box);
+            res["box, " + side] = { after: numberReads(box, side === "start" ? "right" : "left") };
         });
         // The dir attribute on a drawing, in a right-to-left box.
         var svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
@@ -136,6 +159,9 @@
 
     function reads(fd, fw) {
         var r = { pins: {}, units: 0, flipped: 0, missed: [] };
+        var boxes = qa('input[inputmode="decimal"], input[inputmode="numeric"]', fd);
+        r.boxes = boxes.length;
+        r.boxesOff = boxes.filter(function (b) { return !numberReads(b); }).length;
         PINS.forEach(function (sel) {
             var els = qa(sel, fd);
             if (!els.length) return;
@@ -469,6 +495,7 @@
             if (r.lBeforeR === false) fails.push(name + " the stick pair stands R before L");
             if (r.pillLeft === false || r.dotsInOrder === false) fails.push(name + " the tile face is mirrored");
             if (r.units !== r.flipped) fails.push(name + " " + (r.units - r.flipped) + " of " + r.units + " units not flipped");
+            if (r.boxesOff) fails.push(name + " " + r.boxesOff + " of " + r.boxes + " boxes put a minus behind its number");
         }
         if (unread.length) out.notes.push("not read, since slot 1 does not offer them: " + unread.join(", "));
         if (EXTRAS) {

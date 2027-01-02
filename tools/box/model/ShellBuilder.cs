@@ -112,7 +112,8 @@ namespace PadForge.Views
             _lookTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(100) };
             _lookTimer.Tick += (_, _) =>
             {
-                if (_lookWaits) MakeLook();
+                // A cut that ends after the close starts the timer once more.
+                if (_lookWaits && !_closed) MakeLook();
                 else _lookTimer.Stop();
             };
             MakeLook();

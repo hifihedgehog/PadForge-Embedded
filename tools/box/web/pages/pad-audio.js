@@ -1417,7 +1417,7 @@
             key: o.key + "Eq", header: SW.Pad_Audio_Eq, hint: SW.Pad_AudioEq_FoldHint,
             description: o.eqTip, symbol: "DataBarVertical24", size: 20.89, sw: sw
         });
-        var body = el("div", null, null, line.body);
+        var body = el("div", "eq-body", null, line.body);
         body.appendChild(realRow(src, {
             obj: cfg, prop: names[1], label: SW.Pad_Audio_EqPreamp, labelTip: SW.Pad_Audio_EqPreamp_Tooltip,
             min: -30, max: 12, tick: 0.1, format: tenths, unit: "dB", resetObj: pad, command: "ResetEqPreampCommand",

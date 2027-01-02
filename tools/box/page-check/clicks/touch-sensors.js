@@ -18,6 +18,9 @@
 //   grips, and with words too long for that each capsule has its own line.
 //   The 2D view's art ends above the row.
 // - The readout of a label the pointer is on stands above the row.
+// - A lit capsule and a flashing one have their words in the ink of the
+//   accent, and in a right-to-left language the left sensors stand at the
+//   left, as they do in the picture.
 // - The pointer over a capsule lights its line.
 // - A press on a capsule sends ControllerElementRecordRequested once with
 //   the role's raw row, the bar under the picture shows the pick, the ring
@@ -208,6 +211,33 @@
         if (strip() && shown(strip())) throw new Error("the strip shows on an Xbox 360 preset");
         await preset("steam-controller-2", FOUR, "four capsules again");
 
+        // -- The words on the accent, and the sides --
+        B.step("the words on the accent");
+        var probe = strip().appendChild(document.createElement("i"));
+        probe.style.color = "var(--EmberInkBrush)";
+        var ink = getComputedStyle(probe).color, rest = getComputedStyle(caps()[0]).color;
+        probe.remove();
+        ["lit", "flash"].forEach(function (look) {
+            var c = caps()[0];
+            c.classList.add(look);
+            var words = getComputedStyle(c).color;
+            c.classList.remove(look);
+            if (words !== ink || ink === rest) throw new Error("the words of a capsule that is " + look + " are " + words + ", the ink is " + ink + " and at rest they are " + rest);
+        });
+        var page = document.documentElement, ltr = page.dir;
+        function sides() {
+            var at = {};
+            caps().forEach(function (c) { at[c.getAttribute("data-role")] = c.getBoundingClientRect().left; });
+            return at.LeftStickTouch < at.RightStickTouch && at.LeftGripTouch < at.RightGripTouch;
+        }
+        page.dir = "rtl";
+        try {
+            await B.sleep(300);
+            if (getComputedStyle(caps()[0]).direction !== "rtl" || !sides()) throw new Error("in a right-to-left language the left sensors do not stand at the left");
+        } finally { page.dir = ltr; }
+        await B.sleep(300);
+        if (!sides()) throw new Error("the left sensors do not stand at the left");
+
         // -- The pointer --
         B.step("the pointer");
         var cap = caps()[2], r = cap.getBoundingClientRect();
@@ -251,7 +281,8 @@
             + "Touch, Left Grip Touch and Right Grip Touch, centered 8 above the picture's foot, the Steam Deck's the two stick "
             + "tops and an Xbox 360 preset none. In the 2D view both arts keep PadForge's room, and the capsules begin under "
             + "them. On pages of three sizes the row meets neither the corners' buttons nor a label, on two lines where one does "
-            + "not fit, and a label's readout stands above it. The pointer lights a capsule's line, and a press sends "
+            + "not fit, and a label's readout stands above it. A lit capsule's words are in the accent's ink, and the left sensors "
+            + "stand at the left in a right-to-left language too. The pointer lights a capsule's line, and a press sends "
             + "ControllerElementRecordRequested with the role's raw row, after which the bar shows the pick and the ring stands "
             + "around the capsule" });
         out.ok = true;

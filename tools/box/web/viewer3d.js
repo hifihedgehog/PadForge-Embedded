@@ -1704,7 +1704,10 @@
         // that another shell can go on without loading them again. A shell
         // that cannot be painted, as when one of its pictures does not come,
         // leaves the model as it is by itself (ShellComposer.Compose answers
-        // nothing then, and the view shows the family's first look).
+        // nothing then, and the view shows the family's first look). wanted
+        // is asked once the pictures are there, and gets them, or null for a
+        // shell without one of its pictures. With its no the model stays as it
+        // is.
         function dress(model, shell, wanted, keep) {
             var paint = window.BoxShellPaint;
             return (shell ? paint.load(shell.entry, shell.look) : Promise.resolve(null)).catch(function () { return null; }).then(function (loaded) {
@@ -1712,7 +1715,7 @@
                     paint.close(loaded);
                     throw new Error("the graphics context was lost");
                 }
-                if (wanted && !wanted()) {
+                if (wanted && !wanted(loaded)) {
                     paint.close(loaded);
                     return;
                 }
@@ -2364,7 +2367,9 @@
     // store ("family=id,family=id", Model3DAppearances) names for a
     // family, or null. GetModelAppearance (7023) reads the pad's own. The
     // store writes a comma of an id as %2C and a percent sign as %25, which
-    // the path of a user's own shell may hold (AppearanceFromList).
+    // the path of a user's own shell may hold (AppearanceFromList). The 2D and
+    // the 3D art spell the Xbox 360 differently, and it is one controller
+    // (IsFamily).
     function modelAppearanceIn(appearances, family) {
         if (typeof appearances !== "string" || !appearances || family == null) return null;
         var pairs = appearances.split(",");
@@ -2372,7 +2377,7 @@
             var pair = pairs[i];
             if (!pair) continue;
             var eq = pair.indexOf("=");
-            if (eq > 0 && pair.slice(0, eq).trim() === family) return pair.slice(eq + 1).trim().replace(/%2C/gi, ",").replace(/%25/g, "%");
+            if (eq > 0 && lowerOf(pair.slice(0, eq).trim()) === lowerOf(family)) return pair.slice(eq + 1).trim().replace(/%2C/gi, ",").replace(/%25/g, "%");
         }
         return null;
     }
@@ -4451,13 +4456,20 @@
         function next() {
             if (busy || disposed || failed || !stage || wanted === null || wanted === worn) return;
             busy = true;
-            var now = wanted, same = model && bundleOf(worn) === bundleOf(now);
+            var now = wanted, same = model && bundleOf(worn) === bundleOf(now), passed = false;
             (same ? Promise.resolve(model) : bundle(now).then(function (b) {
                 var m = buildModel(b, true);
                 return stage ? stage.takeTextures(m).then(function () { return m; }) : null;
             })).then(function (m) {
                 if (!m || !stage) return null;
-                return stage.dress(m, shellOf(now), function () { return !disposed; }, true).then(function () { return m; });
+                // The box offers the pictures of the newest look alone
+                // (OfferBuilt, PageRoot.Shells.cs). A look that was replaced
+                // before the page had its pictures is passed by, and the
+                // controller keeps what it wears until the newer one is on.
+                return stage.dress(m, shellOf(now), function (loaded) {
+                    passed = !loaded && wanted !== now && !!shellOf(now);
+                    return !disposed && !passed;
+                }, true).then(function () { return m; });
             }).then(function (m) {
                 busy = false;
                 if (!m || disposed || !stage) return;
@@ -4469,7 +4481,7 @@
                     size = [hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]];
                 }
                 worn = now;
-                redraw();
+                if (!passed) redraw();
                 next();
             }).catch(fail);
         }

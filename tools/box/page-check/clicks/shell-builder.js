@@ -25,6 +25,8 @@
 //   template to paint one on is saved as a file. A file that holds no picture
 //   opens one notice and changes nothing. A control of a side's picture is
 //   read with the side it is for.
+// - A look that is replaced before its picture has come is passed by, and the
+//   controller keeps its picture meanwhile.
 // - Neither save is on without a name. Cancel and Escape ask before changes
 //   are dropped, and then nothing is listed and the focus goes back.
 // - A number that is still typed in its box counts: Cancel asks for it, and
@@ -38,6 +40,8 @@
 //   lists it and picks it.
 // - On a page as narrow as a phone the dialog, the controller and every row
 //   stand inside the page.
+// - An empty color box has room for its words in the longest languages, on
+//   both pages.
 // The run takes off the files it saved. The store keeps its last pick, so
 // copy the box's settings first and put them back after.
 (async function () {
@@ -217,6 +221,19 @@
     }
     function sight(el) { el.scrollIntoView({ block: "center" }); }
 
+    // The words of an empty color box in the languages with the longest ones
+    // (ColorwayBuilder_AsIs in Xhosa, Sepedi, Pinyin and Cusco Quechua).
+    function boxHolds(what) {
+        var box = q(".tb-hex", rows()[0]), look = getComputedStyle(box), pen = document.createElement("canvas").getContext("2d");
+        pen.font = look.fontWeight + " " + look.fontSize + " " + look.fontFamily;
+        // Firefox leaves a box's padding out of its clientWidth.
+        var room = box.offsetWidth - ["paddingLeft", "paddingRight", "borderLeftWidth", "borderRightWidth"].reduce(function (sum, k) { return sum + parseFloat(look[k]); }, 0);
+        ["Njengoko kunjalo", "Bjalo ka ge e le", "B" + String.fromCharCode(0x01CE) + "och" + String.fromCharCode(0x00ED) + " yu" + String.fromCharCode(0x00E1) + "ny" + String.fromCharCode(0x00E0) + "ng", "Kasqanman hina"].forEach(function (words) {
+            var wide = pen.measureText(words).width;
+            check(room > 50 && wide <= room, what + " an empty color box has " + room + " for " + words + ", which takes " + wide.toFixed(1));
+        });
+    }
+
     async function test() {
         check(pad(), "the box has no first controller");
         await toController();
@@ -243,6 +260,7 @@
         check(rows().length === list(d.ColorRowsRows).length && rows().length > 10, rows().length + " color rows");
         check(!list(d.Look.Colors).length && rows().every(function (r) { return q(".tb-hex", r).value === "" && q(".tb-hex", r).placeholder === "As It Is"; }), "a new colorway has colors of its own");
         check(list(d.ColorRowsRows).every(function (r, i) { return r.Label === q(".pr-dlg-label", rows()[i]).textContent; }), "the rows' labels are not the box's");
+        boxHolds("on a wide page");
         check(letters().map(function (l) { return l.textContent; }).join("") === "ABXY", "the letters read " + letters().map(function (l) { return l.textContent; }).join(""));
         await until(builderPicture, gray, "the new colorway");
         var plain = await builderPicture(), plainBack = await builderPicture(1);
@@ -371,6 +389,7 @@
         B.click(resetOf(COVERS), "the covered parts' reset");
         await B.waitFor(function () { return covered() === shell && boxes()[0].checked && !boxes()[2].checked; }, 6000, "the picture back on the shell alone");
         await until(builderPicture, function (m) { return leads(m, 2) > 12; }, "the controller with the picture back on the shell");
+        await testReplaced();
         sight(noFront);
         B.click(noFront, "the front's No Picture");
         await B.waitFor(function () { return !builder().Look.Front && noFront.disabled && !boxes().length; }, 6000, "the front picture to go");
@@ -409,6 +428,43 @@
         check(builder() && !builder().Look.Front, "a file that holds no picture went on");
         rec(92, "in the builder a drag, the arrow keys, Home and a double-click turn a picture of the controller and put it back, and Gloss moves by its slider, by a typed value and by its reset. A picture from a file "
             + "lies on the front of the shell, its size and the parts it covers change and go back by their resets, a picture over the full layout goes on and off, and the template is saved as a PNG file");
+    }
+
+    // The box offers the pictures of the newest look alone. One the page asks
+    // for too late, as over a slow network while a picture is moved, is not
+    // there any more. The controller then keeps the look it has until the
+    // newer one is painted.
+    async function testReplaced() {
+        var ownFetch = window.fetch, answerNow = null, least = Infinity, frames = 0, watching = true;
+        window.fetch = function (url) {
+            if (answerNow || String(url).indexOf("/shell-picture/") !== 0) return ownFetch.apply(window, arguments);
+            return new Promise(function (done) { answerNow = function () { done(new Response("", { status: 404 })); }; });
+        };
+        function look() {
+            if (!watching) return;
+            least = Math.min(least, leads(meanOf(pixels(canvas(0))), 2));
+            frames++;
+            requestAnimationFrame(look);
+        }
+        try {
+            M.set(builder(), "FrontSize", 95);
+            await B.waitFor(function () { return answerNow; }, 10000, "the page to ask for the picture of a moved look");
+            var late = builder().Look.Key;
+            M.set(builder(), "FrontSize", 90);
+            await B.waitFor(function () { return builder().Look.Key !== late; }, 10000, "the look after it");
+            look();
+            answerNow();
+            await B.sleep(1500);
+            watching = false;
+            check(frames > 10 && least > 12, "over a look that was replaced before its picture came, the controller lost its picture: " + least.toFixed(1) + " in " + frames + " frames");
+        } finally {
+            watching = false;
+            window.fetch = ownFetch;
+        }
+        M.set(builder(), "FrontSize", 100);
+        await B.waitFor(function () { return builder().FrontSize === 100; }, 6000, "the picture's size to go back");
+        await until(builderPicture, function (m) { return leads(m, 2) > 12; }, "the controller with the picture at its size after that");
+        rec(60, "a look that is replaced before its picture has come is passed by: the controller keeps the picture it has until the newer look is painted");
     }
 
     async function testLeaving(before) {
@@ -524,6 +580,7 @@
             return b.width > 0 && (b.left < f.left - 0.5 || b.right > f.right + 0.5);
         });
         check(!past.length, "at 390 wide " + (past[0] && past[0].className) + " runs out of the dialog");
+        boxHolds("at 390 wide");
         sight(rows()[rows().length - 1]);
         await B.sleep(300);
         var low = rows()[rows().length - 1].getBoundingClientRect(), top = stage.getBoundingClientRect();

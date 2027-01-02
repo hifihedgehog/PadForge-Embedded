@@ -450,6 +450,9 @@ namespace BoxModel
             // which the lines.json MainWindow.Services.cs entry leaves out of
             // the constructor lines above (BlissBox.cs, WireBlissBox).
             _services.WireBlissBox();
+            // PadForge's reset deletes the controllers by its own way
+            // (MainWindow.xaml.cs 523-540), and their layouts are kept here.
+            ViewModel.Settings.ResetRequested += (_, _) => Xbox360Layouts.Forget();
             // PadForge looks where its Screen Overlays stand when one changes.
             // The box's display comes and goes as well.
             OverlayDesktop.Changed += () => Dispatcher.BeginInvoke(Input.ScheduleScreenOverlaySync);

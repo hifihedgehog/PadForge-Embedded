@@ -128,6 +128,22 @@ namespace BoxModel
             ReloadBars();
         }
 
+        /// <summary>Forgets every pick, as the Reset to Defaults that
+        /// deletes every controller does. It runs after the reset, whose
+        /// deletes call nothing here.</summary>
+        internal static void Forget()
+        {
+            lock (s_lock)
+            {
+                s_pending = null;
+                var picks = Picks();
+                if (picks.Count == 0) return;
+                picks.Clear();
+                Save(picks);
+            }
+            ReloadBars();
+        }
+
         /// <summary>Shows each made bar its pad's pick. Runs on the model
         /// thread, where the page reads and sets the bars.</summary>
         static void ReloadBars()

@@ -308,7 +308,7 @@
         check(shows(q(".ex-rp-output", card)) && q(".ex-rp-output", card).textContent === "More settings show here while sound plays." && lines() === 0, "settings for no output");
         say(o, { IsKnown: true, IsStereo: true, Title: "Settings for Headphones" });
         check(q(".ex-rp-output", card).textContent === "Settings for Headphones" && lines() === 3, "headphones have " + lines() + " lines");
-        if (window.cdpShot) await window.cdpShot(JSON.stringify({ name: "1-sound" }));
+        if (window.cdpShot) { window.cdpShot(JSON.stringify({ name: "1-sound" })); await B.sleep(500); }
         say(o, { IsStereo: false });
         check(lines() === 2, "more than two channels have " + lines() + " lines");
         say(o, { IsStereo: true });
@@ -329,6 +329,47 @@
         }
         await turns("Limiter", "LimiterEnabled");
         await turns("Parametric EQ", "EqEnabled");
+
+        // An AutoEq profile from this computer's file goes into the same
+        // settings.
+        var eq = line("Parametric EQ"), ownClick = HTMLInputElement.prototype.click;
+        HTMLInputElement.prototype.click = function () {
+            if (this.type !== "file") return ownClick.apply(this, arguments);
+            var files = new DataTransfer(), input = this;
+            files.items.add(new File(["Preamp: -3.1 dB\nFilter 1: ON PK Fc 31 Hz Gain 4.0 dB Q 0.50\nFilter 2: ON HSC Fc 8000 Hz Gain -2.5 dB Q 0.71\n"],
+                "ParametricEQ.txt", { type: "text/plain" }));
+            input.files = files.files;
+            setTimeout(function () { input.dispatchEvent(new Event("change")); }, 0);
+        };
+        function bands() { return (shape.EqBands || []).map(function (b) { return b && [b.Enabled, b.Type, b.FrequencyHz, b.GainDb].join(","); }).join("|"); }
+        try {
+            M.set(shape, "EqEnabled", true);
+            await soon(function () { return shape.EqEnabled === true && eq.getAttribute("data-can-open") !== "false"; }, "the equalizer to go on");
+            eq.boxFold.expand(true);
+            var pick = await soon(function () { return qa(".eq-buttons > button", eq).filter(function (b) { return shows(b) && /^Import from File/.test(b.textContent); })[0]; }, "Import from File");
+            B.click(pick, "Import from File");
+            await soon(function () { return bands() === "true,Peaking,31,4|true,HighShelf,8000,-2.5" && Math.abs(shape.EqPreampDb + 3.1) < 0.001; }, "the file's bands and preamp");
+            await soon(function () { var s = q(".eq-status", eq); return shows(s) && s.textContent.indexOf("ParametricEQ.txt") >= 0 && qa("circle.eq-handle", eq).length === 2; }, "the file's name and two points on the curve");
+            check(Math.abs((await B.fresh()).get(shape.$id, "EqPreampDb") + 3.1) < 0.001, "a fresh connection reads another preamp");
+            if (window.cdpShot) { window.cdpShot(JSON.stringify({ name: "2-profile" })); await B.sleep(500); }
+            // At every width of the page, with its sidebar and without, the
+            // bands and the buttons stand inside the card.
+            for (var wide of [360, 645, 700, 905, 960, 1180]) {
+                await B.viewSize(wide, 900);
+                await B.sleep(250);
+                var room = q(".eq-buttons", eq).parentElement.getBoundingClientRect(), past = qa(".eq-grid-row > *, .eq-buttons > *", eq).filter(shows).filter(function (e) {
+                    var r = e.getBoundingClientRect();
+                    return r.width > 0 && (r.right > room.right + 0.5 || r.left < room.left - 0.5);
+                });
+                check(room.width > 200 && !past.length, "on a page " + wide + " wide " + past.length + " parts of the equalizer run out of its card, " + Math.round(room.width) + " wide");
+            }
+        } finally {
+            HTMLInputElement.prototype.click = ownClick;
+            await B.viewSize();
+            M.invoke(shape, "ResetEqCommand");
+        }
+        await soon(function () { return shape.EqEnabled === false && !bands() && shape.EqPreampDb === 0; }, "the equalizer's reset");
+        record(812, "An AutoEq file picked on this computer fills the equalizer of the display's output, whose bands and buttons stay inside the card at every width, and its reset clears it");
         say(o, { IsKnown: false, Title: "More settings show here while sound plays." });
         check(lines() === 0, "the settings stay without an output");
         record(812, "The outputs and channels to pick from, and the equalizer, crossfeed and limiter of the one that plays, with crossfeed on two channels alone");

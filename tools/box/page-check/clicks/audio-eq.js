@@ -309,6 +309,8 @@
         await bandsAre([[true, "Peaking", 21600, -30, 0.05], dflt], "the setters' clamps");
         await B.waitFor(function () { return [2, 3, 4].map(function (c) { return boxOf(r0, c).value; }).join(" ") === "21600 -30 0.05"; }, 3000,
             "the boxes showing 21600, -30 and 0.05");
+        out.notes.push("the bands have a room of " + Math.round(r0.getBoundingClientRect().width));
+        if (window.cdpShot) { window.cdpShot(JSON.stringify({ name: "bands" })); await B.sleep(500); }
         [2, 3, 4].forEach(function (c) {
             var b = boxOf(r0, c), lead = parseFloat(getComputedStyle(b).paddingInlineStart);
             if (lead < 8 || b.scrollWidth > b.clientWidth)
@@ -386,7 +388,7 @@
             var own = parts.map(function (p) { probe.style.color = "var(" + p[2] + ")"; return getComputedStyle(probe).color; }).join(" ");
             probe.remove();
             if (inks() !== own) throw new Error("on a light look the curve has " + inks() + " and not " + own);
-            if (window.cdpShot) await window.cdpShot(JSON.stringify({ name: "light" }));
+            if (window.cdpShot) { window.cdpShot(JSON.stringify({ name: "light" })); await B.sleep(500); }
         } finally { await wears(look, "Dark"); }
         if (inks() !== onDark || !/^rgba\(0, 0, 0, 0\.1[89]\d*\) rgba\(200, 200, 200, 0\.2\d*\) rgba\(200, 200, 200, 0\.4\d*\) rgb\(255, 255, 255\)$/.test(onDark)) throw new Error("on a dark look the curve has " + onDark);
         // A press away from every handle leaves the focus where it was.
@@ -452,7 +454,7 @@
         await B.waitFor(function () { return list(P().EqBands).length > 3 && rows().length === list(P().EqBands).length; }, 6000, "a row for each band of the curve");
         var fitted = bandsOf().split("|"), fit = fitted.length, level = C().AudioEqPreampDb;
         if (fit > 31 || !fitted.every(function (b) { return /^true,Peaking,/.test(b); })) throw new Error("the curve became " + bandsOf());
-        if (handles().length !== fit) throw new Error("the curve's " + fit + " bands have " + handles().length + " handles");
+        await B.waitFor(function () { return handles().length === fit; }, 3000, "a handle for each of the curve's " + fit + " bands");
         var said = new RegExp("^" + W.ok.replace(/[.]/g, "[.]").replace("{0}", String(fit)).replace("{1}", "(-?[0-9.]+)").replace("{2}", W.clipLabel) + "$").exec(P().EqImportStatus);
         if (!said || Math.abs(Number(said[1]) - level) > 0.051) throw new Error("the curve's words read " + P().EqImportStatus + " with a preamp of " + level);
         await statusIs(said[0], "the curve's words");
