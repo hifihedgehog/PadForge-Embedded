@@ -25,6 +25,7 @@
 #include <drm/drm_mode.h>
 #include <errno.h>
 #include <fcntl.h>
+#include <math.h>
 #include <poll.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -55,11 +56,11 @@ struct drm_mode_closefb {
 enum { PICTURE, OVERLAY, LENS, LAYERS = LENS + MOST_LENSES };
 
 #define MOST_OBJECTS (LAYERS + 2)       // of one change: every layer, the pipe and the socket
-#define MOST_CHANGES (LAYERS * 13 + 12) // and their properties
+#define MOST_CHANGES (LAYERS * 13 + 15) // and their properties
 
 typedef struct Props { // what one layer's properties are called in this kernel
     uint32_t frame, pipe, srcX, srcY, srcW, srcH, x, y, w, h, encoding, range, zpos;
-    uint64_t bt709, limited;
+    uint64_t bt709, bt2020, limited;
 } Props;
 
 typedef struct Memory { // pixels that the program can draw into or read
@@ -74,6 +75,7 @@ typedef struct Shown { // everything that one change puts on the display
     uint32_t frame;       // the kernel's number for it, 0 for no picture
     int64_t stamp;
     uint32_t width, height;
+    int wide;             // its colors are those of BT.2020
     BoxRect to;           // where the picture goes
     int lens;             // how many parts of it are shown larger
     BoxRect lensFrom[MOST_LENSES], lensTo[MOST_LENSES];
@@ -96,6 +98,10 @@ struct BoxDisplay {
     uint32_t pipeActive, pipeMode, outputPipe;
     uint32_t marginProps[4];
     uint32_t writeFrame, writeFence;
+    uint32_t lightProp, depthProp, colorsProp; // HDR, where the socket has it
+    uint64_t bt2020;
+    uint32_t lightBlob;         // 0: the signal is the usual one
+    BoxLight light;
     uint32_t layer[LAYERS];     // 0 when the hardware has none for it
     Props props[LAYERS];
     int lenses;                 // how many layers the lens has
@@ -258,7 +264,7 @@ static int picture_frame(BoxDisplay *d, const BoxPicture *p, uint32_t *frame)
     int e = call(d->fd, DRM_IOCTL_PRIME_FD_TO_HANDLE, &h);
     if (e < 0) return e;
     struct drm_mode_fb_cmd2 f = {
-        .width = p->width, .height = p->height, .pixel_format = DRM_FORMAT_NV12,
+        .width = p->width, .height = p->height, .pixel_format = p->flags & BOX_TEN_BITS ? DRM_FORMAT_P030 : DRM_FORMAT_NV12,
         .handles = { h.handle, h.handle },
     };
     if (p->layout == BOX_COLUMNS) {
@@ -266,7 +272,7 @@ static int picture_frame(BoxDisplay *d, const BoxPicture *p, uint32_t *frame)
         // a row's length and checks the buffer's size with it.
         f.flags = DRM_MODE_FB_MODIFIERS;
         f.modifier[0] = f.modifier[1] = DRM_FORMAT_MOD_BROADCOM_SAND128_COL_HEIGHT((uint64_t)p->stride);
-        f.pitches[0] = f.pitches[1] = p->width;
+        f.pitches[0] = f.pitches[1] = p->flags & BOX_TEN_BITS ? (p->width + 2) / 3 * 4 : p->width;
         f.offsets[1] = p->rows * 128;
     } else {
         f.pitches[0] = f.pitches[1] = p->stride;
@@ -389,6 +395,12 @@ typedef struct Socket {
     uint32_t encoders[16];
 } Socket;
 
+// The kernel lets a mode pass whose pixel clock the board does not reach. Its
+// HDMI driver asks for a clock of 1.01 times that one and the firmware gives
+// 600 MHz at most, so a faster mode leaves the display dark and the driver
+// broken until the next start. 3840x2160 at 60 Hz has 594 MHz.
+#define MOST_CLOCK 594059 // kHz
+
 static int read_socket(int fd, uint32_t id, int ask, Socket *s)
 {
     // A question with no room for modes makes the kernel read the display's
@@ -406,6 +418,10 @@ static int read_socket(int fd, uint32_t id, int ask, Socket *s)
     if (e < 0) return e;
     if (s->c.count_modes > MOST_MODES) s->c.count_modes = 0;
     if (s->c.count_encoders > 16) s->c.count_encoders = 0;
+    uint32_t n = 0;
+    for (uint32_t i = 0; i < s->c.count_modes; i++)
+        if (s->modes[i].clock <= MOST_CLOCK) s->modes[n++] = s->modes[i];
+    s->c.count_modes = n;
     return 0;
 }
 
@@ -508,6 +524,7 @@ static void take_layer(BoxDisplay *d, int use, uint32_t id, const PropList *p, i
     };
     if (use != OVERLAY) {
         q->encoding = prop(d->fd, p, "COLOR_ENCODING", NULL, "ITU-R BT.709 YCbCr", &q->bt709);
+        prop(d->fd, p, "COLOR_ENCODING", NULL, "ITU-R BT.2020 YCbCr", &q->bt2020);
         q->range = prop(d->fd, p, "COLOR_RANGE", NULL, "YCbCr limited range", &q->limited);
     }
     if (movable) q->zpos = prop(d->fd, p, "zpos", NULL, NULL, NULL);
@@ -610,6 +627,18 @@ static void free_index(BoxDisplay *d, int32_t index)
     if (index >= 0 && d->freedCount < MOST_PICTURES * 2) d->freed[d->freedCount++] = index;
 }
 
+// The signal to the display: what it is told of the light, or 0 for the usual
+// one, the bits of a color, and which colors they are. The kernel takes as many
+// bits as the display and the clock allow. 3840x2160 at 60 Hz goes out with 12
+// bits and color at half the width then, at the clock that 8 bits have without
+// that (drm_hdmi_state_helper.c, hdmi_compute_config).
+static void set_signal(BoxDisplay *d, Change *c, uint32_t light)
+{
+    set(c, d->lightProp, light);
+    set(c, d->depthProp, light ? 12 : 8);
+    set(c, d->colorsProp, light ? d->bt2020 : 0);
+}
+
 int32_t boxdisp_start(BoxDisplay *d, int32_t output, int32_t mode)
 {
     if (d->output) boxdisp_stop(d);
@@ -635,6 +664,10 @@ int32_t boxdisp_start(BoxDisplay *d, int32_t output, int32_t mode)
     // that delays it. Not every driver can say so.
     uint64_t game = 0;
     uint32_t content = prop(d->fd, &p, "content type", NULL, "Game", &game);
+    d->lightProp = prop(d->fd, &p, "HDR_OUTPUT_METADATA", NULL, NULL, NULL);
+    d->depthProp = prop(d->fd, &p, "max bpc", NULL, NULL, NULL);
+    d->bt2020 = 0;
+    d->colorsProp = prop(d->fd, &p, "Colorspace", NULL, "BT2020_RGB", &d->bt2020);
     d->memoryOutput = s.c.connector_type == DRM_MODE_CONNECTOR_WRITEBACK;
     d->writeFrame = d->memoryOutput ? prop(d->fd, &p, "WRITEBACK_FB_ID", NULL, NULL, NULL) : 0;
     d->writeFence = d->memoryOutput ? prop(d->fd, &p, "WRITEBACK_OUT_FENCE_PTR", NULL, NULL, NULL) : 0;
@@ -656,6 +689,7 @@ int32_t boxdisp_start(BoxDisplay *d, int32_t output, int32_t mode)
     object(&c, (uint32_t)output);
     set(&c, d->outputPipe, pipe);
     if (game) set(&c, content, game);
+    set_signal(d, &c, 0); // a program that ended in HDR leaves it on
     e = add_written(d, &c, &fence);
     if (e >= 0) e = apply(d, &c, DRM_MODE_ATOMIC_ALLOW_MODESET);
     if (e < 0) {
@@ -674,16 +708,72 @@ int32_t boxdisp_start(BoxDisplay *d, int32_t output, int32_t mode)
     return 0;
 }
 
-int32_t boxdisp_stop(BoxDisplay *d)
+// A change on its way comes first, or the kernel would refuse the next one.
+static void let_through(BoxDisplay *d)
 {
-    if (!d->output) return 0;
-    // A change on its way comes first, or the kernel would refuse this one.
     BoxFlip f;
     for (int i = 0; d->pending && i < 20; i++) {
         struct pollfd w = { .fd = d->fd, .events = POLLIN };
         poll(&w, 1, 10);
         boxdisp_next(d, &f);
     }
+}
+
+static void free_blob(BoxDisplay *d, uint32_t *blob)
+{
+    struct drm_mode_destroy_blob x = { .blob_id = *blob };
+    if (*blob) call(d->fd, DRM_IOCTL_MODE_DESTROYPROPBLOB, &x);
+    *blob = 0;
+}
+
+int32_t boxdisp_hdr(BoxDisplay *d, const BoxLight *light)
+{
+    if (!d->output) return -ENODEV;
+    if (light ? d->lightBlob && !memcmp(light, &d->light, sizeof *light) : !d->lightBlob) return 0;
+    if (light && (!d->lightProp || !d->bt2020)) return -ENOTSUP;
+    let_through(d);
+    uint32_t blob = 0;
+    if (light) {
+        // The static metadata of CTA-861-G, 6.9. Its light goes in whole cd/m2, the least as in the stream.
+        uint32_t most = light->most / 10000;
+        struct hdr_output_metadata m = { .hdmi_metadata_type1 = {
+            .eotf = 2, // SMPTE ST 2084
+            .display_primaries = { { light->redX, light->redY }, { light->greenX, light->greenY }, { light->blueX, light->blueY } },
+            .white_point = { light->whiteX, light->whiteY },
+            .max_display_mastering_luminance = (uint16_t)(most < 65535 ? most : 65535),
+            .min_display_mastering_luminance = (uint16_t)(light->least < 65535 ? light->least : 65535),
+            .max_cll = light->pixel, .max_fall = light->picture,
+        } };
+        struct drm_mode_create_blob b = { .data = (uintptr_t)&m, .length = sizeof m };
+        int e = call(d->fd, DRM_IOCTL_MODE_CREATEPROPBLOB, &b);
+        if (e < 0) return e;
+        blob = b.blob_id;
+    }
+    Change c = { 0 };
+    int turns = !!light != !!d->lightBlob;
+    for (int i = 0; i < LAYERS && turns; i++)
+        if (d->layer[i]) layer_off(&c, d->layer[i], d->props[i].frame, d->props[i].pipe);
+    object(&c, d->output);
+    set(&c, d->outputPipe, d->pipe);
+    set_signal(d, &c, blob);
+    int e = apply(d, &c, DRM_MODE_ATOMIC_ALLOW_MODESET);
+    if (e < 0) { free_blob(d, &blob); return e; }
+    free_blob(d, &d->lightBlob);
+    d->lightBlob = blob;
+    if (light) d->light = *light;
+    if (!turns) return 0;
+    if (d->now.index >= 0 && d->now.index != d->next.index) free_index(d, d->now.index);
+    d->now = (Shown){ .index = -1, .canvas = -1, .stamp = -1 };
+    d->next.canvas = -1;
+    d->changed = 1;
+    d->until = d->waits = 0;
+    return 0;
+}
+
+int32_t boxdisp_stop(BoxDisplay *d)
+{
+    if (!d->output) return 0;
+    let_through(d);
     Change c = { 0 };
     for (int i = 0; i < LAYERS; i++)
         if (d->layer[i]) layer_off(&c, d->layer[i], d->props[i].frame, d->props[i].pipe);
@@ -692,6 +782,7 @@ int32_t boxdisp_stop(BoxDisplay *d)
     set(&c, d->pipeMode, 0);
     object(&c, d->output);
     set(&c, d->outputPipe, 0);
+    set_signal(d, &c, 0);
     int e = apply(d, &c, DRM_MODE_ATOMIC_ALLOW_MODESET);
 
     free_index(d, d->now.index);
@@ -706,9 +797,8 @@ int32_t boxdisp_stop(BoxDisplay *d)
     free_memory(d->fd, &d->written);
     if (d->fence >= 0) close(d->fence);
     d->fence = -1;
-    struct drm_mode_destroy_blob x = { .blob_id = d->modeBlob };
-    if (d->modeBlob) call(d->fd, DRM_IOCTL_MODE_DESTROYPROPBLOB, &x);
-    d->modeBlob = 0;
+    free_blob(d, &d->modeBlob);
+    free_blob(d, &d->lightBlob);
     d->output = d->pipe = 0;
     return e < 0 ? e : 0;
 }
@@ -719,6 +809,57 @@ void boxdisp_close(BoxDisplay *d)
     boxdisp_stop(d);
     close(d->fd);
     free(d);
+}
+
+// ----- drawings over an HDR picture ------------------------------------------
+
+#define STEPS 16384 // of light, for the table below
+
+static float s_light[256];     // how much light a value of sRGB is
+static uint8_t s_value[STEPS]; // which value SMPTE ST 2084 has for so much of it, white at 203 cd/m2
+
+static void fill_tables(void)
+{
+    for (int i = 0; i < 256; i++) {
+        double v = i / 255.0;
+        s_light[i] = (float)(v <= 0.04045 ? v / 12.92 : pow((v + 0.055) / 1.055, 2.4));
+    }
+    for (int i = 0; i < STEPS; i++) {
+        double y = pow(i * 203.0 / 10000 / (STEPS - 1), 2610.0 / 16384);
+        double v = pow((3424.0 / 4096 + 2413.0 / 128 * y) / (1 + 2392.0 / 128 * y), 2523.0 / 32);
+        s_value[i] = (uint8_t)(v * 255 + 0.5);
+    }
+}
+
+static uint32_t value_of(float light)
+{
+    int i = (int)(light * (STEPS - 1) + 0.5f);
+    return s_value[i < STEPS ? i : STEPS - 1];
+}
+
+// From BT.709's colors to BT.2020's (ITU-R BT.2087, 2.2).
+static uint32_t bright(uint32_t p)
+{
+    uint32_t a = p >> 24, c[3] = { p >> 16 & 255, p >> 8 & 255, p & 255 };
+    if (!a) return 0;
+    for (int i = 0; a < 255 && i < 3; i++) c[i] = (c[i] >= a) ? 255 : (c[i] * 255 + a / 2) / a;
+    float r = s_light[c[0]], g = s_light[c[1]], b = s_light[c[2]];
+    c[0] = value_of(0.6274f * r + 0.3293f * g + 0.0433f * b);
+    c[1] = value_of(0.0691f * r + 0.9195f * g + 0.0114f * b);
+    c[2] = value_of(0.0164f * r + 0.0880f * g + 0.8956f * b);
+    for (int i = 0; a < 255 && i < 3; i++) c[i] = (c[i] * a + 127) / 255;
+    return a << 24 | c[0] << 16 | c[1] << 8 | c[2];
+}
+
+// A drawing has the same pixel many times in a row.
+void boxdisp_bright(uint32_t *into, const uint32_t *from, int32_t count)
+{
+    if (!s_value[STEPS - 1]) fill_tables();
+    uint32_t last = 0, is = 0;
+    for (int32_t i = 0; i < count; i++) {
+        if (from[i] != last) is = bright(last = from[i]);
+        into[i] = is;
+    }
 }
 
 // ----- what is shown -------------------------------------------------------
@@ -752,6 +893,7 @@ int32_t boxdisp_picture(BoxDisplay *d, const BoxPicture *p, const BoxRect *to)
     d->next.stamp = p ? p->stamp : -1;
     d->next.width = p ? p->width : 0;
     d->next.height = p ? p->height : 0;
+    d->next.wide = p && (p->flags & BOX_HDR);
     if (p) d->next.to = *to;
     d->changed = 1;
     // The one asked for before was never sent, so nobody will see it.
@@ -836,7 +978,7 @@ int32_t boxdisp_overlay(BoxDisplay *d, const BoxRect *part, const BoxRect *to)
 }
 
 // `from` is in 1/65536 of a pixel, as the kernel has it.
-static void layer_on(Change *c, const Props *q, uint32_t frame, uint32_t pipe, const BoxRect *from, const BoxRect *to)
+static void layer_on(Change *c, const Props *q, uint32_t frame, uint32_t pipe, const BoxRect *from, const BoxRect *to, int wide)
 {
     set(c, q->frame, frame);
     set(c, q->pipe, pipe);
@@ -848,7 +990,7 @@ static void layer_on(Change *c, const Props *q, uint32_t frame, uint32_t pipe, c
     set(c, q->y, (uint64_t)(int64_t)to->y);
     set(c, q->w, (uint64_t)to->width);
     set(c, q->h, (uint64_t)to->height);
-    set(c, q->encoding, q->bt709);
+    set(c, q->encoding, wide ? q->bt2020 : q->bt709);
     set(c, q->range, q->limited);
 }
 
@@ -876,7 +1018,7 @@ static int send_next(BoxDisplay *d, int lens)
     if (n->frame) {
         BoxRect whole = { 0, 0, (int32_t)n->width << 16, (int32_t)n->height << 16 };
         object(&c, d->layer[PICTURE]);
-        layer_on(&c, &d->props[PICTURE], n->frame, d->pipe, &whole, &n->to);
+        layer_on(&c, &d->props[PICTURE], n->frame, d->pipe, &whole, &n->to, n->wide);
         set(&c, d->props[PICTURE].zpos, 1);
     } else layer_off(&c, d->layer[PICTURE], d->props[PICTURE].frame, d->props[PICTURE].pipe);
     // A layer that is off and stays off is left out, so that a picture without
@@ -885,14 +1027,14 @@ static int send_next(BoxDisplay *d, int lens)
         const Props *q = &d->props[LENS + i];
         if (i >= lens) { layer_off(&c, d->layer[LENS + i], q->frame, q->pipe); continue; }
         object(&c, d->layer[LENS + i]);
-        layer_on(&c, q, n->frame, d->pipe, &n->lensFrom[i], &n->lensTo[i]);
+        layer_on(&c, q, n->frame, d->pipe, &n->lensFrom[i], &n->lensTo[i], n->wide);
         set(&c, q->zpos, (uint64_t)(2 + i));
     }
     if (d->layer[OVERLAY]) {
         if (n->canvas >= 0) {
             BoxRect part = fine(&n->part);
             object(&c, d->layer[OVERLAY]);
-            layer_on(&c, &d->props[OVERLAY], d->canvas[n->canvas].frame, d->pipe, &part, &n->over);
+            layer_on(&c, &d->props[OVERLAY], d->canvas[n->canvas].frame, d->pipe, &part, &n->over, 0);
             set(&c, d->props[OVERLAY].zpos, (uint64_t)(2 + d->lenses));
         } else layer_off(&c, d->layer[OVERLAY], d->props[OVERLAY].frame, d->props[OVERLAY].pipe);
     }

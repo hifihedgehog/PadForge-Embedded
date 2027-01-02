@@ -50,7 +50,8 @@ typedef struct Place {
     int32_t order;    // its place in the order of showing
     uint8_t kept;     // later pictures may build on it: 0, KEPT_SHORT or KEPT_LONG
     uint8_t busy;     // the driver has it
-    uint8_t shown, key, damaged;
+    uint8_t shown, key, damaged, hdr;
+    BoxLight light;
 } Place;
 
 struct Hevc {
@@ -64,11 +65,13 @@ struct Hevc {
     Place places[OUT_BUFFERS];
     uint64_t number, done;       // the last picture that went to the driver, and how many came back
     int failed;                  // pictures in a row that it failed at
+    int deeper;                  // the buffers have so many bits a pixel more than 8
     uint32_t wide, high, keep;   // what the buffers are for, and what they are to be for
     uint32_t newWide, newHigh, newKeep;
     struct v4l2_ctrl_hevc_sps newSps;
     int renew;
 
+    BoxLight light;              // as the last key picture had it
     int began;                   // a picture that needs no other one was there
     int skip;                    // pictures shown before that one build on what never came
     int32_t anchor;              // "prevTid0Pic", which the short numbers of the next ones start from
@@ -251,18 +254,20 @@ static int make_places(BoxDecoder *d)
     e = set_control(d, V4L2_CID_STATELESS_HEVC_SLICE_PARAMS, h->slices, (uint32_t)(sizeof h->slices[0] * h->mostSlices));
     if (e < 0) return e;
     struct v4l2_format f = { .type = V4L2_BUF_TYPE_VIDEO_CAPTURE_MPLANE };
-    f.fmt.pix_mp.pixelformat = V4L2_PIX_FMT_NV12_COL128;
+    uint32_t form = h->newSps.bit_depth_luma_minus8 ? V4L2_PIX_FMT_NV12_10_COL128 : V4L2_PIX_FMT_NV12_COL128;
+    f.fmt.pix_mp.pixelformat = form;
     f.fmt.pix_mp.width = h->newWide;
     f.fmt.pix_mp.height = h->newHigh;
     f.fmt.pix_mp.num_planes = 1;
     e = dec_call(d->fd, VIDIOC_S_FMT, &f);
     if (e < 0) return e;
-    if (f.fmt.pix_mp.pixelformat != V4L2_PIX_FMT_NV12_COL128 || f.fmt.pix_mp.num_planes != 1) return -EPROTONOSUPPORT;
+    if (f.fmt.pix_mp.pixelformat != form || f.fmt.pix_mp.num_planes != 1) return -EPROTONOSUPPORT;
     d->stride = f.fmt.pix_mp.plane_fmt[0].bytesperline;
     d->rows = f.fmt.pix_mp.height;
     h->wide = h->newWide;
     h->high = h->newHigh;
     h->keep = h->newKeep;
+    h->deeper = h->newSps.bit_depth_luma_minus8;
     // Those that later pictures build on, those the caller has and the one that
     // is being made. With less the caller would have to give one back before the
     // next picture can come. One more waits, so that the driver has no gap.
@@ -366,7 +371,7 @@ static int plan_picture(BoxDecoder *d, const HevcSlice *slice, Plan *plan)
         if (count > most) most = count;
     }
     if (wide > MOST_SIDE || high > MOST_SIDE) return -EFBIG;
-    if (!d->outCount || wide != h->wide || high != h->high || most + 1 > h->keep) {
+    if (!d->outCount || wide != h->wide || high != h->high || most + 1 > h->keep || sps->driver.bit_depth_luma_minus8 != h->deeper) {
         if (!plan->fresh) return -EBADMSG;
         h->newWide = wide;
         h->newHigh = high;
@@ -503,6 +508,7 @@ int hevc_feed(BoxDecoder *d, const uint8_t *unit, size_t size, int64_t stamp)
 
     Plan plan;
     HevcSlice slice, last;
+    BoxLight light = { 0 };
     int slices = 0, left = 0, over = 0, shown = 0, type = 0, temporal = 0;
     size_t used = 0, at = 0, length;
     const uint8_t *part;
@@ -514,6 +520,7 @@ int hevc_feed(BoxDecoder *d, const uint8_t *unit, size_t size, int64_t stamp)
             e = is == HEVC_SPS ? hevc_read_sps(&h->sets, part, length) : hevc_read_pps(&h->sets, part, length);
             if (e < 0) return e;
         }
+        if (is == HEVC_MESSAGE && !slices) hevc_read_light(part, length, &light);
         // An end stands behind the last picture of its sequence. Without a slice
         // in front of it here, that was the picture before or one left out.
         if (is == HEVC_END_OF_SEQUENCE || is == HEVC_END_OF_STREAM) {
@@ -557,9 +564,12 @@ int hevc_feed(BoxDecoder *d, const uint8_t *unit, size_t size, int64_t stamp)
         if (p->kept && !plan.stay[i]) p->needed = h->number - 1;
         p->kept = plan.stay[i];
     }
+    // The messages of a key picture hold until the next one (D.3.28).
+    if (plan.key) h->light = light;
     h->places[place] = (Place){ .stamp = stamp, .number = h->number, .width = plan.width, .height = plan.height,
                                 .order = plan.order, .kept = KEPT_SHORT, .busy = 1, .shown = (uint8_t)shown,
-                                .key = (uint8_t)plan.key, .damaged = (uint8_t)plan.missing };
+                                .key = (uint8_t)plan.key, .damaged = (uint8_t)plan.missing,
+                                .hdr = (uint8_t)h->sets.sps[h->sets.pps[plan.pps].sps].hdr, .light = h->light };
     h->began = !over;
     if (plan.key) h->skip = plan.fresh;
     // Pictures that no other one of their own layer needs are no anchor, nor
@@ -590,7 +600,7 @@ int hevc_next(BoxDecoder *d, BoxPicture *p)
         *p = (BoxPicture){
             .index = i, .fd = d->out[i].fd, .width = at->width, .height = at->height,
             .stride = d->stride, .rows = d->rows, .layout = BOX_COLUMNS,
-            .flags = (at->damaged ? BOX_DAMAGED : 0) | (at->key ? BOX_KEY : 0),
+            .flags = (at->damaged ? BOX_DAMAGED : 0) | (at->key ? BOX_KEY : 0) | (h->deeper ? BOX_TEN_BITS : 0) | (at->hdr ? BOX_HDR : 0),
             .stamp = at->stamp,
         };
         return 1;
@@ -599,4 +609,11 @@ int hevc_next(BoxDecoder *d, BoxPicture *p)
     h->renew = 0;
     int e = make_places(d);
     return e < 0 ? e : 2;
+}
+
+int hevc_light(BoxDecoder *d, int index, BoxLight *light)
+{
+    if (index < 0 || index >= d->outCount) return -EINVAL;
+    *light = d->hevc->places[index].light;
+    return 0;
 }

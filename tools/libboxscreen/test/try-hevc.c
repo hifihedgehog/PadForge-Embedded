@@ -47,6 +47,7 @@ static int s_line[REQUESTS], s_sent;            // those with the driver, the ol
 static struct { int state, forgotten, spoiled; uint64_t time; } s_out[OUT_BUFFERS];
 static int s_waiting[OUT_BUFFERS], s_waits;     // buffers without a request, the oldest first
 static uint32_t s_wide, s_high, s_inBusy;
+static int s_deeper;                            // the bits a pixel of the buffers, more than 8
 static int s_runs;                              // the side of the driver that takes the stream
 static uint32_t s_room;                         // the size of the pictures since it runs
 static uint32_t s_list;                         // the slices that the kernel has room for
@@ -94,7 +95,8 @@ static void check_sets(const struct v4l2_ctrl_hevc_sps *s, const struct v4l2_ctr
     int inner = 2 + s->log2_min_luma_transform_block_size_minus2;
     int largest = inner + s->log2_diff_max_min_luma_transform_block_size;
     int wide = s->pic_width_in_luma_samples, high = s->pic_height_in_luma_samples;
-    RULE(s->chroma_format_idc == 1 && !s->bit_depth_luma_minus8 && !s->bit_depth_chroma_minus8);
+    int deeper = s->bit_depth_luma_minus8;
+    RULE(s->chroma_format_idc == 1 && (!deeper || deeper == 2) && s->bit_depth_chroma_minus8 == deeper);
     RULE(wide && high && wide <= MOST_SIDE && high <= MOST_SIDE && !((wide | high) & ((1 << least) - 1)));
     RULE(block >= 4 && block <= 6 && inner < least && largest <= 5 && largest <= block);
     RULE(s->max_transform_hierarchy_depth_inter <= block - inner && s->max_transform_hierarchy_depth_intra <= block - inner);
@@ -104,7 +106,7 @@ static void check_sets(const struct v4l2_ctrl_hevc_sps *s, const struct v4l2_ctr
     if (s->flags & V4L2_HEVC_SPS_FLAG_PCM_ENABLED) {
         int small = 3 + s->log2_min_pcm_luma_coding_block_size_minus3;
         int large = small + s->log2_diff_max_min_pcm_luma_coding_block_size;
-        RULE(s->pcm_sample_bit_depth_luma_minus1 < 8 && s->pcm_sample_bit_depth_chroma_minus1 < 8);
+        RULE(s->pcm_sample_bit_depth_luma_minus1 < 8 + deeper && s->pcm_sample_bit_depth_chroma_minus1 < 8 + deeper);
         RULE(small >= (least < 5 ? least : 5) && large <= (block < 5 ? block : 5));
     }
     if (p->flags & V4L2_HEVC_PPS_FLAG_TILES_ENABLED)
@@ -120,7 +122,7 @@ static void check(const Request *r)
     RULE((r->has & needed) == needed);
     check_sets(sps, &r->pps);
     RULE(!(sps->flags & V4L2_HEVC_SPS_FLAG_SCALING_LIST_ENABLED) == !(r->has & HAS_LISTS));
-    RULE(sps->pic_width_in_luma_samples <= s_wide && sps->pic_height_in_luma_samples <= s_high);
+    RULE(sps->pic_width_in_luma_samples <= s_wide && sps->pic_height_in_luma_samples <= s_high && sps->bit_depth_luma_minus8 == s_deeper);
 
     // Each picture that this one names is in a buffer, and not in its own.
     RULE(c->num_active_dpb_entries < V4L2_HEVC_DPB_ENTRIES_NUM_MAX);
@@ -156,7 +158,7 @@ static void check(const Request *r)
         end = s->bit_size / 8;
         RULE(s->slice_type <= V4L2_HEVC_SLICE_TYPE_I && s->five_minus_max_num_merge_cand <= 4);
         int light = 26 + r->pps.init_qp_minus26 + s->slice_qp_delta;
-        RULE(light >= 0 && light <= 51);
+        RULE(light >= -6 * sps->bit_depth_luma_minus8 && light <= 51);
         int lists = s->slice_type == V4L2_HEVC_SLICE_TYPE_I ? 0 : s->slice_type == V4L2_HEVC_SLICE_TYPE_P ? 1 : 2;
         for (int list = 0; list < lists; list++) {
             int count = (list ? s->num_ref_idx_l1_active_minus1 : s->num_ref_idx_l0_active_minus1) + 1;
@@ -240,12 +242,16 @@ static int choose_form(struct v4l2_format *f)
 {
     struct v4l2_pix_format_mplane *p = &f->fmt.pix_mp;
     RULE(!s_decoder->outCount && !s_sent);
-    // It offers the forms that fit the set (pixelformat_from_sps).
+    // It offers the forms that fit the set (pixelformat_from_sps), and with 10
+    // bits a column of 128 bytes is 96 pixels wide.
     RULE(s_sps.pic_width_in_luma_samples == p->width && s_sps.pic_height_in_luma_samples == p->height);
-    s_wide = p->width = (p->width + 127) & ~127u;
+    s_deeper = s_sps.bit_depth_luma_minus8;
+    RULE(p->pixelformat == (s_deeper ? V4L2_PIX_FMT_NV12_10_COL128 : V4L2_PIX_FMT_NV12_COL128));
+    uint32_t column = s_deeper ? 96 : 128;
+    s_wide = p->width = (p->width + column - 1) / column * column;
     s_high = p->height = (p->height + 15) & ~15u;
     p->plane_fmt[0].bytesperline = p->height * 3 / 2;
-    p->plane_fmt[0].sizeimage = p->plane_fmt[0].bytesperline * p->width;
+    p->plane_fmt[0].sizeimage = p->plane_fmt[0].bytesperline * (p->width / column * 128);
     return 0;
 }
 
@@ -484,6 +490,7 @@ static int take_all(void)
         RULE(p.index >= 0 && p.index < s_decoder->outCount && p.width && p.height && p.width <= s_wide && p.height <= s_high);
         for (int i = 0; i < s_holds; i++) RULE(s_held[i] != p.index);
         RULE(!s_out[p.index].spoiled || (p.flags & BOX_DAMAGED));
+        RULE(!(p.flags & BOX_TEN_BITS) == !s_deeper);
         RULE(s_failed <= MOST_FAILED && !s_turned);
         s_held[s_holds++] = p.index;
         let_go(s_greedy ? WANTED : (int)chance(WANTED + 1));

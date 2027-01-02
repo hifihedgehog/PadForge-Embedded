@@ -9,7 +9,7 @@
 //   order. The EQ line's words, hint and icon, its switch, which lights
 //   the icon and lets the line open only while on, and Preamp (DeviceSlot
 //   Config.cs 448-456), typed, slid, held to -30 to 12 and reset to 0.
-// - Add Band adds rows of PadForge's defaults (MirrorDsp.cs 263-267),
+// - Add Band adds rows of PadForge's defaults (PadForge.Engine/Sound/EqBand.cs),
 //   which the box encodes into AudioEqBands (EqBandCodec). A row's boxes
 //   write as they lose the focus, held by the band's setters
 //   (PadViewModel.AudioDsp.cs 331-357) and shown as floats in "0.##" and
@@ -23,9 +23,10 @@
 //   raises on the curve, since cdp.py's mouse sends no wheel. A press away
 //   from every handle leaves the focus where it was, and a press on one
 //   takes it (270-281).
-// - Import from Clipboard with a profile, with blank text and with a
-//   Graphic EQ profile, and Import from File with a ParametricEQ.txt the
-//   script hands the page's file picker, each with the box's words under
+// - Import from Clipboard with a profile, with blank text, with a text
+//   that names no filter and with the curve of a GraphicEQ.txt, and Import
+//   from File with a ParametricEQ.txt the script hands the page's file
+//   picker, each with the box's words under
 //   the buttons (PadViewModel.AudioDsp.cs 130-232). The browser keeps the
 //   computer's clipboard from the page, so Import from Clipboard opens a
 //   window that takes the paste, whose Import needs a text and whose Cancel
@@ -62,8 +63,7 @@
         cancel: "Cancel", // 63
         fromClip: "Import from Clipboard", // 5465
         fromFile: "Import from File" + String.fromCharCode(0x2026), // 5467
-        noFilters: "No filter lines in that profile. AutoEq" + String.fromCharCode(0x2019) + "s Graphic Eq export " +
-            "cannot be read here. Download the Custom Parametric Eq one instead. The current EQ is unchanged.", // 5473
+        noFilters: "No filter lines in that profile. The current EQ is unchanged.", // 5849 at 18ff1ff16
         ok: "Imported {0} bands with a {1} dB preamp from {2}.", // 5471, {1:0.#} filled by the run
         clipLabel: "the clipboard", // 5476
         resetEq: "Reset Parametric EQ", // 5482
@@ -74,7 +74,8 @@
     var PROFILE = "Preamp: -6.2 dB\nFilter 1: ON LSC Fc 105 Hz Gain 5.5 dB Q 0.70\n" +
         "Filter 2: ON PK Fc 1050 Hz Gain -3.5 dB Q 1.20\nFilter 3: OFF HSC Fc 10000 Hz Gain 2.0 dB Q 0.70\n";
     var FILE_PROFILE = "Preamp: -3.1 dB\nFilter 1: ON PK Fc 31 Hz Gain 4.0 dB Q 0.50\nFilter 2: ON HSC Fc 8000 Hz Gain -2.5 dB Q 0.71\n";
-    var GRAPHIC = "GraphicEQ: 20 -1.0; 21 -1.1; 22 -1.2\n";
+    // The example of Equalizer APO's reference, which PadForge's AutoEqProfileTests read too.
+    var GRAPHIC = "GraphicEQ: 25 6; 40 4.5; 63 3; 100 1.5; 160 0; 250 0; 400 0; 630 0; 1000 0; 1600 0; 2500 0; 4000 0; 6300 1.5; 10000 3; 16000 3\n";
 
     function list(v) { return Array.isArray(v) ? v : []; }
     function rec(l, check) { out.records.push({ line: l, check: check }); }
@@ -372,6 +373,25 @@
         host.style.width = "";
         await B.waitFor(function () { return Math.round(curve().getBoundingClientRect().width) === Math.round(cr.width) && all(curve(), "text.eq-label").length === 14; }, 5000, "the curve at its own width again");
         cv = curve();
+        // A dark look has a veil, light lines and white rings there. On a light
+        // one they are in the theme's own colors (EqCurveControl.Look).
+        var looks = M.root().Main.Settings, look = looks.SelectedThemeIndex, parts = [["rect.eq-ground", "fill", "--SteelFieldBrush"], ["line.eq-grid", "stroke", "--SteelMarkBrush"],
+            ["line.eq-zero", "stroke", "--TextFillColorTertiaryBrush"], ["circle.eq-handle", "stroke", "--TextFillColorPrimaryBrush"]];
+        function inks() { return parts.map(function (p) { return getComputedStyle(curve().querySelector(p[0]))[p[1]]; }).join(" "); }
+        async function wears(index, theme) {
+            M.set(looks, "SelectedThemeIndex", index);
+            await B.waitFor(function () { return document.documentElement.getAttribute("data-theme") === theme; }, 10000, "the " + theme + " look");
+        }
+        var onDark = inks();
+        await wears(1, "Light");
+        try {
+            var probe = host.appendChild(document.createElement("i"));
+            var own = parts.map(function (p) { probe.style.color = "var(" + p[2] + ")"; return getComputedStyle(probe).color; }).join(" ");
+            probe.remove();
+            if (inks() !== own) throw new Error("on a light look the curve has " + inks() + " and not " + own);
+            if (window.cdpShot) await window.cdpShot(JSON.stringify({ name: "light" }));
+        } finally { await wears(look, "Dark"); }
+        if (inks() !== onDark || !/^rgba\(0, 0, 0, 0\.1[89]\d*\) rgba\(200, 200, 200, 0\.2\d*\) rgba\(200, 200, 200, 0\.4\d*\) rgb\(255, 255, 255\)$/.test(onDark)) throw new Error("on a dark look the curve has " + onDark);
         // A press away from every handle leaves the focus where it was.
         document.activeElement && document.activeElement.blur && document.activeElement.blur();
         await B.mouse("mouseMoved", cr.left + 4, cr.top + 4, 0);
@@ -426,12 +446,26 @@
             "the clipboard's preamp and bands");
         await B.waitFor(function () { return rows().length === 3 && pBox.value === "-6.2"; }, 3000, "three rows and the preamp's box at -6.2");
         await pasted("   ", W.cancel, true);
-        await pasted(GRAPHIC, W.doImport);
-        await statusIs(W.noFilters, "the Graphic EQ's words");
+        await pasted("Preamp: -6.2 dB\n", W.doImport);
+        await statusIs(W.noFilters, "the words for a text without a filter");
         await bandsAre([[true, "LowShelf", 105, 5.5, 0.7], [true, "Peaking", 1050, -3.5, 1.2], [false, "HighShelf", 10000, 2, 0.7]], "the bands kept");
+        // The curve becomes peaks that sound like it (EqFit.cs), at most 31.
+        // How close they come is for AutoEqProfileTests.
+        await pasted(GRAPHIC, W.doImport);
+        await B.waitFor(function () { return list(P().EqBands).length > 3 && rows().length === list(P().EqBands).length; }, 6000, "a row for each band of the curve");
+        var fitted = bandsOf().split("|"), fit = fitted.length, level = C().AudioEqPreampDb;
+        if (fit > 31 || !fitted.every(function (b) { return /^true,Peaking,/.test(b); })) throw new Error("the curve became " + bandsOf());
+        if (handles().length !== fit) throw new Error("the curve's " + fit + " bands have " + handles().length + " handles");
+        var said = new RegExp("^" + W.ok.replace(/[.]/g, "[.]").replace("{0}", String(fit)).replace("{1}", "(-?[0-9.]+)").replace("{2}", W.clipLabel) + "$").exec(P().EqImportStatus);
+        if (!said || Math.abs(Number(said[1]) - level) > 0.051) throw new Error("the curve's words read " + P().EqImportStatus + " with a preamp of " + level);
+        await statusIs(said[0], "the curve's words");
+        await pasted(PROFILE, W.doImport);
+        await bandsAre([[true, "LowShelf", 105, 5.5, 0.7], [true, "Peaking", 1050, -3.5, 1.2], [false, "HighShelf", 10000, 2, 0.7]], "the parametric profile once more");
+        out.notes.push("the curve became " + fit + " bands with a preamp of " + level);
         rec(13316, "Import from Clipboard opens a window that takes the paste: a parametric profile replaces the bands with "
             + "its three and sets the preamp to -6.2, with the words that say so under the buttons, blank text cannot be "
-            + "imported, and a Graphic EQ profile leaves the bands alone with its own words. Read on a fresh connection");
+            + "imported, a text without a filter leaves the bands alone with its own words, and the curve of a graphic "
+            + "equalizer becomes peaks, each with its row and its handle. Read on a fresh connection");
 
         // -- Import from File --
         B.step("Import from File");

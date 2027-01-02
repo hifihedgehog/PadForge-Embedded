@@ -1,3 +1,7 @@
+[pi4]
+# 4K at 60 Hz at the first HDMI socket (tools/box-install/install.sh, step 6)
+hdmi_enable_4kp60=1
+
 [all]
 # The USB-C port as a USB device port (tools/box-install/install.sh, step 6)
 dtoverlay=dwc2,dr_mode=peripheral

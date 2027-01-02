@@ -2,7 +2,7 @@
 // PadForge, and it hears them through a loopback capture of the default
 // playback device: Audio Rumble, its trigger motors and the audio modes of
 // the light bar (AudioBassDetector.cs 573-728), and the mirror
-// (AudioPassthroughService.cs 510-600, HapticToneService.cs 1590-1603,
+// (AudioPassthroughService.cs 511-601, HapticToneService.cs 1590-1603,
 // WiiSpeakerService.cs 513-527). The box's games run on the computer it plugs
 // into, whose sound comes over the cable to the sound card of a presented
 // controller. HIDMaestro hands that out as the computer sends it

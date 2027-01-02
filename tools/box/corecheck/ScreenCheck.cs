@@ -41,6 +41,8 @@ using System.Diagnostics;
 using System.Globalization;
 using System.Runtime.InteropServices;
 using BoxModel;
+using NAudio.CoreAudioApi;
+using NAudio.Wave;
 using PadForge.Services;
 
 static partial class ScreenCheck
@@ -94,18 +96,27 @@ static partial class ScreenCheck
         const int own = ScreenLib.Preferred, half = ScreenLib.Interlaced;
         var monitor = new[] { M(1920, 1080, 60, own), M(1920, 1080, 59.94), M(1280, 720, 60) };
         Is("a monitor's own mode", First(monitor), "1920x1080@60000");
-        Is("a fast monitor at a stream's rate", First(new[] { M(1920, 1080, 144, own), M(1920, 1080, 60), M(1920, 1080, 120) }), "1920x1080@60000");
+        Is("a fast monitor at its highest multiple of 60", First(new[] { M(1920, 1080, 144, own), M(1920, 1080, 60), M(1920, 1080, 120) }), "1920x1080@120000");
+        Is("one of 240 Hz", First(new[] { M(1920, 1080, 60, own), M(1920, 1080, 239.76), M(1920, 1080, 239.98), M(1920, 1080, 120) }), "1920x1080@239980");
+        Is("one of 1440p", First(new[] { M(2560, 1440, 59.951, own), M(2560, 1440, 143.999), M(2560, 1440, 119.998), M(1920, 1080, 120) }), "2560x1440@119998");
+        Is("one that has no other multiple of 60", First(new[] { M(2560, 1440, 165, own), M(2560, 1440, 100), M(2560, 1440, 59.951) }), "2560x1440@59951");
+        Is("one that has none at all", First(new[] { M(2560, 1440, 75, own), M(2560, 1440, 144), M(1920, 1080, 120) }), "2560x1440@75000");
+        Is("a wide one", First(new[] { M(3440, 1440, 59.973, own), M(3440, 1440, 99.982), M(1920, 1080, 60) }), "3440x1440@59973");
+        Is("one with more pixels than a stream", First(new[] { M(5120, 2880, 60, own), M(2560, 1440, 60), M(1920, 1080, 60) }), "1920x1080@60000");
         Is("a monitor of 1920x1200", First(new[] { M(1920, 1200, 59.95, own), M(1920, 1080, 60) }), "1920x1200@59950");
         Is("a small TV", First(new[] { M(1366, 768, 59.79, own), M(1280, 720, 60) }), "1366x768@59790");
         var large = new[] { M(3840, 2160, 60, own), M(3840, 2160, 30), M(1920, 1080, 60), M(1920, 1080, 59.94), M(1920, 1080, 120) };
-        Is("a 4K TV", First(large), "1920x1080@60000");
+        Is("a 4K TV", First(large), "3840x2160@60000");
+        Is("a 4K TV's 60 Hz comes before its 59.94", First(new[] { M(3840, 2160, 59.94, own), M(3840, 2160, 60), M(3840, 2160, 50) }), "3840x2160@60000");
+        Is("a 4K TV at 50 Hz", First(new[] { M(3840, 2160, 50, own), M(3840, 2160, 30), M(1920, 1080, 60) }), "3840x2160@50000");
+        Is("a 4K TV at a socket that gives it 30 Hz", First(new[] { M(3840, 2160, 30, own), M(1920, 1080, 60), M(1920, 1080, 120) }), "1920x1080@120000");
         Is("a 4K TV as the user picked it", First(large, new ScreenWish { Width = 3840, Height = 2160, MilliHertz = 30_000 }), "3840x2160@30000");
         Is("120 Hz as the user picked it", First(large, new ScreenWish { Width = 1920, Height = 1080, MilliHertz = 120_000 }), "1920x1080@120000");
         Is("a pick that this display lacks", First(monitor, new ScreenWish { Width = 2560, Height = 1440, MilliHertz = 60_000 }), "1920x1080@60000");
         Is("a TV whose own mode is interlaced", First(new[] { M(1920, 1080, 60, own | half), M(1280, 720, 60), M(720, 480, 59.94) }), "1280x720@60000");
         Is("a display that names no own mode", First(new[] { M(1024, 768, 60), M(800, 600, 60) }), "1024x768@60000");
         Is("a display that names no mode", First(Array.Empty<ScreenLib.Mode>()), "none");
-        Is("every other mode is tried after it", string.Join(' ', BoxScreen.InOrder(large, new ScreenWish())), "2 0 3 4");
+        Is("every other mode is tried after it", string.Join(' ', BoxScreen.InOrder(large, new ScreenWish())), "0 4 2 3");
 
         string At(ScreenLib.Rect r) => r.X + "," + r.Y + " " + r.Width + "x" + r.Height;
         Is("the same size", At(BoxScreen.Fit(1920, 1080, 1920, 1080)), "0,0 1920x1080");
@@ -121,6 +132,41 @@ static partial class ScreenCheck
         Is("a display without a name", BoxScreen.NameIn(new byte[128]), "");
         Is("a description cut short", BoxScreen.NameIn(new byte[60]), "");
 
+        // An extension of a description with these blocks (CTA-861: an extended
+        // block is 7 with its length, then its kind).
+        byte[] Blocks(params byte[][] blocks)
+        {
+            var all = new byte[256];
+            all[128] = 2;
+            int at = 132;
+            foreach (var block in blocks)
+            {
+                block.CopyTo(all, at);
+                at += block.Length;
+            }
+            all[130] = (byte)(at - 128);
+            return all;
+        }
+        byte[] pq = [0xE3, 6, 0x05, 1], hlg = [0xE3, 6, 0x09, 1], wide = [0xE3, 5, 0xC0, 0], narrow = [0xE3, 5, 0x03, 0], sound = [0x23, 9, 7, 7];
+        Is("HDR in PQ with BT.2020", BoxScreen.ShowsHdr(Blocks(sound, wide, pq)), true);
+        Is("one without that transfer", BoxScreen.ShowsHdr(Blocks(hlg, wide)), false);
+        Is("one without those colors", BoxScreen.ShowsHdr(Blocks(pq, narrow)) || BoxScreen.ShowsHdr(Blocks(pq)), false);
+        var cut = Blocks(wide, pq);
+        cut[130] = 11;
+        Is("one whose block goes past the end", BoxScreen.ShowsHdr(cut), false);
+        Is("a display that says nothing of it", BoxScreen.ShowsHdr(new byte[128]) || BoxScreen.ShowsHdr(new byte[256]) || BoxScreen.ShowsHdr([]), false);
+
+        // The kernel's numbers for the places (asound.h, SNDRV_CHMAP_).
+        string Places(int channels, params uint[] map) => AlsaOutput.Places(map.Length == 0 ? null : map, channels) is { } places ? string.Join(' ', places) : "none";
+        Is("stereo", Places(2), "0 1");
+        Is("a card that does not say has the back before the center", Places(6) + ", " + Places(8, 0, 0, 0, 0, 0, 0, 0, 0), "0 1 4 5 2 3, 0 1 4 5 2 3 6 7");
+        Is("5.1 at an HDMI socket", Places(6, 3, 4, 8, 7, 5, 6, 0, 0), "0 1 3 2 4 5");
+        Is("7.1 there", Places(8, 3, 4, 8, 7, 5, 6, 14, 15), "0 1 3 2 6 7 4 5");
+        Is("a set of 5.1 has no place for 7.1", Places(8, 3, 4, 8, 7, 5, 6, 0, 0), "none");
+        Is("a card that says", Places(6, 3, 4, 7, 8, 9, 10) + ", " + Places(8, 3, 4, 5, 6, 7, 8, 9, 10), "0 1 2 3 4 5, 0 1 4 5 2 3 6 7");
+        Is("one without the low channel, and one without the center", Places(6, 3, 4, 0, 7, 5, 6) + ", " + Places(6, 3, 4, 8, 0, 5, 6), "0 1 3 -1 4 5, none");
+        Is("the most channels of a card", string.Join(' ', new[] { (2, 2), (2, 6), (2, 8), (4, 4), (2, 7), (8, 8), (10, 18) }.Select(takes => AlsaEndpoints.MostOf(takes))), "2 6 8 2 6 8 2");
+
         Is("the first socket's sound card", string.Join(' ', ScreenSound.CardsOf("HDMI-1")), "vc4hdmi0 vc4hdmi");
         Is("the second socket's", string.Join(' ', ScreenSound.CardsOf("HDMI-2")), "vc4hdmi1");
         Is("no card of that kind", ScreenSound.CardsOf("DSI-1").Length + ScreenSound.CardsOf(null).Length, 0);
@@ -130,13 +176,18 @@ static partial class ScreenCheck
         Is("one for four refreshes at 120 Hz", BoxScreen.IsGap(33_333, 16_667, 120_000), true);
         Is("one for two refreshes from 50 a second", BoxScreen.IsGap(33_333, 20_000, 60_000), false);
 
-        string Asked(double hertz) => LinkPlay.Rate(new ScreenDisplay { MilliHertz = (int)Math.Round(hertz * 1000) }).ToString("0.###", CultureInfo.InvariantCulture);
-        Is("pictures a second for displays of 24 to 240 Hz", string.Join(' ', new[] { 24, 50, 59.94, 60, 75, 85, 100, 119.88, 120, 144, 165, 240 }.Select(Asked)),
-            "24 50 59.94 60 75 42.5 50 59.94 60 72 55 60");
-        Is("pictures a second without a display", LinkPlay.Rate(null), 60.0);
-        Is("the room on a 4K display", LinkPlay.Room(new ScreenDisplay { Width = 3840, Height = 2160 }), (1920, 1080));
-        Is("the room on a display of 1920x1200", LinkPlay.Room(new ScreenDisplay { Width = 1920, Height = 1200 }), (1920, 1080));
-        Is("the room on a small TV", LinkPlay.Room(new ScreenDisplay { Width = 1366, Height = 768 }), (1366, 768));
+        string Asked(ScreenCodec codec, int most) => string.Join(' ', new[] { 24, 50, 59.94, 60, 75, 85, 100, 119.88, 120.05, 144, 165, 240 }.Select(hertz =>
+            LinkPlay.Rate(new ScreenDisplay { Width = 1920, Height = 1080, MilliHertz = (int)Math.Round(hertz * 1000) }, codec, most).ToString("0.###", CultureInfo.InvariantCulture)));
+        Is("pictures a second in HEVC for displays of 24 to 240 Hz", Asked(ScreenCodec.Hevc, 0), "24 50 59.94 60 75 85 100 119.88 120.05 144 165 240");
+        Is("from a PC that gives 240", Asked(ScreenCodec.Hevc, 240), "24 50 59.94 60 75 85 100 119.88 120.05 144 165 240");
+        Is("from a PC that gives 120", Asked(ScreenCodec.Hevc, 120), "24 50 59.94 60 75 85 100 119.88 120.05 72 82.5 120");
+        Is("in H.264", Asked(ScreenCodec.H264, 240), "24 50 59.94 60 75 42.5 50 59.94 60.025 72 55 60");
+        Is("pictures a second without a display", LinkPlay.Rate(null, ScreenCodec.Hevc, 0), 60.0);
+        string Rooms(int width, int height) => string.Join(' ', new[] { ScreenCodec.Hevc, ScreenCodec.H264 }.Select(codec => LinkPlay.Room(new ScreenDisplay { Width = width, Height = height }, codec)));
+        Is("the room on a 4K display, in HEVC and H.264", Rooms(3840, 2160), "(3840, 2160) (1920, 1080)");
+        Is("the room on a larger one", Rooms(5120, 2880), "(4096, 2160) (1920, 1080)");
+        Is("the room on a display of 1920x1200", Rooms(1920, 1200), "(1920, 1200) (1920, 1080)");
+        Is("the room on a small TV", Rooms(1366, 768), "(1366, 768) (1366, 768)");
 
         int Tries(ScreenCodec codec, params ScreenCodec[] board)
         {

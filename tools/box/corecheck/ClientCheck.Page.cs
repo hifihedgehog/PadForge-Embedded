@@ -5,6 +5,7 @@
 using System.ComponentModel;
 using BoxModel;
 using PadForge.Engine.RemoteLink;
+using PadForge.Services.RemotePlay.Watch;
 
 static partial class ClientCheck
 {
@@ -59,6 +60,8 @@ static partial class ClientCheck
             ThePcs(box, page, olds.FingerprintHex);
             TheOrders(box, page, pc);
             TheSwitch(box, page, pc);
+            TheSizes(box, page);
+            ThePageSounds(box, page);
         }
         Console.WriteLine(s_failed == 0 ? "RESULT all of it holds" : $"RESULT {s_failed} failed");
         return s_failed == 0 ? 0 : 1;
@@ -231,4 +234,96 @@ static partial class ClientCheck
         page.Look();
         Is("the later one counts", page.UsesDisplay && box.Client.Uses);
     }
+
+    /// <summary>The display's size and rate, as the page picks them.</summary>
+    static void TheSizes(Box box, RemotePlayRoot page)
+    {
+        string Says()
+        {
+            page.Look();
+            return page.Mode + " of " + string.Join(" | ", page.Modes);
+        }
+        void Has(params ScreenMode[] modes) => box.Screen.Offer = new ScreenOffer { Modes = modes };
+        Comes("the display is opened", () => box.Screen.Runs && !box.Screen.Closed);
+        Is("nothing to pick from while no display is there", Says() == "0 of " && !page.HasModes);
+        Has(new(1920, 1080, 120_000), new(3840, 2160, 30_000), new(1920, 1080, 59_940));
+        Is("the display's own choice stands first, then all of them", Says(), "0 of Automatic, 1920 x 1080, 120 Hz | 3840 x 2160, 30 Hz | 1920 x 1080, 120 Hz | 1920 x 1080, 59.94 Hz");
+        Is("and there is a list", page.HasModes);
+        page.Mode = 3;
+        Is("a pick stays where the user put it", page.Mode == 3 && Says().StartsWith("3 of "));
+        Comes("the display is asked for it", () => box.Screen.Wish is { Width: 1920, Height: 1080, MilliHertz: 59_940 });
+        Comes("the file keeps it", () => box.FileSays.Contains("\"Width\":1920,\"Height\":1080,\"MilliHertz\":59940"));
+        Comes("and the page reads it there", () => Says().StartsWith("3 of ") && box.Client.Modes.Picked == new ScreenMode(1920, 1080, 59_940));
+        Has(new(1920, 1080, 60_000), new(1280, 720, 60_000));
+        Is("a display without that rate shows the nearest", Says(), "1 of Automatic, 1920 x 1080, 60 Hz | 1920 x 1080, 60 Hz | 1280 x 720, 60 Hz");
+        Has(new ScreenMode(1280, 720, 60_000));
+        Is("one without that size its own", Says(), "0 of Automatic, 1280 x 720, 60 Hz | 1280 x 720, 60 Hz");
+        page.Mode = 9;
+        Is("there is no ninth one", page.Mode == 0 && Says().StartsWith("0 of "));
+        box.Settings.Try(new ScreenWish { Width = 1920, Height = 1080, MilliHertz = 50_000 });
+        box.WakesIt();
+        Comes("another mode is tried on the display's own page", () => box.Screen.Wish is { MilliHertz: 50_000 });
+        page.Mode = 1;
+        Comes("another pick takes its place", () => box.Client.Modes.Picked == new ScreenMode(1280, 720, 60_000));
+        Comes("and the trial is over", () => box.Screen.Wish is { Width: 1280, Height: 720, MilliHertz: 60_000 } && !box.Settings.Tries);
+        page.Mode = 0;
+        Comes("and Automatic ends it", () => box.Client.Modes.Picked == default && box.Screen.Wish is { Width: 0, Height: 0, MilliHertz: 0 } && Says().StartsWith("0 of "));
+        Comes("in the file too", () => !box.FileSays.Contains("Width"));
+        box.Screen.Offer = ScreenOffer.None;
+        Is("no list without a display", Says() == "0 of " && !page.HasModes);
+    }
+
+    /// <summary>HDR, and what a PC is heard on.</summary>
+    static void ThePageSounds(Box box, RemotePlayRoot page)
+    {
+        void Shows(string what, Func<bool> so) => Comes(what, () => { page.Look(); return so(); });
+        Is("no HDR without a display", !page.HasHdr && page.UsesHdr);
+        box.Screen.Plug(s_tv with { Hdr = true, Turn = 40 });
+        Shows("a display with HDR has the switch", () => page.HasHdr && page.UsesHdr);
+        page.UsesHdr = false;
+        page.Look();
+        Is("it stays where the user put it", !page.UsesHdr);
+        Shows("the display's thread takes it, and the file", () => !page.UsesHdr && !box.Client.UsesHdr && box.FileSays.Contains("\"Hdr\":false"));
+        page.UsesHdr = true;
+        Shows("and on again", () => page.UsesHdr && box.Client.UsesHdr && !box.FileSays.Contains("Hdr"));
+
+        string Outputs()
+        {
+            page.Look();
+            return page.Output + " of " + string.Join(" | ", page.Outputs);
+        }
+        Is("without a sound card there is the box's own choice", Outputs(), "0 of Automatic");
+        box.Cards = [("tv", "TV"), ("usb", "Headphones")];
+        Is("then each card", Outputs(), "0 of Automatic | TV | Headphones");
+        page.Output = 2;
+        Is("a pick stays", Outputs(), "2 of Automatic | TV | Headphones");
+        Comes("and the sound goes there", () => box.Speaker.Picked, "usb, 0");
+        page.Channels = 2;
+        Comes("with the channels that are picked", () => box.Speaker.Picked, "usb, 6");
+        Shows("the file keeps both", () => page is { Output: 2, Channels: 2 } && box.FileSays.Contains("\"Output\":\"usb\",\"Channels\":6"));
+        box.Cards = [("tv", "TV")];
+        Is("a card that is unplugged stays the one", Outputs(), "2 of Automatic | TV | (Unavailable Device)");
+        page.Output = 9;
+        page.Channels = -1;
+        Is("there is no such place", page is { Output: 2, Channels: 2 });
+        page.Output = 0;
+        page.Channels = 0;
+        Comes("and the box's own choice again", () => box.Speaker.Picked, "the display's own, 0");
+        Shows("in the file too", () => page is { Output: 0, Channels: 0 } && !box.FileSays.Contains("Output") && !box.FileSays.Contains("Channels") && Outputs() == "0 of Automatic | TV");
+
+        // Each output keeps how the user wants to hear it.
+        var one = new ScreenOutput("check one", "Earbuds", 2);
+        box.Speaker.Turn(one);
+        Shows("the output that plays has settings", () => page.Sound is { Title: "Settings for Earbuds", IsKnown: true, IsStereo: true });
+        page.Sound.Shape.CrossfeedLevel = 2;
+        Is("a pick is that output's", WatchOutputs.Shared.ShapeOf("check one").CrossfeedLevel, 2);
+        box.Speaker.Turn(new ScreenOutput("check two", "Receiver", 8));
+        Shows("another has its own", () => page.Sound is { Title: "Settings for Receiver", IsStereo: false, Shape.CrossfeedLevel: 0 });
+        box.Speaker.Turn(one);
+        Shows("and the first still has what was picked", () => page.Sound is { Title: "Settings for Earbuds", Shape.CrossfeedLevel: 2 });
+        WatchOutputs.Shared.Keep("check one", "Earbuds", new PadForge.Engine.Sound.SoundShape { CrossfeedLevel = 1 });
+        Is("a pick on the display's own page comes here", page.Sound.Shape.CrossfeedLevel, 1);
+    }
+
+    static void Is(string what, int got, int wanted) => Is(what, got.ToString(), wanted.ToString());
 }

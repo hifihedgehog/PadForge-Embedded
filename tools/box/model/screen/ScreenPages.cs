@@ -122,13 +122,18 @@ internal readonly record struct ScreenPc(string Fingerprint, string Name, bool C
 
 /// <summary>A display of the PC that is watched, by Windows' name for
 /// it.</summary>
-internal readonly record struct ScreenMonitor(string Id, int Width, int Height);
+/// <param name="Main">Windows' main display.</param>
+/// <param name="Rate">What it shows a second, or 0 when the PC does not say
+/// so.</param>
+internal readonly record struct ScreenMonitor(string Id, int Width, int Height, bool Main = false, int Rate = 0);
 
 /// <summary>What was picked for a picture, in the PC's own words for it. The box
 /// keeps it for each PC (ScreenKept.Views). While a picture plays, the PC's copy
 /// counts (RemotePlayData.cs).</summary>
 internal sealed record ScreenView
 {
+    /// <summary>With <see cref="Custom"/> it is "best", which a PC that knows no
+    /// Custom takes in its place.</summary>
     public string Quality { get; init; } = "balanced";
     // The file leaves out what is the kind's own nothing, and off is no such
     // thing here.
@@ -138,6 +143,18 @@ internal sealed record ScreenView
     public string Display { get; init; } = "";
     /// <summary>The pointer's size, 1 to 5.</summary>
     public double Pointer { get; init; } = 1;
+    /// <summary>The four below count. Another quality leaves them as they are,
+    /// for the next time.</summary>
+    public bool Custom { get; init; }
+    /// <summary>The shorter side of the picture, or 0 for
+    /// automatic.</summary>
+    public int Lines { get; init; }
+    /// <summary>Pictures a second, or 0.</summary>
+    public int Frames { get; init; }
+    /// <summary>Thousands of bits a second, or 0.</summary>
+    public int Kbit { get; init; }
+    /// <summary>"hevc", "h264" or null.</summary>
+    public string Codec { get; init; }
 }
 
 /// <summary>The picture that was asked for.</summary>
@@ -158,6 +175,13 @@ internal sealed record ScreenPlay(string Fingerprint, string Name)
     internal bool Shown { get; init; }
     internal ScreenView View { get; init; } = new();
     internal IReadOnlyList<ScreenMonitor> Monitors { get; init; } = [];
+    /// <summary>What the board decodes, the favorite first.</summary>
+    internal IReadOnlyList<ScreenCodec> Codecs { get; init; } = [];
+    /// <summary>The most pictures a second that the PC gives, or 0 while it has
+    /// not said so.</summary>
+    internal int MostRate { get; init; }
+    /// <summary>What comes at this moment, in words, or nothing.</summary>
+    internal string Comes { get; init; } = "";
 }
 
 /// <summary>What the pages tell of.</summary>
@@ -200,6 +224,10 @@ internal sealed record ScreenFacts
     /// from.</summary>
     internal ScreenDisplay Display { get; init; }
     internal ScreenOffer Offer { get; init; } = ScreenOffer.None;
+    /// <summary>The output that a PC is heard on, or null while none is known, and
+    /// the ones there are.</summary>
+    internal ScreenOutput Output { get; init; }
+    internal IReadOnlyList<(string Id, string Name)> Outputs { get; init; } = [];
 }
 
 /// <summary>What a press on a page makes the program do.</summary>
@@ -230,7 +258,12 @@ internal sealed class ScreenPicks
     /// <param name="kept">What the box kept of that PC, or null. It comes from a
     /// file, so it may lack a part.</param>
     internal ScreenPicks(ScreenView kept = null)
-        => View = kept == null ? new() : kept with { Quality = kept.Quality ?? "balanced", Display = kept.Display ?? "", Pointer = kept.Pointer is >= 1 and <= 5 ? kept.Pointer : 1 };
+        => View = kept == null ? new() : kept with
+        {
+            Quality = kept.Custom ? "best" : kept.Quality ?? "balanced", Display = kept.Display ?? "", Pointer = kept.Pointer is >= 1 and <= 5 ? kept.Pointer : 1,
+            Lines = ScreenCustom.IsLines(kept.Lines) ? kept.Lines : 0, Frames = ScreenCustom.IsFrames(kept.Frames) ? kept.Frames : 0,
+            Kbit = ScreenCustom.IsKbit(kept.Kbit) ? kept.Kbit : 0, Codec = ScreenCustom.IsCodec(kept.Codec) ? kept.Codec : null,
+        };
 
     /// <summary>Takes a pick. The result is what the PC has to hear, or null
     /// when nothing changed.</summary>
@@ -253,15 +286,18 @@ internal sealed class ScreenPicks
     internal JsonObject Hear(JsonObject view)
     {
         Take(view);
+        // What was picked here counts until the PC has it.
+        Take(new JsonObject(_open.Select(o => KeyValuePair.Create(o.Key, o.Value.DeepClone()))));
         var again = new JsonObject();
         foreach (var (name, value) in _open.ToArray())
         {
-            if (view != null && JsonNode.DeepEquals(view[name], value)) _open.Remove(name);
+            // A PC that leaves a name out of its own view knows nothing of it.
+            if (view != null && (!view.ContainsKey(name) || JsonNode.DeepEquals(view[name], value))) _open.Remove(name);
             else again[name] = value.DeepClone();
         }
-        if (again.Count == 0) return null;
-        Take(again);
-        return again;
+        // A quality alone is an older viewer's, and ends Custom on the PC.
+        if (again.ContainsKey("quality")) again["custom"] = View.Custom;
+        return again.Count == 0 ? null : again;
     }
 
     /// <summary>The picture is over. When its line was up to the end, the PC has
@@ -281,6 +317,11 @@ internal sealed class ScreenPicks
         ["sound"] = v.Sound,
         ["display"] = v.Display,
         ["pointer"] = v.Pointer,
+        ["custom"] = v.Custom,
+        ["lines"] = v.Lines,
+        ["frames"] = v.Frames,
+        ["kbit"] = v.Kbit,
+        ["codec"] = v.Codec ?? "",
     };
 
     /// <summary>The bytes come from another PC, so only what is of its kind
@@ -288,16 +329,26 @@ internal sealed class ScreenPicks
     private void Take(JsonObject from)
     {
         if (from == null) return;
+        string quality = Text(from["quality"], View.Quality), codec = Text(from["codec"], View.Codec ?? "");
         View = new ScreenView
         {
-            Quality = Text(from["quality"], View.Quality),
+            Quality = quality,
             Display = Text(from["display"], View.Display),
-            Sound = from["sound"] is JsonValue s && s.TryGetValue(out bool sound) ? sound : View.Sound,
+            Sound = Flag(from["sound"], View.Sound),
             Pointer = from["pointer"] is JsonValue p && p.TryGetValue(out double pointer) && pointer is >= 1 and <= 5 ? pointer : View.Pointer,
+            // A PC that knows no Custom says "best" for it. Another quality was
+            // picked there.
+            Custom = Flag(from["custom"], View.Custom && quality == "best"),
+            Lines = Count(from["lines"], ScreenCustom.IsLines, View.Lines),
+            Frames = Count(from["frames"], ScreenCustom.IsFrames, View.Frames),
+            Kbit = Count(from["kbit"], ScreenCustom.IsKbit, View.Kbit),
+            Codec = codec.Length == 0 ? null : ScreenCustom.IsCodec(codec) ? codec : View.Codec,
         };
     }
 
     private static string Text(JsonNode node, string before) => node is JsonValue v && v.TryGetValue(out string text) ? text : before;
+    private static bool Flag(JsonNode node, bool before) => node is JsonValue v && v.TryGetValue(out bool on) ? on : before;
+    private static int Count(JsonNode node, Func<int, bool> good, int before) => node is JsonValue v && v.TryGetValue(out int count) && good(count) ? count : before;
 }
 
 /// <summary>Which page is up, where the pick stands and what a press does. One
@@ -394,7 +445,7 @@ internal sealed class ScreenFlow(IScreenOrders orders, IReadOnlyList<IScreenPart
             return;
         }
         if (now - _pageSince < QuietMs && !Menu) return;
-        if (Menu) PressInMenu(key, row, f.Play);
+        if (Menu) PressInMenu(key, row, f.Play, f.Display);
         else if (f.Play is not { } play)
         {
             if (key == PadKey.Accept && row is { Off: false })
@@ -589,25 +640,32 @@ internal sealed class ScreenFlow(IScreenOrders orders, IReadOnlyList<IScreenPart
 
     // The menu over the picture.
 
-    private const string Go = "go", Quality = "quality", Display = "display", Sound = "sound", Pointer = "pointer", StopId = "stop";
+    private const string Go = "go", Quality = "quality", Lines = "lines", Frames = "frames", Kbit = "kbit", Codec = "codec", Display = "display", Sound = "sound", Pointer = "pointer", StopId = "stop";
 
     private static ScreenPage InMenu(ScreenFacts f, ScreenPlay play, LinkWatchState state)
     {
         var view = play.View;
-        var rows = new List<ScreenRow> { new(Go, ScreenWords.Own("Menu_Go")), Choice(Quality, ScreenWords.Own("Menu_Quality"), ScreenWords.Qualities, view.Quality) };
+        var rows = new List<ScreenRow> { new(Go, ScreenWords.Own("Menu_Go")), Choice(Quality, ScreenWords.Own("Menu_Quality"), ScreenWords.Qualities, Picked(view)) };
+        if (view.Custom)
+        {
+            rows.Add(Choice(Lines, ScreenWords.Lines, ScreenCustom.Lines(play), view.Lines));
+            rows.Add(Choice(Frames, ScreenWords.Frames, ScreenCustom.Frames(play, f.Display), view.Frames));
+            rows.Add(Choice(Kbit, ScreenWords.Kbit, ScreenCustom.Bits(play), view.Kbit));
+            if (play.Codecs.Count > 1) rows.Add(Choice(Codec, ScreenWords.Codec, ScreenCustom.Codecs(play), view.Codec));
+        }
         if (play.Monitors.Count > 1) rows.Add(Choice(Display, ScreenWords.Of("Pad_Lighting_ScreenDisplay"), Displays(play), view.Display));
         rows.Add(new(Sound, ScreenWords.Own("Menu_Sound"), ScreenRowKind.Switch) { On = view.Sound, Less = view.Sound, More = !view.Sound });
         rows.Add(Choice(Pointer, ScreenWords.Own("Menu_Pointer"), Pointers(view), view.Pointer));
         rows.Add(new(StopId, ScreenWords.Of("Common_Stop")));
         return new ScreenPage("menu", ScreenGround.Beside, ScreenWords.Title(play.Name))
         {
-            Line = ScreenWords.InShort(state, play.Held),
+            Line = view.Custom && state == LinkWatchState.Watching && !play.Held && play.Comes.Length > 0 ? play.Comes : ScreenWords.InShort(state, play.Held),
             Rows = rows,
             Hints = f.Steered ? [new(OskInput.South, ScreenWords.Select), new(OskInput.East, ScreenWords.Of("Common_Close"))] : TakeThem,
         };
     }
 
-    private void PressInMenu(PadKey key, ScreenRow row, ScreenPlay play)
+    private void PressInMenu(PadKey key, ScreenRow row, ScreenPlay play, ScreenDisplay on)
     {
         if (key is PadKey.Back or PadKey.Both || key == PadKey.Accept && row?.Id == Go)
         {
@@ -624,7 +682,20 @@ internal sealed class ScreenFlow(IScreenOrders orders, IReadOnlyList<IScreenPart
                 orders.Stop();
                 break;
             case Quality:
-                Say(view, view with { Quality = Next(ScreenWords.Qualities, view.Quality, by) });
+                string next = Next(ScreenWords.Qualities, Picked(view), by);
+                Say(view, view with { Custom = next == ScreenCustom.Id, Quality = next == ScreenCustom.Id ? "best" : next });
+                break;
+            case Lines:
+                Say(view, view with { Lines = Next(ScreenCustom.Lines(play), view.Lines, by) });
+                break;
+            case Frames:
+                Say(view, view with { Frames = Next(ScreenCustom.Frames(play, on), view.Frames, by) });
+                break;
+            case Kbit:
+                Say(view, view with { Kbit = Next(ScreenCustom.Bits(play), view.Kbit, by) });
+                break;
+            case Codec:
+                Say(view, view with { Codec = Next(ScreenCustom.Codecs(play), view.Codec, by) });
                 break;
             case Display:
                 Say(view, view with { Display = Next(Displays(play), view.Display, by) });
@@ -658,6 +729,9 @@ internal sealed class ScreenFlow(IScreenOrders orders, IReadOnlyList<IScreenPart
     {
         if (after != before) orders.View(after);
     }
+
+    /// <summary>The pick among the four qualities.</summary>
+    private static string Picked(ScreenView view) => view.Custom ? ScreenCustom.Id : view.Quality;
 
     private static (string, string)[] Displays(ScreenPlay play)
         => [("", ScreenWords.Of("Pad_Lighting_ScreenDisplayPrimary")), .. play.Monitors.Select(m => (m.Id, ScreenWords.Display(m)))];

@@ -59,3 +59,15 @@
 #page-extras .ex-rp-hint {
     margin-top: 4px;
 }
+
+/* Whose the sound settings under it are, 14 over and the tray 12 under. */
+#page-extras .ex-rp-output {
+    margin-top: 14px;
+    overflow-wrap: anywhere;
+    font-weight: 600;
+}
+/* The tray at the card's foot takes back the padding of that card, which is
+   wider than a part card's. */
+#page-extras .ex-rp-sound > .part-tray {
+    margin-block: 12px -20px; margin-inline: -20px;
+}

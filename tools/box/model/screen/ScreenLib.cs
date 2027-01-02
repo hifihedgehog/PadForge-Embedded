@@ -16,8 +16,9 @@ namespace BoxModel
         /// <summary>How a decoded picture lies in memory: BOX_LINEAR.</summary>
         internal const int Linear = 1;
 
-        /// <summary>A flag of a decoded picture: BOX_DAMAGED.</summary>
-        internal const int Damaged = 1;
+        /// <summary>Flags of a decoded picture: BOX_DAMAGED, and BOX_HDR for one
+        /// with the brightness and the colors of HDR.</summary>
+        internal const int Damaged = 1, Hdr = 8;
 
         /// <summary>Kinds of socket: BOX_OUTPUT_HDMI, and BOX_OUTPUT_MEMORY,
         /// which writes what a display would show into memory.</summary>
@@ -62,6 +63,16 @@ namespace BoxModel
             public int Width, Height, MilliHertz, Flags;
         }
 
+        /// <summary>BoxLight: how bright a stream's pictures are, and the display
+        /// that they were made on. Zeros are unknown.</summary>
+        [StructLayout(LayoutKind.Sequential)]
+        internal struct Light
+        {
+            public ushort RedX, RedY, GreenX, GreenY, BlueX, BlueY, WhiteX, WhiteY;
+            public uint Most, Least;
+            public ushort Pixel, Picture;
+        }
+
         [StructLayout(LayoutKind.Sequential)]
         internal struct Flip
         {
@@ -74,6 +85,7 @@ namespace BoxModel
         [DllImport(Lib)] internal static extern int boxdec_feed(IntPtr decoder, byte* unit, int size, long stamp);
         [DllImport(Lib)] internal static extern int boxdec_next(IntPtr decoder, out Picture picture);
         [DllImport(Lib)] internal static extern int boxdec_release(IntPtr decoder, int index);
+        [DllImport(Lib)] internal static extern int boxdec_light(IntPtr decoder, int index, out Light light);
         [DllImport(Lib)] internal static extern void boxdec_close(IntPtr decoder);
 
         [DllImport(Lib)] internal static extern IntPtr boxdisp_open([MarshalAs(UnmanagedType.LPUTF8Str)] string card, out int error);
@@ -84,6 +96,8 @@ namespace BoxModel
         [DllImport(Lib)] internal static extern int boxdisp_edid(IntPtr display, int output, byte* into, int most);
         [DllImport(Lib)] internal static extern int boxdisp_start(IntPtr display, int output, int mode);
         [DllImport(Lib)] internal static extern int boxdisp_stop(IntPtr display);
+        [DllImport(Lib)] internal static extern int boxdisp_hdr(IntPtr display, Light* light);
+        [DllImport(Lib)] internal static extern void boxdisp_bright(uint* into, uint* from, int count);
         [DllImport(Lib)] internal static extern int boxdisp_margins(IntPtr display, int left, int top, int right, int bottom);
         [DllImport(Lib)] internal static extern int boxdisp_picture(IntPtr display, Picture* picture, Rect* to);
         [DllImport(Lib)] internal static extern int boxdisp_place(IntPtr display, Rect* to);

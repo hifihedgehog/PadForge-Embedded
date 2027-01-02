@@ -36,6 +36,7 @@ sealed class StreamClient : IScreenOrders, IDisposable
     /// while the screen has them, which is also how often it says so, and while
     /// others do.</summary>
     const int HoldMs = 100, GlanceMs = 50;
+    const int RestsMs = 500; // so long after the last step through a list the PC hears of it
 
     /// <summary>How often it looks at the rest of the program.</summary>
     const int LookMs = 500;
@@ -62,6 +63,8 @@ sealed class StreamClient : IScreenOrders, IDisposable
     volatile IScreenSource _began; // the source whose first picture was shown last
     volatile ScreenPage _page;
     volatile bool _lit;
+    volatile ScreenOutput _output;
+    ScreenOutput _plays; // the same as the speaker has it
 
     // Read by Numbers as well.
     readonly object _gate = new();
@@ -104,6 +107,9 @@ sealed class StreamClient : IScreenOrders, IDisposable
     // The picture that was asked for.
     readonly Dictionary<string, ScreenPicks> _picks = new(StringComparer.OrdinalIgnoreCase);
     ScreenPicks _picked;
+    JsonObject _unsaid; // picks the PC has not heard of yet
+    long _tellAt;
+    readonly ScreenComes _comes = new();
     string _pc = "", _name = "";
     LinkWatchState _state;
     ScreenMonitor[] _monitors = [];
@@ -152,6 +158,91 @@ sealed class StreamClient : IScreenOrders, IDisposable
         _asked.Enqueue(() =>
         {
             _settings.Keep(_settings.Kept with { On = on });
+            taken?.Invoke();
+        });
+        Wake();
+    }
+
+    /// <summary>The modes of the display that is on, and the one that the user
+    /// picked, which is 0 by 0 while the display is left its own. Any thread may
+    /// ask.</summary>
+    internal (IReadOnlyList<ScreenMode> All, ScreenMode Picked) Modes
+    {
+        get
+        {
+            var kept = _settings.Kept;
+            lock (_gate) return (_screen?.Offer.Modes ?? [], new(kept.Width, kept.Height, kept.MilliHertz));
+        }
+    }
+
+    /// <summary>Has the display show another of its modes, or with 0 by 0 its
+    /// own. Whoever picks it in a browser sees the page there whatever the display
+    /// does, so nothing goes back by itself. Any thread may call it.</summary>
+    /// <param name="taken">Called on the display's thread once
+    /// <see cref="Modes"/> says so.</param>
+    internal void Pick(ScreenMode mode, Action taken = null)
+    {
+        _asked.Enqueue(() =>
+        {
+            // A trial on the display's own page is over with this.
+            _settings.Drop();
+            _settings.Keep(_settings.Kept with { Width = mode.Width, Height = mode.Height, MilliHertz = mode.MilliHertz });
+            taken?.Invoke();
+        });
+        Wake();
+    }
+
+    /// <summary>Whether a PC may send HDR to a display that shows it. Any thread
+    /// may ask.</summary>
+    internal bool UsesHdr => _settings.Hdr;
+
+    /// <summary>Has the PCs send HDR, or never. Any thread may call it.</summary>
+    /// <param name="taken">Called on the display's thread once
+    /// <see cref="UsesHdr"/> says so.</param>
+    internal void UseHdr(bool on, Action taken = null)
+    {
+        _asked.Enqueue(() =>
+        {
+            _settings.Keep(_settings.Kept with { Hdr = on ? null : false });
+            taken?.Invoke();
+        });
+        Wake();
+    }
+
+    /// <summary>The output that a PC is heard on, or would be, or null while none
+    /// is known. Any thread may ask.</summary>
+    internal ScreenOutput Output => _output;
+
+    /// <summary>The outputs there are, by the names the user knows. Any thread may
+    /// ask.</summary>
+    internal IReadOnlyList<(string Id, string Name)> Outputs
+    {
+        get
+        {
+            IReadOnlyList<(string, string)> displays;
+            lock (_gate) displays = _screen?.Offer.Sockets ?? [];
+            return _host.Outputs(displays);
+        }
+    }
+
+    /// <summary>An output by its name in that list.</summary>
+    ScreenOutput Named(ScreenOutput output)
+        => output != null && Outputs.FirstOrDefault(o => o.Id == output.Id).Name is { } name ? output with { Name = name } : output;
+
+    /// <summary>What the user picked for that sound: the ID of an output, or null
+    /// for the display's own, and the channels that a PC is asked for, or 0 for as
+    /// many as the output has. Any thread may ask.</summary>
+    internal (string Output, int Channels) Sound => (_settings.Kept.Output, _settings.Channels);
+
+    /// <summary>Has the PCs heard on another output, or with other channels. Any
+    /// thread may call it.</summary>
+    /// <param name="taken">Called on the display's thread once <see cref="Sound"/>
+    /// says so.</param>
+    internal void UseSound(string output, int channels, Action taken = null)
+    {
+        _asked.Enqueue(() =>
+        {
+            _settings.Keep(_settings.Kept with { Output = output, Channels = channels });
             taken?.Invoke();
         });
         Wake();
@@ -258,6 +349,15 @@ sealed class StreamClient : IScreenOrders, IDisposable
         Type(now);
         Note(now);
         Change(now);
+        _speaker.Use(_on, _settings.Kept.Output, _settings.Channels);
+        if (_speaker.Output is var output && output != _plays) (_plays, _output) = (output, Named(output));
+        if (_play is { } watched)
+        {
+            watched.Hdr = _settings.Hdr;
+            watched.Speakers = Speakers;
+            Tell(watched, now);
+            _comes.Look(_flow.Menu && _picked.View.Custom ? watched.Watch.Numbers : null, watched.Comes, _on is { Bright: true }, _screen.PictureSize, now);
+        }
 
         // A question that comes by itself has to be seen.
         bool calls = _flow.Calls(Facts(), now);
@@ -272,7 +372,7 @@ sealed class StreamClient : IScreenOrders, IDisposable
 
         bool sounds = _play != null && _on != null && (_hasShown || _state is LinkWatchState.Starting or LinkWatchState.Watching)
             && _state != LinkWatchState.Ended && _picked.View.Sound;
-        _speaker.Play(sounds ? _play : null, sounds ? _on : null);
+        _speaker.Play(sounds ? _play : null);
         if (_on == null)
         {
             _pads.Type(null);
@@ -323,7 +423,7 @@ sealed class StreamClient : IScreenOrders, IDisposable
             Wake();
         };
         _pads ??= _host.NewPads(Wake);
-        _speaker ??= _host.NewSpeaker();
+        _speaker ??= _host.NewSpeaker(Wake);
         if (_layers.Count == 0) _layers = [.. _host.NewLayers(Wake), _note];
         if (_host.Keys is { } keys) keys.Wake = Wake;
         _decodes = _host.Decodes;
@@ -331,6 +431,9 @@ sealed class StreamClient : IScreenOrders, IDisposable
         lock (_gate) _screen = screen;
         screen.Start();
     }
+
+    /// <summary>How many channels of sound a PC is asked for.</summary>
+    int Speakers => _settings.Channels is > 0 and var picked ? picked : _output?.Channels ?? 2;
 
     /// <summary>The box uses no display from now on. Nothing is left to do once
     /// it has none.</summary>
@@ -347,6 +450,8 @@ sealed class StreamClient : IScreenOrders, IDisposable
         screen.Dispose();
         NoPainter();
         _on = null;
+        _speaker.Use(null, null, 0);
+        _output = null;
         // The display went with its screen, so See does not tell of it.
         _host.Sees(null);
         Reach();
@@ -394,6 +499,13 @@ sealed class StreamClient : IScreenOrders, IDisposable
     {
         var on = _screen.Display;
         if (on == _on) return;
+        // The same display, whose signal turned to HDR or back. The drawing went
+        // with the one before.
+        if (on != null && _on != null && on == _on with { Hdr = on.Hdr, Bright = on.Bright })
+        {
+            (_on, _owed) = (on, true);
+            return;
+        }
         _on = on;
         _host.Sees(on);
         NoPainter();
@@ -581,10 +693,11 @@ sealed class StreamClient : IScreenOrders, IDisposable
     ScreenFacts Facts() => new()
     {
         Pcs = _pcs, LastPc = _settings.Kept.LastPc ?? "", LinkRuns = _linkRuns, EngineRuns = _engineRuns, Decodes = _decodes, Controllers = _controllers, Waits = _waits,
-        Address = _host.Address, Code = _code, Holds = _holds, Touched = _touch.OnRow, Fingers = MenuClock.NowMs - _feltAt < UsedMs, Keyed = IsKeyed, Keyboard = _host.Keys?.Pages?.HasKeyboard == true, Others = _owner.HasOthers(Place()), Labels = _pads.Labels, Display = _on, Offer = _screen.Offer,
+        Address = _host.Address, Code = _code, Holds = _holds, Touched = _touch.OnRow, Fingers = MenuClock.NowMs - _feltAt < UsedMs, Keyed = IsKeyed, Keyboard = _host.Keys?.Pages?.HasKeyboard == true, Others = _owner.HasOthers(Place()), Labels = _pads.Labels, Display = _on, Offer = _screen.Offer, Output = _output, Outputs = Outputs,
         Play = _play == null ? null : new ScreenPlay(_pc, _name.Length > 0 ? _name : ScreenWords.Own("ThePc"))
         {
             State = _state, Why = _play.Why ?? "", AskedAt = _askedAt, Until = _until, Held = _held, Shown = _hasShown, View = _picked.View, Monitors = _monitors,
+            Codecs = _play.Codecs, MostRate = _play.Watch.MostRate, Comes = _comes.Text,
         },
     };
 
@@ -605,7 +718,7 @@ sealed class StreamClient : IScreenOrders, IDisposable
         _light.Light(now);
         _settings.Keep(_settings.Kept with { LastPc = pc });
 
-        var play = new LinkPlay(_screen, () => _host.Link, pc, _host.Codecs, () => Ask(picks)) { News = Wake };
+        var play = new LinkPlay(_screen, () => _host.Link, pc, _host.Codecs, picks.View, _settings.Hdr, Speakers, () => Ask(picks)) { News = Wake };
         lock (_gate) _play = play;
         _screen.Show(play);
     }
@@ -617,10 +730,11 @@ sealed class StreamClient : IScreenOrders, IDisposable
         if (_play is not { } play) return;
         // What was said before the end still gets there, so the PC has every
         // pick that a line could carry.
+        Tell(play, long.MaxValue);
         _picked.Over(lost: _state != LinkWatchState.Watching);
         // The sound card's thread and the screen's call the source until these
         // two return.
-        _speaker.Play(null, null);
+        _speaker.Play(null);
         _screen.Show(null);
         lock (_gate) _play = null;
         // What is held on the PC goes up while there is a way to say so.
@@ -684,6 +798,7 @@ sealed class StreamClient : IScreenOrders, IDisposable
                 _until = PlayTalk.Text(news, "type") == "waiting" && news["seconds"] is JsonValue s && s.TryGetValue(out int seconds) && seconds > 0 ? now + seconds * 1000L : 0;
                 if (news["displays"] is JsonArray displays) _monitors = displays.Select(Monitor).OfType<ScreenMonitor>().Take(MostMonitors).ToArray();
                 Tell(play, _picked.Hear(news["view"] as JsonObject));
+                See(play);
                 KeepView();
                 break;
             case "held":
@@ -699,7 +814,8 @@ sealed class StreamClient : IScreenOrders, IDisposable
 
     static ScreenMonitor? Monitor(JsonNode node)
         => node is JsonObject d && d["id"] is JsonValue i && i.TryGetValue(out string id) && id.Length is > 0 and <= 64
-            && d["width"] is JsonValue w && w.TryGetValue(out int width) && d["height"] is JsonValue h && h.TryGetValue(out int height) ? new(id, width, height) : null;
+            && d["width"] is JsonValue w && w.TryGetValue(out int width) && d["height"] is JsonValue h && h.TryGetValue(out int height)
+                ? new(id, width, height, Says(d, "main"), d["rate"] is JsonValue r && r.TryGetValue(out int rate) && rate > 0 ? rate : 0) : null;
 
     /// <summary>Says another view to the PC. Without a talk the pick waits for
     /// the next one (ScreenPicks).</summary>
@@ -707,6 +823,35 @@ sealed class StreamClient : IScreenOrders, IDisposable
     {
         if (view != null) play.Watch.Say(new JsonObject { ["type"] = "view", ["view"] = view }.ToJsonString());
     }
+
+    /// <summary>Takes a pick of the menu. One of Custom's lists is gone through step
+    /// by step, and the PC's encoder would begin anew at each. So the PC hears of
+    /// it once nobody has gone on for a while.</summary>
+    void Take(JsonObject change, long now)
+    {
+        if (change == null) return;
+        _unsaid ??= new();
+        bool waits = false;
+        foreach (var (name, value) in change)
+        {
+            waits |= name is "lines" or "frames" or "kbit" or "codec";
+            _unsaid[name] = value.DeepClone();
+        }
+        _tellAt = waits ? now + RestsMs : now;
+    }
+
+    /// <summary>Says the picks of the menu whose time has come.</summary>
+    void Tell(LinkPlay play, long now)
+    {
+        if (_unsaid is not { } unsaid || now < _tellAt) return;
+        _unsaid = null;
+        Tell(play, unsaid);
+        See(play);
+    }
+
+    /// <summary>The picture goes by what was picked, and by the PC's display that
+    /// it shows.</summary>
+    void See(LinkPlay play) => play.See(_picked.View, ScreenCustom.Shown(_picked.View, _monitors));
 
     /// <summary>Keeps what was picked for this PC's picture, for the next start
     /// of the box. A PC that is no longer paired leaves the file.</summary>
@@ -729,7 +874,9 @@ sealed class StreamClient : IScreenOrders, IDisposable
     void IScreenOrders.View(ScreenView view)
     {
         if (_play is not { } play) return;
-        Tell(play, _picked.Pick(view));
+        long now = MenuClock.NowMs;
+        Take(_picked.Pick(view), now);
+        Tell(play, now);
         KeepView();
     }
     void IScreenOrders.Take() => _owner.Take();

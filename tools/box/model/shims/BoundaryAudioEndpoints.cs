@@ -739,25 +739,45 @@ namespace NAudio.CoreAudioApi
         }
 
         /// <summary>The channels of an endpoint's mix format: those of its open
-        /// stream, or the fewest the device takes, two at least. Two for a
-        /// device that is busy or on no card. A microphone is busy for as long
-        /// as the box records from it, so only an output is waited for.</summary>
+        /// stream, or the fewest the device takes.</summary>
         internal static int ChannelsOf(MMDevice d)
+            => d.DataFlow != DataFlow.Capture && AlsaOutput.OpenChannels(d.ID) is { } open ? open.Now : RangeOf(d).Fewest;
+
+        /// <summary>The most channels the box can play on an endpoint: 2, 6 or
+        /// 8.</summary>
+        internal static int MostOf(MMDevice d)
+            => AlsaOutput.OpenChannels(d.ID) is { } open ? open.Most : MostOf(RangeOf(d));
+
+        /// <summary>The same for a device that takes so many. One that takes no six
+        /// and no eight gets stereo.</summary>
+        internal static int MostOf((int Fewest, int Most) takes)
+            => takes is { Fewest: <= 8, Most: >= 8 } ? 8 : takes is { Fewest: <= 6, Most: >= 6 } ? 6 : 2;
+
+        /// <summary>The fewest channels a device takes at the box's rate, two at
+        /// least, and the most. An HDMI card takes as many as its display says
+        /// (hdmi-codec.c, snd_pcm_hw_constraint_eld), and before the rate is set
+        /// it counts Dolby's eight with them, which come at four times that rate
+        /// (pcm_drm_eld.c, sad_max_channels). Two for a device that is busy or on no
+        /// card. A microphone is busy for as long as the box records from it, so
+        /// only an output is waited for. The stream's own thread asks too, so this
+        /// waits for no lock of its.</summary>
+        internal static (int Fewest, int Most) RangeOf(MMDevice d)
         {
             const int Stereo = 2;
-            if (d.Card < 0) return Stereo;
-            bool capture = d.DataFlow == DataFlow.Capture;
-            if (!capture && AlsaOutput.OpenChannels(d.ID) is int open) return open;
+            if (d.Card < 0) return (Stereo, Stereo);
             string name = "hw:" + d.Card + "," + d.Device;
-            if ((capture ? Alsa.snd_pcm_open(out IntPtr pcm, name, Alsa.StreamCapture, Alsa.NonBlock)
-                : Alsa.OpenBusy(out pcm, name, Alsa.StreamPlayback)) < 0) return Stereo;
+            if ((d.DataFlow == DataFlow.Capture ? Alsa.snd_pcm_open(out IntPtr pcm, name, Alsa.StreamCapture, Alsa.NonBlock)
+                : Alsa.OpenBusy(out pcm, name, Alsa.StreamPlayback)) < 0) return (Stereo, Stereo);
             IntPtr parameters = IntPtr.Zero;
             try
             {
-                return Alsa.snd_pcm_hw_params_malloc(out parameters) >= 0
-                    && Alsa.snd_pcm_hw_params_any(pcm, parameters) >= 0
-                    && Alsa.snd_pcm_hw_params_get_channels_min(parameters, out uint fewest) >= 0
-                    ? Math.Max(Stereo, (int)fewest) : Stereo;
+                if (Alsa.snd_pcm_hw_params_malloc(out parameters) < 0 || Alsa.snd_pcm_hw_params_any(pcm, parameters) < 0) return (Stereo, Stereo);
+                // A device without that rate keeps all it has.
+                Alsa.snd_pcm_hw_params_set_rate(pcm, parameters, AlsaOutput.Rate, 0);
+                if (Alsa.snd_pcm_hw_params_get_channels_min(parameters, out uint fewest) < 0
+                    || Alsa.snd_pcm_hw_params_get_channels_max(parameters, out uint most) < 0) return (Stereo, Stereo);
+                int least = Math.Max(Stereo, (int)fewest);
+                return (least, Math.Max(least, (int)Math.Min(most, 64)));
             }
             finally
             {

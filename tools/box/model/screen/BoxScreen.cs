@@ -12,6 +12,8 @@
 //   change between HEVC and H.264 at any key frame.
 // - A drawing lies over the picture. Whoever draws copies into the display's
 //   memory on its own thread, so a large drawing never holds up a picture.
+// - A display with HDR gets that signal while the pictures have it, and the
+//   usual one for any other and for the box's own pages.
 // - The display hardware shows the picture, or a part of it in a lens, larger
 //   (ScreenZoom.cs). That goes along with the drawing that belongs to it.
 using System;
@@ -150,12 +152,20 @@ namespace BoxModel
         internal int CanvasWidth { get; init; }
         internal int CanvasHeight { get; init; }
 
+        /// <summary>It shows HDR, by its own description. False once it has
+        /// refused that signal.</summary>
+        internal bool Hdr { get; init; }
+
+        /// <summary>It gets an HDR signal now. Each change of that takes the
+        /// drawing away, and the display is the same one.</summary>
+        internal bool Bright { get; init; }
+
         /// <summary>Another number each time a display is turned on. A drawing
         /// from before is gone then.</summary>
         internal int Turn { get; init; }
 
         public override string ToString()
-            => FormattableString.Invariant($"{Socket} \"{Name}\" {Width}x{Height} at {MilliHertz / 1000.0:0.###} Hz, drawings of {CanvasWidth}x{CanvasHeight}");
+            => FormattableString.Invariant($"{Socket} \"{Name}\" {Width}x{Height} at {MilliHertz / 1000.0:0.###} Hz, {(Hdr ? "HDR, " : "")}drawings of {CanvasWidth}x{CanvasHeight}");
     }
 
     /// <summary>A mode that a display names.</summary>
@@ -239,6 +249,9 @@ namespace BoxModel
         void Show(IScreenSource source);
         bool Draw(ScreenDisplay on, IntPtr pixels, int stride, ScreenRect changed, ScreenRect shown, ScreenZoom zoom = default);
         ScreenNumbers Numbers();
+
+        /// <summary>The size of the last picture itself.</summary>
+        (int Width, int Height) PictureSize { get; }
     }
 
     internal sealed unsafe class BoxScreen : IScreen
@@ -251,9 +264,9 @@ namespace BoxModel
 
         private static string NameOf(ScreenCodec codec) => codec == ScreenCodec.Hevc ? "HEVC" : "H.264";
 
-        /// <summary>The most a Raspberry Pi 4 decodes in H.264, and the most a
-        /// stream is asked for.</summary>
-        internal const int MostWidth = 1920, MostHeight = 1080;
+        /// <summary>The largest picture that a stream is asked for, which is the
+        /// most that a Raspberry Pi 4 decodes.</summary>
+        internal static (int Width, int Height) Most(ScreenCodec codec) => codec == ScreenCodec.Hevc ? (4096, 2160) : (1920, 1080);
 
         private const int LookMicros = 500_000, NoneMicros = 2_000_000, AgainMicros = 5_000_000, GoneMicros = 10_000_000, MinuteMicros = 60_000_000, StreamMicros = 5_000, UnsentMicros = 20_000, PlayingMicros = 100_000;
         private const int Stamps = 256, MostRefused = 100;
@@ -308,6 +321,7 @@ namespace BoxModel
         private IntPtr _pixels;
         private int _stride, _canvas = -1; // lent to whoever draws
         private bool _canvasWanted, _laid, _off;
+        private bool _bright; // the colors of a drawing are for an HDR signal
         private bool _laidWaits; // it was asked of the display, or the lens was left out, and no change has gone out since
         private long _laidUntil;
         private ScreenRect _part;
@@ -776,11 +790,9 @@ namespace BoxModel
                 lock (_loan)
                 {
                     Array.Clear(_stale);
-                    _laid = _off = _canvasWanted = _laidWaits = false;
+                    _laid = _off = _canvasWanted = _laidWaits = _bright = false;
                     NoZoom();
                 }
-                if (_hasLast && _lastFree && Put(m.Width, m.Height) is < 0 and var refused) Say("screen: a picture was refused: " + ScreenLib.Why(refused));
-                _said = null;
                 var on = new ScreenDisplay
                 {
                     Socket = NameOf(sockets[at]),
@@ -790,8 +802,15 @@ namespace BoxModel
                     MilliHertz = m.MilliHertz,
                     CanvasWidth = (int)Math.Round(m.Width * part),
                     CanvasHeight = (int)Math.Round(m.Height * part),
+                    Hdr = ShowsHdr(_description),
                     Turn = ++_turns,
                 };
+                if (_hasLast && _lastFree)
+                {
+                    on = Signal(on, (_last.Flags & ScreenLib.Hdr) != 0);
+                    if (Put(m.Width, m.Height) is < 0 and var refused) Say("screen: a picture was refused: " + ScreenLib.Why(refused));
+                }
+                _said = null;
                 Say(FormattableString.Invariant($"screen: {on.Socket} is on, {on.Width}x{on.Height} at {on.MilliHertz / 1000.0:0.###} Hz"));
                 Offers(sockets, count, Offered(new ReadOnlySpan<ScreenLib.Mode>(list, modes)));
                 Tell(ScreenState.On, on);
@@ -832,11 +851,15 @@ namespace BoxModel
         }
 
         /// <summary>The modes of a display in the order to try them. The one the
-        /// user picked is first. Then comes the display's own size at the rate
-        /// nearest to 60 Hz, which is a stream's. A display with more pixels
-        /// than a stream fills gets 1920x1080 before that, since every display
-        /// that large takes it and enlarges it itself. The rest follow by size,
-        /// for a display whose own mode this hardware refuses.</summary>
+        /// user picked is first. Then comes the display's own size at its highest
+        /// rate that is a multiple of 60 Hz: a stream brings 60 pictures a second,
+        /// or as many as the display has refreshes, and each one stays as long as
+        /// the next. Without such a rate it is the one nearest to 60 Hz. A display
+        /// that shows its own size with fewer than 50 refreshes a second, as a 4K
+        /// TV does at the second socket of a Raspberry Pi 4, gets 1920x1080 in the
+        /// same way, and so does one with more pixels than a stream fills. Every
+        /// display that large takes it and enlarges it itself. The rest follow by
+        /// size, for a display whose own mode this hardware refuses.</summary>
         internal static List<int> InOrder(ReadOnlySpan<ScreenLib.Mode> modes, ScreenWish wish)
         {
             var order = new List<int>();
@@ -848,17 +871,40 @@ namespace BoxModel
                         && (best < 0 || Math.Abs(all[i].MilliHertz - milliHertz) < Math.Abs(all[best].MilliHertz - milliHertz))) best = i;
                 return best;
             }
+            // The highest multiple of 60 Hz. A TV's 59.94 is one, and where it has
+            // both the full one is taken.
+            int Fastest(ReadOnlySpan<ScreenLib.Mode> all, int width, int height)
+            {
+                int best = -1, most = 0, off = 0;
+                for (int i = 0; i < all.Length; i++)
+                {
+                    if (all[i].Width != width || all[i].Height != height || (all[i].Flags & ScreenLib.Interlaced) != 0) continue;
+                    int times = (all[i].MilliHertz + 30_000) / 60_000;
+                    if (times == 0 || times < most) continue;
+                    int away = Math.Abs(all[i].MilliHertz / times - 60_000);
+                    if (away > 150 || times == most && away >= off) continue;
+                    (best, most, off) = (i, times, away);
+                }
+                return best;
+            }
             void Add(int i) { if (i >= 0 && !order.Contains(i)) order.Add(i); }
 
             if (wish.Width > 0 && wish.Height > 0) Add(Nearest(modes, wish.Width, wish.Height, wish.MilliHertz > 0 ? wish.MilliHertz : 60_000));
             int own = -1;
             for (int i = 0; i < modes.Length && own < 0; i++)
                 if ((modes[i].Flags & ScreenLib.Preferred) != 0 && (modes[i].Flags & ScreenLib.Interlaced) == 0) own = i;
-            bool large = own >= 0 && (modes[own].Width > 1920 || modes[own].Height > 1200);
-            if (large || own < 0) Add(Nearest(modes, 1920, 1080, 60_000));
-            if (own >= 0) Add(Nearest(modes, modes[own].Width, modes[own].Height, 60_000));
-            Add(own);
+            var (width, height) = own >= 0 ? (modes[own].Width, modes[own].Height) : (0, 0);
+            int near = Nearest(modes, width, height, 60_000);
+            var (wide, high) = Most(ScreenCodec.Hevc);
+            if (own >= 0 && width <= wide && height <= high)
+            {
+                Add(Fastest(modes, width, height));
+                if (modes[near].MilliHertz >= 50_000) Add(near);
+            }
+            if (own >= 0) Add(Fastest(modes, 1920, 1080));
             Add(Nearest(modes, 1920, 1080, 60_000));
+            Add(near);
+            Add(own);
             var rest = new List<(long Pixels, int Off, int At)>();
             for (int i = 0; i < modes.Length; i++)
                 if ((modes[i].Flags & ScreenLib.Interlaced) == 0)
@@ -897,6 +943,29 @@ namespace BoxModel
                 return name.ToString().Trim();
             }
             return "";
+        }
+
+        /// <summary>Whether a display's description says that it shows HDR: the
+        /// brightness of SMPTE ST 2084 and the colors of ITU-R BT.2020, as RGB and
+        /// as YCbCr, since the mode decides which of the two goes out. Both stand in
+        /// the extension for TVs, among its blocks of data (CTA-861-G, the blocks
+        /// with the extended tags 6 and 5).</summary>
+        internal static bool ShowsHdr(byte[] description)
+        {
+            bool light = false, colors = false;
+            for (int extension = 128; extension + 128 <= description.Length; extension += 128)
+            {
+                if (description[extension] != 2) continue;
+                int end = extension + Math.Min((int)description[extension + 2], 127), size;
+                for (int at = extension + 4; at < end; at += 1 + size)
+                {
+                    size = description[at] & 31;
+                    if (description[at] >> 5 != 7 || size < 2 || at + size >= end) continue;
+                    if (description[at + 1] == 6) light |= (description[at + 2] & 4) != 0;
+                    if (description[at + 1] == 5) colors |= (description[at + 2] & 0xC0) == 0xC0;
+                }
+            }
+            return light && colors;
         }
 
         /// <summary>The kernel refused a change. The next one goes with half of
@@ -943,6 +1012,8 @@ namespace BoxModel
                 Compare(Micros());
             }
             CloseStream();
+            // The box's own pages need no HDR. Another source may bring it again.
+            if (_wanted == null && _on is { } on) Tell(ScreenState.On, Signal(on, false));
             _named = ScreenCodec.None;
             _without = _failures = 0;
             _needKey = true;
@@ -1012,7 +1083,7 @@ namespace BoxModel
                 if (_decoder == IntPtr.Zero)
                 {
                     _codec = _unit.Codec;
-                    _decoder = ScreenLib.boxdec_open(DeviceOf(_codec), (int)_codec, MostWidth, MostHeight, ScreenLib.Linear, 4, out int error);
+                    _decoder = ScreenLib.boxdec_open(DeviceOf(_codec), (int)_codec, 1920, 1080, ScreenLib.Linear, 4, out int error); // it follows the stream to another size
                     if (_decoder == IntPtr.Zero)
                     {
                         // CloseStream takes a picture off the display only while a
@@ -1101,10 +1172,14 @@ namespace BoxModel
                 _hasLast = true;
                 _lastFree = true;
                 Volatile.Write(ref _size, (long)picture.Width << 32 | picture.Height);
-                if (_on is { } on && Put(on.Width, on.Height) is < 0 and var refused)
+                if (_on is { } on)
                 {
-                    Failed("the display refused a picture: " + ScreenLib.Why(refused));
-                    return;
+                    Tell(ScreenState.On, on = Signal(on, (picture.Flags & ScreenLib.Hdr) != 0));
+                    if (Put(on.Width, on.Height) is < 0 and var refused)
+                    {
+                        Failed("the display refused a picture: " + ScreenLib.Why(refused));
+                        return;
+                    }
                 }
                 // A driver that fails for good gives back some pictures as
                 // damaged, before the decoder ends (hevc_next).
@@ -1117,6 +1192,40 @@ namespace BoxModel
                 _wasDamaged = damaged;
             }
             if (got < 0) Failed(got == -ScreenLib.EFileTooBig ? "the pictures are larger than it takes" : "the decoder failed: " + ScreenLib.Why(got));
+        }
+
+        /// <summary>Gives the display an HDR signal with the light of the newest
+        /// picture, or the usual one. Each picture asks, and only something new
+        /// reaches the display. A change between the two takes about 50 ms, and the
+        /// display is dark until it has found the new signal. It has no picture and
+        /// no drawing then, and whoever draws hears of it from the
+        /// record.</summary>
+        private ScreenDisplay Signal(ScreenDisplay on, bool bright)
+        {
+            bright &= on.Hdr;
+            if (!bright && !on.Bright) return on;
+            int e;
+            if (bright)
+            {
+                ScreenLib.boxdec_light(_decoder, _last.Index, out var light);
+                e = ScreenLib.boxdisp_hdr(_display, &light);
+            }
+            else e = ScreenLib.boxdisp_hdr(_display, null);
+            if (e < 0)
+            {
+                Say("screen: the display did not take " + (bright ? "HDR: " : "the usual signal: ") + ScreenLib.Why(e));
+                return bright ? on with { Hdr = false } : on;
+            }
+            if (bright == on.Bright) return on;
+            Say(bright ? "screen: the signal is HDR" : "screen: the signal is the usual one");
+            lock (_loan)
+            {
+                // One that waits for its turn has the colors for the other signal.
+                _bright = bright;
+                _laid = _laidWaits = false;
+                Array.Fill(_stale, new ScreenRect(0, 0, on.CanvasWidth, on.CanvasHeight));
+            }
+            return on with { Bright = bright };
         }
 
         /// <summary>Asks the display for the newest picture: as large as it fits,
@@ -1203,6 +1312,15 @@ namespace BoxModel
         internal static bool IsGap(long shown, long arrived, int milliHertz)
             => shown > Math.Max(1_000_000_000L / milliHertz, arrived) * 7 / 4;
 
+        public (int Width, int Height) PictureSize
+        {
+            get
+            {
+                long size = Volatile.Read(ref _size);
+                return ((int)(size >> 32), (int)size);
+            }
+        }
+
         /// <summary>The numbers since the last call.</summary>
         public ScreenNumbers Numbers()
         {
@@ -1280,7 +1398,11 @@ namespace BoxModel
         {
             long bytes = what.Width * 4L;
             for (int y = what.Y; y < what.Y + what.Height; y++)
-                Buffer.MemoryCopy((byte*)pixels + (long)y * stride + what.X * 4L, (byte*)_pixels + (long)y * _stride + what.X * 4L, bytes, bytes);
+            {
+                byte* from = (byte*)pixels + (long)y * stride + what.X * 4L, into = (byte*)_pixels + (long)y * _stride + what.X * 4L;
+                if (_bright) ScreenLib.boxdisp_bright((uint*)into, (uint*)from, what.Width);
+                else Buffer.MemoryCopy(from, into, bytes, bytes);
+            }
         }
 
         /// <summary>The screen's half of <see cref="Draw"/>: shows a canvas once

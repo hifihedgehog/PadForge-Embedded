@@ -4,6 +4,8 @@
 //   try-decoder FILE [columns|linear] [RATE] [sums FILE] [keep N FILE] [against FILE] [no-aud] [one]
 //       [without N]
 //
+// Pictures of 10 bits are P010 wherever it says NV12 here.
+//
 // RATE is the pictures a second, 0 for as fast as the decoder takes them.
 // `one` hands over an access unit only when the picture of the one before has
 // come, so a decoder that keeps a picture back shows itself as a wait that
@@ -45,16 +47,17 @@ static uint64_t add_row(uint64_t h, const uint8_t *row, uint32_t width)
 static uint64_t sum(const BoxPicture *p, const uint8_t *from, uint8_t *row, int least, FILE *keep)
 {
     uint64_t h = NOTHING;
+    uint32_t bytes = row_bytes(p);
     for (uint32_t y = 0; y < p->height * 3 / 2; y++) {
         read_row(p, from, y, row);
-        level(row, p->width, least);
-        h = add_row(h, row, p->width);
-        if (keep) fwrite(row, 1, p->width, keep);
+        level(row, bytes, least);
+        h = add_row(h, row, bytes);
+        if (keep) fwrite(row, 1, bytes, keep);
     }
     return h;
 }
 
-// The pictures of another decoder.
+// The pictures of another decoder. `width` is the bytes of a row from here on.
 static struct { uint64_t sum; int found; } theirs[MOST];
 static int theirCount;
 
@@ -116,6 +119,7 @@ int main(int argc, char **argv)
     int given = 0, came = 0, order = 0, damaged = 0, sizes = 0, waits = 0, full = 0, unlike = 0, missing = 0;
     int64_t last = -1, start = now(), end = start;
     BoxPicture p = { 0 };
+    BoxLight light = { 0 };
     while (came < due) {
         if (given == without) { given++; continue; }
         // The unit that was left out brings no picture.
@@ -148,12 +152,13 @@ int main(int argc, char **argv)
             if (p.stamp <= last) order++;
             last = p.stamp;
             if (p.flags & BOX_DAMAGED) damaged++;
+            boxdec_light(d, p.index, &light);
             if (p.stamp >= 0 && p.stamp < units) took[came] = end - fed[p.stamp];
             came++;
             if (sums || other || p.stamp == kept) {
                 uint64_t h = sum(&p, boxdec_pixels(d, p.index, NULL), row, least, p.stamp == kept ? keep : NULL);
                 if (sums) fprintf(sums, "%lld %016llx\n", (long long)p.stamp, (unsigned long long)h);
-                if (other && !is_theirs(other, h, p.width, p.height, least, row) && !unlike++)
+                if (other && !is_theirs(other, h, row_bytes(&p), p.height, least, row) && !unlike++)
                     printf("  picture %lld is none of the other decoder's\n", (long long)p.stamp);
             }
             boxdec_release(d, p.index);
@@ -165,12 +170,17 @@ int main(int argc, char **argv)
         }
     }
 over:;
-    printf("%s: %d units, largest %zu bytes, %d pictures of %ux%u in a buffer of stride %u rows %u, %s\n",
-           argv[1], units, s.largest, came, p.width, p.height, p.stride, p.rows, p.layout == BOX_COLUMNS ? "columns" : "linear");
+    printf("%s: %d units, largest %zu bytes, %d pictures of %ux%u in a buffer of stride %u rows %u, %s%s%s\n",
+           argv[1], units, s.largest, came, p.width, p.height, p.stride, p.rows, p.layout == BOX_COLUMNS ? "columns" : "linear",
+           p.flags & BOX_TEN_BITS ? ", 10 bits" : "", p.flags & BOX_HDR ? ", HDR" : "");
+    if (p.flags & BOX_HDR)
+        printf("  light: red %u %u, green %u %u, blue %u %u, white %u %u, display %u to %u, brightest pixel %u, picture %u\n",
+               light.redX, light.redY, light.greenX, light.greenY, light.blueX, light.blueY, light.whiteX, light.whiteY,
+               light.least, light.most, light.pixel, light.picture);
     printf("  opened in %lld us, sizes told %d, out of order %d, damaged %d, still held %d, input full %d, waits %d\n",
            (long long)opened, sizes, order, damaged, due - came, full, waits);
     if (other) {
-        if (came) while (read_their(other, p.width, p.height, least, row)) { }
+        if (came) while (read_their(other, row_bytes(&p), p.height, least, row)) { }
         for (int i = 0; i < theirCount; i++) missing += !theirs[i].found;
         printf("  the other decoder has %d pictures. Not among them: %d, only there: %d\n", theirCount, unlike, missing);
     }

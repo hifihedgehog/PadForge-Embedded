@@ -461,6 +461,7 @@ internal static class PlatformWords
         ["Box_RemotePlay_DisplayOff"] = "While this is off, a desktop or another program can use the display.",
         ["Box_RemotePlay_DisplayTaken"] = "A desktop or another program is using the display. PadForge takes it when that program ends.",
         ["Box_RemotePlay_DisplayHint"] = "Set the screen edges, resolution and HDMI socket in PadForge\u2019s settings on the display.",
+        ["Box_RemotePlay_Hdr"] = "HDR",
         // The pages of the box's own display (screen/ScreenPages.cs and the files
         // beside it). Where PadForge or another page of the box has the same words,
         // the display takes those. Each sentence is one text, since languages put
@@ -623,9 +624,7 @@ internal static class PlatformWords
         ["Box_Screen_Set_Edges_Moved"] = "Moved In",
         ["Box_Screen_Set_Edges_First_Format"] = "Move the top left corner in until you see both of its lines. Left {0}, top {1}.",
         ["Box_Screen_Set_Edges_Second_Format"] = "Now move the bottom right corner in the same way. Right {0}, bottom {1}.",
-        ["Box_Screen_Set_Resolution"] = "Resolution",
         ["Box_Screen_Set_Resolution_Line"] = "Left and right pick how many pictures a second.",
-        ["Box_Screen_Set_Automatic"] = "Automatic",
         ["Box_Screen_Set_Socket_Format"] = "Switch to {0}",
         ["Box_Screen_Set_On_Format"] = "{0} at {1}",
         ["Box_Screen_Set_Keys"] = "Keyboard and Mouse",

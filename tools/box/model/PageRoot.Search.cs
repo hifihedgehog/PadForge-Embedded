@@ -213,10 +213,25 @@ internal static class BoxSearch
                 """) + $"</StackPanel><StackPanel x:Name=\"InputGroup\" controls:SettingSearch.Group=\"{Words("Settings_Group_Input")}\">"
             + Card("Box_KeyboardLayout", Picker("Box_KeyboardLayout", "ComputerKeyboard")) + "</StackPanel></StackPanel></UserControl>",
         [SearchPage.Extras] = Sheet + "<StackPanel><controls:ExtraTile Key=\"RemotePlay\"/><StackPanel x:Name=\"RemotePlayPage\">"
-            + Card("Extras_TouchController_Card_Display", $$"""
-                <StackPanel><TextBlock Style="{StaticResource DzLabel}" Text="{{Words("Box_RemotePlay_UseDisplay")}}"/>
+            + Card("Extras_TouchController_Card_Display", $$$"""
+                <StackPanel><TextBlock Style="{StaticResource DzLabel}" Text="{{{Words("Box_RemotePlay_UseDisplay")}}}"/>
                     <CheckBox IsChecked="{Binding UsesDisplay}"/><SettingResetButton/></StackPanel>
-                """) + "</StackPanel></StackPanel></UserControl>",
+                <StackPanel Visibility="{Binding HasModes, Converter={StaticResource BoolToVisibilityConverter}}"><TextBlock Style="{StaticResource DzLabel}" Text="{{{Words("Watch_Resolution")}}}"/>
+                    <ComboBox ItemsSource="{Binding Modes}" SelectedIndex="{Binding Mode}"/><SettingResetButton/></StackPanel>
+                <StackPanel Visibility="{Binding HasHdr, Converter={StaticResource BoolToVisibilityConverter}}"><TextBlock Style="{StaticResource DzLabel}" Text="{{{Words("Box_RemotePlay_Hdr")}}}"/>
+                    <CheckBox IsChecked="{Binding UsesHdr}"/><SettingResetButton/></StackPanel>
+                """) + "<StackPanel Visibility=\"{Binding HasDisplay, Converter={StaticResource BoolToVisibilityConverter}}\">" + Card("Watch_SoundSettings", $$$"""
+                <StackPanel><TextBlock Style="{StaticResource DzLabel}" Text="{{{Words("Pad_RumbleAudio_OutputDevice")}}}"/>
+                    <ComboBox ItemsSource="{Binding Outputs}" SelectedIndex="{Binding Output}"/><SettingResetButton/></StackPanel>
+                <StackPanel><TextBlock Style="{StaticResource DzLabel}" Text="{{{Words("Watch_Channels")}}}"/>
+                    <ComboBox SelectedIndex="{Binding Channels}"/><SettingResetButton/></StackPanel>
+                <StackPanel Visibility="{Binding Sound.IsKnown, Converter={StaticResource BoolToVisibilityConverter}}"><TextBlock Style="{StaticResource DzLabel}" Text="{{{Words("Pad_Audio_Eq")}}}"/>
+                    <CheckBox IsChecked="{Binding Sound.Shape.EqEnabled}"/><SettingResetButton/></StackPanel>
+                <StackPanel Visibility="{Binding Sound.IsStereo, Converter={StaticResource BoolToVisibilityConverter}}"><TextBlock Style="{StaticResource DzLabel}" Text="{{{Words("Pad_Audio_Crossfeed")}}}"/>
+                    <ComboBox SelectedIndex="{Binding Sound.Shape.CrossfeedLevel}"/><SettingResetButton/></StackPanel>
+                <StackPanel Visibility="{Binding Sound.IsKnown, Converter={StaticResource BoolToVisibilityConverter}}"><TextBlock Style="{StaticResource DzLabel}" Text="{{{Words("Pad_Audio_Limiter")}}}"/>
+                    <CheckBox IsChecked="{Binding Sound.Shape.LimiterEnabled}"/><SettingResetButton/></StackPanel>
+                """) + "</StackPanel></StackPanel></StackPanel></UserControl>",
     };
 
     // Past every place of PadForge's own markup, since a place is known by its

@@ -3685,62 +3685,62 @@
     "parts": [
       {
         "first": 1,
-        "last": 78
+        "last": 79
       },
       {
         "text": "                // The box reads a hidraw node's own bus (shims/BoundaryHidWrite.cs).\n                ? (BoundaryHidWrite.BusOf(ud.DevicePath) is int bus ? bus == BoundaryHidWrite.BUS_BLUETOOTH\n                    : (ud.DevicePath ?? \"\").IndexOf(\"{00001124\", StringComparison.OrdinalIgnoreCase) >= 0)"
       },
       {
-        "first": 80,
-        "last": 88
+        "first": 81,
+        "last": 89
       },
       {
         "text": "                // The box reads a hidraw node's own bus (shims/BoundaryHidWrite.cs).\n                : (BoundaryHidWrite.BusOf(ud.DevicePath) is int bus ? bus == BoundaryHidWrite.BUS_BLUETOOTH\n                    : (ud.DevicePath ?? \"\").IndexOf(\"{00001124\", StringComparison.OrdinalIgnoreCase) >= 0);"
       },
       {
-        "first": 90,
-        "last": 747
+        "first": 91,
+        "last": 748
       },
       {
         "text": "                // The computer's sound is the presented cards', and the pad gets its\n                // own card's straight as well. Each is played once\n                // (shims/BoxHostSound.cs).\n                bool? ownAlone = _sink.PassthroughOn && cap != null\n                    ? BoxModel.HostSound.OwnAlone(_sink.DeviceGuid, cap.EndpointId) : null;\n                if (ownAlone == true) _cursor = -1;\n                if (_sink.PassthroughOn && cap != null && ownAlone != true)"
       },
       {
-        "first": 749,
-        "last": 824
+        "first": 750,
+        "last": 825
       },
       {
         "text": "                if (_personaSpeakerRings.TryGetValue(_sink.DeviceGuid, out var persona))\n                {\n                    if (ownAlone == false) BoxModel.HostSound.Pass(persona, count);\n                    else persona.ReadFloatAdd(buffer, offset, count);\n                }"
       },
       {
-        "first": 827,
-        "last": 1396
+        "first": 828,
+        "last": 1397
       },
       {
         "text": "                // The box reads a hidraw node's own bus (shims/BoundaryHidWrite.cs).\n                bool isBt = BoundaryHidWrite.BusOf(ud.DevicePath) is int bus ? bus == BoundaryHidWrite.BUS_BLUETOOTH\n                    : (ud.DevicePath ?? \"\").IndexOf(\"{00001124\", StringComparison.OrdinalIgnoreCase) >= 0;"
       },
       {
-        "first": 1398,
-        "last": 2244
+        "first": 1399,
+        "last": 2245
       },
       {
         "text": "                // A pad whose mirror plays the computer's sound has this card's in\n                // it already (shims/BoxHostSound.cs).\n                BoxModel.HostSound.Straight(guid, output);\n                var sring = _personaSpeakerRings.GetOrAdd(guid, _ => new RemoteAudioRing());"
       },
       {
-        "first": 2246,
-        "last": 3402
+        "first": 2247,
+        "last": 3403
       },
       {
         "text": "                    // The box reads a hidraw node's own bus (shims/BoundaryHidWrite.cs).\n                    bool isBt = BoundaryHidWrite.BusOf(ud.DevicePath) is int bus ? bus == BoundaryHidWrite.BUS_BLUETOOTH\n                        : (ud.DevicePath ?? \"\").IndexOf(\"{00001124\", StringComparison.OrdinalIgnoreCase) >= 0;"
       },
       {
-        "first": 3404,
-        "last": 3441
+        "first": 3405,
+        "last": 3442
       },
       {
         "text": "                // The box reads a hidraw node's own bus (shims/BoundaryHidWrite.cs).\n                bool isBt = BoundaryHidWrite.BusOf(ud.DevicePath) is int bus ? bus == BoundaryHidWrite.BUS_BLUETOOTH\n                    : ud.DevicePath.IndexOf(\"{00001124\", StringComparison.OrdinalIgnoreCase) >= 0;"
       },
       {
-        "first": 3443,
+        "first": 3444,
         "last": 5851
       },
       {
@@ -3752,26 +3752,26 @@
       }
     ],
     "check": {
-      "77": "internal static bool? Ds4LinkToShare(Engine.Data.UserDevice ud)",
-      "79": "? (ud.DevicePath ?? \"\").IndexOf(\"{00001124\", StringComparison.OrdinalIgnoreCase) >= 0",
-      "80": ": null;",
-      "86": "internal static bool Ds4LinkIsBluetooth(Engine.Data.UserDevice ud)",
-      "88": "? peer.OwnerOnBluetooth == true",
-      "89": ": (ud.DevicePath ?? \"\").IndexOf(\"{00001124\", StringComparison.OrdinalIgnoreCase) >= 0;",
-      "748": "if (_sink.PassthroughOn && cap != null)",
-      "825": "if (_personaSpeakerRings.TryGetValue(_sink.DeviceGuid, out var persona))",
-      "826": "persona.ReadFloatAdd(buffer, offset, count);",
-      "1390": "// wired-DS4 filter below, unless its owner says it has no audio.",
-      "1396": "}",
-      "1397": "bool isBt = (ud.DevicePath ?? \"\").IndexOf(\"{00001124\", StringComparison.OrdinalIgnoreCase) >= 0;",
-      "1398": "bool isDs4 = Ds4Pids.Contains((ushort)ud.ProdId);",
-      "2245": "var sring = _personaSpeakerRings.GetOrAdd(guid, _ => new RemoteAudioRing());",
-      "3402": "}",
-      "3403": "bool isBt = (ud.DevicePath ?? \"\").IndexOf(\"{00001124\", StringComparison.OrdinalIgnoreCase) >= 0;",
-      "3404": "// #387: a Bluetooth-pathed record re-arms the dual-link",
-      "3441": "if ((ud.DevicePath ?? \"\").StartsWith(\"peer://\", StringComparison.Ordinal)) continue;",
-      "3442": "bool isBt = ud.DevicePath.IndexOf(\"{00001124\", StringComparison.OrdinalIgnoreCase) >= 0;",
-      "3443": "bool isDs4 = Ds4Pids.Contains((ushort)ud.ProdId);",
+      "78": "internal static bool? Ds4LinkToShare(Engine.Data.UserDevice ud)",
+      "80": "? (ud.DevicePath ?? \"\").IndexOf(\"{00001124\", StringComparison.OrdinalIgnoreCase) >= 0",
+      "81": ": null;",
+      "87": "internal static bool Ds4LinkIsBluetooth(Engine.Data.UserDevice ud)",
+      "89": "? peer.OwnerOnBluetooth == true",
+      "90": ": (ud.DevicePath ?? \"\").IndexOf(\"{00001124\", StringComparison.OrdinalIgnoreCase) >= 0;",
+      "749": "if (_sink.PassthroughOn && cap != null)",
+      "826": "if (_personaSpeakerRings.TryGetValue(_sink.DeviceGuid, out var persona))",
+      "827": "persona.ReadFloatAdd(buffer, offset, count);",
+      "1391": "// wired-DS4 filter below, unless its owner says it has no audio.",
+      "1397": "}",
+      "1398": "bool isBt = (ud.DevicePath ?? \"\").IndexOf(\"{00001124\", StringComparison.OrdinalIgnoreCase) >= 0;",
+      "1399": "bool isDs4 = Ds4Pids.Contains((ushort)ud.ProdId);",
+      "2246": "var sring = _personaSpeakerRings.GetOrAdd(guid, _ => new RemoteAudioRing());",
+      "3403": "}",
+      "3404": "bool isBt = (ud.DevicePath ?? \"\").IndexOf(\"{00001124\", StringComparison.OrdinalIgnoreCase) >= 0;",
+      "3405": "// #387: a Bluetooth-pathed record re-arms the dual-link",
+      "3442": "if ((ud.DevicePath ?? \"\").StartsWith(\"peer://\", StringComparison.Ordinal)) continue;",
+      "3443": "bool isBt = ud.DevicePath.IndexOf(\"{00001124\", StringComparison.OrdinalIgnoreCase) >= 0;",
+      "3444": "bool isDs4 = Ds4Pids.Contains((ushort)ud.ProdId);",
       "5848": "public static Guid GetContainerIdForDevicePath(string interfacePath)",
       "5849": "{",
       "5850": "try",
@@ -3781,7 +3781,7 @@
     },
     "prefix": "",
     "suffix": "",
-    "sha": "c6448a8de9cd5b24",
+    "sha": "33ec04c8e9b117e2",
     "left": "1542760afc89a4de"
   },
   {
@@ -4102,70 +4102,70 @@
     "parts": [
       {
         "first": 1,
-        "last": 2875
+        "last": 2876
       },
       {
         "text": "            // The diagnostics log stays off, whatever a settings file from a PC\n            // says. It is a file that grows on the card, and the box's page has\n            // no switch for it. The journal has the same lines."
       },
       {
-        "first": 2877,
-        "last": 2889
+        "first": 2878,
+        "last": 2890
       },
       {
         "text": "            // Not here (PcSwitches.cs)."
       },
       {
-        "first": 2891,
-        "last": 3146
+        "first": 2892,
+        "last": 3147
       },
       {
         "text": "                // The box's user may open no port below 1024, which on Windows\n                // anybody may.\n                ? Math.Max(1024, appSettings.HeadTrackingUdpPort) : PadForge.Common.Input.HeadTrackingRuntime.DefaultUdpPort;"
       },
       {
-        "first": 3148,
-        "last": 3204
+        "first": 3149,
+        "last": 3205
       },
       {
         "text": "            // Remote Play's switch stays off, whatever a settings file from a PC\n            // says. It shows a PC's screen to others, and the box has none."
       },
       {
-        "first": 3208,
-        "last": 5645
+        "first": 3209,
+        "last": 5646
       },
       {
         "text": "            // ENOSPC and EDQUOT as well, which .NET gives an IOException as its\n            // HResult on Linux.\n            => ex.HResult is unchecked((int)0x80070027) or unchecked((int)0x80070070) or unchecked((int)0x8007050F) or 28 or 122;"
       },
       {
-        "first": 5647,
-        "last": 6675
+        "first": 5648,
+        "last": 6677
       },
       {
         "text": "                    // The box writes no pointer mode. Its PointerMode holds\n                    // FpsMouse alone (PadViewModel.cs 7010), so a setting brought\n                    // from a PC keeps the mode the PC set."
       },
       {
-        "first": 6677,
-        "last": 10523
+        "first": 6679,
+        "last": 10534
       }
     ],
     "check": {
       "1": "using System;",
-      "2875": "vm.StartMinimized = appSettings.StartMinimized;",
-      "2876": "vm.DiagnosticsLoggingEnabled = appSettings.DiagnosticsLoggingEnabled;",
-      "2877": "vm.ProblemRecordingKeepLastMinute = appSettings.ProblemRecordingKeepLastMinute;",
-      "2889": "// auto-started session needs the persisted state applied here.",
-      "2890": "Common.DiagnosticsLogControl.Apply(appSettings.DiagnosticsLoggingEnabled);",
-      "2891": "vm.StartAtLogin = appSettings.StartAtLogin;",
-      "3204": "_protectedAccessCode = (storedAccessCode, appSettings.WebControllerAccessCodeProtected);",
-      "3208": "// After Remote Play's switch, which decides whether the web address follows it.",
-      "3211": "_mainVm.Dashboard.EnableRemoteLink = appSettings.EnableRemoteLink;",
-      "6675": "ps.IrSmoothing = (padVm.IrSmoothingPercent / 100.0).ToString(ic);",
-      "6676": "ps.PointerMode = string.IsNullOrEmpty(padVm.PointerMode) ? \"Mouse\" : padVm.PointerMode;",
-      "6677": "ps.PointerFpsSpeed = padVm.PointerFpsSpeed.ToString(ic);",
-      "10523": "}"
+      "2876": "vm.StartMinimized = appSettings.StartMinimized;",
+      "2877": "vm.DiagnosticsLoggingEnabled = appSettings.DiagnosticsLoggingEnabled;",
+      "2878": "vm.ProblemRecordingKeepLastMinute = appSettings.ProblemRecordingKeepLastMinute;",
+      "2890": "// auto-started session needs the persisted state applied here.",
+      "2891": "Common.DiagnosticsLogControl.Apply(appSettings.DiagnosticsLoggingEnabled);",
+      "2892": "vm.StartAtLogin = appSettings.StartAtLogin;",
+      "3205": "_protectedAccessCode = (storedAccessCode, appSettings.WebControllerAccessCodeProtected);",
+      "3209": "// After Remote Play's switch, which decides whether the web address follows it.",
+      "3212": "_mainVm.Dashboard.EnableRemoteLink = appSettings.EnableRemoteLink;",
+      "6677": "ps.IrSmoothing = (padVm.IrSmoothingPercent / 100.0).ToString(ic);",
+      "6678": "ps.PointerMode = string.IsNullOrEmpty(padVm.PointerMode) ? \"Mouse\" : padVm.PointerMode;",
+      "6679": "ps.PointerFpsSpeed = padVm.PointerFpsSpeed.ToString(ic);",
+      "10534": "}"
     },
     "prefix": "",
     "suffix": "",
-    "sha": "1d9e1c94e37a6221",
+    "sha": "0ed822e608647273",
     "left": "047066c50f198996"
   },
   {
@@ -8186,7 +8186,7 @@
     },
     "prefix": "",
     "suffix": "",
-    "sha": "5483d5a5ea5f58fd",
+    "sha": "9f05041e836ac502",
     "left": "f776bfcc8559c9d0"
   },
   {
@@ -12415,15 +12415,15 @@
   {
     "name": "RemotePlayDisplay.cs",
     "source": "PadForge.App/Services/RemotePlay/RemotePlayHost.cs",
-    "first": 14,
-    "last": 16,
+    "first": 15,
+    "last": 19,
     "check": {
-      "14": "/// <summary>One display of this PC, as a viewer can pick it.</summary>",
-      "16": "internal sealed record RemotePlayDisplay(string Id, int Width, int Height, bool Main);"
+      "15": "/// <summary>One display of this PC, as a viewer can pick it.</summary>",
+      "19": "internal sealed record RemotePlayDisplay(string Id, int Width, int Height, bool Main, int Rate = 0)"
     },
     "prefix": "namespace PadForge.Services.RemotePlay\n{",
-    "suffix": "}",
-    "sha": "8982f320df1b0f80"
+    "suffix": "    ;\n}",
+    "sha": "f6c8f1cc93aa2778"
   },
   {
     "name": "IPcOutputs.cs",
@@ -12719,30 +12719,30 @@
       },
       {
         "first": 221,
-        "last": 1060
+        "last": 1066
       },
       {
         "text": "                // 1054-1055: the menu above has no Arrange.\n                case 1: _commands?.SwitchPad(1); break;"
       },
       {
-        "first": 1063,
-        "last": 1565
+        "first": 1069,
+        "last": 1571
       }
     ],
     "check": {
       "199": "var s = PadForge.Resources.Strings.Strings.Instance;",
       "200": "return new[] { s.TouchController_Grip_Hide, s.Extras_TouchController_Arrange, s.TouchController_Grip_SwitchPad };",
-      "1060": "case 0: _commands?.HideToGrip(); break;",
-      "1061": "case 1: _commands?.Arrange(); break;",
-      "1062": "case 2: _commands?.SwitchPad(1); break;",
+      "1066": "case 0: _commands?.HideToGrip(); break;",
+      "1067": "case 1: _commands?.Arrange(); break;",
+      "1068": "case 2: _commands?.SwitchPad(1); break;",
       "219": "var thread = new Thread(Run) { IsBackground = true, Name = \"Touch Controller\" };",
       "220": "thread.SetApartmentState(ApartmentState.STA);",
       "221": "thread.Start();",
-      "1565": "}"
+      "1571": "}"
     },
     "prefix": "",
     "suffix": "",
-    "sha": "ffcb426beb59f010",
+    "sha": "368e1bd4e4f8cd38",
     "left": "6bda65d4446c67a3"
   },
   {

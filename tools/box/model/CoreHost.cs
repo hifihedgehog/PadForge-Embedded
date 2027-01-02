@@ -157,6 +157,7 @@ public sealed class CoreHost
             // (Transfers.cs).
             Transfers.Start(System.IO.Path.Combine(AppContext.BaseDirectory, "transfer"));
             _core = new BoxCore(_port, _socketDirectory);
+            DisplayHost.Post = _core.Post;
             // As the core check starts them: the services, the settings,
             // a second for the work Initialize posts, then the engine by
             // MainWindow's rule.

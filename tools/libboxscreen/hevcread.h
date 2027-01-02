@@ -8,6 +8,8 @@
 #ifndef HEVCREAD_H
 #define HEVCREAD_H
 
+#include "boxscreen.h"
+
 #include <linux/videodev2.h>
 #include <stddef.h>
 #include <stdint.h>
@@ -18,6 +20,7 @@ enum {
     HEVC_BLA_W_LP = 16, HEVC_BLA_N_LP = 18, HEVC_IDR_W_RADL = 19, HEVC_IDR_N_LP = 20,
     HEVC_CRA = 21, HEVC_LAST_KEY = 23,
     HEVC_SPS = 33, HEVC_PPS = 34, HEVC_END_OF_SEQUENCE = 36, HEVC_END_OF_STREAM = 37,
+    HEVC_MESSAGE = 39, // in front of a picture
 };
 
 enum { HEVC_MOST_REFERENCES = 16 };
@@ -34,6 +37,7 @@ typedef struct HevcSps {
     int present;
     struct v4l2_ctrl_hevc_sps driver;
     struct v4l2_ctrl_hevc_scaling_matrix lists; // the standard's, where it has none of its own
+    int hdr;                                    // as BOX_HDR
     uint32_t width, height;                     // the part that is the picture
     uint32_t columns, rows;                     // the picture in its largest blocks
     HevcSet sets[64];
@@ -87,9 +91,13 @@ static inline int hevc_type(const uint8_t *part) { return part[0] >> 1 & 63; }
 static inline int hevc_layer(const uint8_t *part) { return (part[0] & 1) << 5 | part[1] >> 3; }
 
 // Each takes one whole part. -EBADMSG: it makes no sense. -ENOTSUP: a form of
-// HEVC beyond the Main profile, 8 bits and color at half the size.
+// HEVC beyond the Main 10 profile, 8 or 10 bits and color at half the size.
 int hevc_read_sps(HevcSets *s, const uint8_t *part, size_t size);
 int hevc_read_pps(HevcSets *s, const uint8_t *part, size_t size);
+
+// Puts what a message (HEVC_MESSAGE) says of the light into `light`, and leaves
+// the rest of it.
+void hevc_read_light(const uint8_t *part, size_t size, BoxLight *light);
 
 // `before` is the slice in front of it in the same picture, or null. A
 // dependent slice takes most of that one's head.

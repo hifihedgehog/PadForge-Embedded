@@ -3,7 +3,10 @@
 // display, whether the box's keyboard and mouse go to a PC whose picture is
 // shown, a line of numbers over that picture, and whether the box uses a display
 // at all. PadForge has none of them, since on a PC they are Windows' matter.
-// ScreenSettings.cs keeps them.
+// ScreenSettings.cs keeps them. The page of the sound has the output as well, and
+// what PadForge's own watch window has for it (Views/WatchSoundSettings.xaml).
+// What takes a mouse there, as the bands of the equalizer, is on the page in a
+// browser alone.
 //
 // Another resolution or socket may show nothing, and then nobody can read a page
 // that would undo it. So it is tried first, and the one before comes back by
@@ -12,11 +15,13 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using PadForge.Common.Input.OnScreenKeyboard;
+using PadForge.Engine.Sound;
 using SkiaSharp;
 
 namespace BoxModel;
 
-internal sealed class ScreenSetup(ScreenSettings settings) : IScreenPart
+/// <param name="shapes">How the user wants to hear each output.</param>
+internal sealed class ScreenSetup(ScreenSettings settings, ScreenShapes shapes) : IScreenPart
 {
     internal const string Entry = "setup";
 
@@ -28,9 +33,17 @@ internal sealed class ScreenSetup(ScreenSettings settings) : IScreenPart
     /// display hardware can move them, in pixels.</summary>
     internal const int Step = 2, Most = 100;
 
-    private enum Up { None, Menu, Edges, Modes, Tries, Refused, Off }
+    private enum Up { None, Menu, Edges, Modes, Sound, Tries, Refused, Off }
 
-    private const string EdgesId = "edges", ModesId = "modes", SocketId = "socket", KeysId = "keys", NumbersId = "numbers", OffId = "off", No = "no", Yes = "yes", Automatic = "automatic";
+    private const string EdgesId = "edges", ModesId = "modes", SocketId = "socket", KeysId = "keys", NumbersId = "numbers", HdrId = "hdr", OffId = "off", No = "no", Yes = "yes", Automatic = "automatic",
+        SoundId = "sound", OutputId = "output", ChannelsId = "channels", EqId = "eq", CrossfeedId = "crossfeed", LimiterId = "limiter";
+
+    // By CrossfeedStage's levels. Jan Meier is a name.
+    private static readonly string[] s_crossfeeds =
+    [
+        "Pad_Audio_Crossfeed_Off", "Pad_Audio_Crossfeed_Low", "Pad_Audio_Crossfeed_Middle", "Pad_Audio_Crossfeed_High", "Pad_Audio_Crossfeed_LowEasy",
+        "Pad_Audio_Crossfeed_MiddleEasy", "Pad_Audio_Crossfeed_HighEasy", "Jan Meier", "Pad_Audio_Crossfeed_Bs2bDefault", "Pad_Audio_Crossfeed_Custom",
+    ];
 
     private static ScreenHint[] List => [new(OskInput.South, ScreenWords.Select), new(OskInput.East, ScreenWords.Back)];
 
@@ -56,7 +69,7 @@ internal sealed class ScreenSetup(ScreenSettings settings) : IScreenPart
         _up = Up.None;
     }
 
-    public void Dispose() { }
+    public void Dispose() => shapes.Dispose();
 
     public ScreenPage Page(ScreenFacts f, long now)
     {
@@ -67,6 +80,7 @@ internal sealed class ScreenSetup(ScreenSettings settings) : IScreenPart
             Up.Menu => Menu(f, on),
             Up.Edges => Edges(),
             Up.Modes => Modes(f, on),
+            Up.Sound => Sound(f),
             Up.Tries when !_came => new ScreenPage("changing", ScreenGround.Full, ScreenWords.Own("Set_Changing")) { Busy = true },
             Up.Tries => Question(on, now),
             Up.Refused => new ScreenPage("refused", ScreenGround.Full, ScreenWords.Own("Set_Refused"))
@@ -91,9 +105,11 @@ internal sealed class ScreenSetup(ScreenSettings settings) : IScreenPart
         var rows = new List<ScreenRow>
         {
             new(EdgesId, ScreenWords.Own("Set_Edges")) { Value = (kept.Left, kept.Top, kept.Right, kept.Bottom) == default ? "" : ScreenWords.Own("Set_Edges_Moved") },
-            new(ModesId, ScreenWords.Own("Set_Resolution")) { Value = Name(ModeOf(on)) },
+            new(ModesId, ScreenWords.Of("Watch_Resolution")) { Value = Name(ModeOf(on)) },
         };
         if (Other(f, on) is { Socket.Length: > 0 } other) rows.Add(new(SocketId, ScreenWords.Own("Set_Socket_Format", other.Socket)) { Value = other.Name });
+        if (on.Hdr) rows.Add(new(HdrId, ScreenWords.Of("Box_RemotePlay_Hdr"), ScreenRowKind.Switch) { On = settings.Hdr, Less = settings.Hdr, More = !settings.Hdr });
+        rows.Add(new(SoundId, ScreenWords.Of("Watch_SoundSettings")));
         rows.Add(new(KeysId, ScreenWords.Own("Set_Keys"), ScreenRowKind.Switch) { On = settings.Keys, Less = settings.Keys, More = !settings.Keys });
         rows.Add(new(NumbersId, ScreenWords.Own("Set_Numbers"), ScreenRowKind.Switch) { On = kept.Numbers, Less = kept.Numbers, More = !kept.Numbers });
         rows.Add(new(OffId, ScreenWords.Own("Set_Off")));
@@ -116,17 +132,47 @@ internal sealed class ScreenSetup(ScreenSettings settings) : IScreenPart
     {
         var (kept, now) = (settings.Kept, ModeOf(on));
         var rows = new List<ScreenRow>();
-        if (f.Offer.Modes.Count > 0) rows.Add(new(Automatic, ScreenWords.Own("Set_Automatic")) { Value = Name(f.Offer.Modes[0]) });
+        if (f.Offer.Modes.Count > 0) rows.Add(new(Automatic, ScreenWords.Of("Watch_Automatic")) { Value = Name(f.Offer.Modes[0]) });
         foreach (var size in Sizes(f))
         {
             int at = RateOf(size, now);
             rows.Add(new(Id(size.Key), $"{size.Key.Item1} x {size.Key.Item2}", ScreenRowKind.Choice) { Value = Rate(size.Value[at]), Less = at > 0, More = at < size.Value.Count - 1 });
         }
-        return new ScreenPage("modes", ScreenGround.Full, ScreenWords.Own("Set_Resolution"))
+        return new ScreenPage("modes", ScreenGround.Full, ScreenWords.Of("Watch_Resolution"))
         {
             Line = ScreenWords.Own("Set_Resolution_Line"), Rows = rows, Picked = kept.Width == 0 ? Automatic : Id((now.Width, now.Height)), Hints = List,
         };
     }
+
+    private ScreenPage Sound(ScreenFacts f)
+    {
+        var outputs = Outputs(f);
+        int at = outputs.FindIndex(o => o.Id == settings.Kept.Output);
+        var rows = new List<ScreenRow>
+        {
+            Choice(OutputId, "Pad_RumbleAudio_OutputDevice", outputs[at].Name, at, outputs.Count),
+            Choice(ChannelsId, "Watch_Channels", ScreenOutputs.NameOf(settings.Channels, ScreenWords.Of), Array.IndexOf(ScreenOutputs.Channels, settings.Channels), ScreenOutputs.Channels.Length),
+        };
+        if (f.Output is { } output)
+        {
+            var shape = shapes.Of(output.Id);
+            if (shape.EqBands.Length > 0) rows.Add(Switch(EqId, "Pad_Audio_Eq", shape.EqEnabled));
+            if (output.Channels <= 2) rows.Add(Choice(CrossfeedId, "Pad_Audio_Crossfeed", ScreenWords.Of(s_crossfeeds[shape.CrossfeedLevel]), shape.CrossfeedLevel, s_crossfeeds.Length));
+            rows.Add(Switch(LimiterId, "Pad_Audio_Limiter", shape.LimiterEnabled));
+        }
+        return new ScreenPage("sound", ScreenGround.Full, ScreenWords.Of("Watch_SoundSettings"))
+        {
+            Line = f.Output == null ? ScreenWords.Of("Watch_Output_None") : ScreenWords.Of("Watch_Output_Format", f.Output.Name), Rows = rows, Hints = List,
+        };
+    }
+
+    private static ScreenRow Choice(string id, string word, string value, int at, int count)
+        => new(id, ScreenWords.Of(word), ScreenRowKind.Choice) { Value = value, Less = at > 0, More = at < count - 1 };
+
+    private static ScreenRow Switch(string id, string word, bool on)
+        => new(id, ScreenWords.Of(word), ScreenRowKind.Switch) { On = on, Less = on, More = !on };
+
+    private List<(string Id, string Name)> Outputs(ScreenFacts f) => ScreenOutputs.Choices(f.Outputs, settings.Kept.Output, ScreenWords.Of);
 
     private ScreenPage Question(ScreenDisplay on, long now)
     {
@@ -182,6 +228,12 @@ internal sealed class ScreenSetup(ScreenSettings settings) : IScreenPart
                     else _rates[size.Key] = Math.Clamp(at + by, 0, size.Value.Count - 1);
                 }
                 break;
+            case Up.Sound when back:
+                _up = Up.Menu;
+                break;
+            case Up.Sound when accept || by != 0:
+                Hear(picked?.Id, accept, by, f);
+                break;
             case Up.Menu when back:
                 _up = Up.None;
                 break;
@@ -190,6 +242,9 @@ internal sealed class ScreenSetup(ScreenSettings settings) : IScreenPart
                 break;
             case Up.Menu when picked?.Id == KeysId && key is not (PadKey.Up or PadKey.Down):
                 settings.Keep(settings.Kept with { Keys = (accept ? !settings.Keys : by > 0) ? null : false });
+                break;
+            case Up.Menu when picked?.Id == HdrId && key is not (PadKey.Up or PadKey.Down):
+                settings.Keep(settings.Kept with { Hdr = (accept ? !settings.Hdr : by > 0) ? null : false });
                 break;
             case Up.Menu when accept:
                 switch (picked?.Id)
@@ -202,6 +257,9 @@ internal sealed class ScreenSetup(ScreenSettings settings) : IScreenPart
                         _up = Up.Modes;
                         _rates.Clear();
                         break;
+                    case SoundId:
+                        _up = Up.Sound;
+                        break;
                     case SocketId when Other(f, on) is { Socket.Length: > 0 } other:
                         // Another display has other modes and other edges.
                         Begin(on, new ScreenWish { Socket = other.Socket }, now, leaves: on.Socket);
@@ -212,6 +270,32 @@ internal sealed class ScreenSetup(ScreenSettings settings) : IScreenPart
                         _asks++;
                         break;
                 }
+                break;
+        }
+    }
+
+    /// <summary>A press on the page of the sound. Each is heard at once. Accept goes
+    /// on to the next choice and begins again after the last.</summary>
+    private void Hear(string row, bool accept, int by, ScreenFacts f)
+    {
+        int Next(int at, int count) => accept ? (at + 1) % count : Math.Clamp(at + by, 0, count - 1);
+        switch (row)
+        {
+            case OutputId:
+                var outputs = Outputs(f);
+                settings.Keep(settings.Kept with { Output = outputs[Next(outputs.FindIndex(o => o.Id == settings.Kept.Output), outputs.Count)].Id });
+                break;
+            case ChannelsId:
+                settings.Keep(settings.Kept with { Channels = ScreenOutputs.Channels[Next(Array.IndexOf(ScreenOutputs.Channels, settings.Channels), ScreenOutputs.Channels.Length)] });
+                break;
+            case EqId when f.Output != null:
+                shapes.Change(f.Output, shape => shape.EqEnabled = accept ? !shape.EqEnabled : by > 0);
+                break;
+            case CrossfeedId when f.Output != null:
+                shapes.Change(f.Output, shape => shape.CrossfeedLevel = Next(shape.CrossfeedLevel, s_crossfeeds.Length));
+                break;
+            case LimiterId when f.Output != null:
+                shapes.Change(f.Output, shape => shape.LimiterEnabled = accept ? !shape.LimiterEnabled : by > 0);
                 break;
         }
     }

@@ -18,6 +18,7 @@ using System.Text.RegularExpressions;
 using BoxModel;
 using Concentus;
 using Concentus.Enums;
+using Concentus.Structs;
 using PadForge.Common.Input.OnScreenKeyboard;
 using PadForge.Engine.Menus;
 using PadForge.Engine.RemoteLink;
@@ -100,6 +101,7 @@ static partial class ClientCheck
         public ScreenRect Picture => Pictures == 0 || _on is not { } on ? default : Place.Empty ? new(0, 0, on.CanvasWidth, on.CanvasHeight) : Place;
         /// <summary>Where the picture lies when it has bars beside it.</summary>
         internal ScreenRect Place;
+        public (int Width, int Height) PictureSize => Pictures == 0 ? default : (1280, 720);
         public event Action Changed;
         public event Action<IScreenSource> Began;
 
@@ -167,6 +169,15 @@ static partial class ClientCheck
             Changed?.Invoke();
         }
 
+        /// <summary>The signal turns to HDR or back. The display drops its drawing,
+        /// and takes the whole of the next one, whatever is new in that.</summary>
+        internal void Signal(bool bright)
+        {
+            _stale = true;
+            Plug(_on with { Bright = bright });
+        }
+        volatile bool _stale;
+
         public bool Draw(ScreenDisplay on, IntPtr pixels, int stride, ScreenRect changed, ScreenRect shown, ScreenZoom zoom)
         {
             if (Throws)
@@ -176,6 +187,8 @@ static partial class ClientCheck
             }
             Draws++;
             if (on != _on || _pixels is not { } mine) return false;
+            if (_stale) changed = new(0, 0, on.CanvasWidth, on.CanvasHeight);
+            _stale = false;
             for (int y = changed.Y; y < changed.Y + changed.Height; y++)
                 Marshal.Copy(pixels + y * stride + changed.X * 4, mine, (y * on.CanvasWidth + changed.X) * 4, changed.Width * 4);
             if (IsGone) return false;
@@ -251,20 +264,43 @@ static partial class ClientCheck
         readonly object _gate = new();
         IScreenSound _source;
         ScreenDisplay _display;
+        string _output;
+        int _most;
+        ScreenOutput _has = new("card TV", "TV", 2);
         internal volatile bool Closed;
+        internal volatile Action Changed = () => { };
 
-        public void Play(IScreenSound source, ScreenDisplay display) { lock (_gate) (_source, _display) = (source, display); }
+        public void Use(ScreenDisplay display, string output, int channels) { lock (_gate) (_display, _output, _most) = (display, output, channels); }
+        public void Play(IScreenSound source) { lock (_gate) _source = source; }
         public void Dispose() => Closed = true;
+
+        public ScreenOutput Output { get { lock (_gate) return _display == null ? null : _has; } }
 
         internal string Plays { get { lock (_gate) return _source == null ? "nothing" : "on " + _display?.Name; } }
 
-        /// <summary>Plays 10 ms, and says how loud they are.</summary>
-        internal float Take()
+        /// <summary>What the user picked.</summary>
+        internal string Picked { get { lock (_gate) return (_output ?? "the display's own") + ", " + _most; } }
+
+        /// <summary>The sound goes to another output.</summary>
+        internal void Turn(ScreenOutput to)
         {
-            var samples = new float[960];
-            lock (_gate) _source?.Take(samples);
-            return samples.Max(Math.Abs);
+            lock (_gate) _has = to;
+            Changed();
         }
+
+        /// <summary>The most channels that came.</summary>
+        internal int Has { get { lock (_gate) return _source?.Channels ?? 0; } }
+
+        /// <summary>Plays 10 ms, and says how loud each channel is.</summary>
+        internal float[] Take(int channels)
+        {
+            var samples = new float[480 * channels];
+            lock (_gate) _source?.Take(samples, channels);
+            var most = new float[channels];
+            for (int i = 0; i < samples.Length; i++) most[i % channels] = Math.Max(most[i % channels], Math.Abs(samples[i]));
+            return most;
+        }
+        internal float Take() => Take(2).Max();
     }
 
     /// <summary>One more page, once it has a row.</summary>
@@ -325,6 +361,11 @@ static partial class ClientCheck
         internal volatile bool Cable, Motion, Browser, Engine = true;
         internal volatile int Opened, Looks;
         internal volatile ScreenDisplay Seen;
+        internal volatile ScreenSettings Settings;
+        internal volatile Action WakesIt;
+        /// <summary>Its sound cards.</summary>
+        internal volatile (string Id, string Name)[] Cards = [];
+        public IReadOnlyList<(string Id, string Name)> Outputs(IReadOnlyList<(string Socket, string Name)> displays) => Cards;
 
         internal Box(ScreenKept kept = null, bool desktop = false)
         {
@@ -343,8 +384,12 @@ static partial class ClientCheck
             return Screen;
         }
         public IScreenPads NewPads(Action pressed) { Pads.Pressed = pressed; return Pads; }
-        public IScreenSpeaker NewSpeaker() => Speaker;
-        public IReadOnlyList<IScreenPart> NewParts(ScreenSettings settings, Action wake) => [More];
+        public IScreenSpeaker NewSpeaker(Action changed) { Speaker.Changed = changed; return Speaker; }
+        public IReadOnlyList<IScreenPart> NewParts(ScreenSettings settings, Action wake)
+        {
+            (Settings, WakesIt) = (settings, wake);
+            return [More];
+        }
         public IReadOnlyList<IScreenLayer> NewLayers(Action wake) => [new MagnifierLayer(wake), Mark = new Corner(wake)];
         public void Sees(ScreenDisplay on) => Seen = on;
         public TouchDesk Touch { get; } = new(() => MenuClock.NowMs);
@@ -391,9 +436,15 @@ static partial class ClientCheck
         volatile string _ask;
         volatile bool _hevc;
         internal volatile bool IsLoud, IsStill;
+        /// <summary>The channels of its sound, and which of more than two has a
+        /// tone.</summary>
+        internal volatile int Channels = 2, LoudIn;
         /// <summary>It has an encoder for HEVC, and it stays in a codec whatever
         /// it hears.</summary>
         internal volatile bool HasHevc, IsDeaf;
+        /// <summary>The most pictures a second that it gives, or 0 for a PC that
+        /// does not say it, as with PadForge up to 7.1.1.</summary>
+        internal volatile int MostRate;
         internal long LoudAt;
         internal volatile int KeysWanted;
 
@@ -431,7 +482,9 @@ static partial class ClientCheck
             // that nobody can send it something unseen.
             stream.Input = Desktop;
             var said = JsonNode.Parse("""{"type":"allowed","pc":"DESK","resume":"r1" """ + more + "}").AsObject();
+            stream.MostRate = Math.Max(MostRate, 1);
             said["stream"] = stream.Terms;
+            if (MostRate == 0) said["stream"].AsObject().Remove("rate");
             talk.Say(said.ToJsonString(), () => new Thread(() => Send(talk, stream)) { IsBackground = true, Name = "pc" }.Start());
         }
 
@@ -446,14 +499,24 @@ static partial class ClientCheck
             sender.Start();
             var encoder = OpusCodecFactory.CreateEncoder(Rate, 2, OpusApplication.OPUS_APPLICATION_RESTRICTED_LOWDELAY);
             var tone = new float[960];
-            var packet = new byte[1000];
+            var packet = new byte[4000];
+            OpusMSEncoder wide = null;
             var clock = Stopwatch.StartNew();
             for (int n = 0; _talk == talk; n++)
             {
                 bool loud = IsLoud;
                 for (int i = 0; i < 480; i++) tone[2 * i] = tone[2 * i + 1] = loud ? (float)(0.5 * Math.Sin(2 * Math.PI * 500 * i / Rate)) : 0;
                 if (loud && LoudAt == 0) Volatile.Write(ref LoudAt, MediaClock.Now);
-                sender.SendAudio(packet.AsMemory(0, encoder.Encode(tone, 480, packet, packet.Length)), MediaClock.Now);
+                if (Channels is var channels && SoundLayout.Of(channels) is { } layout)
+                {
+                    if (wide?.NumChannels != channels)
+                        wide = OpusMSEncoder.Create(Rate, channels, layout.Streams, layout.Pairs, layout.Mapping, OpusApplication.OPUS_APPLICATION_RESTRICTED_LOWDELAY);
+                    var all = new float[480 * channels];
+                    for (int i = 0; i < all.Length; i++)
+                        if (LoudIn < 0 || i % channels == LoudIn) all[i] = (float)(0.5 * Math.Sin(2 * Math.PI * 500 * (i / channels) / Rate));
+                    sender.SendAudio(packet.AsMemory(0, wide.EncodeMultistream(all, 480, packet, packet.Length)), MediaClock.Now, channels: channels);
+                }
+                else sender.SendAudio(packet.AsMemory(0, encoder.Encode(tone, 480, packet, packet.Length)), MediaClock.Now);
                 if (n % 3 == 0 && !IsStill)
                 {
                     // Another codec begins with a key frame.
@@ -517,6 +580,9 @@ static partial class ClientCheck
             TheWait(box, pc);
             TheOthers(box, pc);
             TheTroubles(box, pc);
+            TheFast(box, pc);
+            TheBest(box, pc);
+            TheOwnPicture(box, pc);
             TheLast(box, pc);
         }
         TheNextStart(end, pc);
@@ -524,7 +590,16 @@ static partial class ClientCheck
         return s_failed == 0 ? 0 : 1;
     }
 
-    const string Playing = "{\"name\":\"BOX\",\"viewer\":\"display\",\"controllers\":true,\"view\":{\"quality\":\"balanced\",\"sound\":true,\"display\":\"\",\"pointer\":1},\"type\":\"ask\",\"stream\":{\"width\":1920,\"height\":1080,\"rate\":60,\"codecs\":[{\"codec\":\"h264\",\"width\":1920,\"height\":1080}],\"slot\":N}}";
+    const string Playing = "{\"name\":\"BOX\",\"viewer\":\"display\",\"controllers\":true,\"view\":{\"quality\":\"balanced\",\"sound\":true,\"display\":\"\",\"pointer\":1" + NotCustom + "},\"type\":\"ask\",\"stream\":{\"width\":1920,\"height\":1080,\"rate\":60,\"soundFrames\":4,\"codecs\":[" + OfH264 + "],\"slot\":N}}";
+    const string NotCustom = ",\"custom\":false,\"lines\":0,\"frames\":0,\"kbit\":0,\"codec\":\"\"";
+    const string OfH264 = "{\"codec\":\"h264\",\"width\":1920,\"height\":1080,\"rate\":60,\"bits\":50000000}";
+    const string OfHevc = "{\"codec\":\"hevc\",\"width\":4096,\"height\":2160,\"rate\":60,\"bits\":80000000}";
+
+    /// <summary>What the PC hears when something about the picture is another
+    /// one.</summary>
+    static string View(int width, int height, int rate, string codecs) => $"{{\"type\":\"view\",\"stream\":{{\"width\":{width},\"height\":{height},\"rate\":{rate},\"soundFrames\":4,\"codecs\":[{codecs}]}}}}";
+    static string At(string codec, int rate) => codec.Replace("\"rate\":60", "\"rate\":" + rate);
+
     const string Leaves = "{\"type\":\"leave\"}";
     const string FirstPage = "PadForge / Play a paired PC\u2019s games on this display. (>Desk Connected)";
     const string Hold = "Hold both for a second to use the controllers here";
@@ -578,20 +653,25 @@ static partial class ClientCheck
         string For(int width, int height, int milliHertz)
         {
             var on = s_tv with { Width = width, Height = height, MilliHertz = milliHertz };
-            return FormattableString.Invariant($"{LinkPlay.Room(on)} {LinkPlay.Rate(on):0.###}");
+            return string.Join(", ", new[] { ScreenCodec.H264, ScreenCodec.Hevc }.Select(codec => FormattableString.Invariant($"{LinkPlay.Room(on, codec)} {LinkPlay.Rate(on, codec, 240):0.###}")).Distinct());
         }
+        Is("at 240", For(1920, 1080, 239_980), "(1920, 1080) 59.995, (1920, 1080) 239.98");
+        Is("720p at 120", For(1280, 720, 120_000), "(1280, 720) 120");
+        Is("1440p at 144", For(2560, 1440, 143_999), "(1920, 1080) 72, (2560, 1440) 143.999");
         Is("1080p at 60 Hz", For(1920, 1080, 60000), "(1920, 1080) 60");
         Is("at 59.94", For(1920, 1080, 59940), "(1920, 1080) 59.94");
         Is("at 50", For(1920, 1080, 50000), "(1920, 1080) 50");
         Is("at 30", For(1920, 1080, 30000), "(1920, 1080) 30");
         Is("at 75", For(1920, 1080, 75025), "(1920, 1080) 75.025");
-        Is("a fast one gets each picture twice", For(1920, 1080, 120000), "(1920, 1080) 60");
-        Is("at 144", For(1920, 1080, 144000), "(1920, 1080) 72");
-        Is("at 165", For(2560, 1440, 165000), "(1920, 1080) 55");
-        Is("2160p", For(3840, 2160, 60000), "(1920, 1080) 60");
+        Is("a fast one gets each picture twice in H.264 and once in HEVC", For(1920, 1080, 120000), "(1920, 1080) 60, (1920, 1080) 120");
+        Is("at 144", For(1920, 1080, 144000), "(1920, 1080) 72, (1920, 1080) 144");
+        Is("at 165", For(1920, 1080, 165000), "(1920, 1080) 55, (1920, 1080) 165");
+        Is("2160p", For(3840, 2160, 60000), "(1920, 1080) 60, (3840, 2160) 60");
         Is("720p", For(1280, 720, 60000), "(1280, 720) 60");
         Is("a small one", For(800, 480, 60000), "(800, 480) 60");
-        Is("none yet", LinkPlay.Room(null) == (1920, 1080) && LinkPlay.Rate(null) == 60);
+        Is("120.05 Hz is no more than the 120 that a PC gives", LinkPlay.Rate(s_tv with { MilliHertz = 120_050 }, ScreenCodec.Hevc, 120) == 120.05);
+        Is("the PC hears a whole number, and never one too few", LinkPlay.Said([ScreenCodec.Hevc], s_tv with { MilliHertz = 59_940 }, 240, new ScreenView())[0].Rate == 60);
+        Is("none yet", LinkPlay.Room(null, ScreenCodec.Hevc) == (1920, 1080) && LinkPlay.Rate(null, ScreenCodec.Hevc, 0) == 60);
     }
 
     static void NoDisplayWanted()
@@ -912,7 +992,7 @@ static partial class ClientCheck
         box.Screen.Plug(s_tv with { Name = "Small", Width = 1280, Height = 720, CanvasWidth = 1280, CanvasHeight = 720, Turn = 2 });
         Comes("another one comes: the picture is there again", () => box.Speaker.Plays, "on Small");
         Is("a display with a picture is lit", box.Client.Lit);
-        Is("and the PC hears of its size", pc.Next(), """{"type":"view","stream":{"width":1280,"height":720,"rate":60,"codecs":[{"codec":"h264","width":1920,"height":1080}]}}""");
+        Is("and the PC hears of its size", pc.Next(), View(1280, 720, 60, OfH264));
         Is("without another question", box.Client.Page == null && pc.HeardNothing);
 
         box.Pads.Look(PadGlance.Both);
@@ -922,7 +1002,7 @@ static partial class ClientCheck
         var slower = s_tv with { Name = "Small", Width = 1280, Height = 720, MilliHertz = 50_000, CanvasWidth = 1280, CanvasHeight = 720, Turn = 3 };
         box.Screen.Plug(slower);
         Comes("it goes and comes", () => box.Speaker.Plays, "on Small");
-        Is("the PC hears of its slower rate", pc.Next(), """{"type":"view","stream":{"width":1280,"height":720,"rate":50,"codecs":[{"codec":"h264","width":1920,"height":1080}]}}""");
+        Is("the PC hears of its slower rate", pc.Next(), View(1280, 720, 50, At(OfH264, 50)));
         Is("the menu is closed, and the PC has the controllers", box.Client.Page == null && !box.Pads.Held);
 
         box.Screen.Plug(null);
@@ -1017,7 +1097,7 @@ static partial class ClientCheck
 
         // A board that decodes HEVC alone, as a Raspberry Pi 5 is.
         box.Codecs = [ScreenCodec.Hevc];
-        string hevc = Playing.Replace("h264", "hevc");
+        string hevc = Playing.Replace(OfH264, OfHevc);
         Until(() => box.Pads.Held);
         Thread.Sleep(600);
         box.Pads.Press(PadKey.Accept);
@@ -1037,7 +1117,7 @@ static partial class ClientCheck
 
         // One with both, whose decoder for HEVC fails.
         box.Codecs = [ScreenCodec.Hevc, ScreenCodec.H264];
-        string both = Playing.Replace("[", "[{\"codec\":\"hevc\",\"width\":1920,\"height\":1080},");
+        string both = Playing.Replace(OfH264, OfHevc + "," + OfH264);
         Play(box, pc, both);
         Is("a PC without an encoder for HEVC sends H.264", box.Screen.Codec == ScreenCodec.H264);
         pc.End("""{"type":"ended","why":"stopped","seconds":0}""");
@@ -1048,7 +1128,7 @@ static partial class ClientCheck
         Play(box, pc, both);
         Is("and one with it HEVC", box.Screen.Codec == ScreenCodec.Hevc);
         box.Screen.Broken = ScreenCodec.Hevc;
-        Is("the PC hears that H.264 is left", pc.Next(), """{"type":"view","stream":{"width":1920,"height":1080,"rate":60,"codecs":[{"codec":"h264","width":1920,"height":1080}]}}""");
+        Is("the PC hears that H.264 is left", pc.Next(), View(1920, 1080, 60, OfH264));
         int pictures = box.Screen.Pictures;
         Comes("and its pictures go on in that", () => box.Screen.Pictures > pictures + 20 && box.Screen.Codec == ScreenCodec.H264);
         Is("with nothing over them", box.Client.Page == null && pc.HeardNothing);
@@ -1062,7 +1142,7 @@ static partial class ClientCheck
         Play(box, pc, both);
         pc.IsDeaf = true;
         box.Screen.Broken = ScreenCodec.Hevc;
-        Is("a PC hears it and does not mind", pc.Next(), """{"type":"view","stream":{"width":1920,"height":1080,"rate":60,"codecs":[{"codec":"h264","width":1920,"height":1080}]}}""");
+        Is("a PC hears it and does not mind", pc.Next(), View(1920, 1080, 60, OfH264));
         int before = pc.KeysWanted;
         Stays("what was on its way is left out", () => box.Client.Page == null);
         Is("and no key frame is asked for", pc.KeysWanted == before);
@@ -1074,6 +1154,211 @@ static partial class ClientCheck
         Thread.Sleep(600);
         box.Pads.Press(PadKey.Back);
         Comes("and Back once more", () => box.Shows, FirstPage);
+    }
+
+    /// <summary>The PC ends the picture, and the user goes back to the first
+    /// page.</summary>
+    static void Ended(Box box, Pc pc)
+    {
+        pc.End("""{"type":"ended","why":"stopped","seconds":0}""");
+        Comes("the PC ends it", () => box.Client.Page?.Id, "over stopped");
+        // Since a browser began to watch, in a part above, they are the
+        // PC's after a picture.
+        if (!box.Pads.Held) box.Pads.Look(PadGlance.Both);
+        Until(() => box.Pads.Held);
+        Thread.Sleep(600);
+        box.Pads.Press(PadKey.Back);
+        Comes("and the first page is back", () => box.Shows, FirstPage);
+    }
+
+    /// <summary>A display with HDR, and outputs with more than two
+    /// channels.</summary>
+    static void TheBest(Box box, Pc pc)
+    {
+        Ended(box, pc);
+        box.Codecs = [ScreenCodec.Hevc, ScreenCodec.H264];
+        pc.HasHevc = true;
+        const string both = OfHevc + "," + OfH264;
+        string bright = both.Replace("80000000", "80000000,\"hdr\":true");
+        var tv = s_tv with { Hdr = true, Turn = 30 };
+        box.Screen.Plug(tv);
+        Play(box, pc, Playing.Replace(OfH264, bright));
+        box.Pads.Look(PadGlance.Both);
+        Until(() => box.Client.Page?.Id == "menu" && box.Pads.Held && box.Screen.Has(box.Client.Page));
+        int draws = box.Screen.Draws;
+        box.Screen.Signal(true);
+        Comes("the signal turns to HDR, and the whole menu is drawn again", () => box.Screen.Draws > draws && box.Screen.Has(box.Client.Page));
+        Is("the rest of the box has no other display", ReferenceEquals(box.Seen, tv) && box.Pads.Held && box.Client.Page.Id == "menu");
+        Stays("nor has the PC", () => pc.HeardNothing);
+        string usual = box.Client.Page.Line;
+        box.Pads.Press(PadKey.Down, PadKey.Right, PadKey.Right);
+        Is("Custom", pc.Next() + pc.Next(), """{"type":"view","view":{"quality":"best"}}{"type":"view","view":{"custom":true}}""");
+        Comes("says that HDR comes", () => box.Client.Page?.Line is { } line && line.Contains(" fps, HEVC HDR, "));
+        pc.Say("""{"type":"allowed","view":{"quality":"best","sound":true,"display":"","pointer":1""" + NotCustom.Replace("false", "true") + "}}");
+        pc.Say("""{"type":"allowed","view":{"quality":"balanced","sound":true,"display":"","pointer":1""" + NotCustom + "}}");
+        Comes("until the PC takes it back", () => box.Client.Page?.Line, usual);
+        box.Pads.Press(PadKey.Back);
+        Comes("the menu goes", () => box.Client.Page == null && box.Screen.Shown.Empty);
+        box.Client.UseHdr(false);
+        Is("the user wants none, and the PC hears it", pc.Next(), View(1920, 1080, 60, both));
+        Comes("the file keeps that", () => box.FileSays.Contains("\"Hdr\":false") && !box.Client.UsesHdr);
+        box.Client.UseHdr(true);
+        Is("and wants it again", pc.Next(), View(1920, 1080, 60, bright));
+        Comes("as at first", () => !box.FileSays.Contains("Hdr") && box.Client.UsesHdr);
+
+        string Asks(int channels) => View(1920, 1080, 60, bright).Replace("\"soundFrames\":4,", "\"soundFrames\":4,\"channels\":" + channels + ",");
+        box.Speaker.Turn(new ScreenOutput("card TV", "TV", 8));
+        Is("a receiver for 7.1", pc.Next(), Asks(8));
+        box.Client.UseSound(null, 6);
+        Is("gets 5.1 when the user picks that", pc.Next(), Asks(6));
+        Comes("and the sound card knows it", () => box.Speaker.Picked, "the display's own, 6");
+        box.Client.UseSound("usb", 0);
+        Is("another output with all that it has", pc.Next(), Asks(8));
+        Comes("is the sound card's too", () => box.Speaker.Picked, "usb, 0");
+        Comes("the file keeps it", () => box.FileSays.Contains("\"Output\":\"usb\"") && !box.FileSays.Contains("Channels"));
+
+        // Which channels of the card have a tone that the PC has in one.
+        float[] Most(int of, int channels)
+        {
+            pc.LoudIn = of;
+            var most = new float[channels];
+            var clock = Stopwatch.StartNew();
+            for (int n = 1; n <= 60; n++)
+            {
+                while (clock.ElapsedMilliseconds < n * 10) Thread.Sleep(1);
+                var now = box.Speaker.Take(channels);
+                for (int c = 0; n > 30 && c < channels; c++) most[c] = Math.Max(most[c], now[c]);
+            }
+            return most;
+        }
+        string Loud(int of, int channels) => string.Join(' ', Most(of, channels).Select((m, c) => (m, c)).Where(x => x.m > 0.1).Select(x => x.c));
+        foreach (int channels in new[] { 6, 8 })
+        {
+            pc.Channels = channels;
+            Comes($"{channels} channels come", () => { box.Speaker.Take(2); return box.Speaker.Has == channels; });
+            Is("each at its own place", string.Join(", ", Enumerable.Range(0, channels).Select(c => Loud(c, channels))), string.Join(", ", Enumerable.Range(0, channels)));
+        }
+        Is("on two channels the center is in both, and the sides in their own", Loud(2, 2) + ", " + Loud(4, 2) + ", " + Loud(7, 2), "0 1, 0, 1");
+        Is("where all eight at once stay within full scale", Most(-1, 2).All(m => m is > 0.9f and <= 1.0001f));
+        pc.Channels = 2;
+        pc.IsLoud = true;
+        Is("stereo stays in front", Loud(0, 8), "0 1");
+        pc.IsLoud = false;
+        box.Client.UseSound(null, 0);
+        box.Speaker.Turn(new ScreenOutput("card TV", "TV", 2));
+        Is("an output with two is nothing to say", pc.Next(), View(1920, 1080, 60, bright));
+        Ended(box, pc);
+        pc.HasHevc = false;
+        box.Codecs = [ScreenCodec.H264];
+        box.Screen.Plug(s_tv);
+        Play(box, pc);
+    }
+
+    /// <summary>A display of 144 Hz, and PCs that give more or fewer
+    /// pictures.</summary>
+    static void TheFast(Box box, Pc pc)
+    {
+        void Over() => Ended(box, pc);
+        Over();
+        box.Codecs = [ScreenCodec.Hevc, ScreenCodec.H264];
+        box.Screen.Plug(s_tv with { Name = "Fast", Width = 2560, Height = 1440, MilliHertz = 144_000, Turn = 20 });
+        string ask = Playing.Replace("\"width\":1920,\"height\":1080,\"rate\":60,\"soundFrames\":4,\"codecs\":[" + OfH264, "\"width\":2560,\"height\":1440,\"rate\":144,\"soundFrames\":4,\"codecs\":[" + At(OfHevc, 144) + "," + At(OfH264, 72));
+        pc.HasHevc = true;
+        Play(box, pc, ask);
+        Is("a PC that says nothing of its rate gives 120, so each picture gets two refreshes", pc.Next(), View(2560, 1440, 72, At(OfHevc, 72) + "," + At(OfH264, 72)));
+        Over();
+        pc.MostRate = 240;
+        Play(box, pc, ask);
+        Thread.Sleep(1200);
+        Is("one that gives 240 hears nothing more", pc.HeardNothing);
+        int wanted = pc.KeysWanted;
+        box.Screen.Stalls = true;
+        Thread.Sleep(2700);
+        box.Screen.Stalls = false;
+        Stays("a fast display catches up with 90 pictures that come in one go", () => pc.KeysWanted == wanted);
+        Over();
+        pc.HasHevc = false;
+        Play(box, pc, ask);
+        Is("one that sends H.264 hears what this board decodes in that", pc.Next(), View(1920, 1080, 72, At(OfHevc, 144) + "," + At(OfH264, 72)));
+        Thread.Sleep(1200);
+        Is("once", pc.HeardNothing);
+        Over();
+
+        // Custom with the picture of a wide display. Its second one is smaller.
+        pc.HasHevc = true;
+        Play(box, pc, ask, ""","displays":[{"id":"S","width":1280,"height":720,"rate":60},{"id":"W","width":3440,"height":1440,"main":true,"rate":100}]""");
+        box.Pads.Look(PadGlance.Both);
+        Until(() => box.Client.Page?.Id == "menu" && box.Pads.Held);
+        box.Pads.Press(PadKey.Down, PadKey.Right, PadKey.Right);
+        Is("Custom on a fast display", pc.Next() + pc.Next(), """{"type":"view","view":{"quality":"best"}}{"type":"view","view":{"custom":true}}""");
+        box.Pads.Press([PadKey.Down, .. Enumerable.Repeat(PadKey.Right, 15)]);
+        Is("the sizes end at that of the PC's main display", pc.Next(), """{"type":"view","view":{"lines":1440}}""");
+        Is("and this board makes 121 of its pictures a second, so each gets two refreshes", pc.Next(), View(4096, 1440, 72, At(OfHevc, 72) + "," + At(OfH264, 72)));
+        box.Pads.Press([PadKey.Down, .. Enumerable.Repeat(PadKey.Right, 18)]);
+        Is("pictures a second end at what that display shows", pc.Next(), """{"type":"view","view":{"frames":100}}""");
+        Is("with each codec's own", pc.Next(), View(4096, 1440, 100, At(OfHevc, 100) + "," + At(OfH264, 76)));
+        box.Pads.Press(PadKey.Down, PadKey.Down, PadKey.Right, PadKey.Right);
+        Is("H.264", pc.Next(), """{"type":"view","view":{"codec":"h264"}}""");
+        Is("is the only one asked for then", pc.Next(), View(4096, 1440, 100, At(OfH264, 76)));
+        Is("and its pictures are smaller", pc.Next(), View(1920, 1080, 76, At(OfH264, 76)));
+        pc.Say("""{"type":"allowed","view":{"quality":"best","sound":true,"display":"","pointer":1,"custom":true,"lines":1440,"frames":100,"kbit":0,"codec":"h264"}}""");
+        pc.Say("""{"type":"allowed","view":{"quality":"balanced","sound":true,"display":"","pointer":1""" + NotCustom + "}}");
+        Is("the PC takes all of it back", pc.Next(), View(1920, 1080, 72, At(OfHevc, 144) + "," + At(OfH264, 72)));
+        Is("and HEVC comes again", pc.Next(), View(2560, 1440, 144, At(OfHevc, 144) + "," + At(OfH264, 72)));
+        Over();
+        pc.HasHevc = false;
+        pc.MostRate = 0;
+        box.Codecs = [ScreenCodec.H264];
+        box.Screen.Plug(s_tv);
+        Play(box, pc);
+    }
+
+    /// <summary>A picture that somebody sets up by hand, on a PC that knows that
+    /// and on an older one.</summary>
+    static void TheOwnPicture(Box box, Pc pc)
+    {
+        void Menu()
+        {
+            box.Pads.Look(PadGlance.Both);
+            Until(() => box.Client.Page?.Id == "menu" && box.Pads.Held);
+        }
+        string Kept() => box.FileSays.Split("\"Quality\":\"").Last();
+        Menu();
+        box.Pads.Press(PadKey.Down, PadKey.Right, PadKey.Right);
+        Is("the best quality", pc.Next(), """{"type":"view","view":{"quality":"best"}}""");
+        Is("Custom is that with a mark", pc.Next(), """{"type":"view","view":{"custom":true}}""");
+        Comes("it has rows of its own", () => box.Shows.Split('(', 2)[1],
+            ">Quality Custom, Resolution Automatic, Frames per Second Automatic, Bitrate (Mbit/s) Automatic, Sound on, Pointer Size 1.0\xD7, Stop)".Insert(0, "Keep Playing, "));
+        Comes("and says what comes", () => box.Client.Page?.Line is { } line && line.StartsWith("Now: 1280 x 720, ") && line.Contains(" fps, H.264, ") && line.EndsWith(" Mbit/s"));
+        box.Pads.Press(PadKey.Down, PadKey.Right, PadKey.Right, PadKey.Right);
+        Is("only the last step through a list is said", pc.Next(), """{"type":"view","view":{"lines":480}}""");
+        Is("and the request goes along", pc.Next(), View(1920, 480, 60, OfH264));
+        box.Pads.Press(PadKey.Down, PadKey.Right);
+        Is("pictures a second", pc.Next(), """{"type":"view","view":{"frames":10}}""");
+        Is("with theirs", pc.Next(), View(1920, 480, 10, At(OfH264, 10)));
+        box.Pads.Press(PadKey.Down, PadKey.Right, PadKey.Right);
+        Is("bits are the PC's alone", pc.Next(), """{"type":"view","view":{"kbit":300}}""");
+        box.Pads.Press(PadKey.Back);
+        Comes("the file keeps them", Kept, """best","Sound":true,"Display":"","Pointer":1,"Custom":true,"Lines":480,"Frames":10,"Kbit":300}}}""");
+
+        pc.Say("""{"type":"allowed","view":{"quality":"best","sound":true,"display":"","pointer":1}}""");
+        Stays("a PC that knows none of it is not asked again", () => pc.HeardNothing);
+        pc.Say("""{"type":"allowed","view":{"quality":"best","sound":true,"display":"","pointer":1,"custom":true,"lines":128,"frames":10,"kbit":300,"codec":""}}""");
+        Is("what the PC moved counts", pc.Next(), View(1920, 128, 10, At(OfH264, 10)));
+        pc.Say("""{"type":"allowed","view":{"quality":"balanced","sound":true,"display":"","pointer":1}}""");
+        Is("another quality picked there ends it", pc.Next(), View(1920, 1080, 60, OfH264));
+        Comes("the picks stay for the next time", Kept, """balanced","Sound":true,"Display":"","Pointer":1,"Lines":128,"Frames":10,"Kbit":300}}}""");
+
+        Menu();
+        box.Pads.Press(PadKey.Up, PadKey.Up, PadKey.Up, PadKey.Up, PadKey.Up, PadKey.Down, PadKey.Right, PadKey.Right);
+        Is("the best quality once more", pc.Next(), """{"type":"view","view":{"quality":"best"}}""");
+        Is("and Custom", pc.Next(), """{"type":"view","view":{"custom":true}}""");
+        Is("with the picks", pc.Next(), View(1920, 128, 10, At(OfH264, 10)));
+        box.Pads.Press(PadKey.Down, PadKey.Right, PadKey.Down, PadKey.Down, PadKey.Down, PadKey.Down, PadKey.Down, PadKey.Accept);
+        Is("a step just before the end is said", pc.Next(), """{"type":"view","view":{"lines":240}}""");
+        Is("before it", pc.Next(), Leaves);
+        Play(box, pc, Playing.Replace("balanced", "best").Replace(NotCustom, ",\"custom\":true,\"lines\":240,\"frames\":10,\"kbit\":300,\"codec\":\"\"")
+            .Replace("\"height\":1080,\"rate\":60,\"soundFrames\"", "\"height\":240,\"rate\":10,\"soundFrames\"").Replace(OfH264, At(OfH264, 10)));
     }
 
     static void TheDark(Box box, Pc pc)
@@ -1355,8 +1640,8 @@ static partial class ClientCheck
         Is("a box that stops says so to the PC", pc.Next(), Leaves);
         Is("it lets everything go", box.Pads.Closed && box.Speaker.Closed && box.More.Closed && box.Mark.Closed && box.Screen.Closed && box.Screen.Source == null && box.Speaker.Plays == "nothing");
         Is("and was opened once", box.Opened == 1);
-        Is("the file has the PC and what was picked for it", box.FileSays, "{\"LastPc\":\"" + s_pcId + "\",\"Views\":{\"" + s_pcId.ToLowerInvariant()
-            + "\":{\"Quality\":\"balanced\",\"Sound\":true,\"Display\":\"\",\"Pointer\":1}}}");
+        Is("the file has the PC and what was picked for it", box.FileSays, "{\"LastPc\":\"" + s_pcId.ToLowerInvariant() + "\",\"Views\":{\"" + s_pcId.ToLowerInvariant()
+            + "\":{\"Quality\":\"best\",\"Sound\":true,\"Display\":\"\",\"Pointer\":1,\"Custom\":true,\"Lines\":240,\"Frames\":10,\"Kbit\":300}}}");
         Is("the log has the states and the end", new[] { "Asking", "Waiting", "Watching" }.All(state => box.Lines.Contains("display: " + state)) && box.Lines.Last() == "display: the picture is over");
     }
 }

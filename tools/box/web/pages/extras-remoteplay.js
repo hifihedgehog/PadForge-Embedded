@@ -1,6 +1,7 @@
 // Extras' Remote Play on the box: the paired PCs whose screen can be watched
 // here, on /play in a new tab, or on the display at the box's HDMI port, and
-// the switch for that display (model/PageRoot.RemotePlay.cs, root.RemotePlay).
+// the switch for that display with its sound (model/PageRoot.RemotePlay.cs,
+// root.RemotePlay).
 // PadForge's own page of this name is for the PC that is watched. This one has
 // its place, its title and the look of its cards.
 //
@@ -9,13 +10,21 @@
 (function (window) {
     "use strict";
 
-    var S = window.BoxShell, Icons = window.BoxIcons, P = S.extrasParts;
+    var S = window.BoxShell, UI = window.BoxUI, Icons = window.BoxIcons, P = S.extrasParts;
 
     // PadForge's words (Strings.resx). The box's own come with the object
     // (RemotePlayWords).
     var W = BoxWords({
         Common_Stop: "Stop",
-        Extras_TouchController_Card_Display: "Display"
+        Extras_TouchController_Card_Display: "Display",
+        Watch_SoundSettings: "Sound Settings",
+        Pad_RumbleAudio_OutputDevice: "Output Device",
+        Watch_Channels: "Channels",
+        Watch_Automatic: "Automatic",
+        Watch_Channels_Stereo: "Stereo",
+        Watch_Crossfeed_Tooltip: "For stereo over headphones. Mixes a little of each channel into the other, the way " +
+            "speakers reach both ears.",
+        Watch_Limiter_Tooltip: "Holds the sound under the ceiling, so a boosted band does not distort."
     });
 
     function str(v) { return typeof v === "string" ? v : ""; }
@@ -49,6 +58,7 @@
         page.appendChild(pcsCard(m, o));
         page.appendChild(stepsCard(m, o));
         page.appendChild(displayCard(m, o));
+        page.appendChild(soundCard(m, o));
         return page;
     };
 
@@ -181,8 +191,69 @@
         return card;
     }
 
-    // The display at the HDMI port: its switch, which display is on, and where
-    // its own settings are.
+    // A row with a list that the box fills, or one that stands. The picked one
+    // goes by its place.
+    function listRow(m, o, label, prop, words) {
+        var row = P.row(m, label), select = S.h("select");
+        select.setAttribute("data-ui", "ComboBox");
+        select.setAttribute("aria-label", label);
+        function pick() {
+            select.selectedIndex = typeof o[prop] === "number" ? o[prop] : -1;
+            UI.refresh(select);
+        }
+        function fill(all) {
+            select.textContent = "";
+            all.forEach(function (words) { select.appendChild(S.h("option", null, words)); });
+            pick();
+        }
+        select.addEventListener("change", function () {
+            m.src.set(o, prop, select.selectedIndex);
+            m.src.settle(o, prop, pick);
+        });
+        if (typeof words === "string") follow(m, o, words, function () { fill(list(o[words])); });
+        else fill(words);
+        m.src.watch(o, prop, pick);
+        row.add(m.kit.fillsSlot(select, 300));
+        return row;
+    }
+
+    // The display's size and rate. Another display has another list.
+    function sizeRow(m, o) {
+        var row = listRow(m, o, str(o.Words.Resolution), "Mode", "Modes");
+        follow(m, o, "HasModes", function () { row.hidden = o.HasModes !== true; });
+        return row;
+    }
+
+    // What a PC is heard on at the display, and how: the output, the channels
+    // that the PC is asked for, and what the user set for that output, in a
+    // controller's own lines (pages/pad-audio.js). Each output keeps its own.
+    function soundCard(m, o) {
+        var A = window.BoxPadAudio, sound = o.Sound;
+        var card = S.h("div", "card-border ex-card ex-rp-card ex-rp-sound");
+        card.appendChild(S.h("h2", "ex-card-title", W.Watch_SoundSettings));
+        card.appendChild(listRow(m, o, W.Pad_RumbleAudio_OutputDevice, "Output", "Outputs"));
+        card.appendChild(listRow(m, o, W.Watch_Channels, "Channels", [W.Watch_Automatic, W.Watch_Channels_Stereo, "5.1", "7.1"]));
+        var whose = S.h("div", "ex-status-text ex-rp-output");
+        card.appendChild(whose);
+        var lines = {
+            of: sound.Shape, by: sound.Shape, name: function (n) { return n; }, key: "RemotePlay.Sound.",
+            crossfeedTip: W.Watch_Crossfeed_Tooltip, limiterTip: W.Watch_Limiter_Tooltip
+        };
+        var tray = m.kit.foldTray(), crossfeed = A.crossfeedLine(m.src, lines);
+        tray.classList.add("sound-lines");
+        [A.eqLine(m.src, lines), crossfeed, A.limiterLine(m.src, lines)].forEach(function (line) { tray.appendChild(line); });
+        card.appendChild(tray);
+        follow(m, sound, ["Title", "IsKnown", "IsStereo"], function () {
+            whose.textContent = str(sound.Title);
+            tray.hidden = sound.IsKnown !== true;
+            crossfeed.hidden = sound.IsStereo !== true;
+        });
+        follow(m, o, "HasDisplay", function () { card.hidden = o.HasDisplay !== true; });
+        return card;
+    }
+
+    // The display at the HDMI port: its switch, its size and rate, HDR where it
+    // shows that, which display is on, and where its other settings are.
     function displayCard(m, o) {
         var card = S.h("div", "card-border ex-card ex-rp-card ex-rp-display");
         card.appendChild(S.h("h2", "ex-card-title", W.Extras_TouchController_Card_Display));
@@ -190,6 +261,11 @@
         var row = P.row(m, label, tip);
         row.add(m.kit.switchCheck(m.src, o, "UsesDisplay", label, tip));
         card.appendChild(row);
+        card.appendChild(sizeRow(m, o));
+        var hdr = str(o.Words.HdrName), light = P.row(m, hdr);
+        light.add(m.kit.switchCheck(m.src, o, "UsesHdr", hdr));
+        follow(m, o, "HasHdr", function () { light.hidden = o.HasHdr !== true; });
+        card.appendChild(light);
         var on = S.h("div", "ex-status-text ex-rp-on");
         on.setAttribute("aria-live", "polite");
         card.appendChild(on);

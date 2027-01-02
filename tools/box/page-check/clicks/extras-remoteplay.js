@@ -20,7 +20,8 @@
 //   line follow both with no reload.
 // - "display", for what a copy without a display cannot have. The page's own
 //   copy of the state says that a display is on, that it shows the PC and that
-//   the box has no decoder. The buttons follow.
+//   the box has no decoder. The buttons follow, as do the display's sizes, HDR,
+//   and the outputs with their sound settings.
 //
 // With args.keep Remote Link stays on, for the run after it.
 (async function () {
@@ -135,6 +136,7 @@
         }
         check(play().UsesDisplay === was, "the switch is not where it was");
         record(812, "Use a Display goes off and on, stays, and a fresh connection reads it");
+        check(!shows(q(".ex-rp-display select", page())), "a resolution to pick with no display");
         await home(false);
         record(1468, "Home has no tile while no PC can be watched");
     }
@@ -233,6 +235,103 @@
         say(pc, { IsShown: false });
         check(show.textContent === "Show on Display", "Show on Display does not come back");
         record(812, "Show on Display comes with a display, is dimmed without a decoder, and reads Stop while the display shows the PC");
+
+        // The box has no display, so what the page sends is read on its way.
+        var size = q(".ex-rp-display select", page()), sent = [], set = M.set;
+        function rowShows() { return shows(size.closest(".setting-row")); }
+        function options() { return qa("option", size).map(function (x) { return x.textContent; }).join(" | "); }
+        say(play(), { Modes: ["Automatic, 3840 x 2160, 60 Hz", "3840 x 2160, 60 Hz", "1920 x 1080, 120 Hz"], HasModes: true, Mode: 0 });
+        check(rowShows() && options() === "Automatic, 3840 x 2160, 60 Hz | 3840 x 2160, 60 Hz | 1920 x 1080, 120 Hz" && size.selectedIndex === 0,
+            "the display's modes do not come with it");
+        M.set = function (obj, prop, value) { sent.push([obj === play(), prop, value]); };
+        size.selectedIndex = 2;
+        size.dispatchEvent(new Event("change", { bubbles: true }));
+        M.set = set;
+        check(JSON.stringify(sent) === '[[true,"Mode",2]]', "a pick goes out as " + JSON.stringify(sent));
+        await soon(function () { return size.selectedIndex === 0; }, "a pick that the box did not take to go back");
+        say(play(), { Mode: 2 });
+        check(size.selectedIndex === 2, "the pick does not stand");
+        say(play(), { Modes: ["Automatic, 1920 x 1080, 60 Hz", "1920 x 1080, 60 Hz"], Mode: 0 });
+        check(options() === "Automatic, 1920 x 1080, 60 Hz | 1920 x 1080, 60 Hz" && size.selectedIndex === 0, "another display keeps the old list");
+        say(play(), { Modes: [], HasModes: false });
+        check(!rowShows(), "the list stays without a display");
+        record(812, "The display's sizes and rates come with it, a pick goes to the box, and another display has another list");
+        await hdr(say);
+        await sound(say);
+    }
+
+    // What goes to the box while fn runs. It gets nothing.
+    function goesOut(fn) {
+        var set = M.set, sent = [];
+        M.set = function (obj, prop, value) { sent.push([obj === play(), prop, value]); };
+        try { fn(); } finally { M.set = set; }
+        return JSON.stringify(sent);
+    }
+    function rowOf(card, words) { return qa(".setting-row", q(card, page())).filter(function (r) { return r.textContent.indexOf(words) === 0; })[0]; }
+
+    async function hdr(say) {
+        var row = rowOf(".ex-rp-display", "HDR"), box = q('input[type="checkbox"]', row);
+        say(play(), { HasHdr: false });
+        check(!shows(row), "a switch for HDR with a display that has none");
+        say(play(), { HasHdr: true, UsesHdr: true });
+        check(shows(row) && box.checked, "no switch for HDR, or it is off");
+        var sent = goesOut(function () { B.click(box.closest("label"), "HDR"); });
+        check(sent === '[[true,"UsesHdr",false]]', "HDR goes out as " + sent);
+        say(play(), { UsesHdr: false });
+        check(!box.checked, "HDR does not go off");
+        say(play(), { HasHdr: false, UsesHdr: true });
+        record(812, "A display with HDR has a switch for it, which goes to the box");
+    }
+
+    async function sound(say) {
+        var card = q(".ex-rp-sound", page()), o = play().Sound;
+        function option(x) { return x.textContent; }
+        function words(list) { return qa("option", list).map(option).join(" | "); }
+        function lines() { return qa(".part-tray > *", card).filter(shows).length; }
+        say(play(), { HasDisplay: false });
+        check(!shows(card), "sound settings without a display");
+        say(play(), { HasDisplay: true });
+        check(shows(card) && q(".ex-card-title", card).textContent === "Sound Settings", "no sound settings with a display");
+        var outputs = q("select", rowOf(".ex-rp-sound", "Output Device")), channels = q("select", rowOf(".ex-rp-sound", "Channels"));
+        check(words(channels) === "Automatic | Stereo | 5.1 | 7.1" && channels.selectedIndex === play().Channels, "the channels are " + words(channels));
+        say(play(), { Outputs: ["Automatic", "Big TV", "Headphones"], Output: 1 });
+        check(words(outputs) === "Automatic | Big TV | Headphones" && outputs.selectedIndex === 1, "the outputs are " + words(outputs));
+        var sent = goesOut(function () {
+            outputs.selectedIndex = 2;
+            outputs.dispatchEvent(new Event("change", { bubbles: true }));
+            channels.selectedIndex = 3;
+            channels.dispatchEvent(new Event("change", { bubbles: true }));
+        });
+        check(sent === '[[true,"Output",2],[true,"Channels",3]]', "the picks go out as " + sent);
+        await soon(function () { return outputs.selectedIndex === 1 && channels.selectedIndex === 0; }, "picks that the box did not take to go back");
+
+        check(shows(q(".ex-rp-output", card)) && q(".ex-rp-output", card).textContent === "More settings show here while sound plays." && lines() === 0, "settings for no output");
+        say(o, { IsKnown: true, IsStereo: true, Title: "Settings for Headphones" });
+        check(q(".ex-rp-output", card).textContent === "Settings for Headphones" && lines() === 3, "headphones have " + lines() + " lines");
+        if (window.cdpShot) await window.cdpShot(JSON.stringify({ name: "1-sound" }));
+        say(o, { IsStereo: false });
+        check(lines() === 2, "more than two channels have " + lines() + " lines");
+        say(o, { IsStereo: true });
+
+        // The lines' own controls reach this output's settings in the box, and
+        // another connection reads them.
+        var shape = o.Shape;
+        function line(words) { return qa(".part-tray > *", card).filter(function (l) { return l.textContent.indexOf(words) === 0; })[0]; }
+        async function turns(words, prop) {
+            var box = q('input[type="checkbox"]', line(words)), was = shape[prop] === true;
+            check(box.checked === was, words + " does not show what is set");
+            for (var i = 0; i < 2; i++) {
+                var wanted = i === 0 ? !was : was;
+                B.click(box.closest("label"), words);
+                await soon(function () { return shape[prop] === wanted && box.checked === wanted; }, words + " to go " + (wanted ? "on" : "off"));
+                check((await B.fresh()).get(shape.$id, prop) === wanted, "a fresh connection reads the other value of " + words);
+            }
+        }
+        await turns("Limiter", "LimiterEnabled");
+        await turns("Parametric EQ", "EqEnabled");
+        say(o, { IsKnown: false, Title: "More settings show here while sound plays." });
+        check(lines() === 0, "the settings stay without an output");
+        record(812, "The outputs and channels to pick from, and the equalizer, crossfeed and limiter of the one that plays, with crossfeed on two channels alone");
     }
 
     try {

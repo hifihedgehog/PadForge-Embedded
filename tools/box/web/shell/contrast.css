@@ -161,6 +161,14 @@
 .kit-menu-item[aria-disabled],
 .ui-combo-item[aria-disabled="true"] { color: GrayText; }
 
+/* The equalizer's curve, as PadForge draws it (EqCurveControl.Look). */
+.sound-lines .eq-curve,
+html[data-theme] .sound-lines .eq-curve {
+    forced-color-adjust: none;
+    --eq-field: Canvas; --eq-grid: GrayText; --eq-zero: GrayText; --eq-ring: CanvasText;
+    --EmberCurveColor: Highlight; --EmberCurveHotColor: CanvasText;
+}
+
 /* A look's tile has a ring while it is picked. */
 #page-settings .tg-ring { forced-color-adjust: none; }
 #page-settings .tg-item[aria-selected="true"] .tg-ring { border-color: Highlight; }

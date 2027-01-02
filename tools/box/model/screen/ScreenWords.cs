@@ -83,6 +83,10 @@ internal static class ScreenWords
         "Osk_Hint_Type", "Osk_Hint_Backspace", "Osk_Hint_Space", "Osk_Hint_Cursor", "Osk_Hint_Shift", "Osk_Hint_Symbols",
         "Osk_Key_Caps", "Osk_Key_Shift", "Osk_Key_AltGr", "Osk_Key_Symbols", "Osk_Key_Letters", "Osk_Key_Space", "Osk_Key_Del", "Osk_Input_Dpad",
         "Btn_Menu", "Key_Enter", "Key_Escape", "Pad_Lighting_KeyColors_SelectArrows",
+        "Watch_Quality_Custom", "Watch_Resolution", "Watch_Frames", "Watch_Bitrate", "Watch_Codec", "Watch_Automatic", "Watch_Now_Format",
+        "Watch_SoundSettings", "Pad_RumbleAudio_OutputDevice", "Pad_Audio_SourceUnavailable", "Watch_Channels", "Watch_Channels_Stereo", "Watch_Output_Format", "Watch_Output_None",
+        "Pad_Audio_Eq", "Pad_Audio_Limiter", "Pad_Audio_Crossfeed", "Pad_Audio_Crossfeed_Off", "Pad_Audio_Crossfeed_Low", "Pad_Audio_Crossfeed_Middle", "Pad_Audio_Crossfeed_High",
+        "Pad_Audio_Crossfeed_LowEasy", "Pad_Audio_Crossfeed_MiddleEasy", "Pad_Audio_Crossfeed_HighEasy", "Pad_Audio_Crossfeed_Bs2bDefault", "Pad_Audio_Crossfeed_Custom",
     ];
 
     /// <summary>Every text of the display.</summary>
@@ -212,7 +216,13 @@ internal static class ScreenWords
     /// <summary>Beside the address and its code.</summary>
     internal static string Browser => Own("First_Scan");
 
-    internal static (string Value, string Name)[] Qualities => [("fastest", Own("Menu_Quality_Fastest")), ("balanced", Own("Menu_Quality_Balanced")), ("best", Own("Menu_Quality_Best"))];
+    internal static (string Value, string Name)[] Qualities
+        => [("fastest", Own("Menu_Quality_Fastest")), ("balanced", Own("Menu_Quality_Balanced")), ("best", Own("Menu_Quality_Best")), (ScreenCustom.Id, Of("Watch_Quality_Custom"))];
+    internal static string Automatic => Of("Watch_Automatic");
+    internal static string Lines => Of("Watch_Resolution");
+    internal static string Frames => Of("Watch_Frames");
+    internal static string Kbit => Of("Watch_Bitrate");
+    internal static string Codec => Of("Watch_Codec");
     internal static readonly double[] Pointers = [1, 1.5, 2, 3, 4, 5];
 
     /// <summary>Minutes and seconds.</summary>

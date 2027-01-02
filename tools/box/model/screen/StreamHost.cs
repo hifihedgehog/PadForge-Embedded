@@ -8,6 +8,7 @@ using System.Text.Json;
 using System.Threading.Tasks;
 using PadForge.Engine.RemoteLink;
 using PadForge.Services;
+using PadForge.Services.RemotePlay.Watch;
 
 namespace BoxModel;
 
@@ -19,7 +20,13 @@ internal interface IStreamHost
 {
     IScreen NewScreen(ScreenWish wish);
     IScreenPads NewPads(Action pressed);
-    IScreenSpeaker NewSpeaker();
+    /// <param name="changed">The sound goes to another output. Any thread may call
+    /// it.</param>
+    IScreenSpeaker NewSpeaker(Action changed);
+
+    /// <summary>The outputs that it can go to. Any thread may ask.</summary>
+    /// <param name="displays">The sockets with a display, and its name.</param>
+    IReadOnlyList<(string Id, string Name)> Outputs(IReadOnlyList<(string Socket, string Name)> displays) => [];
 
     /// <summary>What the first page leads to beside the PCs.</summary>
     /// <param name="wake">Has the display's thread ask for the page anew. Any
@@ -141,9 +148,15 @@ internal sealed class StreamHost(Func<InputService> input, Action<string> log) :
     internal Func<StreamNumbers?> Numbers = () => null;
     private ScreenSettings _settings;
 
+    /// <summary>Runs something on the thread of PadForge's interface. Set once that
+    /// runs.</summary>
+    internal Action<Action> Post = work => work();
+    private readonly ScreenOutputs _outputs = new();
+
     public IScreen NewScreen(ScreenWish wish) => new BoxScreen(wish, log) { Flipped = Flipped };
     public IScreenPads NewPads(Action pressed) => Through(new ScreenPads(() => input()?.Engine, device => input()?.IsPlayPad(device) == true, pressed));
-    public IScreenSpeaker NewSpeaker() => new ScreenSound(log);
+    public IScreenSpeaker NewSpeaker(Action changed) => new ScreenSound(log, changed, WatchOutputs.Shared);
+    public IReadOnlyList<(string Id, string Name)> Outputs(IReadOnlyList<(string Socket, string Name)> displays) => _outputs.Of(displays);
     public IReadOnlyList<IScreenPart> NewParts(ScreenSettings settings, Action wake)
     {
         _settings = settings;
@@ -152,7 +165,7 @@ internal sealed class StreamHost(Func<InputService> input, Action<string> log) :
             new ScreenLink(new ScreenPairing(input)),
             new ScreenNetwork(request => Ask(request), wake),
             new ScreenCode(() => Code()),
-            new ScreenSetup(settings),
+            new ScreenSetup(settings, new ScreenShapes(WatchOutputs.Shared, work => Post(work), wake)),
         ];
     }
     /// <summary>The lowest first.</summary>

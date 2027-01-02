@@ -34,10 +34,11 @@
 #     to the box's group alone, so the bridge runs as the box's user and nothing
 #     runs under sudo.
 #  6. On a Raspberry Pi, turns the USB-C port into a USB device port
-#     (dtoverlay=dwc2,dr_mode=peripheral in config.txt), which takes effect
-#     after a reboot, and installs padforge-embedded-bootloader.service,
-#     which turns off network install in the bootloader once
-#     (bootloader-settings). --keep-bootloader leaves the bootloader alone.
+#     (dtoverlay=dwc2,dr_mode=peripheral in config.txt) and lets a Raspberry
+#     Pi 4 or 400 show 4K at 60 Hz (hdmi_enable_4kp60=1). Both take effect
+#     after a reboot. Installs padforge-embedded-bootloader.service, which
+#     turns off network install in the bootloader once (bootloader-settings).
+#     --keep-bootloader leaves the bootloader alone.
 #  7. Where network-manager is installed, installs the setup helper
 #     (setup_helper.py), which opens a Wi-Fi access point while the box has
 #     no network and joins the network a user picks on the page's setup
@@ -272,7 +273,7 @@ gcc -shared -o "$M/libsdlble.so" "$M/objects"/*.o -L"$M" -l:libSDL3.so.0 -l:libs
 rm -r "$M/objects"
 # The board's display and its decoders, for the pictures of a PC's screen
 # (boxscreen.h). It calls the kernel alone, whose headers come with libc6-dev.
-gcc -O2 $guard -Wall -fvisibility=hidden -shared -fPIC -o "$M/libboxscreen.so" "$here"/src/boxscreen/*.c
+gcc -O2 $guard -Wall -fvisibility=hidden -shared -fPIC -o "$M/libboxscreen.so" "$here"/src/boxscreen/*.c -lm
 gcc -O2 $guard -Wall -Wextra -pthread -o "$M/usbip-gadget" "$here/src/usbip-gadget.c"
 install -m 0755 "$here/gadget-run" "$M/gadget-run"
 install -m 0755 "$here/hid-generic-rebind" "$M/hid-generic-rebind"
@@ -440,10 +441,11 @@ fi
 install -D -m 0644 "$here/padforge-embedded-polkit.rules" /etc/polkit-1/rules.d/70-padforge-embedded.rules
 systemctl mask ctrl-alt-del.target getty@tty1.service
 
-# 6. Raspberry Pi: the USB-C port as a USB device port. An image builder
-# that writes config.txt after this script has run, as rpi-image-gen does
-# from its layers' fragments (boot-firmware.d/hooks/late/preimage10-configtxt),
-# carries the line in a fragment of its own (tools/box-image).
+# 6. Raspberry Pi: the USB-C port as a USB device port, and 4K at 60 Hz. An
+# image builder that writes config.txt after this script has run, as
+# rpi-image-gen does from its layers' fragments
+# (boot-firmware.d/hooks/late/preimage10-configtxt), carries both lines in a
+# fragment of its own (tools/box-image).
 reboot=no
 port=no
 C=/boot/firmware/config.txt
@@ -457,6 +459,18 @@ if dpkg-query -W -f '${Status}\n' 'linux-image-rpi-*' 2> /dev/null | grep -q 'ok
         reboot=yes
     else
         port=yes
+    fi
+    # Without it the firmware keeps the clock of the display hardware below what
+    # 4K at 60 Hz needs, and the kernel leaves that mode out. A Raspberry Pi 5
+    # shows it without. PadForge starts before the reboot all the same. An update
+    # does this on a board that runs, so the file is changed in one step.
+    if [ -f "$C" ] && ! grep -q '^hdmi_enable_4kp60=' "$C"; then
+        cp "$C" "$C.new"
+        printf '\n[pi4]\n# 4K at 60 Hz at the first HDMI socket, for PadForge Embedded\nhdmi_enable_4kp60=1\n\n[all]\n' >> "$C.new"
+        sync "$C.new"
+        mv "$C.new" "$C"
+        sync -f "$C"
+        say "let a Raspberry Pi 4 or 400 show 4K at 60 Hz in $C, which takes effect after a reboot"
     fi
     if [ "$bootloader" = yes ]; then
         put 0755 "$here/bootloader-settings" "$L/bootloader-settings"

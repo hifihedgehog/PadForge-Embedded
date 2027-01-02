@@ -45,6 +45,18 @@ internal sealed record ScreenKept
     /// is shown, where that PC allows it. Null is the box's own choice: they
     /// do.</summary>
     public bool? Keys { get; init; }
+
+    /// <summary>Whether a PC may send HDR to a display that shows it. Null is
+    /// the box's own choice: it may.</summary>
+    public bool? Hdr { get; init; }
+
+    /// <summary>The ID of the output that a PC is heard on. Null is the box's own
+    /// choice: the display.</summary>
+    public string Output { get; init; }
+
+    /// <summary>How many channels of sound a PC is asked for: 2, 6 or 8, or 0 for
+    /// as many as the output has.</summary>
+    public int Channels { get; init; }
 }
 
 /// <summary>Reads the file once and writes it when something changed. One
@@ -92,6 +104,13 @@ internal sealed class ScreenSettings
 
     /// <summary>Whether keyboards and mice are for the PC.</summary>
     internal bool Keys => _kept.Keys ?? true;
+
+    /// <summary>Whether a PC may send HDR.</summary>
+    internal bool Hdr => _kept.Hdr ?? true;
+
+    /// <summary>How many channels of sound a PC is asked for, or 0 for as many as
+    /// the output has.</summary>
+    internal int Channels => _kept.Channels is 2 or 6 or 8 ? _kept.Channels : 0;
 
     /// <summary>What the display is asked for: what is kept, or in its place
     /// what is tried.</summary>

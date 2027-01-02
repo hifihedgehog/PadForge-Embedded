@@ -244,7 +244,7 @@ static void read_set(Bits *b, const HevcSps *sps, uint32_t index, HevcSet *set, 
 
 // ----- the parameter sets ----------------------------------------------------
 
-// "profile_tier_level". Whether a decoder of the Main profile is enough.
+// "profile_tier_level". Whether a decoder of the Main 10 profile is enough.
 static int read_profile(Bits *b, int layers)
 {
     skip(b, 3);
@@ -257,6 +257,18 @@ static int read_profile(Bits *b, int layers)
     // Profiles 1 to 3 are Main, Main 10 and Main Still Picture. The first bit
     // of `fits` is profile 0.
     return profile <= 3 || (fits & 7u << 28);
+}
+
+// The start of "vui_parameters", up to what the numbers of a pixel mean.
+static int is_hdr(Bits *b)
+{
+    if (bit(b) && bits(b, 8) == 255) skip(b, 32); // the shape of a pixel
+    if (bit(b)) bit(b);                           // "overscan_info"
+    if (!bit(b)) return 0;
+    skip(b, 4);                                   // "video_format", "video_full_range_flag"
+    if (!bit(b)) return 0;
+    uint32_t primaries = bits(b, 8), transfer = bits(b, 8), matrix = bits(b, 8);
+    return !b->bad && primaries == 9 && transfer == 16 && matrix == 9;
 }
 
 int hevc_read_sps(HevcSets *s, const uint8_t *part, size_t size)
@@ -293,7 +305,8 @@ int hevc_read_sps(HevcSets *s, const uint8_t *part, size_t size)
     d->bit_depth_luma_minus8 = (uint8_t)upto(b, 8);
     d->bit_depth_chroma_minus8 = (uint8_t)upto(b, 8);
     if (b->bad) return -EBADMSG;
-    if (d->bit_depth_luma_minus8 || d->bit_depth_chroma_minus8) return -ENOTSUP;
+    int deeper = d->bit_depth_luma_minus8;
+    if ((deeper && deeper != 2) || d->bit_depth_chroma_minus8 != deeper) return -ENOTSUP;
 
     d->log2_max_pic_order_cnt_lsb_minus4 = (uint8_t)upto(b, 12);
     for (int i = bit(b) ? 0 : layers - 1; i < layers; i++) { // the last one is for the whole stream
@@ -335,7 +348,7 @@ int hevc_read_sps(HevcSets *s, const uint8_t *part, size_t size)
         uint32_t small = d->log2_min_pcm_luma_coding_block_size_minus3 + 3u;
         uint32_t large = small + d->log2_diff_max_min_pcm_luma_coding_block_size;
         if (small < (least < 5 ? least : 5) || large > (block < 5 ? block : 5)) return -EBADMSG;
-        if (d->pcm_sample_bit_depth_luma_minus1 > 7 || d->pcm_sample_bit_depth_chroma_minus1 > 7) return -EBADMSG;
+        if (d->pcm_sample_bit_depth_luma_minus1 > 7 + deeper || d->pcm_sample_bit_depth_chroma_minus1 > 7 + deeper) return -EBADMSG;
         if (bit(b)) d->flags |= V4L2_HEVC_SPS_FLAG_PCM_LOOP_FILTER_DISABLED;
     }
 
@@ -353,8 +366,9 @@ int hevc_read_sps(HevcSets *s, const uint8_t *part, size_t size)
     if (bit(b)) d->flags |= V4L2_HEVC_SPS_FLAG_SPS_TEMPORAL_MVP_ENABLED;
     if (bit(b)) d->flags |= V4L2_HEVC_SPS_FLAG_STRONG_INTRA_SMOOTHING_ENABLED;
     // What follows says how to show the picture, and has the tools of other
-    // profiles.
+    // profiles. The decoder needs none of it.
     if (b->bad) return -EBADMSG;
+    sps.hdr = bit(b) && is_hdr(b);
     sps.present = 1;
     s->sps[id] = sps;
     return 0;
@@ -378,7 +392,7 @@ int hevc_read_pps(HevcSets *s, const uint8_t *part, size_t size)
     if (bit(b)) d->flags |= V4L2_HEVC_PPS_FLAG_CABAC_INIT_PRESENT;
     d->num_ref_idx_l0_default_active_minus1 = (uint8_t)upto(b, 14);
     d->num_ref_idx_l1_default_active_minus1 = (uint8_t)upto(b, 14);
-    d->init_qp_minus26 = (int8_t)within(b, -26, 25);
+    d->init_qp_minus26 = (int8_t)within(b, -38, 25); // hevc_fill_pps knows the bits of a pixel
     if (bit(b)) d->flags |= V4L2_HEVC_PPS_FLAG_CONSTRAINED_INTRA_PRED;
     if (bit(b)) d->flags |= V4L2_HEVC_PPS_FLAG_TRANSFORM_SKIP_ENABLED;
     if (bit(b)) {
@@ -449,6 +463,7 @@ int hevc_fill_pps(const HevcSets *s, int pps, struct v4l2_ctrl_hevc_pps *into)
     const HevcSps *sps = &s->sps[s->pps[pps].sps];
     *into = s->pps[pps].driver;
     if (into->diff_cu_qp_delta_depth > sps->driver.log2_diff_max_min_luma_coding_block_size) return -EBADMSG;
+    if (into->init_qp_minus26 < -26 - 6 * sps->driver.bit_depth_luma_minus8) return -EBADMSG;
     if (!(into->flags & V4L2_HEVC_PPS_FLAG_TILES_ENABLED)) return 0;
     int even = (into->flags & V4L2_HEVC_PPS_FLAG_UNIFORM_SPACING) != 0;
     int e = widths(into->column_width_minus1, into->num_tile_columns_minus1 + 1u, sps->columns, even);
@@ -463,6 +478,46 @@ uint32_t hevc_in_tiles(const struct v4l2_ctrl_hevc_pps *pps, uint32_t columns, u
     while (y - above > pps->row_height_minus1[k]) above += pps->row_height_minus1[k++] + 1u;
     uint32_t wide = pps->column_width_minus1[i] + 1u, high = pps->row_height_minus1[k] + 1u;
     return above * columns + left * high + (y - above) * wide + x - left;
+}
+
+// ----- messages ----------------------------------------------------------------
+
+// "sei_message": a type and a length, each as bytes of 255 and a last one.
+static uint32_t many(Bits *b)
+{
+    uint32_t all = 0, one;
+    do all += one = bits(b, 8); while (one == 255 && !b->bad);
+    return all;
+}
+
+void hevc_read_light(const uint8_t *part, size_t size, BoxLight *light)
+{
+    if (size < 3) return;
+    Bits bitsOf = open_part(part, size), *b = &bitsOf;
+    BoxLight l = *light;
+    while (!b->bad) {
+        uint32_t type = many(b), length = many(b);
+        if (length > size) return;
+        if (type == 137 && length == 24) { // "mastering_display_colour_volume" has green first
+            l.greenX = (uint16_t)bits(b, 16);
+            l.greenY = (uint16_t)bits(b, 16);
+            l.blueX = (uint16_t)bits(b, 16);
+            l.blueY = (uint16_t)bits(b, 16);
+            l.redX = (uint16_t)bits(b, 16);
+            l.redY = (uint16_t)bits(b, 16);
+            l.whiteX = (uint16_t)bits(b, 16);
+            l.whiteY = (uint16_t)bits(b, 16);
+            l.most = bits(b, 32);
+            l.least = bits(b, 32);
+        } else if (type == 144 && length == 4) { // "content_light_level_info"
+            l.pixel = (uint16_t)bits(b, 16);
+            l.picture = (uint16_t)bits(b, 16);
+        } else {
+            skip(b, 8 * length);
+            continue;
+        }
+        if (!b->bad) *light = l;
+    }
 }
 
 // ----- the head of a slice ---------------------------------------------------
@@ -632,8 +687,9 @@ int hevc_read_slice(const HevcSets *s, const uint8_t *part, size_t size, const H
             d->five_minus_max_num_merge_cand = (uint8_t)upto(b, 4);
         }
 
-        int least = -26 - pps->driver.init_qp_minus26; // "SliceQpY" goes from 0 to 51
-        d->slice_qp_delta = (int8_t)within(b, least, least + 51);
+        // "SliceQpY" goes from 0 to 51, and with 10 bits from -12.
+        int zero = -26 - pps->driver.init_qp_minus26;
+        d->slice_qp_delta = (int8_t)within(b, zero - 6 * sps->driver.bit_depth_luma_minus8, zero + 51);
         if (has & V4L2_HEVC_PPS_FLAG_PPS_SLICE_CHROMA_QP_OFFSETS_PRESENT) {
             d->slice_cb_qp_offset = (int8_t)within(b, -12, 12);
             d->slice_cr_qp_offset = (int8_t)within(b, -12, 12);

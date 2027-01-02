@@ -96,12 +96,25 @@ static inline BoxDecoder *open_decoder(const Stream *s, int layout, int32_t *err
     return boxdec_open(s->codec == BOX_HEVC ? "/dev/video19" : "/dev/video10", s->codec, 1920, 1080, layout, 4, error);
 }
 
-// One row of a picture as NV12, whatever way it lies in its buffer. The rows
+// The bytes of a row as read_row gives it.
+static inline uint32_t row_bytes(const BoxPicture *p) { return p->flags & BOX_TEN_BITS ? 2 * p->width : p->width; }
+
+// One row of a picture as NV12, whatever way it lies in its buffer, and as P010
+// with 10 bits: two bytes a value, which has the upper 10 bits of them. The rows
 // from the picture's height on are color.
 static inline void read_row(const BoxPicture *p, const uint8_t *from, uint32_t y, uint8_t *row)
 {
     uint32_t line = y < p->height ? y : p->rows + (y - p->height);
     if (p->layout == BOX_LINEAR) { memcpy(row, from + (size_t)line * p->stride, p->width); return; }
+    if (p->flags & BOX_TEN_BITS) {
+        for (uint32_t x = 0; x < p->width; x++) {
+            uint32_t three;
+            memcpy(&three, from + (size_t)(x / 96) * 128 * p->stride + (size_t)line * 128 + x % 96 / 3 * 4, 4);
+            uint16_t v = (uint16_t)((three >> x % 3 * 10 & 1023) << 6);
+            memcpy(row + 2 * x, &v, 2);
+        }
+        return;
+    }
     for (uint32_t x = 0; x < p->width; x += 128) {
         uint32_t n = p->width - x < 128 ? p->width - x : 128;
         memcpy(row + x, from + (size_t)(x / 128) * 128 * p->stride + (size_t)line * 128, n);

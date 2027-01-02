@@ -20,7 +20,9 @@ typedef struct BoxDecoder BoxDecoder;
 enum { BOX_H264 = 1, BOX_HEVC = 2 };
 
 // How the pixels of a picture lie in its buffer. Both are NV12: a plane of
-// brightness, and a plane of color at half the width and height.
+// brightness, and a plane of color at half the width and height. With
+// BOX_TEN_BITS each 32 bits hold three values of 10 bits, the first one lowest,
+// so that a column is 96 pixels wide and not 128. Only HEVC has those.
 enum {
     BOX_LINEAR = 1, // rows of `stride` bytes, the color plane behind `rows` of them
     BOX_COLUMNS = 2, // columns of 128 bytes, `stride` rows of brightness and color in each
@@ -34,11 +36,24 @@ typedef struct BoxPicture {
     uint32_t width, height;
     uint32_t stride, rows;
     int32_t layout;
-    int32_t flags;   // BOX_DAMAGED, BOX_KEY
+    int32_t flags;   // BOX_DAMAGED, BOX_KEY, BOX_TEN_BITS, BOX_HDR
     int64_t stamp;   // the stamp of the access unit it came from
 } BoxPicture;
 
-enum { BOX_DAMAGED = 1, BOX_KEY = 2 };
+// BOX_HDR: the brightness goes by SMPTE ST 2084, up to 10,000 cd/m2, and the
+// colors by BT.2020.
+enum { BOX_DAMAGED = 1, BOX_KEY = 2, BOX_TEN_BITS = 4, BOX_HDR = 8 };
+
+// What an HDR stream says of the display that its pictures were made for and of
+// the light in them, in the units of ITU-T H.265 (D.3.28, D.3.35): places in the
+// color chart of CIE 1931 in steps of 0.00002, the display's light in steps of
+// 0.0001 cd/m2, and the light of the brightest pixel and of the brightest picture
+// in cd/m2. 0 where the stream says nothing.
+typedef struct BoxLight {
+    uint16_t redX, redY, greenX, greenY, blueX, blueY, whiteX, whiteY;
+    uint32_t most, least;
+    uint16_t pixel, picture;
+} BoxLight;
 
 // Opens the decoder at `device` for BOX_H264 or BOX_HEVC and for pictures of
 // the given size. A stream of another size is taken as well, after boxdec_next
@@ -69,6 +84,9 @@ BOXAPI int32_t boxdec_feed(BoxDecoder *d, const void *unit, int32_t size, int64_
 BOXAPI int32_t boxdec_next(BoxDecoder *d, BoxPicture *picture);
 
 BOXAPI int32_t boxdec_release(BoxDecoder *d, int32_t index);
+
+// What the stream said of the light of the picture in this buffer.
+BOXAPI int32_t boxdec_light(BoxDecoder *d, int32_t index, BoxLight *light);
 
 // The pixels of a buffer as the program can read them, for tests. The memory is
 // slow to read. Null on a failure.
@@ -138,6 +156,20 @@ BOXAPI int32_t boxdisp_edid(BoxDisplay *d, int32_t output, uint8_t *into, int32_
 // or turns it off. Both wait for the hardware, a few tenths of a second at most.
 BOXAPI int32_t boxdisp_start(BoxDisplay *d, int32_t output, int32_t mode);
 BOXAPI int32_t boxdisp_stop(BoxDisplay *d);
+
+// Turns the signal to the display to HDR, for pictures with BOX_HDR and this
+// light, or back with null. It waits for the hardware, a few tenths of a second
+// at most, and the display is dark until it has found the new signal. Nothing is
+// shown then until the next change, which brings back all that was asked for but
+// the drawing: that was made for the other signal. Another light for the same
+// signal leaves everything on, and the same light does nothing. -ENOTSUP: the
+// socket has no HDR. Whether the display has it stands in its description.
+BOXAPI int32_t boxdisp_hdr(BoxDisplay *d, const BoxLight *light);
+
+// The same colors for a drawing over an HDR picture. Both are as in a canvas, and
+// may be the same memory. White gets 203 cd/m2, the light that ITU-R BT.2408 has
+// for white graphics.
+BOXAPI void boxdisp_bright(uint32_t *into, const uint32_t *from, int32_t count);
 
 // Each of the next calls says what the display is to show. Nothing changes
 // until boxdisp_commit sends it, and then all of it changes at one refresh.

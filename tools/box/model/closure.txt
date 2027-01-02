@@ -219,6 +219,7 @@ PadForge.App/Services/Plugins/FeederClock.cs
 PadForge.App/Services/DeviceService.cs
 PadForge.App/ViewModels/MainViewModel.cs
 PadForge.App/ViewModels/PadViewModel.AudioDsp.cs
+PadForge.App/ViewModels/SoundShapeViewModel.cs
 PadForge.App/ViewModels/PadViewModel.Centering.cs
 PadForge.App/ViewModels/PadViewModel.GyroActivation.cs
 PadForge.App/ViewModels/PadViewModel.Keyboard.cs
@@ -250,6 +251,8 @@ PadForge.App/Services/RemotePlay/RemotePlayDesktop.cs
 PadForge.App/Services/RemotePlay/Sound/PcMute.cs
 PadForge.App/Services/RemotePlay/Watch/WatchPlace.cs
 PadForge.App/Services/RemotePlay/Watch/WatchStore.cs
+PadForge.App/Services/RemotePlay/Watch/WatchOutput.cs
+PadForge.App/Services/RemotePlay/Watch/WatchOutputs.cs
 PadForge.App/Common/Input/TouchOutput.cs
 PadForge.App/Services/WebMenusService.cs
 PadForge.App/ViewModels/DashboardViewModel.cs

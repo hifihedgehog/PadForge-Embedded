@@ -194,8 +194,7 @@
         Pad_Audio_EqImportFile_Tooltip: "Pick the .txt AutoEq downloaded. This is the one to use: autoeq.app " +
             "hands you a file rather than text you can copy.", // 5469
         Pad_Audio_EqHowTo: "For a correction matched to your headphones: open autoeq.app, choose your model, " +
-            "pick Custom Parametric Eq and download it, then Import from File. The Graphic Eq download has no " +
-            "filter lines and will not import.", // 5470
+            "pick Custom Parametric Eq and download it, then Import from File.", // 5470
         Pad_Audio_Reset_Eq: "Reset Parametric EQ", // 5482
         Pad_Audio_Reset_EqPreamp: "Reset Preamp", // 5483
         Pad_Audio_EqCurve_Tooltip: "Drag a point to move its frequency and gain. Roll the wheel over a point to " +
@@ -733,8 +732,22 @@
     // two ratios of ink, width to width and height to height, as for every
     // stand-in on the page.
 
-    // The Crossfeed line (13058-13180), for a Sony pad whose audio runs the
-    // chain (SelectedDeviceHasDspChain, PadViewModel.cs 6731-6745).
+    // What the first three lines read and write, for a Sony pad whose audio
+    // runs the chain (SelectedDeviceHasDspChain, PadViewModel.cs 6731-6745):
+    // the settings on the device's config, and the bands and commands on the
+    // pad. An output that another PC is heard on has the same lines on the box
+    // (pages/extras-remoteplay.js). There one object has both, and its names
+    // stand without Audio (SoundShapeViewModel.cs). o: { of, by, name, key (of
+    // the folds), crossfeedTip, eqTip, limiterTip }.
+    function padSound(pad, cfg) {
+        return {
+            of: cfg, by: pad, name: function (n) { return "Audio" + n; }, key: "Pad.Sound.",
+            crossfeedTip: SW.Pad_Audio_Crossfeed_Tooltip, eqTip: SW.Pad_Audio_Eq_Tooltip, limiterTip: SW.Pad_Audio_Limiter_Tooltip
+        };
+    }
+    function namesOf(o, names) { return names.map(function (n) { return o.name(n); }); }
+
+    // The Crossfeed line (13058-13180).
 
     // The levels in the picker's order (13092-13141), AudioCrossfeedLevel's
     // 0 to 9 (DeviceSlotConfig.cs 387-400). After a preset's name come the
@@ -768,7 +781,7 @@
         return row;
     }
 
-    var CROSSFEED_MEMBERS = ["AudioCrossfeedLevel", "AudioCrossfeedIsCustom", "AudioCrossfeedCutHz", "AudioCrossfeedFeedDb"];
+    var CROSSFEED_MEMBERS = ["CrossfeedLevel", "CrossfeedIsCustom", "CrossfeedCutHz", "CrossfeedFeedDb"];
 
     // The line: E7F6, Headphone, at 18, for which Headphones24 stands in at
     // 18.93 (E7F6 inks 0.875 by 0.875 of its em, Headphones24 0.832 by
@@ -777,30 +790,31 @@
     // for a level the list lacks (IndexTextConverter,
     // Converter/FoldSummaryConverters.cs 111-130). Null where the box has
     // not sent the members it binds.
-    function crossfeedLine(src, pad, cfg) {
-        if (!sentAll(cfg, CROSSFEED_MEMBERS)) return null;
+    function crossfeedLine(src, o) {
+        var cfg = o.of, pad = o.by, names = namesOf(o, CROSSFEED_MEMBERS), level = names[0];
+        if (!sentAll(cfg, names)) return null;
         var line = foldCard(src, {
-            key: "Pad.Sound.Crossfeed", header: SW.Pad_Audio_Crossfeed, description: SW.Pad_Audio_Crossfeed_Tooltip,
+            key: o.key + "Crossfeed", header: SW.Pad_Audio_Crossfeed, description: o.crossfeedTip,
             symbol: "Headphones24", size: 18.93
         });
         function summary(v) {
             var at = typeof v === "number" && v % 1 === 0 ? v : -1;
             line.setSummary(at >= 0 && at < CROSSFEED.length ? CROSSFEED[at].text : "");
         }
-        summary(cfg.AudioCrossfeedLevel);
-        src.watch(cfg, "AudioCrossfeedLevel", summary);
+        summary(cfg[level]);
+        src.watch(cfg, level, summary);
 
         // The level's row (13080-13145): its picker by place (SelectedIndex),
         // taking the row's room up to 340 and standing at its left as wide as
         // its words, 120 at the least, and its reset to Off.
-        var picker = comboBox(src, cfg, "AudioCrossfeedLevel", CROSSFEED.map(function (c) {
+        var picker = comboBox(src, cfg, level, CROSSFEED.map(function (c) {
             return { text: c.text + c.spec };
         }), { byIndex: true, minWidth: 120, label: SW.Pad_Audio_Crossfeed });
         picker.boxItemView = function (opt, i) { return crossfeedItem(i); };
-        picker.setAttribute("data-tip", SW.Pad_Audio_Crossfeed_Tooltip);
+        picker.setAttribute("data-tip", o.crossfeedTip);
         picker.style.maxWidth = "340px";
         line.body.appendChild(settingRow({ grow: true, valueWidth: 80, minHeight: 44 }).add(
-            rowLabel("dz-label", SW.Pad_Audio_Crossfeed, SW.Pad_Audio_Crossfeed_Tooltip),
+            rowLabel("dz-label", SW.Pad_Audio_Crossfeed, o.crossfeedTip),
             fillsSlot(picker, 340),
             resetButton(src, pad, "ResetCrossfeedCommand", SW.Pad_Audio_Reset_Crossfeed)));
 
@@ -812,26 +826,26 @@
         // (PadViewModel.AudioDsp.cs 244-252).
         var custom = el("div", null, null, line.body);
         custom.appendChild(wholeRow(src, {
-            obj: cfg, prop: "AudioCrossfeedCutHz", label: SW.Pad_Audio_CrossfeedCut,
+            obj: cfg, prop: names[2], label: SW.Pad_Audio_CrossfeedCut,
             labelTip: SW.Pad_Audio_CrossfeedCut_Tooltip, sub: true, min: 300, max: 2000, tick: 0.1,
             unit: SW.Common_Hz, resetObj: pad, command: "ResetCrossfeedCutCommand", tip: SW.Pad_Audio_Reset_CrossfeedCut
         }));
         custom.appendChild(realRow(src, {
-            obj: cfg, prop: "AudioCrossfeedFeedDb", label: SW.Pad_Audio_CrossfeedFeed,
+            obj: cfg, prop: names[3], label: SW.Pad_Audio_CrossfeedFeed,
             labelTip: SW.Pad_Audio_CrossfeedFeed_Tooltip, sub: true, min: 1, max: 15, tick: 0.1,
             format: function (v) { return fixed(v, 1); }, unit: "dB", resetObj: pad,
             command: "ResetCrossfeedFeedCommand", tip: SW.Pad_Audio_Reset_CrossfeedFeed
         }));
         function isCustom(v) { show(custom, v === true); }
-        isCustom(cfg.AudioCrossfeedIsCustom);
-        src.watch(cfg, "AudioCrossfeedIsCustom", isCustom);
-        return gated(src, pad, "SelectedDeviceHasDspChain", line);
+        isCustom(cfg[names[1]]);
+        src.watch(cfg, names[1], isCustom);
+        return line;
     }
 
-    // The Parametric EQ line (13181-13338), for the same pads.
+    // The Parametric EQ line (13181-13338).
 
     // EqBandType's values in their order, Peaking to Notch
-    // (Common/Input/MirrorDsp.cs 228-236), which the band's picker lists
+    // (PadForge.Engine/Sound/EqBand.cs 7-15), which the band's picker lists
     // (EqBandTypeValues, PadPage.xaml 25-29) by the names
     // EqBandTypeNameConverter gives them (Converter/
     // EqBandTypeNameConverter.cs 20-31).
@@ -847,9 +861,9 @@
     // Controls/EqCurveControl.cs 237-246) and a drag writes (286-291).
     var EQ_GAIN_TYPES = ["Peaking", "LowShelf", "HighShelf"];
 
-    // EqResponse (MirrorDsp.cs 428-508): a band's linear magnitude at one
+    // EqResponse (PadForge.Engine/Sound): a band's linear magnitude at one
     // frequency, from the RBJ cookbook coefficients the filters are built
-    // with, at the chain's rate, 48000 (EqBand.MirrorSampleRate, 258), and
+    // with, at the chain's rate, 48000 (EqBand.EditorSampleRate, 44), and
     // the summed response of the enabled bands in dB. A band's members are
     // floats on the box, so each is read as the float it is (Math.fround),
     // and the clamps' bounds are floats as C# writes them. The highest
@@ -1377,7 +1391,7 @@
     }
 
     var EQ_PAD_MEMBERS = ["EqBands", "EqImportStatus", "HasEqImportStatus"];
-    var EQ_CONFIG_MEMBERS = ["AudioEqEnabled", "AudioEqPreampDb"];
+    var EQ_CONFIG_MEMBERS = ["EqEnabled", "EqPreampDb"];
 
     // The line: F404 at 18, for which DataBarVertical24 stands in at 20.89
     // (F404 inks 0.875 by 0.875 of its em, DataBarVertical24 0.728 by
@@ -1392,18 +1406,19 @@
     // secondary color while there are any, and the steps to an AutoEq
     // profile in the tertiary color, 620 wide at the most. Null where the
     // box has not sent the members it binds.
-    function eqLine(src, pad, cfg) {
-        if (!sentAll(pad, EQ_PAD_MEMBERS) || !sentAll(cfg, EQ_CONFIG_MEMBERS)) return null;
+    function eqLine(src, o) {
+        var cfg = o.of, pad = o.by, names = namesOf(o, EQ_CONFIG_MEMBERS);
+        if (!sentAll(pad, EQ_PAD_MEMBERS) || !sentAll(cfg, names)) return null;
         var sw = h("span", "fold-switch");
-        sw.appendChild(switchCheck(src, cfg, "AudioEqEnabled", SW.Pad_Audio_Eq, SW.Pad_Audio_Eq_Tooltip));
+        sw.appendChild(switchCheck(src, cfg, names[0], SW.Pad_Audio_Eq, o.eqTip));
         sw.appendChild(resetButton(src, pad, "ResetEqCommand", SW.Pad_Audio_Reset_Eq));
         var line = foldCard(src, {
-            key: "Pad.Sound.Eq", header: SW.Pad_Audio_Eq, hint: SW.Pad_AudioEq_FoldHint,
-            description: SW.Pad_Audio_Eq_Tooltip, symbol: "DataBarVertical24", size: 20.89, sw: sw
+            key: o.key + "Eq", header: SW.Pad_Audio_Eq, hint: SW.Pad_AudioEq_FoldHint,
+            description: o.eqTip, symbol: "DataBarVertical24", size: 20.89, sw: sw
         });
         var body = el("div", null, null, line.body);
         body.appendChild(realRow(src, {
-            obj: cfg, prop: "AudioEqPreampDb", label: SW.Pad_Audio_EqPreamp, labelTip: SW.Pad_Audio_EqPreamp_Tooltip,
+            obj: cfg, prop: names[1], label: SW.Pad_Audio_EqPreamp, labelTip: SW.Pad_Audio_EqPreamp_Tooltip,
             min: -30, max: 12, tick: 0.1, format: tenths, unit: "dB", resetObj: pad, command: "ResetEqPreampCommand",
             tip: SW.Pad_Audio_Reset_EqPreamp
         }));
@@ -1452,12 +1467,12 @@
             show(body, yes);
             if (UI && UI.refresh) UI.refresh(line);
         }
-        on(cfg.AudioEqEnabled);
-        src.watch(cfg, "AudioEqEnabled", on);
-        return gated(src, pad, "SelectedDeviceHasDspChain", line);
+        on(cfg[names[0]]);
+        src.watch(cfg, names[0], on);
+        return line;
     }
 
-    // The Limiter line (13339-13366), for the same pads: EC48 at 18, for
+    // The Limiter line (13339-13366): EC48 at 18, for
     // which TopSpeed24 stands in at 16.51 (EC48 inks 1.0 by 0.687 of its
     // em, TopSpeed24 0.832 by 0.749 of its box). Its switch and reset stand
     // on the line, open or closed (FoldCard.Switch, 13342-13351), the
@@ -1468,19 +1483,20 @@
     // reset turns the limiter on and the row's gives 98
     // (PadViewModel.AudioDsp.cs 270-278). Null where the box has not sent
     // the members it binds.
-    var LIMITER_MEMBERS = ["AudioLimiterEnabled", "AudioLimiterCeiling"];
+    var LIMITER_MEMBERS = ["LimiterEnabled", "LimiterCeiling"];
 
-    function limiterLine(src, pad, cfg) {
-        if (!sentAll(cfg, LIMITER_MEMBERS)) return null;
+    function limiterLine(src, o) {
+        var cfg = o.of, pad = o.by, names = namesOf(o, LIMITER_MEMBERS);
+        if (!sentAll(cfg, names)) return null;
         var sw = h("span", "fold-switch");
-        sw.appendChild(switchCheck(src, cfg, "AudioLimiterEnabled", SW.Pad_Audio_Limiter, SW.Pad_Audio_Limiter_Tooltip));
+        sw.appendChild(switchCheck(src, cfg, names[0], SW.Pad_Audio_Limiter, o.limiterTip));
         sw.appendChild(resetButton(src, pad, "ResetLimiterCommand", SW.Pad_Audio_Reset_Limiter));
         var line = foldCard(src, {
-            key: "Pad.Sound.Limiter", header: SW.Pad_Audio_Limiter, description: SW.Pad_Audio_Limiter_Tooltip,
+            key: o.key + "Limiter", header: SW.Pad_Audio_Limiter, description: o.limiterTip,
             symbol: "TopSpeed24", size: 16.51, sw: sw
         });
         var ceiling = wholeRow(src, {
-            obj: cfg, prop: "AudioLimiterCeiling", label: SW.Pad_Audio_LimiterCeiling,
+            obj: cfg, prop: names[1], label: SW.Pad_Audio_LimiterCeiling,
             labelTip: SW.Pad_Audio_LimiterCeiling_Tooltip, min: 5, max: 100, tick: 0.1, unit: "%",
             resetObj: pad, command: "ResetLimiterCeilingCommand", tip: SW.Pad_Audio_Reset_LimiterCeiling
         });
@@ -1492,9 +1508,9 @@
             show(ceiling, yes);
             if (UI && UI.refresh) UI.refresh(line);
         }
-        on(cfg.AudioLimiterEnabled);
-        src.watch(cfg, "AudioLimiterEnabled", on);
-        return gated(src, pad, "SelectedDeviceHasDspChain", line);
+        on(cfg[names[0]]);
+        src.watch(cfg, names[0], on);
+        return line;
     }
 
     // The Sound Macros line (13367-13400), for every device the group shows
@@ -1610,9 +1626,12 @@
 
     // The tray with the folds the page draws, in the markup's order.
     function soundTray(src, pad, cfg) {
-        var tray = foldTray();
-        [crossfeedLine(src, pad, cfg), eqLine(src, pad, cfg), limiterLine(src, pad, cfg), soundMacrosLine(src, pad),
-            soundPackagesLine(src)].forEach(function (line) {
+        var tray = foldTray(), o = padSound(pad, cfg);
+        tray.classList.add("sound-lines");
+        [crossfeedLine, eqLine, limiterLine].map(function (make) {
+            var line = make(src, o);
+            return line && gated(src, pad, "SelectedDeviceHasDspChain", line);
+        }).concat(soundMacrosLine(src, pad), soundPackagesLine(src)).forEach(function (line) {
             if (line) tray.appendChild(line);
         });
         return tray;
@@ -1660,5 +1679,5 @@
         return group;
     }
 
-    global.BoxPadAudio = { group: audioGroup };
+    global.BoxPadAudio = { group: audioGroup, crossfeedLine: crossfeedLine, eqLine: eqLine, limiterLine: limiterLine };
 })(window);

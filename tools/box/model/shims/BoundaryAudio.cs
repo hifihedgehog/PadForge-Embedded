@@ -55,6 +55,22 @@ using NAudio.Wave.SampleProviders;
 
 namespace NAudio.Wave
 {
+    /// <summary>An input of the box's own, which gives as many channels as the
+    /// stream has. They are in Windows' order: front left, front right, center,
+    /// low, back left, back right, side left and side right, of which six
+    /// channels have one pair behind (ksmedia.h, KSAUDIO_SPEAKER_5POINT1 and
+    /// KSAUDIO_SPEAKER_7POINT1_SURROUND).</summary>
+    internal interface IWideInput
+    {
+        /// <summary>How many channels it has use for: 2, 6 or 8. The stream's
+        /// thread looks before each block.</summary>
+        int Wants { get; }
+
+        /// <summary>Fills whole frames of 2, 6 or 8 channels and says how many
+        /// samples that were. None ends the player.</summary>
+        int Read(Span<float> samples, int channels);
+    }
+
     /// <summary>NAudio's WASAPI player, over ALSA. The constructors are the
     /// two PadForge calls: Windows' default endpoint
     /// (SoundMacroService.cs 518) and an endpoint of NAudio's list
@@ -69,6 +85,7 @@ namespace NAudio.Wave
         private MMDevice _device;
         private AlsaOutput _output;
         private ISampleProvider _input;
+        private IWideInput _wide;
         private volatile PlaybackState _state;
         private float[] _samples = Array.Empty<float>();
         private long _ends;
@@ -112,8 +129,7 @@ namespace NAudio.Wave
         /// now.</summary>
         public void Init(IWaveProvider waveProvider)
         {
-            if (_output != null) throw new InvalidOperationException("The player has its input already.");
-            if (_device.DataFlow != DataFlow.Render) throw new IOException(_device.FriendlyName + " is not a playback endpoint.");
+            Ready();
             ISampleProvider input = waveProvider.ToSampleProvider();
             if (input.WaveFormat.SampleRate != AlsaOutput.Rate)
                 input = new WdlResamplingSampleProvider(input, AlsaOutput.Rate);
@@ -133,6 +149,29 @@ namespace NAudio.Wave
             OutputWaveFormat = waveProvider.WaveFormat;
             _output = output;
         }
+
+        /// <summary>The same for an input that gives as many channels as the
+        /// stream has. The stream gets as many as its widest player has use for
+        /// and the card takes.</summary>
+        internal void Init(IWideInput input)
+        {
+            Ready();
+            (_output, _wide) = (AlsaOutput.Join(_device, input.Wants), input);
+        }
+
+        private void Ready()
+        {
+            if (_output != null) throw new InvalidOperationException("The player has its input already.");
+            if (_device.DataFlow != DataFlow.Render) throw new IOException(_device.FriendlyName + " is not a playback endpoint.");
+        }
+
+        /// <summary>How many channels this player has use for. An input of
+        /// PadForge's is mixed into what there is.</summary>
+        internal int Wants => _state == PlaybackState.Stopped ? 0 : _wide?.Wants ?? 0;
+
+        /// <summary>How many channels the stream has now, and how many it can
+        /// get.</summary>
+        internal (int Now, int Most) Channels => _output is { } output ? (output.Channels, output.Most) : (0, 0);
 
         public void Play()
         {
@@ -168,23 +207,25 @@ namespace NAudio.Wave
             // A handler of PlaybackStopped on another thread may dispose as
             // well, and the stream is given back once.
             Interlocked.Exchange(ref _output, null)?.Leave();
-            _input = null;
+            (_input, _wide) = (null, null);
         }
 
         /// <summary>Adds the input's next frames to the stream's mix. A mono
         /// input goes to both of the first two channels, and any other to the
         /// channels of the same number, so a stereo sound stays off a
         /// DualSense's two haptic channels.</summary>
-        internal void MixInto(float[] mix, int frames, int channels)
+        /// <param name="places">Where each of those channels is in a frame of the
+        /// card's, or -1 for nowhere.</param>
+        internal void MixInto(float[] mix, int frames, int channels, int[] places)
         {
             lock (_reading)
             {
                 if (_state != PlaybackState.Playing || _ends != 0) return;
-                int own = _input.WaveFormat.Channels, wanted = frames * own, got = 0;
+                int own = _wide == null ? _input.WaveFormat.Channels : channels is 6 or 8 ? channels : 2, wanted = frames * own, got = 0;
                 if (_samples.Length < wanted) _samples = new float[wanted];
                 while (got < wanted)
                 {
-                    int read = _input.Read(_samples, got, wanted - got);
+                    int read = _wide != null ? _wide.Read(_samples.AsSpan(got, wanted - got), own) : _input.Read(_samples, got, wanted - got);
                     if (read <= 0) break;
                     got += read;
                 }
@@ -196,9 +237,9 @@ namespace NAudio.Wave
                     return;
                 }
                 int into = own == 1 ? Math.Min(2, channels) : Math.Min(own, channels);
-                for (int frame = 0; frame < got / own; frame++)
-                    for (int c = 0; c < into; c++)
-                        mix[frame * channels + c] += _samples[frame * own + (own == 1 ? 0 : c)];
+                for (int c = 0; c < into; c++)
+                    for (int frame = 0, at = places[c], from = own == 1 ? 0 : c; at >= 0 && frame < got / own; frame++, at += channels, from += own)
+                        mix[at] += _samples[from];
             }
         }
 
@@ -223,7 +264,10 @@ namespace NAudio.Wave
 
     /// <summary>One playback endpoint's ALSA stream and the players on it. The
     /// first player's Init opens it and the last one's Dispose closes it. A
-    /// thread runs while any player is on it.</summary>
+    /// thread runs while any player is on it. The stream has the fewest channels
+    /// the card takes, two at least, so that a receiver behind an HDMI socket
+    /// gets stereo as stereo and can spread it. A player with use for six or eight
+    /// has the thread open it anew.</summary>
     internal sealed class AlsaOutput
     {
         /// <summary>The rate PadForge mixes at (SoundMacroService.cs 36) and
@@ -239,10 +283,20 @@ namespace NAudio.Wave
         private static readonly Dictionary<string, AlsaOutput> s_open = new(StringComparer.Ordinal);
 
         private readonly object _gate = new();
+        private readonly MMDevice _device;
         private readonly string _id, _name;
-        private readonly int _channels, _bufferFrames, _periodFrames;
-        private readonly float[] _mix;
-        private readonly int[] _out;
+
+        // The thread changes these when it opens the device anew.
+        private volatile int _channels, _most;
+        private int _fewest, _bufferFrames, _periodFrames;
+        private int[] _places;
+        private float[] _mix;
+        private int[] _out;
+
+        /// <summary>The player with use for the most channels when the device was
+        /// opened last, and how many those were. Each is asked for once.</summary>
+        private (WasapiOut By, int Channels) _wish;
+
         private volatile WasapiOut[] _playing = Array.Empty<WasapiOut>();
         private IntPtr _pcm;
         private Thread _thread;
@@ -250,7 +304,7 @@ namespace NAudio.Wave
 
         /// <summary>The endpoint's stream, opened when no player has it or when
         /// the one they had has failed. Leave gives it back.</summary>
-        internal static AlsaOutput Join(MMDevice device)
+        internal static AlsaOutput Join(MMDevice device, int wanted = 0)
         {
             string name = AlsaEndpoints.OpenName(device);
             try
@@ -258,7 +312,7 @@ namespace NAudio.Wave
                 lock (s_gate)
                 {
                     if (!s_open.TryGetValue(device.ID, out var output) || output.Closed)
-                        s_open[device.ID] = output = new AlsaOutput(device.ID, name, AlsaEndpoints.ChannelsOf(device));
+                        s_open[device.ID] = output = new AlsaOutput(device, name, wanted);
                     output._users++;
                     return output;
                 }
@@ -274,38 +328,122 @@ namespace NAudio.Wave
         /// one longer than asked for.</summary>
         internal int BufferMs => (_bufferFrames * 1000 + Rate - 1) / Rate;
 
-        /// <summary>The channels of an endpoint's open stream, or null when it
-        /// has none.</summary>
-        internal static int? OpenChannels(string id)
+        /// <summary>The channels of an endpoint's open stream, and the most it can
+        /// get: 2, 6 or 8. Null when it has none.</summary>
+        internal static (int Now, int Most)? OpenChannels(string id)
         {
             lock (s_gate)
-                return s_open.TryGetValue(id, out var output) && !output.Closed ? output._channels : null;
+                return s_open.TryGetValue(id, out var output) && !output.Closed ? (output.Channels, output.Most) : null;
         }
 
-        /// <summary>The stream is opened for 32-bit integers, which ALSA's plug
-        /// layer converts to the card's format, since a loopback capture reads
-        /// the loopback card as integers (BoundaryAudioEndpoints.cs).</summary>
-        private AlsaOutput(string id, string name, int channels)
+        internal int Channels => _channels;
+
+        /// <summary>The most channels a player can have here: 2, 6 or 8. Less than
+        /// the card promised once that did not work.</summary>
+        internal int Most => _most;
+
+        private AlsaOutput(MMDevice device, string name, int wanted)
         {
-            _id = id;
-            _name = name;
-            _channels = channels;
-            int err = Alsa.OpenBusy(out IntPtr pcm, name, Alsa.StreamPlayback);
-            if (err < 0) throw new IOException("ALSA could not open " + name + ": " + Alsa.Error(err));
+            (_device, _id, _name) = (device, device.ID, name);
+            Open(wanted);
+        }
+
+        /// <summary>Opens the device for as many of the channels wanted as it
+        /// takes.</summary>
+        private void Open(int wanted)
+        {
+            var range = AlsaEndpoints.RangeOf(_device);
+            _fewest = range.Fewest;
+            int most = AlsaEndpoints.MostOf(range);
+            foreach (int channels in new[] { 8, 6 })
+            {
+                if (channels > wanted || channels > most || channels <= _fewest) continue;
+                if (Set(channels) == null)
+                {
+                    _most = most;
+                    return;
+                }
+                most = channels == 8 ? 6 : 2;
+            }
+            if (Set(_fewest) is { } why) throw new IOException(why);
+            _most = most;
+        }
+
+        /// <summary>Opens the device for 32-bit integers, which ALSA's plug layer
+        /// converts to the card's format, since a loopback capture reads the
+        /// loopback card as integers (BoundaryAudioEndpoints.cs).</summary>
+        /// <returns>Null, or why it did not open.</returns>
+        private string Set(int channels)
+        {
+            int err = Alsa.OpenBusy(out IntPtr pcm, _name, Alsa.StreamPlayback);
+            if (err < 0) return "ALSA could not open " + _name + ": " + Alsa.Error(err);
             err = Alsa.snd_pcm_set_params(pcm, Alsa.FormatS32, Alsa.AccessRwInterleaved, (uint)channels, Rate, 1, LatencyMs * 1000);
             nuint bufferFrames = 0, periodFrames = 0;
             if (err >= 0) err = Alsa.snd_pcm_get_params(pcm, out bufferFrames, out periodFrames);
-            if (err >= 0 && bufferFrames == 0) err = -Alsa.EInval;
+            int[] places = null;
+            if (err >= 0 && (bufferFrames == 0 || (places = Places(channels is 6 or 8 ? Alsa.Map(pcm) : null, channels)) == null)) err = -Alsa.EInval;
             if (err < 0)
             {
                 Alsa.snd_pcm_close(pcm);
-                throw new IOException("ALSA could not set up " + name + ": " + Alsa.Error(err));
+                return "ALSA could not set up " + _name + ": " + Alsa.Error(err);
             }
-            _pcm = pcm;
             _bufferFrames = (int)bufferFrames;
             _periodFrames = Math.Max(1, (int)periodFrames);
+            _places = places;
             _mix = new float[_bufferFrames * channels];
             _out = new int[_bufferFrames * channels];
+            _channels = channels;
+            lock (_gate) _pcm = pcm;
+            return null;
+        }
+
+        /// <summary>Where each channel in Windows' order is in a frame of the
+        /// card's, with -1 for a low one it does not have, or null when it has no
+        /// place for another one. HDMI calls the pair at the sides its rear pair,
+        /// and the one behind the rear pair of the center, as the kernel's driver
+        /// for other HDMI cards has them (sound/hda/core/hdmi_chmap.c 90 at
+        /// c9052a63: surround71 = FL, FR, RLC, RRC, FC, LFE, RL, RR).</summary>
+        /// <param name="map">Where the card's channels play (asound.h, the
+        /// SNDRV_CHMAP_ numbers). One that does not say has ALSA's usual order,
+        /// in which the back pair comes before center and low.</param>
+        internal static int[] Places(uint[] map, int channels)
+        {
+            const uint FrontLeft = 3, RearLeft = 5, Center = 7, Low = 8, SideLeft = 9, RearLeftOfCenter = 14;
+            var places = new int[channels];
+            for (int c = 0; c < channels; c++) places[c] = c;
+            if (channels is not (6 or 8)) return places;
+            if (map == null || Array.TrueForAll(map, at => at == 0))
+            {
+                (places[2], places[3], places[4], places[5]) = (4, 5, 2, 3);
+                return places;
+            }
+            int At(uint position) => Array.IndexOf(map, position, 0, Math.Min(map.Length, channels));
+            bool Pair(int c, uint left) => (places[c] = At(left)) >= 0 & (places[c + 1] = At(left + 1)) >= 0;
+            (places[2], places[3]) = (At(Center), At(Low));
+            return Pair(0, FrontLeft) && places[2] >= 0
+                && (channels == 6 ? Pair(4, RearLeft) || Pair(4, SideLeft) : Pair(4, RearLeft) && Pair(6, SideLeft) || Pair(6, RearLeft) && Pair(4, RearLeftOfCenter))
+                ? places : null;
+        }
+
+        /// <summary>Opens the device anew when another player has use for more
+        /// channels, or none has any more. What is in its buffer is lost, 30 ms at
+        /// most, and a receiver takes a moment for another kind of sound.</summary>
+        private void Widen(WasapiOut[] playing)
+        {
+            (WasapiOut By, int Channels) wish = default;
+            foreach (var player in playing)
+                if (player.Wants is var wants && wants > 2 && wants > wish.Channels) wish = (player, wants);
+            if (wish == _wish) return;
+            _wish = wish;
+            if (Math.Max(Math.Min(wish.Channels, _most), _fewest) == _channels) return;
+            Alsa.snd_pcm_drop(_pcm);
+            Alsa.snd_pcm_close(_pcm);
+            try { Open(wish.Channels); }
+            catch (IOException)
+            {
+                lock (_gate) _pcm = IntPtr.Zero;
+                throw;
+            }
         }
 
         /// <summary>True once the device has failed and its thread has closed
@@ -379,7 +517,6 @@ namespace NAudio.Wave
             try
             {
                 Check(Alsa.snd_pcm_prepare(_pcm));
-                int pause = Math.Clamp(_periodFrames * 1000 / Rate, 1, 5);
                 while (true)
                 {
                     WasapiOut[] playing;
@@ -396,6 +533,7 @@ namespace NAudio.Wave
                     long now = Environment.TickCount64;
                     foreach (var player in playing)
                         if (player.Played(now) && Remove(player)) player.Stopped(null);
+                    Widen(playing);
                     long room = (long)Alsa.snd_pcm_avail(_pcm);
                     if (room < 0)
                     {
@@ -413,7 +551,7 @@ namespace NAudio.Wave
                             int err = Alsa.snd_pcm_start(_pcm);
                             if (err < 0) Check(Alsa.Recover(_pcm, err));
                         }
-                        Thread.Sleep(pause);
+                        Thread.Sleep(Math.Clamp(_periodFrames * 1000 / Rate, 1, 5));
                         continue;
                     }
                     Fill(playing, (int)Math.Min(room, _bufferFrames));
@@ -426,7 +564,7 @@ namespace NAudio.Wave
                 {
                     lost = _playing;
                     _playing = Array.Empty<WasapiOut>();
-                    Alsa.snd_pcm_close(_pcm);
+                    if (_pcm != IntPtr.Zero) Alsa.snd_pcm_close(_pcm);
                     _pcm = IntPtr.Zero;
                     _thread = null;
                 }
@@ -446,7 +584,7 @@ namespace NAudio.Wave
             Array.Clear(_mix, 0, samples);
             foreach (var player in playing)
             {
-                try { player.MixInto(_mix, frames, _channels); }
+                try { player.MixInto(_mix, frames, _channels, _places); }
                 catch (Exception e) { if (Remove(player)) player.Stopped(e); }
             }
             for (int i = 0; i < samples; i++)
@@ -751,6 +889,22 @@ namespace NAudio.Wave
             return err;
         }
 
+        /// <summary>Where the channels of an open stream play, as SNDRV_CHMAP_
+        /// numbers without their flags, or null when its driver does not
+        /// say.</summary>
+        internal static uint[] Map(IntPtr pcm)
+        {
+            IntPtr map = snd_pcm_get_chmap(pcm); // snd_pcm_chmap_t, pcm.h 604-607
+            if (map == IntPtr.Zero) return null;
+            try
+            {
+                var at = new uint[Math.Clamp(Marshal.ReadInt32(map), 0, 64)];
+                for (int i = 0; i < at.Length; i++) at[i] = (uint)Marshal.ReadInt32(map, (i + 1) * sizeof(uint)) & 0xffff;
+                return at;
+            }
+            finally { free(map); }
+        }
+
         [DllImport(Lib)] internal static extern int snd_pcm_open(out IntPtr pcm, [MarshalAs(UnmanagedType.LPUTF8Str)] string name, int stream, int mode);
         [DllImport(Lib)] internal static extern int snd_pcm_set_params(IntPtr pcm, int format, int access, uint channels, uint rate, int softResample, uint latencyUs);
         [DllImport(Lib)] internal static extern int snd_pcm_get_params(IntPtr pcm, out nuint bufferSize, out nuint periodSize);
@@ -769,7 +923,10 @@ namespace NAudio.Wave
         [DllImport(Lib)] internal static extern int snd_pcm_hw_params_malloc(out IntPtr parameters);
         [DllImport(Lib)] internal static extern void snd_pcm_hw_params_free(IntPtr parameters);
         [DllImport(Lib)] internal static extern int snd_pcm_hw_params_any(IntPtr pcm, IntPtr parameters);
+        [DllImport(Lib)] internal static extern int snd_pcm_hw_params_set_rate(IntPtr pcm, IntPtr parameters, uint rate, int direction);
         [DllImport(Lib)] internal static extern int snd_pcm_hw_params_get_channels_min(IntPtr parameters, out uint channels);
+        [DllImport(Lib)] internal static extern int snd_pcm_hw_params_get_channels_max(IntPtr parameters, out uint channels);
+        [DllImport(Lib)] private static extern IntPtr snd_pcm_get_chmap(IntPtr pcm); // pcm.h 622
         // pcm.h 549 and 707-724.
         [DllImport(Lib)] internal static extern int snd_pcm_info(IntPtr pcm, IntPtr info);
         [DllImport(Lib)] internal static extern int snd_pcm_info_malloc(out IntPtr info);

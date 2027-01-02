@@ -103,6 +103,7 @@ namespace PadForge.Search
                 if (!views.TryGetValue(page, out var view)) views[page] = view = new BoxMarkupView(page == SearchPage.Pad ? pad : DataOfPage(page));
                 return view;
             }
+            BoxMarkupView play = null;
             bool TabOpens(int tab)
             {
                 if (!tabs.TryGetValue(tab, out bool shows)) tabs[tab] = shows = TabShows(pad, tab);
@@ -139,7 +140,7 @@ namespace PadForge.Search
                     else if (entry.Page == SearchPage.Devices && _vm.Devices?.SelectedDevice == null)
                         continue;
 
-                    var view = ViewOf(entry.Page);
+                    var view = BoxSearch.OnRemotePlay(entry) ? play ??= new BoxMarkupView(RemotePlay) : ViewOf(entry.Page);
                     if (entry.Kind is SearchKind.Section or SearchKind.Part or SearchKind.Extra)
                     {
                         Add(entry, null);

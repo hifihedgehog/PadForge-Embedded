@@ -54,12 +54,12 @@ public sealed partial class PageRoot
         ShellCatalog.Changed += (_, _) => ShellsChanged();
         // A new language has its own words for the headings and the faults.
         PadForge.Resources.Strings.Strings.CultureChanged += ShellsChanged;
-        // The first list reads every shell once, which takes the box longer
-        // than its model's thread may stand still. The page has no shells
-        // until it is there.
+        // The first list reads every shell once, unless the start before kept
+        // its looks, and that takes the box longer than its model's thread may
+        // stand still. The page has no shells until it is there.
         _ = Task.Run(() =>
         {
-            var first = ShellsShown.Now(ShellsShown.None);
+            var first = ShellsShown.First(Environment.GetEnvironmentVariable("CACHE_DIRECTORY"));
             _core.Post(() =>
             {
                 _shellsWait = false;
@@ -294,11 +294,35 @@ public sealed class ShellsShown
 
     /// <summary>The list as it is now. A colorway of the list before stays
     /// when nothing of it changed. Any thread may make one.</summary>
-    internal static ShellsShown Now(ShellsShown before) => Now(before, ColorwayChoices.For, (family, id) =>
-        // A look the model brings itself comes before a shell of its name.
-        PadForge.Models3D.ControllerModelBase.HasOwnAppearance(family, id) ? null : ShellCatalog.Find(family, id));
+    internal static ShellsShown Now(ShellsShown before) => Now(before, ColorwayChoices.For, Find);
 
-    internal static ShellsShown Now(ShellsShown before, Func<string, IEnumerable<ColorwayChoice>> choices, Func<string, string, ShellDefinition> find)
+    // A look the model brings itself comes before a shell of its name.
+    static ShellDefinition Find(string family, string id) =>
+        PadForge.Models3D.ControllerModelBase.HasOwnAppearance(family, id) ? null : ShellCatalog.Find(family, id);
+
+    /// <summary>The list at the program's start. The looks of the shells inside
+    /// PadForge come from the file that the start before left in the folder. A
+    /// start without one reads every shell and leaves it there.</summary>
+    internal static ShellsShown First(string folder)
+    {
+        string file = string.IsNullOrEmpty(folder) ? null : Path.Combine(folder, KeptLooks.Name);
+        bool read = false;
+        var first = Now(None, ColorwayChoices.For, (family, id) =>
+        {
+            var shell = Find(family, id);
+            if (shell != null && !ShellCatalog.IsUserId(id)) read = true;
+            return shell;
+        }, KeptLooks.Read(file));
+        if (!read) return first;
+        KeptLooks.Write(file, first.Families);
+        // The shells with their pictures were 250 MB. .NET would keep what it
+        // took for them until much later.
+        GC.Collect(GC.MaxGeneration, GCCollectionMode.Forced, blocking: false);
+        return first;
+    }
+
+    internal static ShellsShown Now(ShellsShown before, Func<string, IEnumerable<ColorwayChoice>> choices, Func<string, string, ShellDefinition> find,
+        IReadOnlyDictionary<string, KeptLook> looks = null)
     {
         var families = new List<ShellFamily>();
         var drawn = new List<ShellArtFolder>();
@@ -314,6 +338,7 @@ public sealed class ShellsShown
                 bool known = before._made.TryGetValue(key, out var was);
                 ShellLook Look()
                 {
+                    if (file == null && looks != null && looks.TryGetValue(KeptLooks.KeyOf(family, c.Id), out var kept)) return ShellLook.Of(kept, () => find(family, c.Id));
                     if (c.Fault != ShellFault.None || (file ?? find(family, c.Id)) is not { Fault: ShellFault.None } shell) return null;
                     return ShellLook.Of(shell, file != null ? null : () => find(family, c.Id));
                 }
@@ -437,6 +462,34 @@ public sealed class ShellLook
         return look;
     }
 
+    /// <summary>The look as a file had it. again reads the shell anew when a
+    /// page fetches one of its pictures.</summary>
+    internal static ShellLook Of(KeptLook kept, Func<ShellDefinition> again)
+    {
+        var look = new ShellLook
+        {
+            Key = kept.Key,
+            Gloss = kept.Gloss,
+            Colors = kept.Regions.Zip(kept.Colors, (region, color) => new object[] { region, color }).ToList(),
+            Front = kept.Front,
+            Back = kept.Back,
+            Layout = kept.Layout,
+            Signs = kept.Signs,
+        };
+        void Has(string url, Func<ShellDefinition, byte[]> of)
+        {
+            if (url != null) look._pictures.Add((url[PageServer.ShellPicturePath.Length..], Anew(again, of)));
+        }
+        Has(look.Front?.Url, s => s.Front?.Bytes);
+        Has(look.Back?.Url, s => s.Back?.Bytes);
+        Has(look.Layout, s => s.LayoutBytes);
+        Has(look.Signs, s => s.SignsBytes);
+        return look;
+    }
+
+    /// <summary>The look for the file, without its pictures.</summary>
+    internal KeptLook Keep() => new(Key, Gloss, Colors.Select(c => (int)c[0]).ToArray(), Colors.Select(c => (string)c[1]).ToArray(), Front, Back, Layout, Signs);
+
     // Each of the two is made in a method of its own. A lambda keeps all that
     // another one beside it uses, so in Of both would hold the shell with its
     // pictures.
@@ -448,6 +501,50 @@ public sealed class ShellLook
     internal void OfferTo(Dictionary<string, Func<byte[]>> pictures)
     {
         foreach (var (key, read) in _pictures) pictures[key] = read;
+    }
+}
+
+/// <summary>A look as the file of <see cref="KeptLooks"/> has it.</summary>
+sealed record KeptLook(string Key, double Gloss, int[] Regions, string[] Colors, ShellSide Front, ShellSide Back, string Layout, string Signs);
+
+/// <summary>The looks of the shells inside PadForge in a file, from one start
+/// to the next. To make them anew takes a Raspberry Pi 400 a second and a half
+/// of its processor, and 250 MB go through its memory. They change with the
+/// program alone, so the file says which build it is of, and no other one reads
+/// it.</summary>
+static class KeptLooks
+{
+    internal const string Name = "colorways.json";
+
+    sealed record Saved(Guid Build, Dictionary<string, KeptLook> Looks);
+
+    // The compiler makes this number from all that is in the program, its
+    // shells included.
+    static Guid Build => typeof(ShellCatalog).Module.ModuleVersionId;
+
+    internal static string KeyOf(string family, string id) => family + "." + id;
+
+    /// <summary>The looks, or null when this build left none
+    /// there.</summary>
+    internal static IReadOnlyDictionary<string, KeptLook> Read(string file)
+    {
+        if (file == null) return null;
+        try { return JsonSerializer.Deserialize<Saved>(File.ReadAllBytes(file)) is { Looks: { } looks } saved && saved.Build == Build ? looks : null; }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException) { return null; }
+    }
+
+    /// <summary>Keeps them for the next start. A folder that takes no file
+    /// leaves that start to read the shells again.</summary>
+    internal static void Write(string file, IEnumerable<ShellFamily> families)
+    {
+        if (file == null) return;
+        var looks = families.SelectMany(f => f.Choices.Where(c => !c.IsFile && c.Look != null).Select(c => (Key: KeyOf(f.Family, c.Id), c.Look))).ToDictionary(c => c.Key, c => c.Look.Keep());
+        try
+        {
+            File.WriteAllBytes(file + ".new", JsonSerializer.SerializeToUtf8Bytes(new Saved(Build, looks)));
+            File.Move(file + ".new", file, overwrite: true);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
     }
 }
 

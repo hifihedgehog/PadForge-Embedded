@@ -16,6 +16,8 @@ using System.Windows.Threading;
 using BoxModel.Channel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using PadForge.Resources.Strings;
+using PadForge.Services.RemotePlay.Watch;
+using PadForge.ViewModels;
 
 namespace BoxModel;
 
@@ -40,6 +42,9 @@ public sealed partial class PageRoot
         // Remote Link page has Watch while that PC can show its screen. The page
         // opens /play by itself, so nobody hears PeerWatchRequested here.
         _main.Settings.KnowsRemotePlay = fingerprint => host.Link?.KnowsRemotePlay(fingerprint) == true;
+        // The same lines there keep what the user set for an output. Both pages
+        // change it on the dispatcher (ScreenShapes).
+        WatchOutputs.Shared.Changed += id => { if (id != null) _core.Settings.MarkDirty(); };
         _playLooks = new DispatcherTimer { Interval = s_playLooks };
         _playLooks.Tick += (_, _) =>
         {
@@ -60,8 +65,23 @@ public sealed partial class PageRoot
 
     partial void ConfigureRemotePlay(GraphWriter gw)
     {
-        gw.Only[typeof(RemotePlayRoot)] = new[] { "Status", "StatusText", "IsReady", "Pcs", "UsesDisplay", "HasDisplay", "ShowsPc", "DisplayText", "Words" };
+        gw.Only[typeof(RemotePlayRoot)] = new[] { "Status", "StatusText", "IsReady", "Pcs", "UsesDisplay", "HasDisplay", "ShowsPc", "DisplayText", "Modes", "HasModes", "Mode", "HasHdr", "UsesHdr", "Outputs", "Output", "Channels", "Sound", "Words" };
         gw.Only[typeof(RemotePlayPc)] = new[] { "Id", "Name", "StateText", "IsReady", "WatchText", "IsShown", "CanShow", "ShowText" };
+        gw.Only[typeof(WatchOutput)] = new[] { "IsKnown", "IsStereo", "Title", "Shape" };
+        gw.Only[typeof(SoundShapeViewModel)] = new[]
+        {
+            "EqEnabled", "EqPreampDb", "EqBands", "EqImportStatus", "HasEqImportStatus", "CrossfeedLevel", "CrossfeedIsCustom", "CrossfeedCutHz", "CrossfeedFeedDb",
+            "LimiterEnabled", "LimiterCeiling", "AddEqBandCommand", "RemoveEqBandCommand", "ClearEqBandsCommand", "ImportAutoEqCommand", "ResetEqCommand", "ResetEqPreampCommand",
+            "ResetCrossfeedCommand", "ResetCrossfeedCutCommand", "ResetCrossfeedFeedCommand", "ResetLimiterCommand", "ResetLimiterCeilingCommand",
+        };
+        // Import from File with a file the page posted first, as on a controller's
+        // page (PageRoot.AudioFolds.cs). arg: { "token" }.
+        Add(gw, typeof(SoundShapeViewModel), "ImportAutoEqFile", (o, a, _) =>
+        {
+            if (!Transfers.TakeUpload(StringOf(a, "token"), out string path)) return;
+            try { ((SoundShapeViewModel)o).ImportFile(path); }
+            finally { Transfers.Remove(path); }
+        });
         // Show on Display, and Stop while the display shows that PC. No arg.
         Add(gw, typeof(RemotePlayPc), "Show", (o, _, _) => RemotePlay.Show((RemotePlayPc)o));
         Add(gw, typeof(RemotePlayPc), "Stop", (o, _, _) => RemotePlay.Stop((RemotePlayPc)o));
@@ -77,9 +97,18 @@ public sealed class RemotePlayRoot : ObservableObject
     StreamClient _display;
     Func<bool> _linkIsOn;
     string _status = "", _statusText = "", _displayText = "";
-    bool _isReady, _usesDisplay, _hasDisplay, _showsPc;
-    // How often the user moved the switch, and how many of those the display's
-    // thread has taken. That thread counts the second.
+    bool _isReady, _usesDisplay, _hasDisplay, _showsPc, _hasHdr, _usesHdr;
+    // The outputs to pick from, and the one that plays.
+    List<(string Id, string Name)> _outlets = new();
+    IReadOnlyList<string> _outputs = Array.Empty<string>();
+    int _output, _channels;
+    ScreenOutput _plays;
+    // The display's modes from the largest and fastest down, and their words.
+    List<ScreenMode> _sizes = new();
+    IReadOnlyList<string> _modes = Array.Empty<string>();
+    int _mode;
+    // How often the user moved a switch or picked a mode, and how many of those
+    // the display's thread has taken. That thread counts the second.
     int _asked, _taken;
 
     /// <summary>An order went to the display's thread.</summary>
@@ -127,14 +156,110 @@ public sealed class RemotePlayRoot : ObservableObject
     /// none.</summary>
     public string DisplayText { get => _displayText; private set => SetProperty(ref _displayText, value); }
 
+    /// <summary>What the display can show, in words: the mode it takes by itself,
+    /// then all of them from the largest and fastest down. Empty while no display
+    /// is there.</summary>
+    public IReadOnlyList<string> Modes
+    {
+        get => _modes;
+        private set
+        {
+            if (!_modes.SequenceEqual(value)) SetProperty(ref _modes, value);
+        }
+    }
+
+    public bool HasModes { get => _hasModes; private set => SetProperty(ref _hasModes, value); }
+    bool _hasModes;
+
+    /// <summary>The place in <see cref="Modes"/> of the one the user picked. The
+    /// display's thread keeps the choice (StreamClient.Modes).</summary>
+    public int Mode
+    {
+        get => _mode;
+        set
+        {
+            if (value < 0 || value > _sizes.Count || !SetProperty(ref _mode, value) || _display == null) return;
+            _asked++;
+            _display.Pick(value == 0 ? default : _sizes[value - 1], () => Interlocked.Increment(ref _taken));
+            Ordered?.Invoke();
+        }
+    }
+
+    /// <summary>The display that is on shows HDR.</summary>
+    public bool HasHdr { get => _hasHdr; private set => SetProperty(ref _hasHdr, value); }
+
+    /// <summary>Whether a PC may send it. The display's thread keeps the choice
+    /// (StreamClient.UsesHdr).</summary>
+    public bool UsesHdr
+    {
+        get => _usesHdr;
+        set
+        {
+            if (!SetProperty(ref _usesHdr, value) || _display == null) return;
+            _asked++;
+            _display.UseHdr(value, () => Interlocked.Increment(ref _taken));
+            Ordered?.Invoke();
+        }
+    }
+
+    /// <summary>The outputs that a PC can be heard on, in words: the one the box
+    /// takes by itself, then each by its name.</summary>
+    public IReadOnlyList<string> Outputs
+    {
+        get => _outputs;
+        private set
+        {
+            if (!_outputs.SequenceEqual(value)) SetProperty(ref _outputs, value);
+        }
+    }
+
+    /// <summary>The place in <see cref="Outputs"/> of the one the user picked. The
+    /// display's thread keeps the choice, and the next one's too
+    /// (StreamClient.Sound).</summary>
+    public int Output
+    {
+        get => _output;
+        set
+        {
+            if (value >= 0 && value < _outlets.Count && SetProperty(ref _output, value)) Hear();
+        }
+    }
+
+    /// <summary>The channels that a PC is asked for, by their place in
+    /// ScreenOutputs.Channels.</summary>
+    public int Channels
+    {
+        get => _channels;
+        set
+        {
+            if (value >= 0 && value < ScreenOutputs.Channels.Length && SetProperty(ref _channels, value)) Hear();
+        }
+    }
+
+    void Hear()
+    {
+        if (_display == null) return;
+        _asked++;
+        _display.UseSound(_outlets.Count > 0 ? _outlets[_output].Id : null, ScreenOutputs.Channels[_channels], () => Interlocked.Increment(ref _taken));
+        Ordered?.Invoke();
+    }
+
+    /// <summary>The output that plays, and how the user wants to hear
+    /// it.</summary>
+    public WatchOutput Sound { get; } = new(WatchOutputs.Shared);
+
     public RemotePlayWords Words { get; } = new();
+
+    /// <summary>Strings holds this weakly (Strings.Designer.cs), and the page's root
+    /// holds it.</summary>
+    public RemotePlayRoot() => Strings.CultureChanged += Sound.RefreshText;
 
     /// <param name="linkIsOn">Remote Link's switch. A link that does not run may
     /// still be on.</param>
     internal void Use(IStreamHost host, StreamClient display, Func<bool> linkIsOn)
     {
         (_host, _paired, _display, _linkIsOn) = (host, new PairedList(host), display, linkIsOn);
-        _usesDisplay = display.Uses;
+        (_usesDisplay, _usesHdr) = (display.Uses, display.UsesHdr);
     }
 
     /// <summary>Looks at everything once.</summary>
@@ -159,12 +284,57 @@ public sealed class RemotePlayRoot : ObservableObject
         IsReady = Status == "Ready";
         StatusText = IsReady ? string.Format(RemotePlayWords.Of("Ready_Format"), PadForge.MainWindow.JoinNames(ready)) : RemotePlayWords.Of(Status);
 
-        if (Volatile.Read(ref _taken) == _asked) SetProperty(ref _usesDisplay, _display.Uses, nameof(UsesDisplay));
+        if (Volatile.Read(ref _taken) == _asked)
+        {
+            SetProperty(ref _usesDisplay, _display.Uses, nameof(UsesDisplay));
+            SetProperty(ref _usesHdr, _display.UsesHdr, nameof(UsesHdr));
+            LookAtModes();
+            LookAtOutputs();
+        }
+        if (_display.Output is { } plays && plays != _plays)
+        {
+            _plays = plays;
+            Sound.Take(plays.Id, plays.Name, plays.Channels);
+        }
         HasDisplay = on != null;
+        HasHdr = on?.Hdr == true;
         ShowsPc = shown != null;
         DisplayText = on != null
-            ? string.Format(CultureInfo.CurrentCulture, RemotePlayWords.Of("Display_Format"), on.Name is { Length: > 0 } own ? own : on.Socket, on.Width, on.Height, (on.MilliHertz / 1000.0).ToString("0.##", CultureInfo.CurrentCulture))
+            ? Said(on.Name is { Length: > 0 } own ? own : on.Socket, new(on.Width, on.Height, on.MilliHertz))
             : RemotePlayWords.Of(!UsesDisplay ? "DisplayOff" : _display.IsTaken ? "DisplayTaken" : "NoDisplay");
+    }
+
+    void LookAtModes()
+    {
+        var (all, picked) = _display.Modes;
+        _sizes = all.OrderByDescending(m => (long)m.Width * m.Height).ThenByDescending(m => m.Width).ThenByDescending(m => m.MilliHertz).ToList();
+        Modes = all.Count == 0 ? Array.Empty<string>() : [Said(Strings.Instance.Watch_Automatic, all[0]), .. _sizes.Select(m => Said(null, m))];
+        HasModes = all.Count > 0;
+        // A display without that rate shows the nearest one it has, and one
+        // without that size its own (BoxScreen.InOrder).
+        int at = -1;
+        for (int i = 0; i < _sizes.Count && picked.Width > 0; i++)
+            if ((_sizes[i].Width, _sizes[i].Height) == (picked.Width, picked.Height)
+                && (at < 0 || Math.Abs(_sizes[i].MilliHertz - picked.MilliHertz) < Math.Abs(_sizes[at].MilliHertz - picked.MilliHertz))) at = i;
+        SetProperty(ref _mode, at + 1, nameof(Mode));
+    }
+
+    void LookAtOutputs()
+    {
+        var (picked, channels) = _display.Sound;
+        _outlets = ScreenOutputs.Choices(_display.Outputs, picked, Strings.Get);
+        Outputs = _outlets.Select(o => o.Name).ToList();
+        SetProperty(ref _output, _outlets.FindIndex(o => o.Id == picked), nameof(Output));
+        SetProperty(ref _channels, Array.IndexOf(ScreenOutputs.Channels, channels), nameof(Channels));
+    }
+
+    /// <summary>A size and a rate behind a name, or alone. In every language the
+    /// name stands first.</summary>
+    static string Said(string name, ScreenMode mode)
+    {
+        string format = RemotePlayWords.Of("Display_Format");
+        return string.Format(CultureInfo.CurrentCulture, name == null ? format[format.IndexOf("{1}", StringComparison.Ordinal)..] : format,
+            name, mode.Width, mode.Height, (mode.MilliHertz / 1000.0).ToString("0.##", CultureInfo.CurrentCulture));
     }
 
     static bool Same(string one, string other) => string.Equals(one, other, StringComparison.OrdinalIgnoreCase);
@@ -270,5 +440,9 @@ public sealed class RemotePlayWords : ObservableObject
     /// <summary>The display.</summary>
     public string UseDisplay => Of("UseDisplay");
     public string UseDisplayTip => Of("UseDisplay_Tip");
+    /// <summary>The display's size and rate. Its own page has the same
+    /// word.</summary>
+    public string Resolution => Strings.Instance.Watch_Resolution;
     public string DisplayHint => Of("DisplayHint");
+    public string HdrName => Of("Hdr");
 }

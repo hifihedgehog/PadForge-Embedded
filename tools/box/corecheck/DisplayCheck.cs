@@ -38,7 +38,8 @@ static class DisplayCheck
         readonly List<string> _all = new();
         public void Watch(string fingerprint) => _all.Add("watch " + fingerprint);
         public void Stop() => _all.Add("stop");
-        public void View(ScreenView v) => _all.Add($"view {v.Quality} {(v.Sound ? "sound" : "silent")} [{v.Display}] {v.Pointer}");
+        public void View(ScreenView v)
+            => _all.Add($"view {v.Quality} {(v.Sound ? "sound" : "silent")} [{v.Display}] {v.Pointer}" + (v.Custom ? $" custom {v.Lines} {v.Frames} {v.Kbit} {v.Codec ?? "any"}" : ""));
         public void Take() => _all.Add("take");
         public void Give() => _all.Add("give");
         /// <summary>What was ordered since the last call.</summary>
@@ -81,6 +82,7 @@ static class DisplayCheck
         EarlyPresses();
         AShortState();
         TheMenu();
+        TheCustom();
         ThePicks();
         TheLight();
         TwoPages();
@@ -130,6 +132,11 @@ static class DisplayCheck
         Add("menu", Facts(two), menu: true);
         Add("menu-one", Facts(Play(LinkWatchState.Watching, shown: true) with { View = new ScreenView { Sound = false } }) with { Labels = OskFamily.PlayStation }, menu: true);
         Add("menu-off", Facts(two) with { Holds = false }, menu: true);
+        Add("menu-custom", Facts(two with
+        {
+            Codecs = [ScreenCodec.Hevc, ScreenCodec.H264], MostRate = 240, Comes = ScreenComes.Say((3840, 2160), 60, ScreenCodec.Hevc, 79e6),
+            View = two.View with { Custom = true, Lines = 2160, Frames = 240, Kbit = 80_000, Codec = "hevc" },
+        }) with { Display = new ScreenDisplay { Width = 1920, Height = 1080, MilliHertz = 239_980 } }, menu: true);
         all.AddRange(SetUpCheck.Samples());
         all.AddRange(ScreenSetupCheck.Samples());
         all.AddRange(ScreenLinkCheck.Samples());
@@ -597,9 +604,15 @@ static class DisplayCheck
         Is("another quality, half a second not awaited", orders.Heard(), "view best sound [] 1");
         View(f.Play.View with { Quality = "best" });
         flow.Press(PadKey.Right, f, 5000);
+        Is("the user's own follows the best one", orders.Heard(), "view best sound [] 1 custom 0 0 0 any");
+        View(f.Play.View with { Custom = true });
+        flow.Press(PadKey.Right, f, 5000);
         Is("there is none after the last", orders.Heard(), "nothing");
         flow.Press(PadKey.Accept, f, 5000);
         Is("a press begins again", orders.Heard(), "view fastest sound [] 1");
+        flow.Press(PadKey.Left, f, 5000);
+        Is("the best one again", orders.Heard(), "view best sound [] 1");
+        View(f.Play.View with { Custom = false });
         flow.Press(PadKey.Left, f, 5000);
         Is("left goes back", orders.Heard(), "view balanced sound [] 1");
         flow.Press(PadKey.Down, f, 5000);
@@ -666,20 +679,134 @@ static class DisplayCheck
         }));
     }
 
+    static void TheCustom()
+    {
+        ScreenDisplay On(int width, int height, int milliHertz) => new() { Width = width, Height = height, MilliHertz = milliHertz };
+        ScreenMonitor Main(int width, int height) => new("D1", width, height, true);
+        var both = new[] { ScreenCodec.Hevc, ScreenCodec.H264 };
+        var custom = new ScreenView { Quality = "best", Custom = true };
+        ScreenPlay Of(ScreenView view, IReadOnlyList<ScreenCodec> codecs, params ScreenMonitor[] monitors)
+            => Play(LinkWatchState.Watching, shown: true) with { View = view, Codecs = codecs, Monitors = monitors, MostRate = 240 };
+        static string Names<T>((T, string Name)[] all) => string.Join(" ", all.Select(a => a.Name));
+        const string To1080 = "Automatic 240p 360p 480p 540p 720p 800p 900p 1080p";
+
+        string Lines(ScreenView view, params ScreenMonitor[] monitors) => Names(ScreenCustom.Lines(Of(view, both, monitors)));
+        Is("sizes up to those of the PC's display", Lines(custom, Main(2560, 1600)), To1080 + " 1200p 1440p 1600p");
+        Is("one that no list has", Lines(custom, Main(2256, 1504)), To1080 + " 1200p 1440p 1504p");
+        Is("2160p", Lines(custom, Main(3840, 2160)), To1080 + " 1200p 1440p 1600p 2160p (4K)");
+        Is("no more than the board decodes", Lines(custom, Main(7680, 4320)), Lines(custom, Main(3840, 2160)));
+        Is("before the PC has named its displays", Lines(custom), Lines(custom, Main(3840, 2160)));
+        Is("a display on its side", Lines(custom, Main(1080, 1920)), To1080);
+        Is("the other display", Lines(custom with { Display = "D2" }, Main(3840, 2160), new("D2", 1920, 1080)), To1080);
+        Is("one that is gone is the main one", Lines(custom with { Display = "D7" }, new("D2", 2560, 1440), Main(1920, 1080)), To1080);
+        Is("a pick from another PC stays", Lines(custom with { Lines = 1504 }, Main(1920, 1080)), To1080 + " 1504p");
+        Is("and one beyond what the board decodes", Lines(custom with { Lines = 4320 }, Main(7680, 4320)), To1080 + " 1200p 1440p 1600p 2160p (4K) 4320p (8K)");
+        Is("H.264 ends at 1080p", Lines(custom with { Codec = "h264" }, Main(3840, 2160)), To1080);
+
+        string Frames(ScreenView view, int milliHertz, int most = 240, int theirs = 0)
+            => Names(ScreenCustom.Frames(Of(view, both, theirs == 0 ? [] : [Main(1920, 1080) with { Rate = theirs }]) with { MostRate = most }, On(1920, 1080, milliHertz)));
+        const string To120 = "Automatic 10 15 24 30 45 60 75 90 120";
+        Is("pictures a second: more than a slow display shows are there sooner", Frames(custom, 59_940), To120);
+        Is("up to a fast one's own", Frames(custom, 143_999), To120 + " 144");
+        Is("at 240", Frames(custom, 239_980), To120 + " 144 165 180 240");
+        Is("no more than the PC's display shows", Frames(custom, 143_999, 240, 75), "Automatic 10 15 24 30 45 60 75");
+        Is("or the PC gives", Frames(custom, 143_999, 120), To120);
+        Is("before it has said how many", Frames(custom, 143_999, 0), Frames(custom, 143_999));
+        Is("as many as the board's H.264 decoder makes", Frames(custom with { Codec = "h264" }, 120_000), "Automatic 10 15 24 30 45 60 75");
+        Is("which is more of small ones", Frames(custom with { Codec = "h264", Lines = 720 }, 143_999), To120 + " 144");
+        Is("and fewer of large ones in HEVC", Frames(custom with { Lines = 2160 }, 143_999), "Automatic 10 15 24 30 45 60");
+        Is("a pick from another display stays", Frames(custom with { Frames = 144 }, 60_000), To120 + " 144");
+
+        Is("bits a second", Names(ScreenCustom.Bits(Of(custom, both))), "Automatic 0.2 0.3 0.5 0.75 1 1.5 2 3 5 8 10 15 20 30 40 50 60 80");
+        Is("in H.264", Names(ScreenCustom.Bits(Of(custom with { Codec = "h264" }, both))), "Automatic 0.2 0.3 0.5 0.75 1 1.5 2 3 5 8 10 15 20 30 40 50");
+        Is("one that no list has stays", Names(ScreenCustom.Bits(Of(custom with { Kbit = 1250 }, both))), "Automatic 0.2 0.3 0.5 0.75 1 1.25 1.5 2 3 5 8 10 15 20 30 40 50 60 80");
+        Is("codecs", Names(ScreenCustom.Codecs(Of(custom, both))), "Automatic HEVC H.264");
+
+        static string Offers(IReadOnlyList<ScreenCodec> codecs, ScreenView view) => string.Join(" ", ScreenCustom.Offered(codecs, view));
+        Is("the PC is asked for both", Offers(both, custom), "Hevc H264");
+        Is("with HEVC picked as well, or a PC without it would send nothing", Offers(both, custom with { Codec = "hevc" }), "Hevc H264");
+        Is("with H.264 picked for that alone", Offers(both, custom with { Codec = "h264" }), "H264");
+        Is("where the board decodes it", Offers([ScreenCodec.Hevc], custom with { Codec = "h264" }), "Hevc");
+        Is("the pick rests with another quality", Offers(both, custom with { Codec = "h264", Custom = false }), "Hevc H264");
+
+        static string Wish(ScreenDisplay on, ScreenCodec codec, ScreenView view) => FormattableString.Invariant($"{LinkPlay.Room(on, codec, view)} {LinkPlay.Rate(on, codec, 240, view):0.###}");
+        var tv = On(1920, 1080, 59_940);
+        Is("nothing picked: as the best quality", Wish(tv, ScreenCodec.Hevc, custom), "(1920, 1080) 59.94");
+        Is("more lines than the display has", Wish(tv, ScreenCodec.Hevc, custom with { Lines = 2160 }), "(4096, 2160) 59.94");
+        Is("fewer", Wish(tv, ScreenCodec.Hevc, custom with { Lines = 360, Frames = 15 }), "(4096, 360) 15");
+        Is("no more than the decoder takes", Wish(tv, ScreenCodec.H264, custom with { Lines = 2160, Frames = 60 }), "(1920, 1080) 60");
+        Is("more pictures than the display shows", Wish(tv, ScreenCodec.Hevc, custom with { Frames = 120 }), "(1920, 1080) 120");
+        Is("but not more than the decoder makes", Wish(tv, ScreenCodec.H264, custom with { Frames = 120 }), "(1920, 1080) 76");
+        Is("nor in 4K", Wish(tv, ScreenCodec.Hevc, custom with { Lines = 2160, Frames = 120 }), "(4096, 2160) 72");
+        static string Makes(ScreenView view, int width, int height) => FormattableString.Invariant($"{LinkPlay.Rate(null, ScreenCodec.Hevc, 240, view, new ScreenMonitor("D1", width, height))}");
+        Is("a wide display's picture has more in it", Makes(custom with { Lines = 1440, Frames = 144 }, 2560, 1440) + " " + Makes(custom with { Lines = 1440, Frames = 144 }, 3440, 1440), "144 121");
+        var fast = On(1920, 1080, 144_000);
+        Is("the quality with the least delay has 720 lines, and H.264 makes as many of those as a fast display shows",
+            Wish(fast, ScreenCodec.H264, new ScreenView { Quality = "fastest" }) + " " + Wish(fast, ScreenCodec.H264, new ScreenView()), "(1920, 1080) 144 (1920, 1080) 72");
+        Is("a pick that no whole part of the display's rate is", Wish(tv, ScreenCodec.Hevc, custom with { Frames = 45 }), "(1920, 1080) 45");
+        Is("the picks rest with another quality", Wish(tv, ScreenCodec.Hevc, custom with { Custom = false, Lines = 360, Frames = 15 }), "(1920, 1080) 59.94");
+
+        var orders = new Orders();
+        var flow = new ScreenFlow(orders);
+        ScreenFacts f = Facts(Of(custom, both, Main(2560, 1600), new("D2", 1920, 1080))) with { Display = On(3840, 2160, 60_000) };
+        void View(ScreenView v) => f = f with { Play = f.Play with { View = v } };
+        string At() => string.Join(", ", flow.Page(f, 5000).Rows.Select(r => (r.Id == flow.Page(f, 5000).Picked ? ">" : "") + r.Text + (r.Kind == ScreenRowKind.Choice ? $" {(r.Less ? "<" : "")}{r.Value}{(r.More ? ">" : "")}" : "")));
+        string Press(params PadKey[] keys)
+        {
+            foreach (var key in keys) flow.Press(key, f, 5000);
+            return orders.Heard();
+        }
+        flow.Called(f);
+        Is("the menu with the user's own", At(), $">Keep Playing, Quality <Custom, Resolution Automatic>, Frames per Second Automatic>, Bitrate (Mbit/s) Automatic>, Codec Automatic>, Display Primary Display>, Sound, Pointer Size 1.0{(char)0xD7}>, Stop");
+        Is("a size", Press(PadKey.Down, PadKey.Down, PadKey.Right), "view best sound [] 1 custom 240 0 0 any");
+        View(f.Play.View with { Lines = 240 });
+        Is("the next one", Press(PadKey.Right), "view best sound [] 1 custom 360 0 0 any");
+        Is("and back to automatic", Press(PadKey.Left), "view best sound [] 1 custom 0 0 0 any");
+        Is("pictures a second", Press(PadKey.Down, PadKey.Right), "view best sound [] 1 custom 240 10 0 any");
+        Is("bits", Press(PadKey.Down, PadKey.Right), "view best sound [] 1 custom 240 0 200 any");
+        Is("the codec", Press(PadKey.Down, PadKey.Right), "view best sound [] 1 custom 240 0 0 hevc");
+        View(f.Play.View with { Codec = "h264" });
+        Is("automatic follows the last one on a press", Press(PadKey.Accept), "view best sound [] 1 custom 240 0 0 any");
+        Is("what comes stands below the name", flow.Page(f with { Play = f.Play with { Comes = ScreenComes.Say((2560, 1600), 239.6, ScreenCodec.Hevc, 42e6) } }, 5000).Line, "Now: 2560 x 1600, 240 fps, HEVC, 42 Mbit/s");
+        Is("with a decimal while it is little", ScreenComes.Say((426, 240), 15.2, ScreenCodec.H264, 212_000), "Now: 426 x 240, 15 fps, H.264, 0.2 Mbit/s");
+        Is("up to ten", ScreenComes.Say((426, 240), 15, ScreenCodec.H264, 9_940_000) + ScreenComes.Say((1, 1), 15, ScreenCodec.H264, 9_960_000), "Now: 426 x 240, 15 fps, H.264, 9.9 Mbit/sNow: 1 x 1, 15 fps, H.264, 10 Mbit/s");
+        Is("and before anything is counted the state", flow.Page(f, 5000).Line, "Playing");
+        View(f.Play.View with { Custom = false });
+        Is("the four rows go with Custom", !flow.Page(f, 5000).Rows.Any(r => r.Id is "lines" or "frames" or "kbit" or "codec"));
+        f = f with { Play = f.Play with { Codecs = [ScreenCodec.Hevc], View = custom } };
+        Is("a board with one decoder has no codec to pick", string.Join(" ", flow.Page(f, 5000).Rows.Select(r => r.Id)), "go quality lines frames kbit display sound pointer stop");
+
+        var comes = new ScreenComes();
+        static LinkWatchNumbers N(long bytes, long pictures) => new(0, 0, bytes, pictures, 0, 0, 0);
+        string Line(LinkWatchNumbers? n, long now)
+        {
+            comes.Look(n, ScreenCodec.Hevc, now >= 13_000, (1280, 720), now);
+            return comes.Text;
+        }
+        Is("the first look counts from there", Line(N(5_000_000, 100), 10_000), "");
+        Is("nothing new within a second", Line(N(5_500_000, 130), 10_999), "");
+        Is("then what has come since", Line(N(6_000_000, 160), 11_000), "Now: 1280 x 720, 60 fps, HEVC, 8.0 Mbit/s");
+        Is("it stays for a second", Line(N(9_000_000, 300), 11_900), "Now: 1280 x 720, 60 fps, HEVC, 8.0 Mbit/s");
+        Is("and follows, in HDR now", Line(N(6_500_000, 160), 13_000), "Now: 1280 x 720, 0 fps, HEVC HDR, 2.0 Mbit/s");
+        Is("another stream begins at nothing", Line(N(1000, 1), 14_000), "");
+        Is("the menu is closed", Line(null, 14_100), "");
+        Is("and opened anew", Line(N(9_000_000, 900), 60_000), "");
+    }
+
     static void ThePicks()
     {
         static JsonObject From(string json) => JsonNode.Parse(json).AsObject();
         static string Text(JsonObject o) => o?.ToJsonString() ?? "nothing";
-        Is("what the box kept", Text(new ScreenPicks(new ScreenView { Quality = "best", Sound = false, Display = "D3", Pointer = 4 }).Whole()), """{"quality":"best","sound":false,"display":"D3","pointer":4}""");
-        Is("a part of it that is no use", Text(new ScreenPicks(new ScreenView { Quality = null, Display = null, Pointer = 99 }).Whole()), """{"quality":"balanced","sound":true,"display":"","pointer":1}""");
+        Is("what the box kept", Text(new ScreenPicks(new ScreenView { Quality = "best", Sound = false, Display = "D3", Pointer = 4, Lines = 720, Frames = 30, Kbit = 500, Codec = "h264" }).Whole()), """{"quality":"best","sound":false,"display":"D3","pointer":4,"custom":false,"lines":720,"frames":30,"kbit":500,"codec":"h264"}""");
+        Is("a part of it that is no use", Text(new ScreenPicks(new ScreenView { Quality = null, Display = null, Pointer = 99, Lines = 50, Frames = 3, Kbit = 7, Codec = "av1" }).Whole()), """{"quality":"balanced","sound":true,"display":"","pointer":1,"custom":false,"lines":0,"frames":0,"kbit":0,"codec":""}""");
         var picks = new ScreenPicks();
-        Is("the whole of it", Text(picks.Whole()), """{"quality":"balanced","sound":true,"display":"","pointer":1}""");
-        const string theirs = """nothing {"quality":"best","sound":false,"display":"D2","pointer":2.5}""";
+        Is("the whole of it", Text(picks.Whole()), """{"quality":"balanced","sound":true,"display":"","pointer":1,"custom":false,"lines":0,"frames":0,"kbit":0,"codec":""}""");
+        const string theirs = """nothing {"quality":"best","sound":false,"display":"D2","pointer":2.5,"custom":false,"lines":0,"frames":0,"kbit":0,"codec":""}""";
         Is("the PC's copy counts", Text(picks.Hear(From("""{"quality":"best","sound":false,"display":"D2","pointer":2.5,"fit":"fill"}"""))) + " " + Text(picks.Whole()), theirs);
         Is("what is of no use there is left out", Text(picks.Hear(From("""{"quality":7,"sound":"loud","display":null,"pointer":99}"""))) + " " + Text(picks.Whole()), theirs);
         Is("a pick", Text(picks.Pick(picks.View with { Quality = "fastest" })), """{"quality":"fastest"}""");
         Is("the same again", Text(picks.Pick(picks.View)), "nothing");
-        Is("the line died before the PC heard it", Text(picks.Hear(From("""{"quality":"best","sound":true}"""))) + " " + picks.View.Quality + " " + picks.View.Sound, """{"quality":"fastest"} fastest True""");
+        Is("the line died before the PC heard it", Text(picks.Hear(From("""{"quality":"best","sound":true}"""))) + " " + picks.View.Quality + " " + picks.View.Sound, """{"quality":"fastest","custom":false} fastest True""");
         Is("now it has it", Text(picks.Hear(From("""{"quality":"fastest"}"""))), "nothing");
         Is("another place's pick counts then", Text(picks.Hear(From("""{"quality":"balanced"}"""))) + " " + picks.View.Quality, "nothing balanced");
         picks.Pick(picks.View with { Sound = false });
@@ -688,6 +815,29 @@ static class DisplayCheck
         picks.Over(lost: false);
         Is("and not an end the PC said", Text(picks.Hear(From("""{"sound":true}"""))) + " " + picks.View.Sound, "nothing True");
         Is("a PC that says no view", Text(picks.Hear(null)), "nothing");
+
+        string Five() => $"{picks.View.Quality} {picks.View.Custom} {picks.View.Lines} {picks.View.Frames} {picks.View.Kbit} {picks.View.Codec ?? "any"}";
+        picks = new ScreenPicks();
+        Is("Custom goes out as the best quality with a mark", Text(picks.Pick(picks.View with { Quality = "best", Custom = true })), """{"quality":"best","custom":true}""");
+        Is("its picks", Text(picks.Pick(picks.View with { Lines = 720, Kbit = 500, Codec = "h264" })), """{"lines":720,"kbit":500,"codec":"h264"}""");
+        Is("a PC that has none of it is told once more", Text(picks.Hear(From("""{"quality":"balanced","custom":false,"lines":0,"frames":0,"kbit":0,"codec":""}"""))),
+            """{"quality":"best","custom":true,"lines":720,"kbit":500,"codec":"h264"}""");
+        Is("and then it has it", Text(picks.Hear(From("""{"quality":"best","custom":true,"lines":720,"frames":0,"kbit":500,"codec":"h264"}"""))) + " " + Five(), "nothing best True 720 0 500 h264");
+        Is("what the PC moved counts", Text(picks.Hear(From("""{"custom":true,"lines":128,"frames":5,"kbit":1000000,"codec":"hevc"}"""))) + " " + Five(), "nothing best True 128 5 1000000 hevc");
+        Is("and what is of no use does not", Text(picks.Hear(From("""{"custom":1,"lines":127,"frames":4.5,"kbit":"much","codec":"av1"}"""))) + " " + Five(), "nothing best True 128 5 1000000 hevc");
+        Is("another quality leaves the picks", Text(picks.Pick(picks.View with { Quality = "balanced", Custom = false })) + " " + Five(), """{"quality":"balanced","custom":false} balanced False 128 5 1000000 hevc""");
+        picks = new ScreenPicks();
+        picks.Pick(picks.View with { Quality = "best", Custom = true, Lines = 720 });
+        Is("an older PC is not asked without end", Text(picks.Hear(From("""{"quality":"best","sound":true}"""))) + " " + Five(), "nothing best True 720 0 0 any");
+        Is("and the picks stay", Text(picks.Hear(From("""{"quality":"best","sound":false}"""))) + " " + Five(), "nothing best True 720 0 0 any");
+        Is("until another quality is picked there", Text(picks.Hear(From("""{"quality":"balanced"}"""))) + " " + Five(), "nothing balanced False 720 0 0 any");
+        picks = new ScreenPicks();
+        picks.Pick(picks.View with { Quality = "best", Custom = true });
+        Is("an older PC's answer from before the pick", Text(picks.Hear(From("""{"quality":"balanced"}"""))) + " " + Five(), """{"quality":"best","custom":true} best True 0 0 0 any""");
+        picks = new ScreenPicks(new ScreenView { Quality = "fastest", Custom = true });
+        Is("the box kept Custom with another quality", Five(), "best True 0 0 0 any");
+        picks.Pick(picks.View with { Quality = "fastest", Custom = false });
+        Is("a quality never goes alone, or a PC would end Custom by it", Text(picks.Hear(From("""{"quality":"best","custom":false}"""))), """{"quality":"fastest","custom":false}""");
     }
 
     /// <summary>The display is drawn anew when a page differs from the one

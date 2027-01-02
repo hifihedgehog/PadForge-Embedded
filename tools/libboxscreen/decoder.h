@@ -12,12 +12,17 @@
 #define V4L2_PIX_FMT_NV12_COL128 v4l2_fourcc('N', 'C', '1', '2')
 #endif
 
+#ifndef V4L2_PIX_FMT_NV12_10_COL128
+#define V4L2_PIX_FMT_NV12_10_COL128 v4l2_fourcc('N', 'C', '3', '0')
+#endif
+
 #define IN_BUFFERS 4
 #define OUT_BUFFERS 32 // VIDEO_MAX_FRAME, the most the kernel gives
 
-// An access unit may be this large. A key frame of 1920x1080 at 50 Mbit/s has
-// about a tenth of it.
-#define IN_BYTES (2 << 20)
+// An access unit may be this large. The link takes larger ones, but a PC is
+// asked for 80 Mbit/s at most, and a key frame of 3840x2160 has about a tenth of
+// this then. A larger one is refused like one that is broken.
+#define IN_BYTES (4 << 20)
 
 typedef struct Buffer {
     void *map;
@@ -51,6 +56,7 @@ int hevc_open(BoxDecoder *d, int32_t width, int32_t height);
 int hevc_fd(BoxDecoder *d);
 int hevc_feed(BoxDecoder *d, const uint8_t *unit, size_t size, int64_t stamp);
 int hevc_next(BoxDecoder *d, BoxPicture *picture);
+int hevc_light(BoxDecoder *d, int index, BoxLight *light);
 void hevc_finish(BoxDecoder *d);
 void hevc_close(BoxDecoder *d);
 

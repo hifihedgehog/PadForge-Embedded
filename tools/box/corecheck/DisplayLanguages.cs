@@ -66,7 +66,7 @@ static class DisplayLanguages
 
     /// <summary>What a page says that is no word: names, numbers and
     /// addresses.</summary>
-    static readonly Regex s_data = new(@"^(PadForge|DESKTOP-7GK2LQ1|LAPTOP-0R81TBQ|SAMSUNG|Living Room|Laptop|desk|Old|Attic|Cafe|Cellar|Office|Neighbor \d.*|Computer \d|A computer whose name.*|A name of.*|[\d.x, ]+( Hz)?|[\d.]+\u00D7|ADDR|HDMI-\d|[\d.]+)$", RegexOptions.IgnoreCase);
+    static readonly Regex s_data = new(@"^(PadForge|DESKTOP-7GK2LQ1|LAPTOP-0R81TBQ|SAMSUNG|Living Room|Laptop|desk|Old|Attic|Cafe|Cellar|Office|Neighbor \d.*|Computer \d|A computer whose name.*|A name of.*|[\d.x, ]+( Hz)?|[\d.]+\u00D7|\d+p( \(\dK\))?|HEVC|H\.264|ADDR|HDMI-\d|[\d.]+)$", RegexOptions.IgnoreCase);
 
     internal static int Check(Func<List<(string Name, ScreenPage Page)>> samples)
     {

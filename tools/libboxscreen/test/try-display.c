@@ -4,12 +4,13 @@
 //   try-display colors STREAM [OUT]
 //   try-display zoom STREAM [OUT]
 //   try-display play STREAM [columns|linear] [on SOCKET WxH@HZ] [rate R] [seconds S]
-//                    [draw N] [load N] [lens N] [zoom Z] [pile N] [hold S]
+//                    [draw N] [load N] [lens N] [zoom Z] [pile N] [hold S] [plain]
+//   try-display bright
 //
 // `colors` needs no display. It sends decoded pictures through the display
 // hardware into memory and holds the result against the same pictures turned
-// into red, green and blue by the definition of BT.709. OUT-columns.ppm and
-// OUT-linear.ppm keep what was shown.
+// into red, green and blue by the definition of BT.709, and by that of BT.2020
+// for an HDR stream. OUT-columns.ppm and OUT-linear.ppm keep what was shown.
 // `zoom` needs none either. It shows one decoded picture larger, as a whole and
 // in lenses of one layer to as many as the hardware has, holds each against the
 // same part of the picture enlarged by the processor, and says which lenses the
@@ -28,6 +29,9 @@
 // (vc4_plane_calc_load, and vc4_kms.c, vc4_core_clock_atomic_check). A Raspberry
 // Pi 4 has about 500, so the mark has to be there after such a run. When it is
 // not, it says nothing about the other runs.
+// An HDR stream turns the signal to HDR, and its square is drawn in the light for
+// that. `plain` shows it on the usual signal.
+// `bright` needs no board. It holds boxdisp_bright against the definitions.
 #include "common.h"
 
 #include <errno.h>
@@ -99,17 +103,25 @@ typedef struct Rgb { double r, g, b; } Rgb;
 
 static uint8_t clamp(double v) { return v < 0 ? 0 : v > 255 ? 255 : (uint8_t)(v + 0.5); }
 
-// The picture in red, green and blue, by BT.709 or BT.601, both with
-// brightness from 16 to 235.
-static void convert(const BoxPicture *p, const uint8_t *from, int bt601, uint8_t *out)
+// A value of a row in steps of 8 bits. With 10 bits it has quarters of them.
+static double value(const BoxPicture *p, const uint16_t *row, uint32_t x)
 {
-    static uint8_t y[4096], c[4096];
-    double kr = bt601 ? 0.299 : 0.2126, kb = bt601 ? 0.114 : 0.0722, kg = 1 - kr - kb;
+    return p->flags & BOX_TEN_BITS ? row[x] / 256.0 : ((const uint8_t *)row)[x];
+}
+
+// The picture in red, green and blue, by BT.709, BT.601 or BT.2020, all with
+// brightness from 16 to 235.
+enum { BY_709, BY_601, BY_2020 };
+static void convert(const BoxPicture *p, const uint8_t *from, int by, uint8_t *out)
+{
+    static uint16_t y[4096], c[4096];
+    static const double red[] = { 0.2126, 0.299, 0.2627 }, blue[] = { 0.0722, 0.114, 0.0593 };
+    double kr = red[by], kb = blue[by], kg = 1 - kr - kb;
     for (uint32_t row = 0; row < p->height; row++) {
-        read_row(p, from, row, y);
-        if (!(row & 1)) read_row(p, from, p->height + row / 2, c);
+        read_row(p, from, row, (uint8_t *)y);
+        if (!(row & 1)) read_row(p, from, p->height + row / 2, (uint8_t *)c);
         for (uint32_t x = 0; x < p->width; x++) {
-            double l = (y[x] - 16) * 255.0 / 219, u = (c[x & ~1u] - 128) * 255.0 / 224, v = (c[x | 1] - 128) * 255.0 / 224;
+            double l = (value(p, y, x) - 16) * 255 / 219, u = (value(p, c, x & ~1u) - 128) * 255 / 224, v = (value(p, c, x | 1) - 128) * 255 / 224;
             uint8_t *o = out + ((size_t)row * p->width + x) * 3;
             o[0] = clamp(l + 2 * (1 - kr) * v);
             o[1] = clamp(l - 2 * (1 - kb) * kb / kg * u - 2 * (1 - kr) * kr / kg * v);
@@ -235,11 +247,12 @@ static int colors(const char *file, const char *keep)
         printf("picture %d of %s, %ux%u, %s\n", came, file, p.width, p.height, p.layout == BOX_COLUMNS ? "columns" : "linear");
         BoxRect whole = { 0, 0, (int32_t)p.width, (int32_t)p.height };
         const uint8_t *pixels = boxdec_pixels(c, p.index, NULL);
+        int by = p.flags & BOX_HDR ? BY_2020 : BY_709;
 
         boxdisp_picture(d, &p, &screen);
         if (show(d, shown, 1920)) return 1;
-        convert(&p, pixels, 0, rgb);
-        compare("whole display, BT.709", shown, 1920, &screen, rgb, (int)p.width, &whole, 0, 1);
+        convert(&p, pixels, by, rgb);
+        compare(by == BY_2020 ? "whole display, BT.2020" : "whole display, BT.709", shown, 1920, &screen, rgb, (int)p.width, &whole, 0, 1);
         if (keep) {
             char name[512];
             snprintf(name, sizeof name, "%s-%s.ppm", keep, layout == BOX_COLUMNS ? "columns" : "linear");
@@ -288,9 +301,9 @@ static int colors(const char *file, const char *keep)
         boxdisp_overlay(d, NULL, NULL);
         if (show(d, shown, 1920)) return 1;
         compare("the overlay off again", shown, 1920, &screen, rgb, (int)p.width, &whole, 0, 1);
-        // The control: with the older definition the difference has to show.
-        convert(&p, pixels, 1, rgb);
-        compare("the same against BT.601", shown, 1920, &screen, rgb, (int)p.width, &whole, 0, 1);
+        // The control: with another definition the difference has to show.
+        convert(&p, pixels, by == BY_2020 ? BY_709 : BY_601, rgb);
+        compare(by == BY_2020 ? "the same against BT.709" : "the same against BT.601", shown, 1920, &screen, rgb, (int)p.width, &whole, 0, 1);
 
         boxdisp_picture(d, NULL, NULL);
         if (show(d, shown, 1920)) return 1;
@@ -393,7 +406,7 @@ static int zoom(const char *file, const char *keep)
     int w = (int)p.width, h = (int)p.height;
     printf("a picture of %dx%d, a lens has %d layers here\n", w, h, boxdisp_lenses(d));
     uint8_t *shown = malloc(1920 * 1080 * 4), *rgb = malloc(1920 * 1920 * 3);
-    convert(&p, boxdec_pixels(c, p.index, NULL), 0, rgb);
+    convert(&p, boxdec_pixels(c, p.index, NULL), p.flags & BOX_HDR ? BY_2020 : BY_709, rgb);
     BoxRect screen = { 0, 0, 1920, 1080 }, from[MOST_PARTS], to[MOST_PARTS];
     boxdisp_picture(d, &p, &screen);
     if (show(d, shown, 1920)) return 1;
@@ -442,6 +455,51 @@ static int zoom(const char *file, const char *keep)
     return 0;
 }
 
+// ----- drawings over HDR ---------------------------------------------------
+
+static double light_of(double v) { return v <= 0.04045 ? v / 12.92 : pow((v + 0.055) / 1.055, 2.4); }
+
+static double value_of(double light)
+{
+    double y = pow(light * 203 / 10000, 2610.0 / 16384);
+    return 255 * pow((3424.0 / 4096 + 2413.0 / 128 * y) / (1 + 2392.0 / 128 * y), 2523.0 / 32);
+}
+
+// Every gray, and colors by chance, each opaque and half opaque.
+static int bright(void)
+{
+    enum { COUNT = 200000 };
+    static uint32_t from[COUNT], into[COUNT];
+    uint32_t chance = 1;
+    for (int i = 0; i < COUNT; i++) {
+        chance = chance * 1664525 + 1013904223;
+        uint32_t a = i & 1 ? 128 : 255, c = i < 512 ? (uint32_t)(i / 2) * 0x10101 : chance >> 8, p = a << 24;
+        for (int k = 0; k < 24; k += 8) p |= ((c >> k & 255) * a + 127) / 255 << k;
+        from[i] = p;
+    }
+    int64_t t = now();
+    boxdisp_bright(into, from, COUNT);
+    t = now() - t;
+    double worst[2] = { 0 };
+    for (int i = 0; i < COUNT; i++) {
+        double a = from[i] >> 24, l[3], want[3];
+        for (int k = 0; k < 3; k++) l[k] = light_of((from[i] >> (16 - 8 * k) & 255) / a);
+        want[0] = value_of(0.6274 * l[0] + 0.3293 * l[1] + 0.0433 * l[2]);
+        want[1] = value_of(0.0691 * l[0] + 0.9195 * l[1] + 0.0114 * l[2]);
+        want[2] = value_of(0.0164 * l[0] + 0.0880 * l[1] + 0.8956 * l[2]);
+        if (into[i] >> 24 != from[i] >> 24) { printf("another alpha at %d\n", i); return 1; }
+        for (int k = 0; k < 3; k++) {
+            double off = fabs((into[i] >> (16 - 8 * k) & 255) - want[k] * a / 255);
+            if (off > worst[i & 1]) worst[i & 1] = off;
+        }
+    }
+    uint32_t ends[3] = { 0, 0xff000000, 0xffffffff };
+    boxdisp_bright(ends, ends, 3);
+    printf("white is %08x, black %08x, nothing %08x\n", ends[2], ends[1], ends[0]);
+    printf("off by %.2f at most, half opaque %.2f, %.0f ns a pixel\n", worst[0], worst[1], (double)t * 1000 / COUNT);
+    return !(worst[0] < 1.5 && worst[1] < 1.5 && !ends[0] && ends[1] == 0xff000000 && ends[2] == 0xff949494);
+}
+
 // ----- play ----------------------------------------------------------------
 
 // A number out of what the display driver tells in debugfs: the first line of
@@ -477,7 +535,7 @@ static void hold_still(double seconds)
 
 static int play(int argc, char **argv)
 {
-    int layout = BOX_LINEAR, width = 1920, height = 1080, square = 0, load = 0, lens = 0, pile = 0;
+    int layout = BOX_LINEAR, width = 1920, height = 1080, square = 0, load = 0, lens = 0, pile = 0, plain = 0;
     double hertz = 60, rate = 60, seconds = 10, times = 0, hold = 0;
     const char *socket = "HDMI-A-1";
     for (int i = 3; i < argc; i++) {
@@ -492,6 +550,7 @@ static int play(int argc, char **argv)
         else if (!strcmp(argv[i], "zoom") && i + 1 < argc) times = atof(argv[++i]);
         else if (!strcmp(argv[i], "pile") && i + 1 < argc) pile = atoi(argv[++i]);
         else if (!strcmp(argv[i], "hold") && i + 1 < argc) hold = atof(argv[++i]);
+        else if (!strcmp(argv[i], "plain")) plain = 1;
     }
     if (pile > MOST_PARTS) pile = MOST_PARTS;
     if (times < 1) times = lens ? 2 : 1;
@@ -525,7 +584,7 @@ static int play(int argc, char **argv)
     uint32_t firstRefresh = 0, lastRefresh = 0;
     int64_t lastStamp = -1, lastFlip = 0, start = now(), end = start, drawing = 0;
     double before = busy();
-    int missed = 0, parted = 0, lensWaits = 0;
+    int missed = 0, parted = 0, lensWaits = 0, wide = 0;
     while (now() - start < (int64_t)(seconds * 1e6) + 300000) {
         t = now();
         int64_t due = start + (int64_t)(given * 1e6 / rate);
@@ -547,6 +606,14 @@ static int play(int argc, char **argv)
             if (e == 2) { sizes++; boxdisp_forget(d); continue; }
             decoded[p.stamp] = now();
             came++;
+            if (came == 1 && p.flags & BOX_HDR && !plain) {
+                BoxLight light;
+                boxdec_light(c, p.index, &light);
+                int64_t b = now();
+                int w = boxdisp_hdr(d, &light);
+                printf("  the signal turned to HDR in %lld us: %s\n", (long long)(now() - b), w < 0 ? strerror(-w) : "yes");
+                wide = !w;
+            }
             // As large as it fits, in the middle.
             BoxRect to = { 0, 0, width, (int32_t)((int64_t)width * p.height / p.width) };
             if (to.height > height) { to.height = height; to.width = (int32_t)((int64_t)height * p.width / p.height); }
@@ -580,11 +647,13 @@ static int play(int argc, char **argv)
                 w = boxdisp_canvas(d, width, height, &canvas, &stride);
                 if (w >= 0) {
                     static int32_t last[3] = { -1, -1, -1 }; // where the square is on each canvas
+                    uint32_t color = 0xc8c8c8c8;
+                    if (wide) boxdisp_bright(&color, &color, 1);
                     int32_t at = (int32_t)((p.stamp * 8) % (width - square));
                     for (int y = 0; y < square; y++) {
                         uint8_t *line = (uint8_t *)canvas + (size_t)(y + 100) * (size_t)stride;
                         if (last[w] >= 0) memset(line + (size_t)last[w] * 4, 0, (size_t)square * 4);
-                        memset(line + (size_t)at * 4, 200, (size_t)square * 4);
+                        for (int x = 0; x < square; x++) memcpy(line + ((size_t)at + (size_t)x) * 4, &color, 4);
                     }
                     last[w] = at;
                     BoxRect part = { 0, 100, width, square };
@@ -620,6 +689,11 @@ static int play(int argc, char **argv)
     double used = 100 * (busy() - before) / ((double)(now() - start) / 1e6);
     for (int i = 0; i < load && i < 16; i++) { kill(others[i], SIGKILL); waitpid(others[i], NULL, 0); }
     if (hold > 0) hold_still(hold);
+    if (wide) {
+        t = now();
+        e = boxdisp_hdr(d, NULL);
+        printf("  and back in %lld us: %s\n", (long long)(now() - t), e < 0 ? strerror(-e) : "yes");
+    }
     printf("  %d given at %.2f a second, %d decoded, %d shown, %d changes in %u refreshes, sizes told %d, input full %d, refused %d\n",
            given, rate, came, shown, changes, lastRefresh - firstRefresh + 1, sizes, full, refused);
     if (shown > 1) {
@@ -646,6 +720,7 @@ int main(int argc, char **argv)
 {
     setvbuf(stdout, NULL, _IOLBF, 0);
     if (argc > 1 && !strcmp(argv[1], "list")) return list();
+    if (argc > 1 && !strcmp(argv[1], "bright")) return bright();
     if (argc > 2 && !strcmp(argv[1], "colors")) return colors(argv[2], argc > 3 ? argv[3] : NULL);
     if (argc > 2 && !strcmp(argv[1], "zoom")) return zoom(argv[2], argc > 3 ? argv[3] : NULL);
     if (argc > 2 && !strcmp(argv[1], "play")) return play(argc, argv);

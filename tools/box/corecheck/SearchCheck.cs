@@ -29,6 +29,7 @@ static class SearchCheck
 {
     static int s_failed;
     static readonly ObjectIds s_ids = new();
+    static readonly RemotePlayRoot s_play = new();
 
     static void Is(string what, bool holds, string got = null)
     {
@@ -51,7 +52,7 @@ static class SearchCheck
                 using (var w = new Utf8JsonWriter(buffer)) { w.WriteStartObject(); write(w); w.WriteEndObject(); }
                 Last = JsonDocument.Parse(buffer.WrittenMemory).RootElement;
                 Answers++;
-            }, new RemotePlayRoot());
+            }, s_play);
 
         internal Page Open(string words, int slot)
         {
@@ -197,6 +198,14 @@ static class SearchCheck
         Finds(page, "access code", "Access Code", ("page", "Settings"), ("kind", "Card"), ("group", "Settings"));
         Finds(page, "new code", "New Code", ("page", "Settings"), ("kind", "Action"), ("qualifier", "Access Code"), ("where", "Settings" + sep + "General"));
         Finds(page, "use a display", "Use a Display", ("page", "Extras"), ("extra", "RemotePlay"), ("card", "Display"), ("value", "Off"));
+        // Nor does it have a display, so the page's object is told of one.
+        void Told(string field, object value) => typeof(RemotePlayRoot).GetField(field, BindingFlags.Instance | BindingFlags.NonPublic).SetValue(s_play, value);
+        FindsNothing(page, "resolution");
+        Told("_modes", new[] { "Automatic, 3840 x 2160, 60 Hz", "1920 x 1080, 120 Hz" });
+        Told("_mode", 1);
+        Told("_hasModes", true);
+        page.Open("", 0);
+        Finds(page, "resolution", "Resolution", ("page", "Extras"), ("extra", "RemotePlay"), ("card", "Display"), ("value", "1920 x 1080, 120 Hz"));
         // This program loads no list of controllers, so the pick is told to show.
         var wired = main.Pads[1];
         typeof(Xbox360LayoutBar).GetField("_shown", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(wired.Xbox360LayoutBar, true);

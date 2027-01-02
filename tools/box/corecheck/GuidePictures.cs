@@ -53,7 +53,7 @@ static class GuidePictures
     static ScreenPage First()
     {
         var settings = new ScreenSettings(Path.Combine(Path.GetTempPath(), "guide-" + Environment.ProcessId), false, _ => { });
-        var flow = new ScreenFlow(new NoOrders(), [new ScreenLink(new NoPairing()), new ScreenNetwork(Network, () => { }), new ScreenCode(() => ("000000", true)), new ScreenSetup(settings)]);
+        var flow = new ScreenFlow(new NoOrders(), [new ScreenLink(new NoPairing()), new ScreenNetwork(Network, () => { }), new ScreenCode(() => ("000000", true)), new ScreenSetup(settings, new ScreenShapes(new(), work => work(), () => { }))]);
         ScreenPage page = null;
         for (int i = 0; i < 50; i++, Thread.Sleep(5)) page = flow.Page(Facts(), 100_000 + i * 200);
         return page;

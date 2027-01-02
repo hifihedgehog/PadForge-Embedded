@@ -312,6 +312,12 @@ int32_t boxdec_release(BoxDecoder *d, int32_t index)
     return d->hevc ? 0 : dec_queue_output(d, index);
 }
 
+int32_t boxdec_light(BoxDecoder *d, int32_t index, BoxLight *light)
+{
+    *light = (BoxLight){ 0 };
+    return d->hevc ? hevc_light(d, index, light) : 0;
+}
+
 const uint8_t *boxdec_pixels(BoxDecoder *d, int32_t index, int64_t *size)
 {
     if (index < 0 || index >= d->outCount) return NULL;

@@ -15,6 +15,8 @@ using PadForge.Common.Input.OnScreenKeyboard;
 using PadForge.Engine.Menus;
 using PadForge.Engine.RemoteLink;
 using PadForge.Engine.RemotePlay.Link;
+using PadForge.Engine.Sound;
+using PadForge.Services.RemotePlay.Watch;
 using SkiaSharp;
 
 static class ScreenSetupCheck
@@ -60,6 +62,9 @@ static class ScreenSetupCheck
         TheTrial();
         TheSocket();
         TheKeys();
+        TheHdr();
+        TheSound();
+        TheShapes();
         TheNumbers();
         TheThread();
         Console.WriteLine(s_failed == 0 ? "RESULT all of it holds" : $"RESULT {s_failed} failed");
@@ -86,13 +91,14 @@ static class ScreenSetupCheck
         readonly ScreenFlow _flow;
         internal ScreenFlow Flow => _flow;
         internal readonly ScreenSettings Settings;
+        internal readonly WatchOutputs Shapes = new();
         internal long Now = 100_000;
         internal ScreenFacts Facts = new() { LinkRuns = true, EngineRuns = true, Decodes = true, Controllers = 1, Holds = true, Display = Tv(Own, 1), Offer = s_offer };
 
         internal Room()
         {
             Settings = new ScreenSettings(Path.Combine(_folder, "screen.json"), desktop: false, _ => { });
-            _flow = new ScreenFlow(new Orders(), [new ScreenSetup(Settings)]);
+            _flow = new ScreenFlow(new Orders(), [new ScreenSetup(Settings, new ScreenShapes(Shapes, work => work(), () => { }))]);
         }
 
         internal ScreenPage Page
@@ -127,14 +133,10 @@ static class ScreenSetupCheck
             return Press(PadKey.Accept);
         }
 
-        /// <summary>The settings, or a row further down on their page.</summary>
-        internal Room Open(int row = -1)
-        {
-            Press(PadKey.Accept);
-            if (row < 0) return this;
-            for (int i = 0; i < row; i++) Press(PadKey.Down);
-            return Press(PadKey.Accept);
-        }
+        /// <summary>A row of the settings.</summary>
+        internal Room Open(string row) => Press(PadKey.Accept).PressOn(row);
+
+        internal ScreenRow Row(string id) => Page.Rows.SingleOrDefault(r => r.Id == id);
 
         internal void Turns(ScreenMode to, string socket = "HDMI-1") => Facts = Facts with { Display = Tv(to, Facts.Display.Turn + 1, socket) };
 
@@ -171,7 +173,7 @@ static class ScreenSetupCheck
         }
     }
 
-    const string Menu = "Settings / TV at HDMI-1 ({0}Screen Edges, {1}Resolution = 1920 x 1080, 60 Hz, Keyboard and Mouse on, {2}Numbers over a Picture off, Turn This Display Off)";
+    const string Menu = "Settings / TV at HDMI-1 ({0}Screen Edges, {1}Resolution = 1920 x 1080, 60 Hz, Sound Settings, Keyboard and Mouse on, {2}Numbers over a Picture off, Turn This Display Off)";
     static readonly string s_atEdges = string.Format(Menu, ">", "", ""), s_atModes = string.Format(Menu, "", ">", "");
     const string Unmoved = "any 0x0@0 0,0,0,0";
 
@@ -181,7 +183,9 @@ static class ScreenSetupCheck
         string Of(params ScreenLib.Mode[] modes) => string.Join(" ", BoxScreen.Offered(modes).Select(m => $"{m.Width}x{m.Height}@{m.MilliHertz}"));
         Is("the box's own choice is first, then the largest and fastest",
             Of(M(720, 480, 59_940), M(3840, 2160, 60_000, ScreenLib.Preferred), M(1280, 720, 50_000), M(1920, 1080, 60_000), M(1920, 1080, 120_000), M(1280, 720, 60_000)),
-            "1920x1080@60000 3840x2160@60000 1920x1080@120000 1280x720@60000 1280x720@50000 720x480@59940");
+            "3840x2160@60000 1920x1080@120000 1920x1080@60000 1280x720@60000 1280x720@50000 720x480@59940");
+        Is("the choice stands before larger ones",
+            Of(M(3840, 2160, 30_000, ScreenLib.Preferred), M(1920, 1080, 60_000), M(1920, 1080, 120_000)), "1920x1080@120000 3840x2160@30000 1920x1080@60000");
         Is("no interlaced one, none twice, and none without room for a page",
             Of(M(1920, 1080, 60_000, ScreenLib.Interlaced), M(1280, 720, 60_000, ScreenLib.Preferred), M(1280, 720, 60_000), M(720, 400, 70_000), M(640, 480, 60_000)), "1280x720@60000 640x480@60000");
         Is("a display that names nothing", Of(), "");
@@ -196,7 +200,7 @@ static class ScreenSetupCheck
         room.Press(PadKey.Back);
         Is("Back leads to the first page", room.Page.Title, "PadForge");
 
-        room.Open(4);
+        room.Open("off");
         Is("turning the display off is asked first", room.Shows, "Turn This Display Off? / This device then shows nothing on a display, and a desktop or another program can use it. "
             + "To turn it on again, open PadForge in a browser and turn on Use a Display under Extras, Remote Play. (>Cancel, Turn Off)");
         room.Press(PadKey.Accept);
@@ -213,7 +217,7 @@ static class ScreenSetupCheck
     static void TheEdges()
     {
         using var room = new Room();
-        room.Open(0);
+        room.Open("edges");
         Is("the first corner", room.Shows + " " + room.Page.Frame, "Screen Edges / Move the top left corner in until you see both of its lines. Left 0, top 0. TopLeft");
         room.Press(PadKey.Right, PadKey.Right, PadKey.Down);
         Is("the D-pad moves it, and the display follows", room.Page.Line[^14..] + " " + room.Wish, "Left 4, top 2. any 0x0@0 4,2,0,0");
@@ -242,7 +246,7 @@ static class ScreenSetupCheck
     static void AFingerOnTheEdges()
     {
         using var room = new Room();
-        room.Open(0);
+        room.Open("edges");
         room.Facts = room.Facts with { Holds = false, Fingers = true };
         room.Now += ScreenFlow.QuietMs;
         var desk = new TouchDesk(() => room.Now);
@@ -288,7 +292,7 @@ static class ScreenSetupCheck
     static void TheTrial()
     {
         using var room = new Room();
-        room.Open(1);
+        room.Open("modes");
         Is("the resolutions", room.Shows, string.Format(List, ">", "", 60));
         var sizes = room.Page.Rows;
         Is("which way there is more", $"{sizes[1].Less} {sizes[1].More} {sizes[2].Less} {sizes[2].More} {sizes[3].Less} {sizes[3].More}", "False True True False False False");
@@ -387,19 +391,123 @@ static class ScreenSetupCheck
     {
         using var room = new Room();
         Is("keyboard and mouse go to the PC at first", room.Settings.Keys && room.FileSays == "no file");
-        room.Open(2);
+        room.Open("keys");
         Is("a press keeps them here", !room.Settings.Keys && room.FileSays == """{"Keys":false}""");
-        Is("and the row says so", room.Page.Rows[2] is { Text: "Keyboard and Mouse", On: false, Less: false, More: true });
+        Is("and the row says so", room.Row("keys") is { Text: "Keyboard and Mouse", On: false, Less: false, More: true });
         room.Press(PadKey.Right);
         Is("Right turns them on", room.Settings.Keys);
         room.Press(PadKey.Left);
         Is("and Left off", !room.Settings.Keys);
     }
 
+    static void TheHdr()
+    {
+        using var room = new Room();
+        room.Press(PadKey.Accept);
+        Is("a display without HDR has no switch for it", room.Row("hdr") == null);
+        room.Facts = room.Facts with { Display = room.Facts.Display with { Hdr = true } };
+        Is("one with it has, and it is on", room.Settings.Hdr && room.Row("hdr") is { Text: "HDR", On: true, Less: true, More: false });
+        room.PressOn("hdr");
+        Is("a press turns it off", !room.Settings.Hdr && room.FileSays == """{"Hdr":false}""");
+        room.Press(PadKey.Right);
+        Is("Right turns it on", room.Settings.Hdr && room.FileSays == "{}");
+        room.Press(PadKey.Left);
+        Is("and Left off", !room.Settings.Hdr);
+        room.Press(PadKey.Left);
+        Is("where it stays at the next one", !room.Settings.Hdr);
+
+        room.PressOn("modes");
+        room.Press(PadKey.Down, PadKey.Down, PadKey.Accept);
+        room.Facts = room.Facts with { Display = room.Facts.Display with { Bright = true } };
+        Is("a signal that turns to HDR is no answer to a trial", room.Page.Id, "changing");
+        room.Turns(Small);
+        Is("the mode that was asked for is", room.Page.Title, "Keep This Resolution?");
+    }
+
+    static void TheSound()
+    {
+        using var room = new Room();
+        room.Facts = room.Facts with { Outputs = [("a", "TV"), ("b", "Headphones")] };
+        room.Open("sound");
+        Is("before any sound", room.Shows, "Sound Settings / More settings show here while sound plays. (>Output Device = Automatic, Channels = Automatic)");
+        room.Press(PadKey.Left);
+        Is("Left stays at the first", room.FileSays == "no file" && room.Row("output") is { Less: false, More: true });
+        room.Press(PadKey.Right, PadKey.Right, PadKey.Right);
+        Is("Right goes to the last and no farther", room.Row("output") is { Value: "Headphones", Less: true, More: false });
+        Is("its ID is kept", room.FileSays, """{"Output":"b"}""");
+        room.Press(PadKey.Accept);
+        Is("Accept begins again", room.Row("output").Value + " " + room.FileSays, "Automatic {}");
+        room.Press(PadKey.Accept, PadKey.Accept);
+        room.Facts = room.Facts with { Outputs = [("a", "TV")] };
+        Is("one that is unplugged is still the one", room.Row("output").Value + " " + room.Settings.Kept.Output, "(Unavailable Device) b");
+        room.Press(PadKey.Left);
+        Is("until another is picked", room.Row("output") is { Value: "TV", More: false } && room.Settings.Kept.Output == "a");
+        room.Press(PadKey.Down, PadKey.Right, PadKey.Right);
+        Is("channels", room.Row("channels").Value + " " + room.Settings.Channels, "5.1 6");
+        room.Press(PadKey.Right, PadKey.Right);
+        Is("no more than there are", room.Row("channels") is { Value: "7.1", More: false } && room.Settings.Channels == 8);
+        room.Press(PadKey.Left, PadKey.Left);
+        Is("stereo", room.Row("channels").Value + " " + room.Settings.Channels, "Stereo 2");
+        room.Press(PadKey.Left);
+        Is("and the output's own again", room.Row("channels").Value + " " + room.FileSays, """Automatic {"Output":"a"}""");
+
+        room.Facts = room.Facts with { Output = new("a TV", "TV", 8) };
+        Is("an output for more than two", room.Shows, "Sound Settings / Settings for TV (Output Device = TV, >Channels = Automatic, Limiter on)");
+        room.Facts = room.Facts with { Output = new("b", "Headphones", 2) };
+        Is("headphones have crossfeed", room.Shows, "Sound Settings / Settings for Headphones (Output Device = TV, >Channels = Automatic, Crossfeed = Off, Limiter on)");
+        int Level() => room.Shapes.ShapeOf("b").CrossfeedLevel;
+        room.PressOn("crossfeed");
+        Is("a press takes the first", Level() == 1 && room.Row("crossfeed") is { Value.Length: > 0, Less: true, More: true });
+        room.Press(PadKey.Left, PadKey.Left);
+        Is("Left ends at none", Level() == 0 && room.Row("crossfeed") is { Value: "Off", Less: false });
+        room.Press([.. Enumerable.Repeat(PadKey.Right, 12)]);
+        Is("Right at the user's own", Level() == 9 && room.Row("crossfeed") is { Value: "Custom", More: false });
+        room.Press(PadKey.Accept);
+        Is("and Accept begins again there too", Level() == 0);
+        room.PressOn("limiter");
+        Is("the limiter goes off", !room.Shapes.ShapeOf("b").LimiterEnabled && room.Row("limiter") is { On: false, More: true });
+        Is("for that output alone", room.Shapes.ShapeOf("a TV").LimiterEnabled);
+        room.Press(PadKey.Right);
+        Is("and on", room.Shapes.ShapeOf("b").LimiterEnabled);
+        room.Shapes.Keep("b", "Headphones", new SoundShape { EqBands = "PK:1000:-3:1:1", EqPreampDb = -3, CrossfeedLevel = 5 });
+        Is("bands that were set in a browser bring a switch", room.Row("eq") is { Text: "Parametric EQ", On: false });
+        room.PressOn("eq");
+        Is("which changes nothing else", room.Shapes.ShapeOf("b") is { EqEnabled: true, EqBands: "PK:1000:-3:1:1", EqPreampDb: -3, CrossfeedLevel: 5, LimiterEnabled: true });
+        room.Press(PadKey.Back);
+        Is("Back leads to the settings", room.Page.Title + " " + room.Page.Picked, "Settings sound");
+    }
+
+    /// <summary>A pick is heard and shown at once, though the list of them belongs to
+    /// the thread of the page in a browser.</summary>
+    static void TheShapes()
+    {
+        var outputs = new WatchOutputs();
+        var posted = new Queue<Action>();
+        int told = 0;
+        var shapes = new ScreenShapes(outputs, posted.Enqueue, () => told++);
+        var tv = new ScreenOutput("tv", "TV", 2);
+        shapes.Change(tv, s => s.CrossfeedLevel = 2);
+        shapes.Change(tv, s => s.LimiterEnabled = false);
+        Is("two picks count before the list has them", shapes.Of("tv") is { CrossfeedLevel: 2, LimiterEnabled: false } && outputs.ShapeOf("tv").CrossfeedLevel == 0);
+        posted.Dequeue()();
+        Is("the first one in the list takes nothing back", shapes.Of("tv") is { CrossfeedLevel: 2, LimiterEnabled: false });
+        posted.Dequeue()();
+        Is("then it has both", outputs.ShapeOf("tv") is { CrossfeedLevel: 2, LimiterEnabled: false } && told == 2);
+        outputs.Keep("tv", "TV", new SoundShape { CrossfeedLevel = 3 });
+        Is("and what a browser sets later counts here", shapes.Of("tv") is { CrossfeedLevel: 3, LimiterEnabled: true } && told == 3);
+        var entry = outputs.ShapeOf("tv");
+        shapes.Change(tv, s => s.CrossfeedLevel = 5);
+        Is("the list's own entry is not touched on this thread", entry.CrossfeedLevel == 3 && shapes.Of("tv").CrossfeedLevel == 5);
+        posted.Dequeue()();
+        shapes.Dispose();
+        outputs.Keep("tv", "TV", new SoundShape());
+        Is("nobody hears of it after the end", told == 4);
+    }
+
     static void TheNumbers()
     {
         using var room = new Room();
-        room.Open(3);
+        room.Open("numbers");
         Is("a press turns them on", room.Settings.Kept.Numbers && room.FileSays == """{"Numbers":true}""");
         room.Press(PadKey.Left);
         Is("Left turns them off", !room.Settings.Kept.Numbers);
@@ -487,6 +595,7 @@ static class ScreenSetupCheck
         public bool IsTaken => false;
         public ScreenOffer Offer { get; } = s_offer;
         public ScreenRect Picture => default;
+        public (int Width, int Height) PictureSize => default;
         public event Action Changed;
         public event Action<IScreenSource> Began { add { } remove { } }
 
@@ -564,7 +673,9 @@ static class ScreenSetupCheck
 
     sealed class Silence : IScreenSpeaker
     {
-        public void Play(IScreenSound source, ScreenDisplay display) { }
+        public void Use(ScreenDisplay display, string output, int channels) { }
+        public void Play(IScreenSound source) { }
+        public ScreenOutput Output => null;
         public void Dispose() { }
     }
 
@@ -618,8 +729,9 @@ static class ScreenSetupCheck
             return Screen = new Follower(wish);
         }
         public IScreenPads NewPads(Action pressed) { Pads.Pressed = pressed; return Pads; }
-        public IScreenSpeaker NewSpeaker() => new Silence();
-        public IReadOnlyList<IScreenPart> NewParts(ScreenSettings settings, Action wake) => [new ScreenLink(_pairing), new ScreenSetup(settings)];
+        public IScreenSpeaker Speaker { get; } = new Silence();
+        public IScreenSpeaker NewSpeaker(Action changed) => Speaker;
+        public IReadOnlyList<IScreenPart> NewParts(ScreenSettings settings, Action wake) => [new ScreenLink(_pairing), new ScreenSetup(settings, new ScreenShapes(new WatchOutputs(), work => work(), wake))];
         public IReadOnlyList<IScreenLayer> NewLayers(Action wake) => [];
         public IReadOnlyList<ScreenCodec> Codecs => [ScreenCodec.H264];
         public LinkServer Link => null;
@@ -675,7 +787,7 @@ static class ScreenSetupCheck
         Comes("when it is there again, the first page is", () => box.Client.Page?.Title ?? "", "PadForge");
         Comes("with the controllers again", () => box.Pads.Held);
 
-        box.Press(PadKey.Down, PadKey.Accept, PadKey.Down, PadKey.Down, PadKey.Down, PadKey.Accept, PadKey.Down, PadKey.Accept);
+        box.Press(PadKey.Down, PadKey.Accept, PadKey.Down, PadKey.Down, PadKey.Down, PadKey.Down, PadKey.Accept, PadKey.Down, PadKey.Accept);
         var first = box.Screen;
         Comes("the display is turned off for good", () => first.Closed && !box.Pads.Held && box.Client.Page == null && !box.Client.Uses);
         box.Client.Use(true);
@@ -712,7 +824,13 @@ static class ScreenSetupCheck
         room.Press(PadKey.Accept, PadKey.Down, PadKey.Accept);
         room.Turns(Own);
         all.Add(("refused", room.Page));
-        room.Press(PadKey.Accept, PadKey.Back, PadKey.Down, PadKey.Down, PadKey.Down, PadKey.Accept);
+        room.Press(PadKey.Accept, PadKey.Back);
+        room.Shapes.Keep("a", "TV", new SoundShape { EqBands = "PK:1000:-3:1:1", CrossfeedLevel = 6 });
+        room.Facts = room.Facts with { Display = room.Facts.Display with { Hdr = true }, Outputs = [("a", "TV")], Output = new("a", "TV", 2) };
+        all.Add(("setup-hdr", room.Page));
+        room.PressOn("sound");
+        all.Add(("sound", room.Page));
+        room.Press(PadKey.Back).PressOn("off");
         all.Add(("unused", room.Page));
         return all;
     }

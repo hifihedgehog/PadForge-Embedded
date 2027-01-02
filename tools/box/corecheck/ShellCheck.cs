@@ -262,6 +262,15 @@ static class ShellCheck
         Is("  each with the art's first colorway as the controller's own", own.Drawn.Count > 0 && own.Drawn.All(f => f.Choices.Count(c => c.IsOwn) == 1
             && f.Choices.First(c => c.IsOwn).Id == new Colorways2DRoot().Folders.First(a => a.Folder == f.Folder).Set[0].Id));
         int listed = 0;
+        void Given(ShellsShown from)
+        {
+            foreach (var shown in from.Families)
+                foreach (var choice in shown.Choices)
+                    foreach (string url in new[] { choice.Look?.Front?.Url, choice.Look?.Back?.Url, choice.Look?.Layout, choice.Look?.Signs }.Where(u => u != null))
+                        if (!OfferedShellPictures.TryGet(url[PageServer.ShellPicturePath.Length..], out byte[] bytes, out _) || PageServer.ShellPicturePath + Sha(bytes) != url)
+                            Is($"{shown.Family} {choice.Id}'s picture {url}", "none", "given out");
+        }
+        Given(own);
         foreach (var shown in own.Families)
         {
             string family = shown.Family;
@@ -269,13 +278,33 @@ static class ShellCheck
             listed += shells.Length;
             Is($"{family}'s colorways, {shells.Length} of them shells", string.Join(" ", shown.Choices.Select(c => c.Id)), string.Join(" ", ColorwayChoices.For(family).Select(c => c.Id)));
             Is("  each shell with a look", string.Join(" ", shown.Choices.Where(c => c.Look != null).Select(c => c.Id).Order()), string.Join(" ", shells.Order()));
-            foreach (var choice in shown.Choices)
-                foreach (string url in new[] { choice.Look?.Front?.Url, choice.Look?.Back?.Url, choice.Look?.Layout, choice.Look?.Signs }.Where(u => u != null))
-                    if (!OfferedShellPictures.TryGet(url[PageServer.ShellPicturePath.Length..], out byte[] bytes, out _) || PageServer.ShellPicturePath + Sha(bytes) != url)
-                        Is($"{family} {choice.Id}'s picture {url}", "none", "given out");
         }
         Is("a look the model brings itself is listed under its kind", string.Join(", ", own.Families[0].Choices.Where(c => c.Id is "Carbon" or "Porsche75th").Select(c => c.Id + " " + c.Kind)), "Carbon Colors, Porsche75th Editions");
         Console.WriteLine($"     {listed} shells inside PadForge, read in {took} ms, {held / 1024} KB held");
+
+        // From one start to the next their looks lie in a file.
+        string folder = Directory.CreateTempSubdirectory("shellcheck").FullName, file = Path.Combine(folder, KeptLooks.Name), all = Looks(own);
+        static string Looks(ShellsShown shown) => JsonSerializer.Serialize(shown.Families.Select(f => f.Choices.Select(c => new { c.Id, c.Look })));
+        (string Looks, long MB) Start(string at)
+        {
+            long asked = GC.GetTotalAllocatedBytes(true);
+            string looks = Looks(ShellsShown.First(at));
+            return (looks, GC.GetTotalAllocatedBytes(true) - asked >> 20);
+        }
+        var start = Start(folder);
+        Is("the first start reads every shell", start.Looks == all && start.MB > 100, $"{start.MB} MB");
+        string left = File.ReadAllText(file);
+        start = Start(folder);
+        Is("the next one has the same looks from the file", start.Looks == all && start.MB < 20, $"{start.MB} MB");
+        Given(ShellsShown.First(folder));
+        string build = typeof(ShellCatalog).Module.ModuleVersionId.ToString();
+        foreach (var (what, text) in new[] { ("another build's", left.Replace(build, Guid.Empty.ToString()).Replace("\"Gloss\":", "\"Gloss\":1")), ("a broken one", left[..(left.Length / 2)]), ("an empty one", "") })
+        {
+            File.WriteAllText(file, text);
+            Is(what + " is not used, and made anew", Start(folder).Looks == all && File.ReadAllText(file) == left && text != left);
+        }
+        Directory.Delete(folder, true);
+        Is("without the folder the shells are read", Start(folder).Looks == all && Start(null).Looks == all && !Directory.Exists(folder));
     }
 
     /// <summary>The files that are no shell, each with PadForge's

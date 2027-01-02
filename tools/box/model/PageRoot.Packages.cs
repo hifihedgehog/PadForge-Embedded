@@ -163,7 +163,7 @@ public sealed partial class PageRoot
     /// macro, a profile and a copied setting can all name the same file, so a
     /// file stays while its name stands anywhere in the settings file. When
     /// that file is not there or was not read, or a copy of one that was not
-    /// read lies beside it (SettingsService.cs 764-772), nothing goes.
+    /// read lies beside it (SettingsService.cs 765-773), nothing goes.
     /// </summary>
     internal static void SweepKept(string folder, string settings, Action<string> log) =>
         Sweep(folder, _ => true, settings, "pictures, icons and sounds", log);

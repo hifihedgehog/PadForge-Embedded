@@ -14,7 +14,7 @@
 .lights-section .lights-tiles { margin: 24px 0; }
 
 /* DzLabel (10652-10658): 170 wide, 12 before the control, wrapping. */
-.lights-section .dz-label {
+:is(.lights-section, .sound-lines) .dz-label {
     box-sizing: border-box;
     width: 170px;
     margin-inline-end: 12px;
@@ -24,7 +24,7 @@
 
 /* The slider is the shared Slider (controls/controls.css), which gives way
    in a SettingRow as the row's slider. DzSlider keeps 60 (10664-10671). */
-.lights-section .setting-row > .dz-slider { min-width: 60px; }
+:is(.lights-section, .sound-lines) .setting-row > .dz-slider { min-width: 60px; }
 
 /* GameModLightsLine (10692-10694): ember, wrapping, 12 over what
    follows. */
@@ -90,7 +90,7 @@
 
 /* The Lighting Control line's switch and its reset (12205-12213): a
    horizontal StackPanel at the line's end. */
-.lights-section .fold-switch { display: inline-flex; align-items: center; }
+:is(.lights-section, .sound-lines) .fold-switch { display: inline-flex; align-items: center; }
 
 /* The Lighting card's color parts (10954-11905). */
 
@@ -327,38 +327,46 @@
 
 /* The Audio group (pages/pad-audio.js). DzSubLabel (10659-10663): 154
    wide, 16 in, in the sub-row color. */
-.lights-section .dz-label.dz-sub-label { width: 154px; margin-inline-start: 16px; color: var(--SubRowTextBrush); }
+:is(.lights-section, .sound-lines) .dz-label.dz-sub-label { width: 154px; margin-inline-start: 16px; color: var(--SubRowTextBrush); }
 /* Test and Stop All Sounds (13047-13054): plain Buttons padded 10 by 4,
    6 apart. */
 .lights-section .audio-test-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-.lights-section .ui-button.audio-test-button { padding: 4px 10px; }
+:is(.lights-section, .sound-lines) .ui-button.audio-test-button { padding: 4px 10px; }
 /* A crossfeed level's cutoff and feed after its name (13094-13139): the
    markup's own two spaces before them, in the tertiary color. */
 .crossfeed-spec { white-space: pre; color: var(--TextFillColorTertiaryBrush); }
 /* The Parametric EQ's curve (EqCurveControl.cs, PadPage.xaml 13208-13211):
-   190 tall and 8 over the grid, its ground #30000000, its grid lines
-   #38C8C8C8 and the 0 dB line #70C8C8C8, each 1 wide, its numbers 12 in
-   the body face and the tertiary color, placed by their tops as DrawText
-   places them, its line 2 wide and its handles ringed 1.5 in white
-   (57-86, 178-235). The keyboard's ring is EmberFocusVisual (App.xaml
+   190 tall and 8 over the grid, its lines 1 wide, its numbers 12 in the
+   body face and the tertiary color, placed by their tops as DrawText
+   places them, its curve 2 wide and its handles ringed 1.5. On a dark
+   ground it has a veil of #30000000, grid lines #38C8C8C8, the 0 dB line
+   #70C8C8C8 and white rings. They would vanish on a light one, where the
+   theme's own colors take their place (EqCurveControl.Look).
+   The keyboard's ring is EmberFocusVisual (App.xaml
    1537-1553), the theme's ring for a plain element: a line 1.5 wide in
    the hot ember from 0.5 to 2 outside, its middle rounded at 6. */
-.lights-section .eq-curve-host { position: relative; height: 190px; margin-bottom: 8px; outline: none; }
-.lights-section .eq-curve-host.kb:focus::after {
+.sound-lines .eq-curve-host { position: relative; height: 190px; margin-bottom: 8px; outline: none; }
+.sound-lines .eq-curve-host.kb:focus::after {
     content: ""; position: absolute; inset: -2px; pointer-events: none;
     border: 1.5px solid var(--EmberHotBrush); border-radius: 6.75px;
 }
 /* A finger on the curve drags a handle and never scrolls the page. */
-.lights-section .eq-curve { touch-action: none; display: block; width: 100%; height: 190px; }
-.lights-section .eq-ground { fill: #00000030; }
-.lights-section .eq-grid { stroke: #C8C8C838; stroke-width: 1; }
-.lights-section .eq-zero { stroke: #C8C8C870; stroke-width: 1; }
-.lights-section .eq-label {
+.sound-lines .eq-curve {
+    touch-action: none; display: block; width: 100%; height: 190px;
+    --eq-field: #00000030; --eq-grid: #C8C8C838; --eq-zero: #C8C8C870; --eq-ring: #FFFFFF;
+}
+html[data-theme="Light"] .sound-lines .eq-curve {
+    --eq-field: var(--SteelFieldBrush); --eq-grid: var(--SteelMarkBrush); --eq-zero: var(--TextFillColorTertiaryBrush); --eq-ring: var(--TextFillColorPrimaryBrush);
+}
+.sound-lines .eq-ground { fill: var(--eq-field); }
+.sound-lines .eq-grid { stroke: var(--eq-grid); stroke-width: 1; }
+.sound-lines .eq-zero { stroke: var(--eq-zero); stroke-width: 1; }
+.sound-lines .eq-label {
     fill: var(--TextFillColorTertiaryBrush); font-family: var(--BodyFontFamily); font-size: 12px; font-weight: 400;
     dominant-baseline: text-before-edge;
 }
-.lights-section .eq-line { fill: none; stroke-width: 2; }
-.lights-section .eq-handle { stroke: #FFFFFF; stroke-width: 1.5; }
+.sound-lines .eq-line { fill: none; stroke-width: 2; }
+.sound-lines .eq-handle { stroke: var(--eq-ring); stroke-width: 1.5; }
 /* The grid under the curve (13216-13305): its head 2 over the rows, its
    words 12 in the tertiary color, and each row 1 from the next, both of
    six columns, 78, 150, 108, 100, 102 and the rest. In a column the box
@@ -366,24 +374,24 @@
    the style's padding of 10, 8, 10 and 7. The 2 its text view adds are left
    out, so -12.35 fits the narrowest one. Remove Band is a Button padded 6 by
    2, at the left of its column. */
-.lights-section .eq-grid-row {
+.sound-lines .eq-grid-row {
     display: grid; grid-template-columns: 78px 150px 108px 100px 102px minmax(0, 1fr); align-items: center;
 }
-.lights-section .eq-head { margin-bottom: 2px; }
-.lights-section .eq-col-head { color: var(--TextFillColorTertiaryBrush); font-size: 12px; }
-.lights-section .eq-bands { margin-bottom: 6px; }
-.lights-section .eq-band { margin: 1px 0; }
-.lights-section .eq-dock { display: flex; align-items: center; min-width: 0; margin-inline-end: 6px; }
-.lights-section .eq-dock > .eq-fill { flex: 1 1 auto; min-width: 0; }
-.lights-section .eq-dock > .text-box { padding: 8px 10px 7px; }
-.lights-section .ui-button.eq-remove { justify-self: start; padding: 2px 6px; }
+.sound-lines .eq-head { margin-bottom: 2px; }
+.sound-lines .eq-col-head { color: var(--TextFillColorTertiaryBrush); font-size: 12px; }
+.sound-lines .eq-bands { margin-bottom: 6px; }
+.sound-lines .eq-band { margin: 1px 0; }
+.sound-lines .eq-dock { display: flex; align-items: center; min-width: 0; margin-inline-end: 6px; }
+.sound-lines .eq-dock > .eq-fill { flex: 1 1 auto; min-width: 0; }
+.sound-lines .eq-dock > .text-box { padding: 8px 10px 7px; }
+.sound-lines .ui-button.eq-remove { justify-self: start; padding: 2px 6px; }
 /* The buttons (13306-13321), 6 apart, then the last import's words in
    the secondary color and the steps in the tertiary, 12 and wrapping, 6
    under what is over them, the steps 620 wide at the most. */
-.lights-section .eq-buttons { display: flex; align-items: center; }
-.lights-section .eq-buttons > .ui-button + .ui-button { margin-inline-start: 6px; }
-.lights-section .eq-status { margin-top: 6px; font-size: 12px; color: var(--TextFillColorSecondaryBrush); overflow-wrap: anywhere; }
-.lights-section .eq-how-to { margin-top: 6px; max-width: 620px; font-size: 12px; color: var(--TextFillColorTertiaryBrush); overflow-wrap: anywhere; }
+.sound-lines .eq-buttons { display: flex; align-items: center; }
+.sound-lines .eq-buttons > .ui-button + .ui-button { margin-inline-start: 6px; }
+.sound-lines .eq-status { margin-top: 6px; font-size: 12px; color: var(--TextFillColorSecondaryBrush); overflow-wrap: anywhere; }
+.sound-lines .eq-how-to { margin-top: 6px; max-width: 620px; font-size: 12px; color: var(--TextFillColorTertiaryBrush); overflow-wrap: anywhere; }
 /* The Sound Macros line (13371-13400): New Sound Macro padded 14 by 0, at
    the left, 4 under the line and 8 over what follows, and a Button for
    each sound macro, as wide as the line with its words at the left,
@@ -444,14 +452,14 @@
    Remove over Frequency, Gain and Q, under heads that stand the same way. */
 @media (max-width: 640.98px) {
     .lights-section .audio-device-line { margin-inline: 0; }
-    .lights-section .eq-grid-row { grid-template-columns: repeat(6, minmax(0, 1fr)); }
-    .lights-section .eq-grid-row > * { grid-column: span 2; }
-    .lights-section .eq-grid-row > :nth-child(2) { grid-column: 3 / span 3; }
-    .lights-section .eq-grid-row > :nth-child(n+3) { grid-row: 2; }
-    .lights-section .eq-band { margin: 8px 0; }
-    .lights-section .eq-band > .ui-button.eq-remove { grid-area: 1 / 6; justify-self: end; }
-    .lights-section .eq-dock > .text-box { padding-inline: 6px; }
-    .lights-section .eq-buttons { flex-wrap: wrap; gap: 6px; }
-    .lights-section .eq-buttons > .ui-button + .ui-button { margin-inline-start: 0; }
+    .sound-lines .eq-grid-row { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+    .sound-lines .eq-grid-row > * { grid-column: span 2; }
+    .sound-lines .eq-grid-row > :nth-child(2) { grid-column: 3 / span 3; }
+    .sound-lines .eq-grid-row > :nth-child(n+3) { grid-row: 2; }
+    .sound-lines .eq-band { margin: 8px 0; }
+    .sound-lines .eq-band > .ui-button.eq-remove { grid-area: 1 / 6; justify-self: end; }
+    .sound-lines .eq-dock > .text-box { padding-inline: 6px; }
+    .sound-lines .eq-buttons { flex-wrap: wrap; gap: 6px; }
+    .sound-lines .eq-buttons > .ui-button + .ui-button { margin-inline-start: 0; }
     .lights-section .ui-button.sound-macro-row { flex-wrap: wrap; }
 }
