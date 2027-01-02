@@ -1020,16 +1020,17 @@
             var w = width, hgt = EQ_CURVE_HEIGHT;
             if (w <= 1) return;
             svg("rect", { x: 0, y: 0, width: w, height: hgt, "class": "eq-ground" }, root);
-            // On a narrow page a number that would touch the next one stays away.
-            var next = Infinity;
-            EQ_GRID_HZ.slice().reverse().forEach(function (hz) {
+            // The last label stands before its line, the curve's edge, so a
+            // narrow curve has no room for it beside the one of 10 kHz (204-217).
+            var taken = -Infinity;
+            EQ_GRID_HZ.forEach(function (hz) {
                 var x = roundEven(xOf(hz)) + 0.5;
                 svg("line", { x1: x, y1: 0, x2: x, y2: hgt, "class": "eq-grid" }, root);
                 var words = hz >= 1000 ? tenths(hz / 1000) + "k" : String(hz);
                 label(words, function (size) {
                     var left = Math.min(x + 3, w - size.w - 3);
-                    if (left + size.w + 3 > next) return null;
-                    next = left;
+                    if (left < taken + 4) return null;
+                    taken = left + size.w;
                     return [left, hgt - size.h - 1];
                 });
             });

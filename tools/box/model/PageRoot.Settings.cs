@@ -177,7 +177,7 @@ public sealed partial class PageRoot
         });
         // Battery Alerts' Test Notification (SettingsPage.xaml 1060-1073):
         // TestBatteryNotify_Click (SettingsPage.xaml.cs 305-306) runs
-        // InputService.TestBatteryNotification (InputService.cs 6240-6271),
+        // InputService.TestBatteryNotification (InputService.cs 6229-6260),
         // which puts the low-battery notice for the first online device, at
         // the threshold, on the status line and buzzes that device while Also
         // Vibrate the Controller is on. Its tray balloon shows nothing on the

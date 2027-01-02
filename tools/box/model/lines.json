@@ -4039,21 +4039,21 @@
       },
       {
         "first": 3817,
-        "last": 8037
+        "last": 8026
       },
       {
         "text": "            // The box writes no pointer mode. Its PointerMode holds\n            // FpsMouse alone (PadViewModel.cs 7010), so a setting brought\n            // from a PC keeps the mode the PC set."
       },
       {
-        "first": 8039,
-        "last": 14591
+        "first": 8028,
+        "last": 14580
       },
       {
         "text": "                            // A controller that came by itself goes to a linked PC once\n                            // it is assigned (screen/ScreenPads.cs, IsTaken).\n                            if (!IsShareableDevice(dev) || !InputManager.IsTaken(ud)) continue;"
       },
       {
-        "first": 14593,
-        "last": 24892
+        "first": 14582,
+        "last": 24881
       }
     ],
     "check": {
@@ -4078,22 +4078,22 @@
       "1892": "};",
       "1894": "// Guide LED macro applier (#209): the poll thread hands",
       "3816": "bool idle = !s_benchStayAwake && !_inputManager.RatePickHolds && !anyActive && !remoteSharing && !teardownPending;",
-      "6476": "row.ShowFlydigiScreen = ud.IsOnline",
-      "6477": "&& PadForge.Common.Input.Flydigi.FlydigiApexService.SessionOf(ud.InstanceGuid) is { } flydigi",
-      "6478": "&& flydigi.Identity.HasScreen;",
-      "8037": "ps.IrSmoothing = (padVm.IrSmoothingPercent / 100.0).ToString(System.Globalization.CultureInfo.InvariantCulture);",
-      "8038": "ps.PointerMode = string.IsNullOrEmpty(padVm.PointerMode) ? \"Mouse\" : padVm.PointerMode;",
-      "8039": "ps.PointerFpsSpeed = padVm.PointerFpsSpeed.ToString(ic);",
-      "24892": "}",
+      "6465": "row.ShowFlydigiScreen = ud.IsOnline",
+      "6466": "&& PadForge.Common.Input.Flydigi.FlydigiApexService.SessionOf(ud.InstanceGuid) is { } flydigi",
+      "6467": "&& flydigi.Identity.HasScreen;",
+      "8026": "ps.IrSmoothing = (padVm.IrSmoothingPercent / 100.0).ToString(System.Globalization.CultureInfo.InvariantCulture);",
+      "8027": "ps.PointerMode = string.IsNullOrEmpty(padVm.PointerMode) ? \"Mouse\" : padVm.PointerMode;",
+      "8028": "ps.PointerFpsSpeed = padVm.PointerFpsSpeed.ToString(ic);",
+      "24881": "}",
       "1055": "// A window that watches another PC may give it this one's keyboard",
       "1058": "InputHookManager.Capture.HooksFree += OnHooksFree;",
       "2720": "PadForge.Services.RemotePlay.Watch.WatchCapture.TakeHooks = null;",
       "2721": "InputHookManager.Capture.HooksFree -= OnHooksFree;",
-      "14592": "if (!IsShareableDevice(dev)) continue;"
+      "14581": "if (!IsShareableDevice(dev)) continue;"
     },
     "prefix": "",
     "suffix": "",
-    "sha": "1651d47c956675e2",
+    "sha": "822f0baa605d67c4",
     "left": "3d4e389a65d755c8"
   },
   {
@@ -7946,27 +7946,27 @@
     "parts": [
       {
         "first": 1,
-        "last": 286
+        "last": 287
       },
       {
         "text": "            // 241: no apartment for the thread. .NET gives a thread a COM apartment on Windows alone, and on Linux SetApartmentState throws PlatformNotSupportedException for every apartment but Unknown (dotnet/runtime Thread.CoreCLR.cs 353-366 at release/10.0), and the worker would not start. The box draws no model (shims/Boundary.cs ControllerStill), so MakeStill makes the still as nothing and the stage keeps its 2D art (154-155)."
       },
       {
-        "first": 288,
-        "last": 476
+        "first": 289,
+        "last": 477
       }
     ],
     "check": {
       "30": "internal static class StagePictures",
       "217": "internal static LiveModel MakeStill(string family, string finish)",
       "265": "internal static void MakeStillOnAWorker(string family, string finish, Dispatcher tell, Action made)",
-      "287": "worker.SetApartmentState(ApartmentState.STA);",
-      "288": "worker.Start();",
-      "476": "}"
+      "288": "worker.SetApartmentState(ApartmentState.STA);",
+      "289": "worker.Start();",
+      "477": "}"
     },
     "prefix": "",
     "suffix": "",
-    "sha": "769ae1302631c8f2",
+    "sha": "910b3b9859252739",
     "left": "b2767c14b398e62b"
   },
   {

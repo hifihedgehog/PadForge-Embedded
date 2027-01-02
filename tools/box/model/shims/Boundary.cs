@@ -93,7 +93,7 @@ namespace PadForge.Models3D
         /// <summary>No picture: the models are not on the box.</summary>
         internal static System.Windows.Media.Imaging.BitmapSource Render(string family, string finish) => null;
 
-        /// <summary>ControllerStill.cs 74-75, 166-183: nothing for a picture
+        /// <summary>ControllerStill.cs 74-75, 162-179: nothing for a picture
         /// this class did not draw, and on the box it draws none.</summary>
         internal static LiveModel LiveModelOf(System.Windows.Media.Imaging.BitmapSource still) => null;
 
@@ -220,12 +220,10 @@ namespace PadForge.Views
 namespace PadForge.Common
 {
     /// <summary>Common/SceneDevice.cs, WPF's device for the scenes a still is
-    /// drawn from. The box draws none, so there is nothing to make. Whoever
-    /// waits for it hears of it through the dispatcher and not at once,
-    /// because the waiter keeps this object before going on.</summary>
+    /// drawn from. The box draws none, so there is none to open.</summary>
     internal sealed class SceneDevice : IDisposable
     {
-        public SceneDevice(Action ready) => System.Windows.Threading.Dispatcher.CurrentDispatcher.BeginInvoke(ready);
+        internal static SceneDevice Open() => null;
 
         public void Dispose() { }
     }
