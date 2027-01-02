@@ -24,13 +24,13 @@
     var out = B.result("Views/ControllerModel2DView.xaml");
     var switched = false;
     // The box's 2D/3D choice, PadForge's Use2DControllerView, which the
-    // 2D/3D button flips (PadPage.xaml.cs 836-842).
+    // 2D/3D button flips (PadPage.xaml.cs 839-845).
     function view2D() { var r = M.root(), s = r && r.Main && r.Main.Settings; return !!(s && s.Use2DControllerView === true); }
     // Controller2DColorways.cs 67-78.
     var IDS = ["Robot", "Carbon", "ElectricVolt", "ShockBlue", "PulseRed", "DeepPink"];
     var NAMES = ["Robot White", "Carbon Black", "Electric Volt", "Shock Blue", "Pulse Red", "Deep Pink"];
     var LISTED = ["Carbon Black", "Deep Pink", "Electric Volt", "Pulse Red", "Robot White", "Shock Blue"];
-    var RESET = "Reset Colorway"; // Pad_ResetSection_Format and Pad_Colorway, Strings.resx 2439 and 4154
+    var RESET = "Reset Colorway"; // Pad_ResetSection_Format and Pad_Colorway, Strings.resx 2440 and 4155
 
     function arr(v) { return Array.isArray(v) ? v : []; }
     function shown(el) { if (!el) return false; var r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0; }
@@ -170,7 +170,7 @@
             for (var spelling of ["Xbox360", "XBOX360"]) {
                 M.invoke(pad, "AppearancePicker_SelectionChanged", { family: spelling, id: painted.id });
                 await B.waitFor(function () { return store(pad).indexOf(spelling + "=" + painted.id) >= 0; }, 8000, "the store to name " + spelling);
-                var key = M3.colorwayKey("XBOX360", store(pad), pad.ProfileId);
+                var key = M3.colorwayKey("XBOX360", store(pad));
                 if (key !== painted.key) throw new Error("the 3D view draws " + key + " for " + store(pad));
                 await B.waitFor(function () { return picker.isConnected ? B.comboShows(picker) === painted.name : B.comboShows(document.querySelector(".pv-corner-tools .model-colorway select")) === painted.name; },
                     8000, "the 2D view's picker to name " + painted.name + " for " + spelling);

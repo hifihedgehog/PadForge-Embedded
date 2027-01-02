@@ -2128,13 +2128,15 @@
     // only text the person changed. The setter puts the text in its own
     // form or keeps the old value (PadViewModel.cs 5304-5331,
     // DeviceSlotConfig.cs 2196-2219), and the box's value shows again once
-    // the box has answered. o: { cls, label, tip }.
+    // the box has answered. o: { cls, label, tip, number: the text is a number
+    // or a color (shell/text-direction.js) }.
     function textEdit(src, obj, prop, o) {
         var input = keyboardRing(src, h("input", "text-box" + (o.cls ? " " + o.cls : "")));
         var put = textSelection(src, input);
         input.type = "text";
         input.spellcheck = false;
         input.autocomplete = "off";
+        if (o.number) input.setAttribute("data-number", "");
         if (o.tip) input.title = o.tip;
         if (o.label) input.setAttribute("aria-label", o.label);
         // answer: a text written from here waits for the box's answer.

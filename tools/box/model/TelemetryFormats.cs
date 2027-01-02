@@ -61,7 +61,7 @@ namespace PadForge.Views
         }
 
         /// <summary>Game Telemetry's custom formats button (ExtrasPage.xaml
-        /// 1575-1577), a page call.</summary>
+        /// 1578-1580), a page call.</summary>
         internal void GameTelemetryFormats() => GameTelemetryFormatsButton_Click(this, new RoutedEventArgs());
     }
 

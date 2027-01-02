@@ -59,7 +59,7 @@
     }
     function refresh(select) { if (global.BoxUI && global.BoxUI.refresh) global.BoxUI.refresh(select); }
 
-    // The three dots of the page's More buttons (PadPage.xaml 2573-2575),
+    // The three dots of the page's More buttons (PadPage.xaml 2597-2599),
     // which this menu's button has as well (ColorwayMenu.xaml).
     function dots() {
         var svg = document.createElementNS(SVG_NS, "svg"), path = document.createElementNS(SVG_NS, "path");

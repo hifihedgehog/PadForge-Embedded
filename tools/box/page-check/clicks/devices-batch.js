@@ -1,5 +1,5 @@
 // Drives the Devices page's card for several picked devices (BatchCard,
-// DevicesPage.xaml 3043-3240) on a board, with tools/linux-probe's three
+// DevicesPage.xaml 3044-3241) on a board, with tools/linux-probe's three
 // test devices plugged in: uinput-mouse.c's PadForge Test Mouse,
 // uinput-series.c's Xbox Series X Controller and uinput-joystick.c's
 // PadForge Test Joystick. The settings are copied first and put back after.

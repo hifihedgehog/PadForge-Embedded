@@ -19,12 +19,12 @@ public sealed partial class PageRoot
     partial void ConfigureChatCommands(GraphWriter gw)
     {
         _extrasPage ??= new ExtrasPage { DataContext = _main.Dashboard };
-        // Manage Chat Commands (ExtrasPage.xaml 1689-1692):
+        // Manage Chat Commands (ExtrasPage.xaml 1692-1695):
         // ManageChatCommands_Click (ExtrasPage.xaml.cs 216-220), which opens
         // the dialog as the Dashboard's ChatCommandsDialog. No arg.
         Add(gw, typeof(DashboardViewModel), "ManageChatCommands_Click", (_, _, _) => _extrasPage.ManageChatCommands());
         // The Devices page's Manage Chat Commands, the Twitch Chat row's tool
-        // (DevicesPage.xaml 2787-2789): ManageChatCommands_Click
+        // (DevicesPage.xaml 2788-2790): ManageChatCommands_Click
         // (DevicesPage.xaml.cs 1120-1124, lines.json
         // DevicesPage.ChatCommands.cs), which opens the same dialog, held as
         // the Dashboard's. No arg.

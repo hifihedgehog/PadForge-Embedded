@@ -19,7 +19,7 @@
             ["steam-controller-composite", "STEAMCONTROLLER", "steamcontroller"], ["steam-controller", "STEAMCONTROLLER", "steamcontroller"],
             ["steam-controller-2", "STEAMCONTROLLER2", "steamcontroller2"],
             ["sinput"], ["joypad-steam-input"], ["genesis-nso-usb"], ["n64-nso-usb"], ["snes-nso-usb"], ["joycon-l-usb"], ["joycon-r-usb"]]],
-        ["Nintendo", [["switch2-pro-controller-composite", "SWITCH2PRO", "switch2pro"]]],
+        ["Nintendo", [["switch2-pro-controller-composite", "SWITCH2PRO", "switch2pro"], ["switch-pro", "SWITCHPRO", "switchpro"]]],
         ["PlayStation", [["dualshock-3-full", "DS3", "ds3"], ["dualshock-3", "DS3", "ds3"]]],
         ["Xbox", [["xbox-one-s-full", "XBOXONE", "xboxseries"]]]];
     function list(v) { return Array.isArray(v) ? v : []; }

@@ -61,8 +61,8 @@ namespace PadForge.Views
             vm.SdlMappingDialog = dialog;
         }
 
-        // The card's Paste, Find and Guess (DevicesPage.xaml 2414, 2419 and
-        // 2423), each a page call.
+        // The card's Paste, Find and Guess (DevicesPage.xaml 2415, 2420 and
+        // 2424), each a page call.
         internal void SdlPaste() => SdlPaste_Click(this, new RoutedEventArgs());
         internal void SdlFind() => SdlFind_Click(this, new RoutedEventArgs());
         internal void SdlGuess() => SdlGuess_Click(this, new RoutedEventArgs());

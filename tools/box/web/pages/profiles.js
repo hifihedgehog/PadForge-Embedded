@@ -510,7 +510,7 @@
         if (!(page.settings && page.settings.Use2DControllerView === true) && models && models.supported()) {
             var folders = models.assetFolders(ctl.PresetId, type);
             if (type === "Xbox" || type === "PlayStation" || ((type === "Nintendo" || type === "Extended") && folders.dedicated)) {
-                var key = models.colorwayKey(folders.name3D, ctl.Finishes, ctl.PresetId);
+                var key = models.colorwayKey(folders.name3D, ctl.Finishes);
                 // The colorways' list, which names the bundle, is on its way.
                 if (key === null) return { kind: "wait", key: "" };
                 if (!noModel[key]) return { kind: "3d", key: key };

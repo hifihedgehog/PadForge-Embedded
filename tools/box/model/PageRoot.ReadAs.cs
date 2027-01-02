@@ -11,7 +11,7 @@ public sealed partial class PageRoot
 {
     partial void ConfigureReadAs(GraphWriter gw)
     {
-        // Each button (DevicesPage.xaml 2766-2780) shows while its flag of the
+        // Each button (DevicesPage.xaml 2767-2781) shows while its flag of the
         // selected row is true, and a collapsed button takes no click. Its
         // handler asks the view model (DevicesPage.xaml.cs 1048-1058), and
         // MainWindow's own lines make the change (MainWindow.xaml.cs 1024-1025

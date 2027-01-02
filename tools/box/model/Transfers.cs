@@ -94,7 +94,7 @@ public static class Transfers
 
     /// <summary>A save that stays on the box, armed for one call on the
     /// thread that applies it: the theme builder's, whose file PadForge
-    /// lists where it was written (ThemeBuilderDialog.xaml.cs 630-654).
+    /// lists where it was written (ThemeBuilderDialog.xaml.cs 631-655).
     /// Dispose disarms it.</summary>
     public sealed class SaveHere : IDisposable
     {

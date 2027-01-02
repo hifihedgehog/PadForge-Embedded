@@ -393,7 +393,7 @@ namespace System.Windows.Media.Imaging
         /// the canvas, its delay in hundredths of a second and its disposal.
         /// Skia reads a disposal of 0 and of 1 alike, and both read as 0
         /// here. A photo's carries how it stands in its file, when the file
-        /// says so (BoundedBitmap.cs 125). Any other frame carries no
+        /// says so (BoundedBitmap.cs 137). Any other frame carries no
         /// metadata.</summary>
         public override ImageMetadata Metadata => _metadata;
 

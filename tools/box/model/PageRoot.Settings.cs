@@ -27,7 +27,7 @@ public sealed partial class PageRoot
     partial void ConfigureSettings(GraphWriter gw)
     {
         _settingsPage ??= new SettingsPage { DataContext = _main.Settings };
-        // The gallery under the Theme row (SettingsPage.xaml 421), made once
+        // The gallery under the Theme row (SettingsPage.xaml 422), made once
         // and put on the Settings page (ThemeGallery.cs). The page reads its
         // Shown alone.
         if (_main.Settings.ThemeGallery == null)
@@ -84,7 +84,7 @@ public sealed partial class PageRoot
         // whose pick the page sets as Settings.ComputerKeyboard.Layout. No
         // arg.
         Add(gw, typeof(KeyboardLayoutPick), "ResetSetting_Click", (o, _, _) => ((KeyboardLayoutPick)o).Reset());
-        // New Theme (SettingsPage.xaml 407-409): NewTheme_Click
+        // New Theme (SettingsPage.xaml 408-410): NewTheme_Click
         // (SettingsPage.xaml.cs 297) opens the builder on the look in force
         // (ThemeGallery.xaml.cs 332), as Settings.ThemeBuilderDialog
         // (ThemeBuilder.cs). No arg.
@@ -119,7 +119,7 @@ public sealed partial class PageRoot
         // From a File... arg: { "token": text }, the picture file the page
         // posted, marked for an open dialog (PageServer.OpenHeader). The
         // dialog reads it whole within the call (ThemeBuilderDialog.xaml.cs
-        // 337), so it goes again when the call ends.
+        // 338), so it goes again when the call ends.
         Add(gw, typeof(ThemeBuilderDialog), "FromFile_Click", (o, a, _) => Picked(a, path => ((ThemeBuilderDialog)o).FromFile(path)));
         // No Picture, Match the Picture, From a Steam Game..., Enable
         // Community Configs, and Enter in the search box. No arg.
@@ -154,7 +154,7 @@ public sealed partial class PageRoot
         // not list it. A file that holds no theme gets PadForge's own
         // notice (349). arg: { "token": text }.
         Add(gw, typeof(SettingsViewModel), "AddTheme_Click", (_, a, _) => AddTheme(StringOf(a, "token")));
-        // Save a Copy... (SettingsPage.xaml 413-415): SaveThemeCopy_Click
+        // Save a Copy... (SettingsPage.xaml 414-416): SaveThemeCopy_Click
         // (SettingsPage.xaml.cs 301) runs the gallery's SaveCopy
         // (ThemeGallery.xaml.cs 370-395), whose save box is armed for this
         // call alone (Transfers.cs). When the copy was written, the page gets
@@ -175,7 +175,7 @@ public sealed partial class PageRoot
                 w.WriteString("url", PageServer.TransferPath + token);
             });
         });
-        // Battery Alerts' Test Notification (SettingsPage.xaml 1060-1073):
+        // Battery Alerts' Test Notification (SettingsPage.xaml 1061-1074):
         // TestBatteryNotify_Click (SettingsPage.xaml.cs 305-306) runs
         // InputService.TestBatteryNotification (InputService.cs 6229-6260),
         // which puts the low-battery notice for the first online device, at
@@ -183,7 +183,7 @@ public sealed partial class PageRoot
         // Vibrate the Controller is on. Its tray balloon shows nothing on the
         // box, whose window has no view (shims/BoundaryScreens.cs). No arg.
         Add(gw, typeof(SettingsViewModel), "TestBatteryNotify_Click", (_, _, _) => _core.Input?.TestBatteryNotification());
-        // The Controller Database row's Add Rows (SettingsPage.xaml 762-764),
+        // The Controller Database row's Add Rows (SettingsPage.xaml 763-765),
         // which opens the SDL mapping dialog in its Add Rows mode as
         // Settings.SdlMappingDialog (DownloadFrom.cs). The dialog starts with
         // the box's clipboard when its text passes the check
@@ -192,7 +192,7 @@ public sealed partial class PageRoot
         // (SetClipboardText, PageRoot.Clipboard.cs). Its buttons are the SDL
         // mapping dialog's calls (PageRoot.SdlMapping.cs). No arg.
         Add(gw, typeof(SettingsViewModel), "AddDatabaseRows_Click", (_, _, _) => _settingsPage.AddDatabaseRows());
-        // Download From's Change (SettingsPage.xaml 729-731), which opens the
+        // Download From's Change (SettingsPage.xaml 730-732), which opens the
         // Download From dialog as Settings.DownloadFromDialog
         // (DownloadFrom.cs). No arg.
         Add(gw, typeof(SettingsViewModel), "ChangeDatabaseAddress_Click", (_, _, _) => _settingsPage.ChangeDatabaseAddress());
@@ -205,8 +205,8 @@ public sealed partial class PageRoot
         // Its Cancel, Escape and its close button. No arg.
         Add(gw, typeof(DownloadFromDialog), "Cancel", (o, _, _) => ((DownloadFromDialog)o).Cancel());
         // The Diagnostics card's Start or Stop Recording, Save a Snapshot and
-        // Save the Last 60 Seconds (SettingsPage.xaml 1952-1961, 1965-1977
-        // and 2080-2097), by the page's own handlers (SettingsPage.xaml.cs
+        // Save the Last 60 Seconds (SettingsPage.xaml 1953-1962, 1966-1978
+        // and 2081-2098), by the page's own handlers (SettingsPage.xaml.cs
         // 314-329), which ask MainWindow's recorder lines
         // (MainWindow.ProblemRecording.cs 138-161). What they make opens in
         // Read Your Recording, the main view model's RecordingReview. No arg.

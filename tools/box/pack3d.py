@@ -5,18 +5,20 @@ Usage: python -I -B pack3d.py MODELS_DIR OUT_DIR
 
 MODELS_DIR is PadForge.App/3DModels from a git archive of PadForge, and
 PadForge.App/Models3D must sit beside it: the model classes are read from
-there. Ten models are packed, under two licenses.
+there. Eleven models are packed.
 
 The DualShock 3, DualShock 4, DualSense, DualSense Edge, Xbox Series and
 Switch 2 Pro come under CGTrader's Royalty Free license. The DualShock 4,
 DualSense and Xbox Series are packed again in each other colorway their
-classes list (OwnAppearances, ControllerModelBase.cs 753-760), 30 more bundles,
+classes list (OwnAppearances, ControllerModelBase.cs 740-747), 30 more bundles,
 so the page can draw the colorway a controller's page picks.
 
 The Xbox 360, the Steam Deck, the Steam Controller (2015) and the Steam
 Controller (2026) are under CC BY-NC-SA 4.0. PadForge's LICENSE credits the
-first two meshes to Handheld Companion (lines 60-69), and says that PadForge
-meshed the other two from the CAD files Valve published (lines 1612-1619).
+first two meshes to Handheld Companion (lines 62-70), and says that PadForge
+meshed the other two from the CAD files Valve published (lines 1695-1702).
+The first Switch Pro Controller's model is PadForge's own, built by
+tools/switch_pro_model.py there.
 
 Each bundle is built the way PadForge builds the model. Its constructor
 (Models3D/ControllerModel*.cs, and ControllerModelBase's for every model)
@@ -30,7 +32,7 @@ read here at pack time, so this file carries none of them. A class file
 whose code is not the one this pack was written for stops the pack (CLASSES),
 and so does a line that does not hold what the pack expects, with its number.
 OBJ files are read as HelixToolkit 2.27's ObjReader reads them, which is
-how PadForge reads them (ControllerModelBase.cs 1409-1410).
+how PadForge reads them (ControllerModelBase.cs 1404-1405).
 
 Each model is written to OUT_DIR/KEY-HASH.bin, HASH being the start of the
 SHA-256 of the bundle before it is deflated, and OUT_DIR/index.json maps
@@ -89,17 +91,18 @@ def f32(x):
 # not show a change inside one. When a file changed, the pack stops: compare
 # the port with the change, correct it, and write the new value here.
 CLASSES = {
-    "ControllerModelBase.cs": "ade1a62ae0066a49",
-    "ControllerModelDS3.cs": "5500c1ea850e2cd6",
-    "ControllerModelDS4.cs": "95e5ddb4a51a56e1",
-    "ControllerModelDualSense.cs": "f1a7a03a695bb264",
+    "ControllerModelBase.cs": "2e89924635609db5",
+    "ControllerModelDS3.cs": "eb2fa96c861e7631",
+    "ControllerModelDS4.cs": "dc0265a58b9364d2",
+    "ControllerModelDualSense.cs": "4896fa73b49628a2",
     "ControllerModelDualSenseEdge.cs": "cfc8f62a5ac75092",
-    "ControllerModelSteamController.cs": "fe8392148f5d28a1",
-    "ControllerModelSteamController2.cs": "03199a4fe88b5a5a",
+    "ControllerModelSteamController.cs": "2262d2fe21958b77",
+    "ControllerModelSteamController2.cs": "ee802a8842012b39",
     "ControllerModelSteamDeck.cs": "13cffda49a2059d7",
-    "ControllerModelSwitch2Pro.cs": "728654f9051af9f1",
-    "ControllerModelXbox360.cs": "51ebbfd2cfd66bde",
-    "ControllerModelXboxSeries.cs": "919b3f9a5d1864d1",
+    "ControllerModelSwitch2Pro.cs": "c94b3add95b54c3e",
+    "ControllerModelSwitchPro.cs": "24d366719b9da861",
+    "ControllerModelXbox360.cs": "15bb7cc008cdc777",
+    "ControllerModelXboxSeries.cs": "7f1ff52d8f967f09",
 }
 
 
@@ -1297,7 +1300,7 @@ class Model:
         self.insets = (b.after(446, "TouchpadXInsetFrac", "=>"), b.after(447, "TouchpadZTopInsetFrac", "=>"),
                        b.after(448, "TouchpadZBottomInsetFrac", "=>"))
 
-    # -- loading (ControllerModelBase.cs 849-856, 888-995, 1788-1853) --
+    # -- loading (ControllerModelBase.cs 834-841, 873-980, 1783-1848) --
 
     def try_load(self, filename):
         group = self.pk.load_from(self.resource, filename)
@@ -1324,7 +1327,7 @@ class Model:
         return self.try_textured(filename, opacity, resource) or Diffuse(Brush("solid", color=self.pk.fallback_gray))
 
     def gloss(self, material, intensity, power):
-        """AddGloss, ControllerModelBase.cs 865-877."""
+        """AddGloss, ControllerModelBase.cs 850-862."""
         if material is None:
             return None
         return MatGroup([material, Specular(Brush("solid", color=self.pk.white, opacity=intensity), power)])
@@ -1431,7 +1434,7 @@ class Model:
             self.scene.append(host)
 
     def draw_below(self, bumper):
-        """DrawBelowTheTriggers, ControllerModelXboxSeries.cs 203-209: a
+        """DrawBelowTheTriggers, ControllerModelXboxSeries.cs 198-204: a
         bumper in the scene once more, without its sheet and before
         everything else. Both groups hold the same geometries."""
         below = Group(bumper.name, bumper)
@@ -1773,35 +1776,35 @@ def check(src, n, must):
 
 
 # ---------------------------------------------------------------------------
-# ControllerModelBase's constructor and the ten models
+# ControllerModelBase's constructor and the eleven models
 # ---------------------------------------------------------------------------
 
 def base_constructor(m):
-    """ControllerModelBase.cs 503-571."""
+    """ControllerModelBase.cs 498-566."""
     b = m.pk.base
     r = Run(m, b)
-    r.lines(518, 524)
-    for test, body in ((528, 529), (530, 531)):
+    r.lines(513, 519)
+    for test, body in ((523, 524), (525, 526)):
         g = re.search(r"if \((\w+) != null\)", b.code(test))
         if not g:
             b.fail(test, "is not a null test")
         if r.resolve(g.group(1)) is not None:
             r.lines(body)
-    check(b, 534, "foreach (var (filename, padSetting) in ButtonFileMap)")
+    check(b, 529, "foreach (var (filename, padSetting) in ButtonFileMap)")
     for filename, pad in m.pk.button_files:
-        r.lines(536, filename=filename)
+        r.lines(531, filename=filename)
         if r.env["group"] is None:
             continue
-        r.lines(540, 541, padSetting=pad)
-        for test, body in ((543, 544), (545, 546)):
+        r.lines(535, 536, padSetting=pad)
+        for test, body in ((538, 539), (540, 541)):
             if pad == b.string(test, "if (padSetting =="):
                 r.lines(body)
-    r.lines(559, 562)
-    r.lines(566)
-    for name in b.names(567, 568, "foreach (var part in new[]"):
-        check(b, 569, "if (part != null)")
+    r.lines(554, 557)
+    r.lines(561)
+    for name in b.names(562, 563, "foreach (var part in new[]"):
+        check(b, 564, "if (part != null)")
         if r.resolve(name) is not None:
-            r.lines(570, part=r.resolve(name))
+            r.lines(565, part=r.resolve(name))
 
 
 def touch_parts_default(m):
@@ -1816,7 +1819,7 @@ def touch_parts_default(m):
 
 def appearance_for(pk, family, line):
     """The appearance Create gives a family when none is picked
-    (ControllerModelBase.cs 826-830)."""
+    (ControllerModelBase.cs 810-815)."""
     return pk.base.string(line, '"%s" => new ' % family, 1)
 
 
@@ -1828,7 +1831,7 @@ def validate(src, first, last, appearance):
 def xbox_series(pk, wired, appearance=None):
     s = pk.source("ControllerModelXboxSeries.cs")
     if appearance is None:
-        appearance = appearance_for(pk, "XboxSeries", 830)
+        appearance = appearance_for(pk, "XboxSeries", 815)
     check(s, 26, "AppearanceIds =")
     valid = validate(s, 28, 33, appearance)
     custom = appearance in s.strings(53, 54, "appearance is")
@@ -1842,41 +1845,41 @@ def xbox_series(pk, wired, appearance=None):
     r.lines(65, 73)
     r.lines(78, 80)
     r.lines(89, 90)
-    r.lines(93, 98)
-    r.lines(101, 103)
-    check(s, 106, "foreach (var (target, _) in ButtonMap)")
+    r.lines(93, 93)
+    r.lines(96, 98)
+    check(s, 101, "foreach (var (target, _) in ButtonMap)")
     for grp in each_button_group(m):
-        r.lines(111, 112, grp=grp)
-    check(s, 116, "foreach (Model3DGroup child in model3DGroup.Children)")
-    check(s, 118, "if (DefaultMaterials.ContainsKey(child)) continue;")
+        r.lines(106, 107, grp=grp)
+    check(s, 111, "foreach (Model3DGroup child in model3DGroup.Children)")
+    check(s, 113, "if (DefaultMaterials.ContainsKey(child)) continue;")
     for child in list(m.scene):
         if child not in m.defaults:
-            r.lines(119, 120, child=child)
-    check(s, 123, "if (HasCustomShell(appearance))")
+            r.lines(114, 115, child=child)
+    check(s, 118, "if (HasCustomShell(appearance))")
     if custom:
-        r.lines(127, 129)
-    r.lines(137, 139)
-    check(s, 140, "foreach (var child in MainBody.Children)")
-    g = re.search(r"geo\.BackMaterial = (\w+);", s.code(142))
+        r.lines(122, 124)
+    r.lines(132, 134)
+    check(s, 135, "foreach (var child in MainBody.Children)")
+    g = re.search(r"geo\.BackMaterial = (\w+);", s.code(137))
     if not g:
-        s.fail(142, "is not the back material")
+        s.fail(137, "is not the back material")
     for geo in m.f["MainBody"].children:
         geo.back = r.resolve(g.group(1))
-    r.lines(144)
-    r.lines(149, 152)
-    r.lines(157, 158)
-    for test in (159, 164):
+    r.lines(139)
+    r.lines(144, 147)
+    r.lines(152, 153)
+    for test in (154, 159):
         if r.has_list(test):
             r.lines(test + 2, test + 3)
-    check(s, 208, "model3DGroup.Children.Insert(0, below);")
-    if r.has_list(172):
-        r.lines(173)
-    r.lines(178, 181)
-    r.lines(186)
-    check(s, 187, "if (TransparentTrim != null)")
+    check(s, 203, "model3DGroup.Children.Insert(0, below);")
+    if r.has_list(167):
+        r.lines(168)
+    r.lines(173, 176)
+    r.lines(181)
+    check(s, 182, "if (TransparentTrim != null)")
     if m.f["TransparentTrim"] is not None:
-        r.lines(189, 191)
-    m.model_scale = s.after(213, "ModelScale", "=>")
+        r.lines(184, 186)
+    m.model_scale = s.after(208, "ModelScale", "=>")
     return m
 
 
@@ -1887,7 +1890,7 @@ def dualsense(pk, family_line=None, edge=False, appearance=None):
         appearance, family = e.strings(28, 28, ": base(")
     else:
         if appearance is None:
-            appearance = appearance_for(pk, "DualSense", 827)
+            appearance = appearance_for(pk, "DualSense", 811)
         check(s, 30, "AppearanceIds =")
         appearance = validate(s, 32, 34, appearance)
         family = s.string(51, ": this(Validate(appearance),")
@@ -1900,66 +1903,66 @@ def dualsense(pk, family_line=None, edge=False, appearance=None):
     r = Run(m, s)
     r.lines(59, 75)
     r.lines(80, 82)
-    r.lines(90, 97)
-    r.lines(100, 102)
-    r.lines(107)
-    r.lines(114, 115)
-    check(s, 124, "foreach (var (file, target) in new[]")
-    for file, target in s.tuples(126, 129):
-        r.lines(132, file=file)
-        check(s, 133, "if (extra == null) continue;")
+    r.lines(90, 92)
+    r.lines(95, 97)
+    r.lines(102)
+    r.lines(109, 110)
+    check(s, 119, "foreach (var (file, target) in new[]")
+    for file, target in s.tuples(121, 124):
+        r.lines(127, file=file)
+        check(s, 128, "if (extra == null) continue;")
         if r.env["extra"] is None:
             continue
-        r.lines(134, 135, target=target)
-    check(s, 139, "foreach (var (target, _) in ButtonMap)")
+        r.lines(129, 130, target=target)
+    check(s, 134, "foreach (var (target, _) in ButtonMap)")
     for grp in each_button_group(m):
-        r.lines(144, 145, grp=grp)
-    r.lines(152)
-    for name in s.names(153, 153, "foreach (var stickGroup in new[]"):
-        check(s, 155, "if (stickGroup is not Model3DGroup sg) continue;")
+        r.lines(139, 140, grp=grp)
+    r.lines(147)
+    for name in s.names(148, 148, "foreach (var stickGroup in new[]"):
+        check(s, 150, "if (stickGroup is not Model3DGroup sg) continue;")
         if r.resolve(name) is None:
             continue
-        r.lines(156, 157, sg=r.resolve(name))
-    r.lines(163)
-    for housing in s.strings(164, 164, "foreach (var housing in new[]"):
-        r.lines(166, housing=housing)
-        check(s, 167, "if (hg == null) continue;")
+        r.lines(151, 152, sg=r.resolve(name))
+    r.lines(158)
+    for housing in s.strings(159, 159, "foreach (var housing in new[]"):
+        r.lines(161, housing=housing)
+        check(s, 162, "if (hg == null) continue;")
         if r.env["hg"] is None:
             continue
-        r.lines(168, 170)
-    for fn in s.strings(175, 175, "foreach (var fnTarget in new[]"):
-        check(s, 177, "if (!ButtonMap.TryGetValue(fnTarget, out var fnList)) continue;")
+        r.lines(163, 165)
+    for fn in s.strings(170, 170, "foreach (var fnTarget in new[]"):
+        check(s, 172, "if (!ButtonMap.TryGetValue(fnTarget, out var fnList)) continue;")
         for grp in list(m.button_map.get(fn, [])):
-            r.lines(180, 181, grp=grp)
-    check(s, 188, "foreach (Model3DGroup child in model3DGroup.Children)")
-    check(s, 190, "if (DefaultMaterials.ContainsKey(child)) continue;")
-    g = re.search(r"Material mat = child == (\w+) \? (\w+) : (\w+);", s.code(191))
+            r.lines(175, 176, grp=grp)
+    check(s, 183, "foreach (Model3DGroup child in model3DGroup.Children)")
+    check(s, 185, "if (DefaultMaterials.ContainsKey(child)) continue;")
+    g = re.search(r"Material mat = child == (\w+) \? (\w+) : (\w+);", s.code(186))
     if not g:
-        s.fail(191, "is not the material choice the pack reads")
+        s.fail(186, "is not the material choice the pack reads")
     for child in list(m.scene):
         if child in m.defaults:
             continue
         mat = r.resolve(g.group(2)) if child is r.resolve(g.group(1)) else r.resolve(g.group(3))
-        r.lines(192, 193, child=child, mat=mat)
-    r.lines(196)
-    r.lines(202, 203)
-    r.lines(208, 209)
-    for test in (214, 216, 221, 223):
+        r.lines(187, 188, child=child, mat=mat)
+    r.lines(191)
+    r.lines(197, 198)
+    r.lines(203, 204)
+    for test in (209, 211, 216, 218):
         if r.has_list(test):
             r.lines(test + 1)
-    r.lines(229, 232)
+    r.lines(224, 227)
     g = re.search(r"Material transparentHighlight = HighlightMaterials\.ContainsKey\((\w+)\)",
-                  " ".join(s.code(k) for k in (241, 242)))
-    if not g or "? HighlightMaterials[%s] : " % g.group(1) not in s.code(242):
-        s.fail(241, "is not the clear plastic's highlight choice")
+                  " ".join(s.code(k) for k in (236, 237)))
+    if not g or "? HighlightMaterials[%s] : " % g.group(1) not in s.code(237):
+        s.fail(236, "is not the clear plastic's highlight choice")
     key = r.resolve(g.group(1))
-    other = re.search(r": (\w+);", s.code(242)).group(1)
+    other = re.search(r": (\w+);", s.code(237)).group(1)
     r.env["transparentHighlight"] = m.highlights[key] if key in m.highlights else r.resolve(other)
-    for name in s.names(243, 243, "foreach (var clear in new[]"):
-        r.lines(245, 248, clear=r.resolve(name))
-    m.model_scale = s.after(255, "ModelScale", "=>")
-    m.insets = (s.after(259, "TouchpadXInsetFrac", "=>"), s.after(260, "TouchpadZTopInsetFrac", "=>"),
-                s.after(261, "TouchpadZBottomInsetFrac", "=>"))
+    for name in s.names(238, 238, "foreach (var clear in new[]"):
+        r.lines(240, 243, clear=r.resolve(name))
+    m.model_scale = s.after(250, "ModelScale", "=>")
+    m.insets = (s.after(254, "TouchpadXInsetFrac", "=>"), s.after(255, "TouchpadZTopInsetFrac", "=>"),
+                s.after(256, "TouchpadZBottomInsetFrac", "=>"))
     if edge:
         Run(m, e).lines(*e.body(28))
     return m
@@ -1973,30 +1976,30 @@ def ds3(pk):
     r = Run(m, s)
     r.lines(28)
     r.lines(36, 38)
-    r.lines(46, 53)
-    check(s, 58, "foreach (var list in ButtonMap.Values)")
+    r.lines(46, 48)
+    check(s, 53, "foreach (var list in ButtonMap.Values)")
     for lst in list(m.button_map.values()):
         for group in list(lst):
-            r.lines(60, group=group)
-    check(s, 62, "if (child is Model3DGroup group && !DefaultMaterials.ContainsKey(group))")
+            r.lines(55, group=group)
+    check(s, 57, "if (child is Model3DGroup group && !DefaultMaterials.ContainsKey(group))")
     for child in list(m.scene):
         if child not in m.defaults:
-            r.lines(63, group=child)
-    r.lines(72, 74)
-    g = re.search(r"geo\.BackMaterial = (\w+);", s.code(77))
-    check(s, 75, "foreach (var child in MainBody.Children)")
+            r.lines(58, group=child)
+    r.lines(67, 69)
+    g = re.search(r"geo\.BackMaterial = (\w+);", s.code(72))
+    check(s, 70, "foreach (var child in MainBody.Children)")
     if not g:
-        s.fail(77, "is not the back material")
+        s.fail(72, "is not the back material")
     for geo in m.f["MainBody"].children:
         geo.back = r.resolve(g.group(1))
-    r.lines(85, s.body(26)[1])
-    m.model_scale = s.after(121, "ModelScale", "=>")
+    r.lines(80, s.body(26)[1])
+    m.model_scale = s.after(116, "ModelScale", "=>")
     return m
 
 
 def ds4(pk, appearance=None):
     s = pk.source("ControllerModelDS4.cs")
-    appearance = validate(s, 24, 24, appearance_for(pk, "DS4", 826) if appearance is None else appearance)
+    appearance = validate(s, 24, 24, appearance_for(pk, "DS4", 810) if appearance is None else appearance)
     m = Model(pk, s.string(40, ": base($").replace("{Validate(appearance)}", appearance))
     base_constructor(m)
     for k in s.fields(31, 37):
@@ -2005,76 +2008,97 @@ def ds4(pk, appearance=None):
     r = Run(m, s)
     r.lines(42, 43)
     r.lines(46, 48)
-    r.lines(58, 65)
-    r.lines(68, 75)
-    r.lines(84, 89)
-    check(s, 92, "foreach (var (target, _) in ButtonMap)")
+    r.lines(58, 61)
+    r.lines(63, 70)
+    r.lines(81, 86)
+    check(s, 89, "foreach (var (target, _) in ButtonMap)")
     for grp in each_button_group(m):
-        r.lines(97, 98, grp=grp)
-    check(s, 101, "foreach (Model3DGroup child in model3DGroup.Children)")
-    check(s, 103, "if (DefaultMaterials.ContainsKey(child)) continue;")
+        r.lines(94, 95, grp=grp)
+    check(s, 98, "foreach (Model3DGroup child in model3DGroup.Children)")
+    check(s, 100, "if (DefaultMaterials.ContainsKey(child)) continue;")
     for child in list(m.scene):
         if child not in m.defaults:
-            r.lines(104, 105, child=child)
-    r.lines(108)
-    check(s, 110, "foreach (var (file, padSetting) in new[]")
-    for file, pad in s.tuples(112, 115):
-        check(s, 118, 'ButtonMap.TryGetValue(padSetting, out var symList) && symList.Count > 0')
+            r.lines(101, 102, child=child)
+    r.lines(105)
+    check(s, 107, "foreach (var (file, padSetting) in new[]")
+    for file, pad in s.tuples(109, 110):
+        check(s, 113, 'ButtonMap.TryGetValue(padSetting, out var symList) && symList.Count > 0')
         lst = m.button_map.get(pad)
         if lst:
-            r.lines(119, file=file, symList=lst)
-    r.lines(122, 125)
-    for test in (128, 130):
+            r.lines(114, file=file, symList=lst)
+    r.lines(117, 118)
+    for test in (121, 123):
         if r.has_list(test):
             r.lines(test + 1)
-    r.lines(133)
-    check(s, 134, "if (DecalOverlay != null)")
+    r.lines(126)
+    check(s, 127, "if (DecalOverlay != null)")
     if m.f["DecalOverlay"] is not None:
-        r.lines(136, 138)
-    m.model_scale = s.after(144, "ModelScale", "=>")
+        r.lines(129, 131)
+    m.model_scale = s.after(137, "ModelScale", "=>")
     return m
 
 
-def switch2pro(pk, wired):
-    s = pk.source("ControllerModelSwitch2Pro.cs")
-    m = Model(pk, s.string(46, ": base("))
+def lit_led(r, n):
+    """Player 1's lamp, which takes the theme's AccentButtonBackground brush,
+    or a blue when the app has none. Its four lines begin on line n."""
+    s = r.s
+    check(s, n, "Brush accentBrush;")
+    key = s.string(n + 1, "Application.Current.Resources[")
+    fallback = r.expr(re.search(r"new SolidColorBrush\((.+)\); \}", s.code(n + 2)).group(1))
+    r.env["accentBrush"] = Brush("theme", key=key, color=fallback)
+    r.lines(n + 3)
+
+
+def switchpro(pk):
+    s = pk.source("ControllerModelSwitchPro.cs")
+    m = Model(pk, s.string(32, ": base("))
     base_constructor(m)
-    for k in s.fields(33, 38):
+    for k in s.fields(26, 30):
         m.f[k] = None
     m.touch_parts = touch_parts_default(m)
-    check(s, 233, "private static void SetMaterial(Model3DGroup group, Material material)")
-    check(s, 235, "group.Children[0] is GeometryModel3D geo")
-    r = Run(m, s, wired={"enableSwitch2Controls": wired}, helpers={"SetMaterial": m.set_first})
-    r.lines(55, 64)
-    # The lit LED takes the theme's AccentButtonBackground brush, or this
-    # blue when the app has none (67-70).
-    key = s.string(68, "Application.Current.Resources[")
-    fallback = r.expr(re.search(r"new SolidColorBrush\((.+)\); \}", s.code(69)).group(1))
-    r.env["accentBrush"] = Brush("theme", key=key, color=fallback)
-    r.lines(70)
-    r.lines(76, 78)
-    r.lines(85, 86)
-    r.lines(89, 94)
-    r.lines(100, 102)
-    r.lines(110, 118)
-    r.lines(123, 124)
-    r.lines(132, 142)
-    check(s, 147, "foreach (var (target, _) in ButtonMap)")
+    r = Run(m, s)
+    r.lines(34, 36)
+    lit_led(r, 39)
+    r.lines(48, 105)
+    check(s, 106, "foreach (var child in model3DGroup.Children)")
+    check(s, 107, "if (child is Model3DGroup group && !DefaultMaterials.ContainsKey(group))")
+    for child in list(m.scene):
+        if child not in m.defaults:
+            r.lines(108, group=child)
+    r.lines(110, s.body(32)[1])
+    m.model_scale = s.after(137, "ModelScale", "=>")
+    return m
+
+
+def switch2pro(pk):
+    s = pk.source("ControllerModelSwitch2Pro.cs")
+    m = Model(pk, s.string(39, ": base("))
+    base_constructor(m)
+    for k in s.fields(32, 37):
+        m.f[k] = None
+    m.touch_parts = touch_parts_default(m)
+    check(s, 215, "private static void SetMaterial(Model3DGroup group, Material material)")
+    check(s, 217, "group.Children[0] is GeometryModel3D geo")
+    r = Run(m, s, helpers={"SetMaterial": m.set_first})
+    r.lines(48, 57)
+    lit_led(r, 60)
+    r.lines(69, 126)
+    check(s, 131, "foreach (var (target, _) in ButtonMap)")
     for grp in each_button_group(m):
-        r.lines(152, 153, grp=grp)
-    check(s, 158, "foreach (Model3DGroup child in model3DGroup.Children)")
-    check(s, 160, "if (DefaultMaterials.ContainsKey(child)) continue;")
+        r.lines(136, 137, grp=grp)
+    check(s, 142, "foreach (Model3DGroup child in model3DGroup.Children)")
+    check(s, 144, "if (DefaultMaterials.ContainsKey(child)) continue;")
     for child in list(m.scene):
         if child in m.defaults:
             continue
-        for test, first, last in ((162, 164, 165), (169, 171, 172), (177, 179, 180), (186, 188, 189)):
+        for test, first, last in ((146, 148, 149), (153, 155, 156), (161, 163, 164), (170, 172, 173)):
             if any(child is g for g in r.is_child(test)):
                 r.lines(first, last, child=child)
                 break
         else:
-            r.lines(195, 196, child=child)
-    r.lines(199, s.body(46)[1])
-    m.model_scale = s.after(231, "ModelScale", "=>")
+            r.lines(179, 180, child=child)
+    r.lines(183, s.body(39)[1])
+    m.model_scale = s.after(213, "ModelScale", "=>")
     return m
 
 
@@ -2172,22 +2196,22 @@ def steam_controller(pk):
                 s.after(77, "TouchpadZBottomInsetFrac", "=>"))
     m.f["RightPadQuarters"] = quarters
     r = Run(m, s)
-    r.lines(271, 303)
-    check(s, 319, "foreach (var (file, target) in new[]")
-    for file, target in s.tuples(321, 324):
-        r.lines(327, file=file)
-        check(s, 328, "if (quarter == null) continue;")
+    r.lines(271, 298)
+    check(s, 314, "foreach (var (file, target) in new[]")
+    for file, target in s.tuples(316, 319):
+        r.lines(322, file=file)
+        check(s, 323, "if (quarter == null) continue;")
         if r.env["quarter"] is None:
             continue
-        r.lines(329, target=target)
-        check(s, 330, "RightPadQuarters.Add(quarter);")
+        r.lines(324, target=target)
+        check(s, 325, "RightPadQuarters.Add(quarter);")
         quarters.append(r.env["quarter"])
-        r.lines(331)
-    r.lines(334, 354)
-    check(s, 366, "BuildRightStickGhost();")
+        r.lines(326)
+    r.lines(329, 349)
+    check(s, 361, "BuildRightStickGhost();")
     ghost(m, s, r)
-    r.lines(376, 391)
-    m.model_scale = s.after(466, "ModelScale", "=>")
+    r.lines(371, 386)
+    m.model_scale = s.after(461, "ModelScale", "=>")
     return m
 
 
@@ -2261,16 +2285,16 @@ def steam_controller2(pk):
     base_constructor(m)
     for k in s.fields(45, 48):
         m.f[k] = None
-    names0 = s.names(236, 236, "TouchParts0 =>")
-    names1 = s.names(237, 237, "TouchParts1 =>")
+    names0 = s.names(231, 231, "TouchParts0 =>")
+    names1 = s.names(232, 232, "TouchParts1 =>")
 
     def touch_parts(k):
         return [m.f[x] for x in (names0 if k == 0 else names1)]
     m.touch_parts = touch_parts
     Run(m, s).lines(*s.body(50))
-    m.insets = (s.after(227, "TouchpadXInsetFrac", "=>"), s.after(228, "TouchpadZTopInsetFrac", "=>"),
-                s.after(229, "TouchpadZBottomInsetFrac", "=>"))
-    m.model_scale = s.after(246, "ModelScale", "=>")
+    m.insets = (s.after(222, "TouchpadXInsetFrac", "=>"), s.after(223, "TouchpadZTopInsetFrac", "=>"),
+                s.after(224, "TouchpadZBottomInsetFrac", "=>"))
+    m.model_scale = s.after(241, "ModelScale", "=>")
     return m
 
 
@@ -2287,7 +2311,7 @@ class Pack:
         self.base = self.source(BASE)
         b = self.base
         # Resource names as the build embeds the files (ControllerModelBase.cs
-        # 1816-1825): the folders joined by dots, meshes as .objbr and PNG
+        # 1811-1820): the folders joined by dots, meshes as .objbr and PNG
         # atlases as .pngbr.
         self.names, self.paths = [], {}
         for root, dirs, files in os.walk(models_dir):
@@ -2299,22 +2323,22 @@ class Pack:
                 res = "PadForge.App._3DModels." + stem + ext
                 self.names.append(res)
                 self.paths[res] = os.path.join(root, name)
-        check(b, 476, "ButtonFileMap = new()")
+        check(b, 471, "ButtonFileMap = new()")
         self.button_files = []
-        for n in range(478, 493):
+        for n in range(473, 488):
             pair = b.strings(n, n, '{ "')
             if len(pair) != 2:
                 b.fail(n, "is not a ButtonFileMap entry")
             self.button_files.append(tuple(pair))
-        check(b, 1771, "SharedGeometry =")
+        check(b, 1766, "SharedGeometry =")
         self.shared = {}
-        for n in range(1774, 1786):
+        for n in range(1769, 1781):
             pair = b.strings(n, n, "] = ")
             self.shared[pair[0].lower()] = pair[1]
-        self.texture_ext = [t.split("{stem}")[1] for t in b.strings(905, 905, "return new[] {")]
-        self.obj_ext = "." + b.string(1824, "string suffix = $").rsplit(".", 1)[1]
-        self.fallback_gray = hex_color(b.string(892, "ConvertFromString("))
-        check(b, 868, "new SolidColorBrush(Colors.White) { Opacity = intensity }")
+        self.texture_ext = [t.split("{stem}")[1] for t in b.strings(890, 890, "return new[] {")]
+        self.obj_ext = "." + b.string(1819, "string suffix = $").rsplit(".", 1)[1]
+        self.fallback_gray = hex_color(b.string(877, "ConvertFromString("))
+        check(b, 853, "new SolidColorBrush(Colors.White) { Opacity = intensity }")
         self.white = (255, 255, 255, 255)
         self.texture_cache = {}
         self.parsed = {}
@@ -2555,36 +2579,10 @@ def arrays_of(mesh, body):
             for k, (count, size, many) in MESH_ARRAYS.items() if k in mesh}
 
 
-def take_bare(header, blobs, bare, bare_body):
-    """Puts each mesh that a model wears without its extra controls and not
-    with them into its bundle, and names it in extra as [group, geometry,
-    mesh]: the first Switch Pro Controller's print on the Switch 2 Pro's
-    model."""
-    body = b"".join(blobs)
-    at, rows = len(body), []
-    for i, (g, h) in enumerate(zip(header["groups"], bare["groups"])):
-        if "of" in g:
-            continue
-        for k, (c, d) in enumerate(zip(g["children"], h["children"])):
-            other = bare["meshes"][d["mesh"]]
-            arrays = arrays_of(other, bare_body)
-            if arrays_of(header["meshes"][c["mesh"]], body) == arrays:
-                continue
-            mesh = dict(other)
-            for name, data in arrays.items():
-                mesh[name] = at
-                blobs.append(data)
-                at += len(data)
-            rows.append([i, k, len(header["meshes"])])
-            header["meshes"].append(mesh)
-    if rows:
-        header["extra"]["meshes"] = rows
-
-
 def without_extras(header):
     """The header as an unwired build would have it: the extras' buttons
     and clicks taken out (RegisterExtraButton, ControllerModelBase.cs
-    616-620)."""
+    611-615)."""
     h = json.loads(json.dumps(header))
     for name, g in h["extra"]["wired"]:
         for entry in h["buttonMap"]:
@@ -2593,8 +2591,6 @@ def without_extras(header):
         h["buttonMap"] = [e for e in h["buttonMap"] if e[1] or e[0] != name]
         h["clickMap"] = [e for e in h["clickMap"] if not (e[0] == g and e[1] == name)]
     h["extra"]["wired"] = []
-    for g, k, mesh in h["extra"].pop("meshes", []):
-        h["groups"][g]["children"][k]["mesh"] = mesh
     return h
 
 
@@ -2654,50 +2650,51 @@ def scramble(data, seed):
 
 # key: the builder. The keys are the folder names in lower case, as the box
 # names a model. Each model is built as Create builds it
-# (ControllerModelBase.cs 816-839), extras wired: the page drops them for a
-# preset that lacks them (HasExtraControls, 628-637).
+# (ControllerModelBase.cs 803-824), extras wired: the page drops them for a
+# preset that lacks them (HasExtraControls, 617-624).
 MODELS = {
     "ds3": lambda pk: ds3(pk),
     "ds4": lambda pk: ds4(pk),
     "dualsense": lambda pk: dualsense(pk),
     "dualsenseedge": lambda pk: dualsense(pk, edge=True),
     "xboxseries": lambda pk, wired=True: xbox_series(pk, wired),
-    "switch2pro": lambda pk, wired=True: switch2pro(pk, wired),
+    "switchpro": lambda pk: switchpro(pk),
+    "switch2pro": lambda pk: switch2pro(pk),
     "xbox360": lambda pk: xbox360(pk),
     "steamdeck": lambda pk: steam_deck(pk),
     "steamcontroller": lambda pk: steam_controller(pk),
     "steamcontroller2": lambda pk: steam_controller2(pk),
 }
-WIRED = ("xboxseries", "switch2pro")
+WIRED = ("xboxseries",)
 
 # The families whose model lists its finishes, as OwnAppearances names them
-# (ControllerModelBase.cs 753-760): its line for the family, the class file,
+# (ControllerModelBase.cs 740-747): its line for the family, the class file,
 # the lines of its AppearanceIds and AppearanceNames (the declaration's line,
 # then the first and last line of the values), the key the family's bundle
-# is packed under, Create's line for the family (816-839), and how a finish
+# is packed under, Create's line for the family (803-824), and how a finish
 # of it is built. Create builds the Edge one way, with no finish.
 COLORWAYS = [
-    ("XboxSeries", 755, "ControllerModelXboxSeries.cs", (26, 28, 33), (35, 37, 43), "xboxseries", 830,
+    ("XboxSeries", 742, "ControllerModelXboxSeries.cs", (26, 28, 33), (35, 37, 43), "xboxseries", 815,
      lambda pk, a: xbox_series(pk, True, a)),
-    ("DualSense", 756, "ControllerModelDualSense.cs", (30, 32, 34), (36, 38, 40), "dualsense", 827,
+    ("DualSense", 743, "ControllerModelDualSense.cs", (30, 32, 34), (36, 38, 40), "dualsense", 811,
      lambda pk, a: dualsense(pk, appearance=a)),
-    ("DS4", 757, "ControllerModelDS4.cs", (24, 24, 24), (25, 25, 25), "ds4", 826,
+    ("DS4", 744, "ControllerModelDS4.cs", (24, 24, 24), (25, 25, 25), "ds4", 810,
      lambda pk, a: ds4(pk, a)),
-    ("DualSenseEdge", 758, "ControllerModelDualSenseEdge.cs", (25, 25, 25), (26, 26, 26), "dualsenseedge", None,
+    ("DualSenseEdge", 745, "ControllerModelDualSenseEdge.cs", (25, 25, 25), (26, 26, 26), "dualsenseedge", None,
      None),
 ]
 
 
 def appearances(pk):
-    """OwnAppearances (ControllerModelBase.cs 753-760): each family's finishes
+    """OwnAppearances (ControllerModelBase.cs 740-747): each family's finishes
     by id and by name, the model class's own lists, and the key of the bundle
-    each is packed under. The finish Create picks when none is (816-839) is
+    each is packed under. The finish Create picks when none is (803-824) is
     the family's bundle. Every other one is packed under the family's key and
     its id in lower case, a dot between, as PadForge names the model it
     loads (XboxSeries.Robot)."""
     b = pk.base
-    check(b, 753, "OwnAppearances(string family) => family switch")
-    check(b, 759, "_ => (null, null),")
+    check(b, 740, "OwnAppearances(string family) => family switch")
+    check(b, 746, "_ => (null, null),")
     out = []
     for family, line, src, ids_at, names_at, key, create_line, build_one in COLORWAYS:
         check(b, line, '"%s" => (' % family)
@@ -2709,7 +2706,7 @@ def appearances(pk):
         if not ids or len(ids) != len(names):
             c.fail(ids_at[0], "lists %d ids and %d names" % (len(ids), len(names)))
         if create_line is None:
-            check(b, 828, '"%s" => new ControllerModel%s(shell),' % (family, family))
+            check(b, 812, '"%s" => new ControllerModel%s(shell),' % (family, family))
             if len(ids) != 1:
                 c.fail(ids_at[0], "lists more than one finish for a model Create builds one way")
             default = ids[0]
@@ -2738,6 +2735,7 @@ SHELL_BASES = [
     ("DS4", "ds4", "DS4/JetBlack", ("MainBody.obj", "MainBodyBack.obj")),
     ("DualSense", "dualsense", "DualSense/White", ("MainBody.obj",)),
     ("DualSenseEdge", "dualsenseedge", "DualSenseEdge/Edge", ("MainBody.obj",)),
+    ("SwitchPro", "switchpro", "SwitchPro", ("MainBody.obj",)),
     ("Switch2Pro", "switch2pro", "Switch2Pro", ("MainBody.obj",)),
     ("SteamController", "steamcontroller", "SteamController", ("MainBody.obj",)),
     ("SteamController2", "steamcontroller2", "SteamController2", ("MainBody.obj",)),
@@ -2777,12 +2775,16 @@ REGIONS = ["", "Shell", "Back", "Middle", "Buttons", "DPad", "Sticks", "Bumpers"
 # The icon on the guide button is the maker's sign on the DualShock 3 and the
 # 2026 Steam Controller. The left pad of the first Steam Controller carries
 # the directions. The three dots are a button on the 2026 Steam Controller
-# and a sign on the Steam Deck.
+# and a sign on the Steam Deck. The letters go by place, and Nintendo has A
+# on the right, B below, X on top and Y on the left.
+NINTENDO_LETTERS = [("B1-Symbol", "LetterB"), ("B2-Symbol", "LetterA"), ("B3-Symbol", "LetterY"), ("B4-Symbol", "LetterX")]
 PART_REGIONS_OF = {
     "DS3": [("SpecialIcon", "Mark")],
     "SteamController": [("DPad*", "Touchpad")],
     "SteamController2": [("SpecialIcon", "Mark"), ("ThreeDots", "Small")],
     "SteamDeck": [("ThreeDots", "Signs")],
+    "SwitchPro": NINTENDO_LETTERS,
+    "Switch2Pro": NINTENDO_LETTERS,
 }
 
 
@@ -2858,22 +2860,25 @@ def shell_family(header):
 def part_regions(pk, family):
     """The region of each part of a family that has a plain color, by the
     name of its file (s_partRegions and RegionOfPart, ControllerModelBase.cs
-    1165-1214). A star stands for any ending."""
+    1154-1209). A star stands for any ending."""
     b = pk.base
     row = r'\((?:"([\w*-]+)"|ShellAtlasMap\.(GlossyField)), ShellRegions\.(\w+)\)'
     table = []
-    check(b, 1169, "s_partRegions =")
-    for n in range(1171, 1194):
+    check(b, 1154, "s_partRegions =")
+    for n in range(1156, 1179):
         if re.sub(row, "", b.code(n)).strip(" ,"):
             b.fail(n, "is not a list of parts and regions")
         table += [(part or OWN_FIELDS[0], region) for part, _, region in re.findall(row, b.code(n))]
-    check(b, 1194, "};")
-    check(b, 1207, 'if (part == "ThreeDots") return ShellRegions.IndexOf(family == "SteamDeck" '
+    check(b, 1179, "};")
+    check(b, 1192, 'if (part == "ThreeDots") return ShellRegions.IndexOf(family == "SteamDeck" '
                    '? ShellRegions.Signs : ShellRegions.Small);')
-    check(b, 1208, 'if (part == "SpecialIcon" && (family == "SteamController2" || family == "DS3")) return '
+    check(b, 1193, 'if (part == "SpecialIcon" && (family == "SteamController2" || family == "DS3")) return '
                    'ShellRegions.IndexOf(ShellRegions.Mark);')
-    check(b, 1209, 'if (family == "SteamController" && part.StartsWith("DPad", StringComparison.Ordinal)) '
+    check(b, 1194, 'if (family == "SteamController" && part.StartsWith("DPad", StringComparison.Ordinal)) '
                    'return ShellRegions.IndexOf(ShellRegions.Touchpad);')
+    check(b, 1197, 'if (family is "SwitchPro" or "Switch2Pro")')
+    for n, (part, region) in enumerate(NINTENDO_LETTERS, 1200):
+        check(b, n, 'case "%s": return ShellRegions.IndexOf(ShellRegions.%s);' % (part, region))
     return [(name, REGIONS.index(region)) for name, region in PART_REGIONS_OF.get(family, []) + table]
 
 
@@ -3003,9 +3008,8 @@ def main():
             bare, bare_blobs = build(pk, key, wired=False)
             pk.parts[key] = parts
             bare_body = b"".join(bare_blobs)
-            take_bare(header, blobs, bare, bare_body)
             if as_compared(without_extras(header), b"".join(blobs)) != as_compared(bare, bare_body):
-                sys.exit("%s: the extras change more than their own buttons and clicks and a print" % key)
+                sys.exit("%s: the extras change more than their own buttons and clicks" % key)
         files[key] = write_bundle(key, header, blobs, out_dir)
     # Every other finish of the families that ship several, each built as
     # Create builds it with that finish.

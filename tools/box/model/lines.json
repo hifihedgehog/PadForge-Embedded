@@ -7,37 +7,37 @@
         "text": "        /// <summary>The overlays BuildCanvas puts on the drawing of a model's\n        /// folder.</summary>\n        internal static OverlayElement[] OverlaysOf(string modelName)\n        {\n            double _stickMaxTravel;"
       },
       {
-        "first": 301,
-        "last": 303
+        "first": 305,
+        "last": 307
       },
       {
         "text": ""
       },
       {
-        "first": 305,
-        "last": 367
+        "first": 309,
+        "last": 371
       },
       {
         "text": "            _ = (baseW, baseH, basePath, _stickMaxTravel);\n            return overlays;\n        }\n"
       },
       {
-        "first": 624,
-        "last": 633
+        "first": 628,
+        "last": 637
       }
     ],
     "check": {
-      "301": "int baseW, baseH;",
-      "302": "string basePath;",
-      "303": "OverlayElement[] overlays;",
-      "305": "switch (modelName)",
-      "306": "{",
-      "361": "break;",
-      "366": "break;",
-      "368": "string folder = modelName;",
-      "624": "/// <summary>The touchpad-click sprite each 2D asset folder ships, or",
-      "628": "internal static string TouchpadClickSprite(string folder) => folder switch",
-      "632": "_ => null,",
-      "633": "};"
+      "305": "int baseW, baseH;",
+      "306": "string basePath;",
+      "307": "OverlayElement[] overlays;",
+      "309": "switch (modelName)",
+      "310": "{",
+      "365": "break;",
+      "370": "break;",
+      "372": "string folder = modelName;",
+      "628": "/// <summary>The touchpad-click sprite each 2D asset folder ships, or",
+      "632": "internal static string TouchpadClickSprite(string folder) => folder switch",
+      "636": "_ => null,",
+      "637": "};"
     },
     "prefix": "using PadForge.Models2D;\n\nnamespace PadForge.Views\n{\n    public partial class ControllerModel2DView\n    {",
     "suffix": "    }\n}",
@@ -47,16 +47,15 @@
   {
     "name": "ControllerModelBase.HasExtraControls.cs",
     "source": "PadForge.App/Models3D/ControllerModelBase.cs",
-    "first": 622,
-    "last": 637,
+    "first": 617,
+    "last": 624,
     "check": {
       "19": "namespace PadForge.Models3D",
-      "628": "internal static bool HasExtraControls(string family, string profileId) => family switch",
-      "637": "};"
+      "622": "internal static bool HasExtraControls(string family, string profileId)"
     },
     "prefix": "namespace PadForge.Models3D\n{\n    public abstract partial class ControllerModelBase\n    {",
     "suffix": "    }\n}",
-    "sha": "bfc67eb7e57ddf9b"
+    "sha": "18a948362c0b895c"
   },
   {
     "name": "OnScreenKeyboardWindow.Glyphs.cs",
@@ -401,8 +400,8 @@
         "last": 22
       },
       {
-        "first": 1527,
-        "last": 1545
+        "first": 1530,
+        "last": 1548
       }
     ],
     "check": {
@@ -412,9 +411,9 @@
       "17": "using PadForge.ViewModels;",
       "19": "namespace PadForge.Views",
       "21": "public partial class PadPage : UserControl",
-      "1527": "/// <summary>Each group of a stacked section by its x:Name",
-      "1530": "TabOfGroupName = new Dictionary<string, int>(StringComparer.Ordinal)",
-      "1545": "        };"
+      "1530": "/// <summary>Each group of a stacked section by its x:Name",
+      "1533": "TabOfGroupName = new Dictionary<string, int>(StringComparer.Ordinal)",
+      "1548": "        };"
     },
     "prefix": "",
     "suffix": "    }\n}",
@@ -428,68 +427,68 @@
         "text": "            // 969-1016: the start of SyncTabVisibility, which sets the Sticks, Triggers and Flick Stick tabs by the slot's type and reads no device."
       },
       {
-        "first": 1031,
-        "last": 1264
+        "first": 1034,
+        "last": 1267
       },
       {
         "text": "            // 1242-1246: the Force Feedback tab and the Falcon card, set from these locals."
       },
       {
-        "first": 1270,
-        "last": 1272
+        "first": 1273,
+        "last": 1275
       },
       {
         "text": "            // 1250-1259: a row that only takes output hides the Sticks and Triggers tabs, and the route line's control is tested for null. Each route line's lines declare a route of their own, so each runs in a block that hands its route on.\n            string hapticsRoute;\n            {"
       },
       {
-        "first": 1283,
-        "last": 1285
+        "first": 1286,
+        "last": 1288
       },
       {
         "text": "                hapticsRoute = route;\n            }\n            // 1263-1308: the haptics route line shows its route (1263-1264), and the tabs, cards and lines SyncTabVisibility sets from these locals."
       },
       {
-        "first": 1326,
-        "last": 1329
+        "first": 1329,
+        "last": 1332
       },
       {
         "text": "            // The lightbar's picture, the peripheral panel and its card, which the page sets."
       },
       {
-        "first": 1339,
-        "last": 1343
+        "first": 1342,
+        "last": 1346
       },
       {
         "text": "            // 1314-1317: the Lighting Hold row and the Lighting Control line take the hold offered (ShowLightingHold and ShowLightingControlLine, 641-702), which the page applies, and the lighting route line's control is tested for null.\n            string lightingRoute;\n            {"
       },
       {
-        "first": 1348,
-        "last": 1357
+        "first": 1351,
+        "last": 1360
       },
       {
         "text": "                lightingRoute = route;\n            }\n            // 1328-1329: the lighting route line shows its route, which the page draws from the facts."
       },
       {
-        "first": 1361,
-        "last": 1362
+        "first": 1364,
+        "last": 1365
       },
       {
         "text": "            // 1333-1368: the tabs and cards SyncTabVisibility sets from these locals."
       },
       {
-        "first": 1399,
-        "last": 1402
+        "first": 1402,
+        "last": 1405
       },
       {
         "text": "            // 1373-1456: the cards SyncTabVisibility sets from these locals, and the lightbar preview (1442-1447)."
       },
       {
-        "first": 1487,
-        "last": 1495
+        "first": 1490,
+        "last": 1498
       },
       {
-        "first": 1499,
-        "last": 1500
+        "first": 1502,
+        "last": 1503
       },
       {
         "text": "            // 1471-1495: the header's sections and the selected tab follow the groups (1493-1494), which the page sets.\n            return SelectedDeviceCaps.Of(hasAdaptiveTriggers, flydigiModel, gripsPlayTriggers, hasLightbar, lightbarIsDs4,\n                hasIndicatorLeds, hasGuideLed, hasForceFeedback, hasGyro, hasGyroRate, hasMouse, hasIrPointer,\n                hasImpulseTriggers, hasS2Mag, simulatesGyro, hasRumble, hasTouchpad, hasWheel, hasGenericWheel,\n                hasAudio, hasPeripheralHaptics, hasPeripheralLighting, vendorLightingRow, outputOnlyRow, falconRow,\n                hapticsRoute,\n                offeredHold, lightingRoute, KeyColorsCard.Visibility == System.Windows.Visibility.Visible,\n                LedStripsCard.Visibility == System.Windows.Visibility.Visible,\n                GameColorHoldHost.Visibility == System.Windows.Visibility.Visible);"
@@ -501,65 +500,65 @@
       "14": "using PadForge.Common.Input;",
       "15": "using PadForge.Engine;",
       "17": "using PadForge.ViewModels;",
-      "981": "private void SyncTabVisibility()",
-      "1031": "bool hasAdaptiveTriggers = false;",
-      "1033": "var flydigiModel = PadForge.Engine.Flydigi.FlydigiApexModel.None;",
-      "1056": "bool hasMouse = false;",
-      "1062": "bool hasTouchpad = false;",
-      "1067": "PadForge.Engine.Data.UserDevice selectedRow = null;",
-      "1068": "PadForge.Common.Input.WheelCenteringFacts wheelFacts = default;",
-      "1086": "PadForge.Engine.Data.UserDevice falconRow = null;",
-      "1087": "int numTouchpads = 0;",
-      "1088": "if (DataContext is PadViewModel vmProfile",
-      "1100": "outputOnlyRow = InputDeviceType.IsOutputOnly(ud.CapType);",
-      "1151": "selectedRow = ud;",
-      "1224": "flydigiModel = PadForge.Common.Input.Flydigi.FlydigiApexService.ModelOf(ud);",
-      "1261": "break;",
-      "1264": "            }",
-      "1265": "TabForceFeedback.Visibility = hasForceFeedback ? Visibility.Visible : Visibility.Collapsed;",
-      "1267": "// A slot whose controller is gone rumbles and lights nothing,",
-      "1270": "var routeVm = DataContext as PadViewModel;",
-      "1272": "bool slotLive = routeSlot >= 0 && PadForge.Common.Input.Peripherals.PeripheralOutputs.SlotLive(routeSlot);",
-      "1273": "// Nothing on a row that only takes output reaches a stick or a",
-      "1281": "if (PeripheralHapticsRoute != null)",
-      "1283": "string route = hasPeripheralHaptics",
-      "1284": "PadForge.Common.Input.Peripherals.PeripheralRouteText.Haptics(peripheralRow, slotLive)",
-      "1285": ": null;",
-      "1286": "PeripheralHapticsRoute.Text = route ?? string.Empty;",
-      "1326": "if (GameColorHoldHost != null)",
-      "1339": "// The Lighting Hold row sits under the switch for a mouse or",
-      "1343": "int offeredHold = hasPeripheralLighting && !vendorLightingRow ? OfferedLightingHold(lightingRow) : 0;",
-      "1344": "ShowLightingHold(PeripheralClaimLevelRow, PeripheralClaimLevelPicker, PeripheralClaimLevelHostModeItem, offeredHold);",
-      "1346": "if (PeripheralLightingRoute != null)",
-      "1348": "// The hold this controller's claim carries, as the",
-      "1351": "int claimLevel = vendorLightingRow ? 0",
-      "1353": "string route = hasPeripheralLighting",
-      "1355": "slotLive && (vendorLightingRow || routeVm?.DeviceConfig?.PeripheralLightingEnabled == true),",
-      "1357": ": null;",
-      "1358": "PeripheralLightingRoute.Text = route ?? string.Empty;",
-      "1361": "SyncKeyColorsCard(hasPeripheralLighting ? lightingRow : null);",
-      "1362": "SyncLedStripsCard(hasPeripheralLighting ? lightingRow : null);",
-      "1363": "// The group's label holds in its tooltip what the group's",
-      "1391": "TabWheel.Visibility = (hasWheel || hasGenericWheel) ? Visibility.Visible : Visibility.Collapsed;",
-      "1398": "// that connects after its settings loaded has its modes from here.",
-      "1399": "_centeringRow = hasWheel || hasGenericWheel ? selectedRow : null;",
-      "1400": "if (selectedRow != null && DataContext is PadViewModel centeringVm)",
-      "1401": "centeringVm.SetCenteringWheel(wheelFacts);",
-      "1402": "SyncCenteringLiveTimer();",
-      "1403": "if (IndicatorLedsCard != null)",
-      "1472": "if (hasLightbar)",
-      "1475": "BuildLightbarPreview(lightbarIsDs4);",
-      "1487": "if (DataContext is PadViewModel vmTouch && hasTouchpad)",
-      "1489": "vmTouch.RecomputeTouchpadCountForActiveDevice(numTouchpads);",
-      "1490": "vmTouch.LoadTouchpadGestureSettingsForActiveDevice();",
-      "1492": "else if (DataContext is PadViewModel vmNoTouch)",
-      "1494": "vmNoTouch.RecomputeTouchpadCountForActiveDevice(0);",
-      "1495": "            }",
-      "1499": "if (DataContext is PadViewModel vmMouse && hasMouse)",
-      "1500": "vmMouse.LoadMouseGestureSettingsForActiveDevice();",
-      "1523": "SyncSectionVisibility();",
-      "1524": "EnsureSelectedTabAvailable();",
-      "1525": "        }"
+      "984": "private void SyncTabVisibility()",
+      "1034": "bool hasAdaptiveTriggers = false;",
+      "1036": "var flydigiModel = PadForge.Engine.Flydigi.FlydigiApexModel.None;",
+      "1059": "bool hasMouse = false;",
+      "1065": "bool hasTouchpad = false;",
+      "1070": "PadForge.Engine.Data.UserDevice selectedRow = null;",
+      "1071": "PadForge.Common.Input.WheelCenteringFacts wheelFacts = default;",
+      "1089": "PadForge.Engine.Data.UserDevice falconRow = null;",
+      "1090": "int numTouchpads = 0;",
+      "1091": "if (DataContext is PadViewModel vmProfile",
+      "1103": "outputOnlyRow = InputDeviceType.IsOutputOnly(ud.CapType);",
+      "1154": "selectedRow = ud;",
+      "1227": "flydigiModel = PadForge.Common.Input.Flydigi.FlydigiApexService.ModelOf(ud);",
+      "1264": "break;",
+      "1267": "            }",
+      "1268": "TabForceFeedback.Visibility = hasForceFeedback ? Visibility.Visible : Visibility.Collapsed;",
+      "1270": "// A slot whose controller is gone rumbles and lights nothing,",
+      "1273": "var routeVm = DataContext as PadViewModel;",
+      "1275": "bool slotLive = routeSlot >= 0 && PadForge.Common.Input.Peripherals.PeripheralOutputs.SlotLive(routeSlot);",
+      "1276": "// Nothing on a row that only takes output reaches a stick or a",
+      "1284": "if (PeripheralHapticsRoute != null)",
+      "1286": "string route = hasPeripheralHaptics",
+      "1287": "PadForge.Common.Input.Peripherals.PeripheralRouteText.Haptics(peripheralRow, slotLive)",
+      "1288": ": null;",
+      "1289": "PeripheralHapticsRoute.Text = route ?? string.Empty;",
+      "1329": "if (GameColorHoldHost != null)",
+      "1342": "// The Lighting Hold row sits under the switch for a mouse or",
+      "1346": "int offeredHold = hasPeripheralLighting && !vendorLightingRow ? OfferedLightingHold(lightingRow) : 0;",
+      "1347": "ShowLightingHold(PeripheralClaimLevelRow, PeripheralClaimLevelPicker, PeripheralClaimLevelHostModeItem, offeredHold);",
+      "1349": "if (PeripheralLightingRoute != null)",
+      "1351": "// The hold this controller's claim carries, as the",
+      "1354": "int claimLevel = vendorLightingRow ? 0",
+      "1356": "string route = hasPeripheralLighting",
+      "1358": "slotLive && (vendorLightingRow || routeVm?.DeviceConfig?.PeripheralLightingEnabled == true),",
+      "1360": ": null;",
+      "1361": "PeripheralLightingRoute.Text = route ?? string.Empty;",
+      "1364": "SyncKeyColorsCard(hasPeripheralLighting ? lightingRow : null);",
+      "1365": "SyncLedStripsCard(hasPeripheralLighting ? lightingRow : null);",
+      "1366": "// The group's label holds in its tooltip what the group's",
+      "1394": "TabWheel.Visibility = (hasWheel || hasGenericWheel) ? Visibility.Visible : Visibility.Collapsed;",
+      "1401": "// that connects after its settings loaded has its modes from here.",
+      "1402": "_centeringRow = hasWheel || hasGenericWheel ? selectedRow : null;",
+      "1403": "if (selectedRow != null && DataContext is PadViewModel centeringVm)",
+      "1404": "centeringVm.SetCenteringWheel(wheelFacts);",
+      "1405": "SyncCenteringLiveTimer();",
+      "1406": "if (IndicatorLedsCard != null)",
+      "1475": "if (hasLightbar)",
+      "1478": "BuildLightbarPreview(lightbarIsDs4);",
+      "1490": "if (DataContext is PadViewModel vmTouch && hasTouchpad)",
+      "1492": "vmTouch.RecomputeTouchpadCountForActiveDevice(numTouchpads);",
+      "1493": "vmTouch.LoadTouchpadGestureSettingsForActiveDevice();",
+      "1495": "else if (DataContext is PadViewModel vmNoTouch)",
+      "1497": "vmNoTouch.RecomputeTouchpadCountForActiveDevice(0);",
+      "1498": "            }",
+      "1502": "if (DataContext is PadViewModel vmMouse && hasMouse)",
+      "1503": "vmMouse.LoadMouseGestureSettingsForActiveDevice();",
+      "1526": "SyncSectionVisibility();",
+      "1527": "EnsureSelectedTabAvailable();",
+      "1528": "        }"
     },
     "prefix": "using System;\nusing System.Windows;\nusing PadForge.Common.Input;\nusing PadForge.Engine;\nusing PadForge.ViewModels;\nnamespace PadForge.Views\n{\n    public partial class PadPage\n    {\n        /// <summary>The device facts of SyncTabVisibility (969-1495) as a\n        /// SelectedDeviceCaps record. On the way it makes the method's\n        /// writes to the pad: the wheel's row and centering facts and the\n        /// start of its live view (1369-1372), the touchpad count and\n        /// gesture settings (1457-1465) and the mouse gesture settings\n        /// (1469-1470), and the LED Strips card's attach (1332).</summary>\n        internal SelectedDeviceCaps SelectedDeviceCapsOf()\n        {",
     "suffix": "        }\n    }\n}",
@@ -574,99 +573,99 @@
         "text": "        /// <summary>The subscriptions PadPage_Loaded makes (542-584) to the\n        /// events that change the device facts.</summary>\n        internal void SubscribeDeviceFactEvents()\n        {\n            // 544-563: the page's other steps on load. ApplyViewMode (545) works the facts out, as WireSelectedDeviceCaps does on the box."
       },
       {
-        "first": 576,
-        "last": 595
+        "first": 579,
+        "last": 598
       },
       {
         "text": "        }"
       },
       {
-        "first": 613,
-        "last": 651
+        "first": 616,
+        "last": 654
       },
       {
-        "first": 2440,
-        "last": 2444
+        "first": 2477,
+        "last": 2481
       },
       {
-        "first": 5134,
-        "last": 5141
+        "first": 5171,
+        "last": 5178
       },
       {
         "text": ""
       },
       {
-        "first": 5176,
-        "last": 5188
+        "first": 5213,
+        "last": 5225
       },
       {
         "text": "            // 5037-5041: the hex boxes' comment."
       },
       {
-        "first": 5194,
-        "last": 5195
+        "first": 5231,
+        "last": 5232
       },
       {
         "text": "                // 5044-5089: the hex boxes, the preview and the audio colors' boxes, which the page draws itself."
       },
       {
-        "first": 5242,
-        "last": 5248
+        "first": 5279,
+        "last": 5285
       },
       {
         "text": "                // 5097-5101: the palette's items, which need no case."
       },
       {
-        "first": 5254,
-        "last": 5255
+        "first": 5291,
+        "last": 5292
       }
     ],
     "check": {
       "1": "using System;",
       "21": "public partial class PadPage : UserControl",
-      "554": "private void PadPage_Loaded(object sender, RoutedEventArgs e)",
-      "557": "ApplyViewMode();",
-      "575": "SyncCenteringLiveTimer();",
-      "576": "// Peripheral outputs (#494): a mouse found to have haptics gains",
-      "579": "PadForge.Common.Input.Peripherals.PeripheralOutputs.LinksChanged -= OnPeripheralOutputsChanged;",
-      "588": "PadForge.Engine.SdlDeviceWrapper.RumbleFoundAfterOpen += OnRumbleFoundAfterOpen;",
-      "591": "PadForge.Common.Input.Flydigi.FlydigiApexService.Changed += OnPeripheralOutputsChanged;",
-      "595": "PadForge.Common.Input.Peripherals.PeripheralLightMaps.Changed += OnPeripheralOutputsChanged;",
-      "598": "private void PadPage_Unloaded(object sender, RoutedEventArgs e)",
-      "610": "PadForge.Engine.SdlDeviceWrapper.RumbleFoundAfterOpen -= OnRumbleFoundAfterOpen;",
-      "613": "/// <summary>Raised on the poll thread when SDL reports a rumble",
-      "616": "private void OnRumbleFoundAfterOpen(PadForge.Engine.SdlDeviceWrapper wrapper)",
-      "624": "private int _peripheralSyncQueued;",
-      "625": "private void OnPeripheralOutputsChanged()",
-      "631": "SyncTabVisibility();",
-      "632": "}));",
-      "633": "        }",
-      "635": "/// <summary>The lighting holds a mouse or keyboard offers above",
-      "645": "internal static int OfferedLightingHold(PadForge.Engine.Data.UserDevice ud)",
-      "651": "        }",
-      "653": "/// <summary>Shows the Lighting Hold row for a device that offers a",
-      "2440": "/// <summary>The lines this page composes from the string table and",
-      "2444": "private void RewordComposedLines() => SyncTabVisibility();",
-      "2446": "/// <summary>A section's name as its header button says it, for",
-      "5134": "/// <summary>Refreshes the groups' visibility when the slot's",
-      "5137": "private void OnMappedDevicesChanged(object sender,",
-      "5140": "SyncTabVisibility();",
-      "5141": "        }",
-      "5176": "private void OnDeviceConfigChanged(object sender, PropertyChangedEventArgs e)",
-      "5184": "if (!Dispatcher.CheckAccess())",
-      "5186": "Dispatcher.BeginInvoke(new Action(() => OnDeviceConfigChanged(sender, e)));",
-      "5188": "            }",
-      "5194": "switch (e.PropertyName)",
-      "5195": "            {",
-      "5241": "break;",
-      "5242": "// The route line follows the switch even where no claim",
-      "5245": "case nameof(ViewModels.DeviceSlotConfig.PeripheralLightingEnabled):",
-      "5246": "case nameof(ViewModels.DeviceSlotConfig.PeripheralClaimLevel):",
-      "5247": "SyncTabVisibility();",
-      "5248": "break;",
-      "5249": "// Palette items (LightbarPaletteEntry) carry their own",
-      "5254": "            }",
-      "5255": "        }"
+      "557": "private void PadPage_Loaded(object sender, RoutedEventArgs e)",
+      "560": "ApplyViewMode();",
+      "578": "SyncCenteringLiveTimer();",
+      "579": "// Peripheral outputs (#494): a mouse found to have haptics gains",
+      "582": "PadForge.Common.Input.Peripherals.PeripheralOutputs.LinksChanged -= OnPeripheralOutputsChanged;",
+      "591": "PadForge.Engine.SdlDeviceWrapper.RumbleFoundAfterOpen += OnRumbleFoundAfterOpen;",
+      "594": "PadForge.Common.Input.Flydigi.FlydigiApexService.Changed += OnPeripheralOutputsChanged;",
+      "598": "PadForge.Common.Input.Peripherals.PeripheralLightMaps.Changed += OnPeripheralOutputsChanged;",
+      "601": "private void PadPage_Unloaded(object sender, RoutedEventArgs e)",
+      "613": "PadForge.Engine.SdlDeviceWrapper.RumbleFoundAfterOpen -= OnRumbleFoundAfterOpen;",
+      "616": "/// <summary>Raised on the poll thread when SDL reports a rumble",
+      "619": "private void OnRumbleFoundAfterOpen(PadForge.Engine.SdlDeviceWrapper wrapper)",
+      "627": "private int _peripheralSyncQueued;",
+      "628": "private void OnPeripheralOutputsChanged()",
+      "634": "SyncTabVisibility();",
+      "635": "}));",
+      "636": "        }",
+      "638": "/// <summary>The lighting holds a mouse or keyboard offers above",
+      "648": "internal static int OfferedLightingHold(PadForge.Engine.Data.UserDevice ud)",
+      "654": "        }",
+      "656": "/// <summary>Shows the Lighting Hold row for a device that offers a",
+      "2477": "/// <summary>The lines this page composes from the string table and",
+      "2481": "private void RewordComposedLines() => SyncTabVisibility();",
+      "2483": "/// <summary>A section's name as its header button says it, for",
+      "5171": "/// <summary>Refreshes the groups' visibility when the slot's",
+      "5174": "private void OnMappedDevicesChanged(object sender,",
+      "5177": "SyncTabVisibility();",
+      "5178": "        }",
+      "5213": "private void OnDeviceConfigChanged(object sender, PropertyChangedEventArgs e)",
+      "5221": "if (!Dispatcher.CheckAccess())",
+      "5223": "Dispatcher.BeginInvoke(new Action(() => OnDeviceConfigChanged(sender, e)));",
+      "5225": "            }",
+      "5231": "switch (e.PropertyName)",
+      "5232": "            {",
+      "5278": "break;",
+      "5279": "// The route line follows the switch even where no claim",
+      "5282": "case nameof(ViewModels.DeviceSlotConfig.PeripheralLightingEnabled):",
+      "5283": "case nameof(ViewModels.DeviceSlotConfig.PeripheralClaimLevel):",
+      "5284": "SyncTabVisibility();",
+      "5285": "break;",
+      "5286": "// Palette items (LightbarPaletteEntry) carry their own",
+      "5291": "            }",
+      "5292": "        }"
     },
     "prefix": "using System;\nusing System.ComponentModel;\nnamespace PadForge.Views\n{\n    public partial class PadPage\n    {",
     "suffix": "    }\n}",
@@ -678,32 +677,32 @@
     "source": "PadForge.App/Views/PadPage.xaml.cs",
     "parts": [
       {
-        "first": 2763,
-        "last": 2777
+        "first": 2800,
+        "last": 2814
       },
       {
         "text": "            // IsLoaded (2728) is the box page's own: true while the box's window shows this page's pad (model/CenteringLive.cs)."
       },
       {
-        "first": 2778,
-        "last": 2817
+        "first": 2815,
+        "last": 2854
       }
     ],
     "check": {
-      "2760": "//  Centering card (#588)",
-      "2763": "/// <summary>The selected device's row while it is a wheel with a",
-      "2765": "private PadForge.Engine.Data.UserDevice _centeringRow;",
-      "2773": "private System.Windows.Threading.DispatcherTimer _centeringLiveTimer;",
-      "2775": "private void SyncCenteringLiveTimer()",
-      "2777": "var vm = _currentPadVm;",
-      "2778": "bool wanted = IsLoaded && vm != null && _centeringRow != null",
-      "2780": "&& vm.IsTabShown(PadViewModel.WheelTabIndex);",
-      "2787": "vm?.UpdateCenteringLive(default);",
-      "2799": "if (PadForge.Common.AmbientMotionProbe.Instance.IsWindowMinimized) return;",
-      "2807": "private void UpdateCenteringLive()",
-      "2816": "vm.UpdateCenteringLive(row.Centering.Live(PadForge.Engine.Steering.WheelCenteringRuntime.NowMs()));",
-      "2817": "        }",
-      "2819": "/// <summary>Opens the Release Test on the selected wheel. Apply keeps"
+      "2797": "//  Centering card (#588)",
+      "2800": "/// <summary>The selected device's row while it is a wheel with a",
+      "2802": "private PadForge.Engine.Data.UserDevice _centeringRow;",
+      "2810": "private System.Windows.Threading.DispatcherTimer _centeringLiveTimer;",
+      "2812": "private void SyncCenteringLiveTimer()",
+      "2814": "var vm = _currentPadVm;",
+      "2815": "bool wanted = IsLoaded && vm != null && _centeringRow != null",
+      "2817": "&& vm.IsTabShown(PadViewModel.WheelTabIndex);",
+      "2824": "vm?.UpdateCenteringLive(default);",
+      "2836": "if (PadForge.Common.AmbientMotionProbe.Instance.IsWindowMinimized) return;",
+      "2844": "private void UpdateCenteringLive()",
+      "2853": "vm.UpdateCenteringLive(row.Centering.Live(PadForge.Engine.Steering.WheelCenteringRuntime.NowMs()));",
+      "2854": "        }",
+      "2856": "/// <summary>Opens the Release Test on the selected wheel. Apply keeps"
     },
     "prefix": "using System;\nusing PadForge.ViewModels;\nnamespace PadForge.Views\n{\n    public partial class PadPage\n    {\n        // 2709-2712: the section's heading. The Release Test (2769-2781) opens a window, which the box does not.",
     "suffix": "    }\n}",
@@ -714,38 +713,38 @@
     "source": "PadForge.App/Views/PadPage.xaml.cs",
     "parts": [
       {
-        "first": 2837,
-        "last": 2897
+        "first": 2874,
+        "last": 2934
       },
       {
         "text": "                // Fail-closed marker: the configured endpoint is gone. The\n                // selection is preserved, nothing renders until it returns. A box\n                // without a display and an adapter has no output at all, so with\n                // System Default picked nothing is gone, and the line says so.\n                BassShakerStatusText.Text = vm.RumbleAudioEndpointId.Length > 0 ? Strings.Instance.Pad_RumbleAudio_Status_Missing : Strings.Get(\"Box_NoSoundOutput\");"
       },
       {
-        "first": 2901,
-        "last": 2909
+        "first": 2938,
+        "last": 2946
       }
     ],
     "check": {
-      "2834": "//  Bass Shakers meters (#236)",
-      "2837": "/// <summary>Drives the four voice-activity meters and the endpoint",
-      "2842": "private System.Windows.Threading.DispatcherTimer _bassShakerMeterTimer;",
-      "2844": "private void SyncBassShakerMeterTimer()",
-      "2846": "bool wanted = IsLoaded && _currentPadVm != null",
-      "2848": "&& _currentPadVm.IsTabShown(PadViewModel.BassShakersTabIndex);",
-      "2858": "Interval = TimeSpan.FromMilliseconds(100),",
-      "2863": "if (PadForge.Common.AmbientMotionProbe.Instance.IsWindowMinimized) return;",
-      "2872": "private void UpdateBassShakerMeters()",
-      "2884": "long pack = PadForge.Common.Input.RumbleAudioService.ReadPack(vm.PadIndex);",
-      "2887": "voices[i].MeterLevel = PadForge.Engine.Common.LfeOutputState.Voice(pack, i) / 655.35;",
-      "2889": "if (BassShakerStatusText == null) return;",
-      "2890": "string status = PadForge.Common.Input.RumbleAudioService.GetSlotStatus(vm.PadIndex);",
-      "2893": "BassShakerStatusText.Text = Strings.Instance.Pad_RumbleAudio_Status_Inactive;",
-      "2898": "// Fail-closed marker: the configured endpoint is gone. The",
-      "2900": "BassShakerStatusText.Text = Strings.Instance.Pad_RumbleAudio_Status_Missing;",
-      "2901": "BassShakerStatusText.SetResourceReference(TextBlock.ForegroundProperty, \"SystemFillColorCautionBrush\");",
-      "2907": "BassShakerStatusText.SetResourceReference(TextBlock.ForegroundProperty, \"TextFillColorSecondaryBrush\");",
-      "2909": "        }",
-      "2911": "/// <summary>Show Dreamcast Screen (#469): a picture from a file joins"
+      "2871": "//  Bass Shakers meters (#236)",
+      "2874": "/// <summary>Drives the four voice-activity meters and the endpoint",
+      "2879": "private System.Windows.Threading.DispatcherTimer _bassShakerMeterTimer;",
+      "2881": "private void SyncBassShakerMeterTimer()",
+      "2883": "bool wanted = IsLoaded && _currentPadVm != null",
+      "2885": "&& _currentPadVm.IsTabShown(PadViewModel.BassShakersTabIndex);",
+      "2895": "Interval = TimeSpan.FromMilliseconds(100),",
+      "2900": "if (PadForge.Common.AmbientMotionProbe.Instance.IsWindowMinimized) return;",
+      "2909": "private void UpdateBassShakerMeters()",
+      "2921": "long pack = PadForge.Common.Input.RumbleAudioService.ReadPack(vm.PadIndex);",
+      "2924": "voices[i].MeterLevel = PadForge.Engine.Common.LfeOutputState.Voice(pack, i) / 655.35;",
+      "2926": "if (BassShakerStatusText == null) return;",
+      "2927": "string status = PadForge.Common.Input.RumbleAudioService.GetSlotStatus(vm.PadIndex);",
+      "2930": "BassShakerStatusText.Text = Strings.Instance.Pad_RumbleAudio_Status_Inactive;",
+      "2935": "// Fail-closed marker: the configured endpoint is gone. The",
+      "2937": "BassShakerStatusText.Text = Strings.Instance.Pad_RumbleAudio_Status_Missing;",
+      "2938": "BassShakerStatusText.SetResourceReference(TextBlock.ForegroundProperty, \"SystemFillColorCautionBrush\");",
+      "2944": "BassShakerStatusText.SetResourceReference(TextBlock.ForegroundProperty, \"TextFillColorSecondaryBrush\");",
+      "2946": "        }",
+      "2948": "/// <summary>Show Dreamcast Screen (#469): a picture from a file joins"
     },
     "prefix": "using System;\nusing System.Windows.Controls;\nusing PadForge.Resources.Strings;\nusing PadForge.ViewModels;\nnamespace PadForge.Views\n{\n    public partial class PadPage\n    {\n        // 2783-2786: the section's heading.",
     "suffix": "    }\n}",
@@ -757,23 +756,23 @@
     "source": "PadForge.App/Views/PadPage.xaml.cs",
     "parts": [
       {
-        "first": 5581,
-        "last": 5609
+        "first": 5618,
+        "last": 5646
       },
       {
         "text": "            return $\"{pc.R:X2}{pc.G:X2}{pc.B:X2}\";"
       }
     ],
     "check": {
-      "5579": "case ViewModels.LightbarMode.PlayerNumber:",
-      "5592": "Guid selGuid = vm.SelectedMappedDevice?.InstanceGuid ?? Guid.Empty;",
-      "5593": "int player = SettingsManager.SlotOrders.GetIdentityPlayerNumber(selGuid);",
-      "5595": "player = SettingsManager.SlotOrders.GetGlobalSlotNumber(vm.PadIndex);",
-      "5601": "player = vm.PadIndex + 1;",
-      "5602": "var (pr, pg, pb) = PlayerIdentityDefaults.ColorFor(player);",
-      "5603": "int peak = Math.Max(pr, Math.Max(pg, pb));",
-      "5609": ": Color.FromRgb(0x58, 0xB6, 0xE4);",
-      "5610": "fill = new SolidColorBrush(pc);"
+      "5616": "case ViewModels.LightbarMode.PlayerNumber:",
+      "5629": "Guid selGuid = vm.SelectedMappedDevice?.InstanceGuid ?? Guid.Empty;",
+      "5630": "int player = SettingsManager.SlotOrders.GetIdentityPlayerNumber(selGuid);",
+      "5632": "player = SettingsManager.SlotOrders.GetGlobalSlotNumber(vm.PadIndex);",
+      "5638": "player = vm.PadIndex + 1;",
+      "5639": "var (pr, pg, pb) = PlayerIdentityDefaults.ColorFor(player);",
+      "5640": "int peak = Math.Max(pr, Math.Max(pg, pb));",
+      "5646": ": Color.FromRgb(0x58, 0xB6, 0xE4);",
+      "5647": "fill = new SolidColorBrush(pc);"
     },
     "prefix": "using System;\nusing System.Windows.Media;\nusing PadForge.Common;\nusing PadForge.Common.Input;\nusing PadForge.ViewModels;\nnamespace PadForge.Views\n{\n    public partial class PadPage\n    {\n        /// <summary>The color SyncLightbarPreview gives the lit lightbar in\n        /// Player Number, as RRGGBB.</summary>\n        internal static string LightbarPlayerColorOf(PadViewModel vm)\n        {",
     "suffix": "        }\n    }\n}",
@@ -784,22 +783,22 @@
     "source": "PadForge.App/Views/PadPage.xaml.cs",
     "parts": [
       {
-        "first": 5815,
-        "last": 5835
+        "first": 5852,
+        "last": 5872
       }
     ],
     "check": {
-      "5815": "/// <summary>",
-      "5816": "/// The LED Strips card (#557): shown for a lit device with strips only",
-      "5821": "private void SyncLedStripsCard(PadForge.Engine.Data.UserDevice row)",
-      "5823": "if (LedStripsCard == null || DataContext is not PadViewModel vm) return;",
-      "5825": "PadForge.Common.Input.Peripherals.PeripheralLightMaps.WithStrips(",
-      "5826": "PadForge.Common.Input.Peripherals.PeripheralOutputs.Links.For(row.InstanceGuid)?.Lighting);",
-      "5829": "vm.LedStrips.Detach();",
-      "5830": "LedStripsCard.Visibility = Visibility.Collapsed;",
-      "5833": "vm.LedStrips.Attach(vm.DeviceConfig, map);",
-      "5834": "LedStripsCard.Visibility = Visibility.Visible;",
-      "5835": "        }"
+      "5852": "/// <summary>",
+      "5853": "/// The LED Strips card (#557): shown for a lit device with strips only",
+      "5858": "private void SyncLedStripsCard(PadForge.Engine.Data.UserDevice row)",
+      "5860": "if (LedStripsCard == null || DataContext is not PadViewModel vm) return;",
+      "5862": "PadForge.Common.Input.Peripherals.PeripheralLightMaps.WithStrips(",
+      "5863": "PadForge.Common.Input.Peripherals.PeripheralOutputs.Links.For(row.InstanceGuid)?.Lighting);",
+      "5866": "vm.LedStrips.Detach();",
+      "5867": "LedStripsCard.Visibility = Visibility.Collapsed;",
+      "5870": "vm.LedStrips.Attach(vm.DeviceConfig, map);",
+      "5871": "LedStripsCard.Visibility = Visibility.Visible;",
+      "5872": "        }"
     },
     "prefix": "using System.Windows;\nusing PadForge.ViewModels;\nnamespace PadForge.Views\n{\n    public partial class PadPage\n    {",
     "suffix": "    }\n}",
@@ -810,22 +809,22 @@
     "source": "PadForge.App/Views/PadPage.xaml.cs",
     "parts": [
       {
-        "first": 5791,
-        "last": 5813
+        "first": 5828,
+        "last": 5850
       }
     ],
     "check": {
-      "5791": "/// <summary>",
-      "5792": "/// The Key Colors card (#557): shown for a lit device whose path",
-      "5799": "private void SyncKeyColorsCard(PadForge.Engine.Data.UserDevice row)",
-      "5801": "if (KeyColorsCard == null || DataContext is not PadViewModel vm) return;",
-      "5803": "PadForge.Common.Input.Peripherals.PeripheralLightMaps.ForRow(",
-      "5804": "PadForge.Common.Input.Peripherals.PeripheralOutputs.Links.For(row.InstanceGuid), out _);",
-      "5807": "vm.KeyColors.Detach();",
-      "5808": "KeyColorsCard.Visibility = Visibility.Collapsed;",
-      "5811": "vm.KeyColors.Attach(vm.DeviceConfig, map, vm.LayerTabs);",
-      "5812": "KeyColorsCard.Visibility = Visibility.Visible;",
-      "5813": "        }"
+      "5828": "/// <summary>",
+      "5829": "/// The Key Colors card (#557): shown for a lit device whose path",
+      "5836": "private void SyncKeyColorsCard(PadForge.Engine.Data.UserDevice row)",
+      "5838": "if (KeyColorsCard == null || DataContext is not PadViewModel vm) return;",
+      "5840": "PadForge.Common.Input.Peripherals.PeripheralLightMaps.ForRow(",
+      "5841": "PadForge.Common.Input.Peripherals.PeripheralOutputs.Links.For(row.InstanceGuid), out _);",
+      "5844": "vm.KeyColors.Detach();",
+      "5845": "KeyColorsCard.Visibility = Visibility.Collapsed;",
+      "5848": "vm.KeyColors.Attach(vm.DeviceConfig, map, vm.LayerTabs);",
+      "5849": "KeyColorsCard.Visibility = Visibility.Visible;",
+      "5850": "        }"
     },
     "prefix": "using System.Windows;\nusing PadForge.ViewModels;\nnamespace PadForge.Views\n{\n    public partial class PadPage\n    {",
     "suffix": "    }\n}",
@@ -2223,210 +2222,210 @@
         "text": "\n        /// <summary>The pad the page shows, taken as OnDataContextChanged\n        /// takes it. The box's pad page gets its DataContext once, when it\n        /// is made (SelectedDeviceCaps.cs, ForDeviceFacts).</summary>\n        internal void TakeCurrentPadVm()\n        {"
       },
       {
-        "first": 728,
-        "last": 728
+        "first": 731,
+        "last": 731
       },
       {
         "text": "        }\n\n        /// <summary>MicLedDevicePicker_DropDownOpened (6650-6667) for the\n        /// Indicator LEDs line's Audio Device picker, which the page calls\n        /// each time the picker's list opens, as the markup does\n        /// (PadPage.xaml 12185). The handler reads neither its sender nor\n        /// its event, so neither comes.</summary>\n        internal void MicLedDevicePicker_DropDownOpened()"
       },
       {
-        "first": 6802,
-        "last": 6818
+        "first": 6839,
+        "last": 6855
       },
       {
         "text": "\n        /// <summary>DeviceAxisPicker_DropDownOpened (6669-6712) for a step's\n        /// Device picker, which the page calls on the picker's Loaded and\n        /// DropDownOpened, as the markup does (PadPage.xaml 14630-14631). The\n        /// action's SourcePickers holds what the picker held, the\n        /// ItemsSource and Tag the handler sets (SourcePickers.cs), so the\n        /// action comes in the sender's place (6674-6676).</summary>\n        internal void DeviceAxisPicker_DropDownOpened(MacroAction action)\n        {\n            HookDeviceAxisPickerRefresh(action, axisPicker: false);"
       },
       {
-        "first": 6828,
-        "last": 6834
+        "first": 6865,
+        "last": 6871
       },
       {
         "text": "            using var keep = new PickerSelectionGuard(action);"
       },
       {
-        "first": 6836,
-        "last": 6838
+        "first": 6873,
+        "last": 6875
       },
       {
         "text": "            action.SourcePickers.Devices = DevicesOfSlot(_currentPadVm.PadIndex);"
       },
       {
-        "first": 6840,
-        "last": 6872
+        "first": 6877,
+        "last": 6909
       },
       {
         "text": "\n        /// <summary>DeviceAxisIndexPicker_DropDownOpened (6714-6751) for a\n        /// step's Axis picker (PadPage.xaml 14640-14641), with the action in\n        /// the sender's place (6720-6725).</summary>\n        internal void DeviceAxisIndexPicker_DropDownOpened(MacroAction action)\n        {\n            HookDeviceAxisPickerRefresh(action, axisPicker: true);\n            using var keep = new PickerSelectionGuard(action);\n            if (action == null)\n                return;"
       },
       {
-        "first": 6886,
-        "last": 6888
+        "first": 6923,
+        "last": 6925
       },
       {
         "text": "                action.SourcePickers.Axes = null;"
       },
       {
-        "first": 6890,
-        "last": 6897
+        "first": 6927,
+        "last": 6934
       },
       {
         "text": "            action.SourcePickers.Axes = AxesOf(ud);"
       },
       {
-        "first": 6899,
-        "last": 6935
+        "first": 6936,
+        "last": 6972
       },
       {
         "text": "            // The picker itself is on the page, so there is none to keep here."
       },
       {
-        "first": 6937,
-        "last": 6940
+        "first": 6974,
+        "last": 6977
       },
       {
         "text": "            public PickerSelectionGuard(MacroAction action)\n            {\n                _action = action;"
       },
       {
-        "first": 6945,
-        "last": 6953
+        "first": 6982,
+        "last": 6990
       },
       {
         "text": "                // The picker reads the stored value again there. The page's\n                // picker picks the step's value each time its list comes."
       },
       {
-        "first": 6955,
-        "last": 6974
+        "first": 6992,
+        "last": 7011
       },
       {
         "text": "        private void HookDeviceAxisPickerRefresh(MacroAction action, bool axisPicker)\n        {\n            // 6803-6804: one hook for each picker, kept in the picker's Tag.\n            var pickers = action?.SourcePickers;\n            if (pickers == null) return;\n            if ((axisPicker ? pickers.AxisTag : pickers.DeviceTag) is DeviceAxisPickerHook) return;\n            var hook = new DeviceAxisPickerHook(this, action, axisPicker);\n            if (axisPicker) pickers.AxisTag = hook;\n            else pickers.DeviceTag = hook;\n        }"
       },
       {
-        "first": 6980,
-        "last": 6983
+        "first": 7017,
+        "last": 7020
       },
       {
         "text": "            private readonly MacroSourcePickers _pickers;"
       },
       {
-        "first": 6985,
-        "last": 6987
+        "first": 7022,
+        "last": 7024
       },
       {
         "text": "            public DeviceAxisPickerHook(PadPage page, MacroAction action, bool axisPicker)\n            {\n                _page = page;\n                _pickers = action.SourcePickers;\n                _axisPicker = axisPicker;\n                // 6819-6821: the picker's DataContextChanged, Loaded and\n                // Unloaded. A picker on the page stands for one action for\n                // its life, its Loaded is the page's call itself, and the\n                // page tells the box of no Unloaded, so the hook stays\n                // attached for the action's life.\n                Attach(action);\n            }"
       },
       {
-        "first": 6998,
-        "last": 7036
+        "first": 7035,
+        "last": 7073
       },
       {
         "text": "                    || (e.PropertyName == nameof(MacroAction.SourceDeviceAxisIndex) && (_axisPicker ? _pickers.Axes : _pickers.Devices) == null))"
       },
       {
-        "first": 7038,
-        "last": 7052
+        "first": 7075,
+        "last": 7089
       },
       {
         "text": "                    var action = _action;"
       },
       {
-        "first": 7054,
-        "last": 7056
+        "first": 7091,
+        "last": 7093
       },
       {
         "text": "                    if (_axisPicker) _page.DeviceAxisIndexPicker_DropDownOpened(action);\n                    else _page.DeviceAxisPicker_DropDownOpened(action);"
       },
       {
-        "first": 7059,
-        "last": 7063
+        "first": 7096,
+        "last": 7100
       },
       {
         "text": "                        // 6870-6873: the picker sets its SelectedValue again\n                        // once its items exist. The page's picker picks the\n                        // action's value each time its list comes."
       },
       {
-        "first": 7068,
-        "last": 7072
+        "first": 7105,
+        "last": 7109
       },
       {
         "text": "    }\n"
       },
       {
-        "first": 7428,
-        "last": 7439
+        "first": 7465,
+        "last": 7476
       }
     ],
     "check": {
       "1": "using System;",
       "76": "private PadViewModel _currentPadVm;",
-      "728": "_currentPadVm = DataContext as PadViewModel;",
-      "6801": "private void MicLedDevicePicker_DropDownOpened(object sender, EventArgs e)",
-      "6802": "        {",
-      "6803": "if (_currentPadVm?.DeviceConfig is { } cfg)",
-      "6813": "var keep = cfg.MicLedFollowDeviceId;",
-      "6814": "cfg.RefreshMicLedDevices();",
-      "6816": "cfg.MicLedFollowDeviceId = keep;",
-      "6818": "        }",
-      "6823": "private void DeviceAxisPicker_DropDownOpened(object sender, EventArgs e)",
-      "6825": "if (sender is not ComboBox cb)",
-      "6827": "HookDeviceAxisPickerRefresh(cb, axisPicker: false);",
-      "6828": "// Capture before the list is replaced, restore after. Swapping",
-      "6834": "// this way; the markup-wired paths did not.",
-      "6835": "using var keep = new PickerSelectionGuard(cb);",
-      "6836": "if (_currentPadVm == null)",
-      "6839": "cb.ItemsSource = DevicesOfSlot(_currentPadVm.PadIndex);",
-      "6844": "internal sealed record AxisPickerDevice(Guid InstanceGuid, string Name);",
-      "6847": "internal static List<AxisPickerDevice> DevicesOfSlot(int slotIndex)",
-      "6871": "return devices.ConvertAll(ud => new AxisPickerDevice(ud.InstanceGuid, PadForge.Services.InputService.LocalizedDeviceName(ud)));",
-      "6872": "        }",
-      "6878": "private void DeviceAxisIndexPicker_DropDownOpened(object sender, EventArgs e)",
-      "6882": "HookDeviceAxisPickerRefresh(cb, axisPicker: true);",
-      "6883": "using var keep = new PickerSelectionGuard(cb);",
-      "6884": "if (cb.DataContext is not MacroAction action)",
-      "6887": "if (action.SourceDeviceGuid == Guid.Empty)",
-      "6889": "cb.ItemsSource = null;",
-      "6890": "return;",
-      "6898": "cb.ItemsSource = AxesOf(ud);",
-      "6903": "internal static List<AxisPickerItem> AxesOf(PadForge.Engine.Data.UserDevice ud)",
-      "6916": "return axes;",
-      "6917": "        }",
-      "6934": "private readonly struct PickerSelectionGuard : IDisposable",
-      "6936": "private readonly ComboBox _cb;",
-      "6941": "public PickerSelectionGuard(ComboBox cb)",
-      "6943": "_cb = cb;",
-      "6944": "_action = cb?.DataContext as MacroAction;",
-      "6945": "_guid = _action?.SourceDeviceGuid ?? Guid.Empty;",
-      "6954": "_cb.GetBindingExpression(Selector.SelectedValueProperty)?.UpdateTarget();",
-      "6956": "        }",
-      "6974": "/// </summary>",
-      "6975": "private void HookDeviceAxisPickerRefresh(ComboBox cb, bool axisPicker)",
-      "6979": "        }",
-      "6981": "private sealed class DeviceAxisPickerHook",
-      "6983": "private readonly PadPage _page;",
-      "6984": "private readonly ComboBox _cb;",
-      "6985": "private readonly bool _axisPicker;",
-      "6986": "private MacroAction _action;",
-      "6988": "public DeviceAxisPickerHook(PadPage page, ComboBox cb, bool axisPicker)",
-      "6997": "            }",
-      "6999": "private void Attach(MacroAction action)",
-      "7016": "private void NoteAxisRest()",
-      "7036": "if (e.PropertyName == nameof(MacroAction.SourceDeviceGuid)",
-      "7037": "&& _cb.ItemsSource == null))",
-      "7038": "Repopulate();",
-      "7053": "var action = _cb.DataContext as MacroAction ?? _action;",
-      "7054": "Guid savedGuid = action?.SourceDeviceGuid ?? Guid.Empty;",
-      "7057": "if (_axisPicker) _page.DeviceAxisIndexPicker_DropDownOpened(_cb, EventArgs.Empty);",
-      "7058": "else _page.DeviceAxisPicker_DropDownOpened(_cb, EventArgs.Empty);",
-      "7063": "if (action.SourceDeviceAxisIndex != savedIndex) action.SourceDeviceAxisIndex = savedIndex;",
-      "7064": "// Re-assert the selection now that items exist: a",
-      "7067": "_cb.SelectedValue = _axisPicker ? savedIndex : (object)savedGuid;",
-      "7068": "}",
-      "7072": "        }",
-      "7428": "/// <summary>Lightweight wrapper for device axis combo items with localized display name.</summary>",
-      "7429": "internal class AxisPickerItem",
-      "7439": "    }"
+      "731": "_currentPadVm = DataContext as PadViewModel;",
+      "6838": "private void MicLedDevicePicker_DropDownOpened(object sender, EventArgs e)",
+      "6839": "        {",
+      "6840": "if (_currentPadVm?.DeviceConfig is { } cfg)",
+      "6850": "var keep = cfg.MicLedFollowDeviceId;",
+      "6851": "cfg.RefreshMicLedDevices();",
+      "6853": "cfg.MicLedFollowDeviceId = keep;",
+      "6855": "        }",
+      "6860": "private void DeviceAxisPicker_DropDownOpened(object sender, EventArgs e)",
+      "6862": "if (sender is not ComboBox cb)",
+      "6864": "HookDeviceAxisPickerRefresh(cb, axisPicker: false);",
+      "6865": "// Capture before the list is replaced, restore after. Swapping",
+      "6871": "// this way; the markup-wired paths did not.",
+      "6872": "using var keep = new PickerSelectionGuard(cb);",
+      "6873": "if (_currentPadVm == null)",
+      "6876": "cb.ItemsSource = DevicesOfSlot(_currentPadVm.PadIndex);",
+      "6881": "internal sealed record AxisPickerDevice(Guid InstanceGuid, string Name);",
+      "6884": "internal static List<AxisPickerDevice> DevicesOfSlot(int slotIndex)",
+      "6908": "return devices.ConvertAll(ud => new AxisPickerDevice(ud.InstanceGuid, PadForge.Services.InputService.LocalizedDeviceName(ud)));",
+      "6909": "        }",
+      "6915": "private void DeviceAxisIndexPicker_DropDownOpened(object sender, EventArgs e)",
+      "6919": "HookDeviceAxisPickerRefresh(cb, axisPicker: true);",
+      "6920": "using var keep = new PickerSelectionGuard(cb);",
+      "6921": "if (cb.DataContext is not MacroAction action)",
+      "6924": "if (action.SourceDeviceGuid == Guid.Empty)",
+      "6926": "cb.ItemsSource = null;",
+      "6927": "return;",
+      "6935": "cb.ItemsSource = AxesOf(ud);",
+      "6940": "internal static List<AxisPickerItem> AxesOf(PadForge.Engine.Data.UserDevice ud)",
+      "6953": "return axes;",
+      "6954": "        }",
+      "6971": "private readonly struct PickerSelectionGuard : IDisposable",
+      "6973": "private readonly ComboBox _cb;",
+      "6978": "public PickerSelectionGuard(ComboBox cb)",
+      "6980": "_cb = cb;",
+      "6981": "_action = cb?.DataContext as MacroAction;",
+      "6982": "_guid = _action?.SourceDeviceGuid ?? Guid.Empty;",
+      "6991": "_cb.GetBindingExpression(Selector.SelectedValueProperty)?.UpdateTarget();",
+      "6993": "        }",
+      "7011": "/// </summary>",
+      "7012": "private void HookDeviceAxisPickerRefresh(ComboBox cb, bool axisPicker)",
+      "7016": "        }",
+      "7018": "private sealed class DeviceAxisPickerHook",
+      "7020": "private readonly PadPage _page;",
+      "7021": "private readonly ComboBox _cb;",
+      "7022": "private readonly bool _axisPicker;",
+      "7023": "private MacroAction _action;",
+      "7025": "public DeviceAxisPickerHook(PadPage page, ComboBox cb, bool axisPicker)",
+      "7034": "            }",
+      "7036": "private void Attach(MacroAction action)",
+      "7053": "private void NoteAxisRest()",
+      "7073": "if (e.PropertyName == nameof(MacroAction.SourceDeviceGuid)",
+      "7074": "&& _cb.ItemsSource == null))",
+      "7075": "Repopulate();",
+      "7090": "var action = _cb.DataContext as MacroAction ?? _action;",
+      "7091": "Guid savedGuid = action?.SourceDeviceGuid ?? Guid.Empty;",
+      "7094": "if (_axisPicker) _page.DeviceAxisIndexPicker_DropDownOpened(_cb, EventArgs.Empty);",
+      "7095": "else _page.DeviceAxisPicker_DropDownOpened(_cb, EventArgs.Empty);",
+      "7100": "if (action.SourceDeviceAxisIndex != savedIndex) action.SourceDeviceAxisIndex = savedIndex;",
+      "7101": "// Re-assert the selection now that items exist: a",
+      "7104": "_cb.SelectedValue = _axisPicker ? savedIndex : (object)savedGuid;",
+      "7105": "}",
+      "7109": "        }",
+      "7465": "/// <summary>Lightweight wrapper for device axis combo items with localized display name.</summary>",
+      "7466": "internal class AxisPickerItem",
+      "7476": "    }"
     },
     "prefix": "using System;\nusing System.Collections.Generic;\nusing PadForge.Common.Input;\nusing PadForge.Engine;\nusing PadForge.ViewModels;\nnamespace PadForge.Views\n{\n    public partial class PadPage\n    {",
     "suffix": "}",
     "sha": "959ed35ed5cd37e6",
-    "left": "2a6cb3d1114af98b"
+    "left": "9abd168d9ccf4c45"
   },
   {
     "name": "ShiftActivatorDialog.Values.cs",
@@ -2723,433 +2722,433 @@
         "text": "\n        /// <summary>AddShiftLayer_Click (3239-3280) in two parts at its\n        /// ShowDialog (3271): its lines up to ShowDialog open the Shift Layer\n        /// window, which the page shows (ShiftDialog.cs), and its lines after\n        /// ShowDialog run when the window's Save closes it.</summary>\n        internal void AddShiftLayer_Click()\n        {"
       },
       {
-        "first": 3291,
-        "last": 3318
+        "first": 3328,
+        "last": 3355
       },
       {
         "text": "                // 3269: the window's owner, the main window."
       },
       {
-        "first": 3320,
-        "last": 3320
+        "first": 3357,
+        "last": 3357
       },
       {
         "text": "            // 3271: ShowDialog. The lines after it run when the window's Save\n            // closes it with a Result.\n            ShowShiftDialog(dlg, () =>\n            {\n            if (dlg.Result == null) return;"
       },
       {
-        "first": 3322,
-        "last": 3329
+        "first": 3359,
+        "last": 3366
       },
       {
         "text": "            });"
       },
       {
-        "first": 3330,
-        "last": 3372
+        "first": 3367,
+        "last": 3409
       },
       {
-        "first": 3391,
-        "last": 3395
+        "first": 3428,
+        "last": 3432
       },
       {
         "text": "\n        /// <summary>ShiftLayer_Configure_Click (3412-3557) for the layer of the\n        /// tab's mask (3415), in two parts at each ShowDialog (3430 and 3475),\n        /// as AddShiftLayer_Click. The window's Delete Layer closes it, and the\n        /// handler's ConfirmAndDeleteLayer (3480) asks the confirm, which the\n        /// page shows.</summary>\n        internal void ShiftLayer_Configure_Click(string mask)\n        {"
       },
       {
-        "first": 3468,
-        "last": 3468
+        "first": 3505,
+        "last": 3505
       },
       {
         "text": "            // 3415: the tab's mask, which the page sends."
       },
       {
-        "first": 3470,
-        "last": 3481
+        "first": 3507,
+        "last": 3518
       },
       {
         "text": "                    // 3428: the window's owner, the main window."
       },
       {
-        "first": 3483,
-        "last": 3483
+        "first": 3520,
+        "last": 3520
       },
       {
         "text": "                // 3430: ShowDialog. The lines after it run when the window's\n                // Save closes it with a Result.\n                ShowShiftDialog(bdlg, () =>\n                {\n                if (bdlg.Result == null) return;"
       },
       {
-        "first": 3485,
-        "last": 3490
+        "first": 3522,
+        "last": 3527
       },
       {
         "text": "                });"
       },
       {
-        "first": 3491,
-        "last": 3526
+        "first": 3528,
+        "last": 3563
       },
       {
         "text": "                // 3473: the window's owner, the main window."
       },
       {
-        "first": 3528,
-        "last": 3528
+        "first": 3565,
+        "last": 3565
       },
       {
         "text": "            // 3475: ShowDialog. The lines after it run when the window's Save\n            // or its Delete Layer closes it.\n            ShowShiftDialog(dlg, () =>\n            {"
       },
       {
-        "first": 3530,
-        "last": 3607
+        "first": 3567,
+        "last": 3644
       },
       {
         "text": "            });"
       },
       {
-        "first": 3608,
-        "last": 3729
+        "first": 3645,
+        "last": 3766
       },
       {
         "text": ""
       },
       {
-        "first": 3740,
-        "last": 3740
+        "first": 3777,
+        "last": 3777
       },
       {
         "text": "\n        /// <summary>ShiftLayer_Rename_Click (3665-3705) for the layer of the\n        /// tab's mask (3677). On Base it runs Configure for Base\n        /// (3671-3675). The popup's state is the pad's RenameLayerPopup\n        /// (Layers.cs), which the page's popup shows. The page places the\n        /// popup at the tab and focuses its box (3692-3704).</summary>\n        internal void ShiftLayer_Rename_Click(string mask)\n        {"
       },
       {
-        "first": 3744,
-        "last": 3747
+        "first": 3781,
+        "last": 3784
       },
       {
         "text": "            // 3671: the tab's mask, which the page sends.\n            if (string.Equals(mask, \"Base\", StringComparison.Ordinal))"
       },
       {
-        "first": 3749,
-        "last": 3749
+        "first": 3786,
+        "last": 3786
       },
       {
         "text": "                ShiftLayer_Configure_Click(mask);"
       },
       {
-        "first": 3751,
-        "last": 3753
+        "first": 3788,
+        "last": 3790
       },
       {
-        "first": 3755,
-        "last": 3763
+        "first": 3792,
+        "last": 3800
       },
       {
         "text": "            var popup = _currentPadVm.RenameLayerPopup;\n            popup.Text = string.IsNullOrEmpty(existing.LayerName)\n                ? (existing.LayerMask ?? \"\")\n                : existing.LayerName;\n            popup.HintVisible = false;\n            popup.IsOpen = true;\n        }\n\n        /// <summary>RenameLayerSave_Click (3721-3765) with the text of the\n        /// popup's box, which the page sends on Save and on Enter\n        /// (RenameLayerBox_KeyDown, 3707-3713). The page focuses the box\n        /// when a hint shows (3729 and 3748-3749).</summary>\n        internal void RenameLayerSave_Click(string text)\n        {"
       },
       {
-        "first": 3800,
-        "last": 3800
+        "first": 3837,
+        "last": 3837
       },
       {
         "text": "            string newName = (text ?? \"\").Trim();\n            var popup = _currentPadVm.RenameLayerPopup;"
       },
       {
-        "first": 3802,
-        "last": 3803
+        "first": 3839,
+        "last": 3840
       },
       {
         "text": "                popup.HintText = PadForge.Resources.Strings.Strings.Instance.Pad_Shift_HintNameRequired;\n                popup.HintVisible = true;"
       },
       {
-        "first": 3807,
-        "last": 3810
+        "first": 3844,
+        "last": 3847
       },
       {
         "text": "            if (slotMs?.ShiftActivators == null) { popup.IsOpen = false; return; }"
       },
       {
-        "first": 3812,
-        "last": 3814
+        "first": 3849,
+        "last": 3851
       },
       {
         "text": "            if (existing == null) { popup.IsOpen = false; return; }"
       },
       {
-        "first": 3816,
-        "last": 3822
+        "first": 3853,
+        "last": 3859
       },
       {
         "text": "                    popup.HintText = PadForge.Resources.Strings.Strings.Instance.Pad_Shift_HintNameDuplicate;\n                    popup.HintVisible = true;"
       },
       {
-        "first": 3827,
-        "last": 3840
+        "first": 3864,
+        "last": 3877
       },
       {
         "text": "            popup.IsOpen = false;"
       },
       {
-        "first": 3842,
-        "last": 3842
+        "first": 3879,
+        "last": 3879
       },
       {
         "text": "\n        /// <summary>RenameLayerCancel_Click (3767-3771), which the page's\n        /// Cancel and Escape run (3714-3718).</summary>\n        internal void RenameLayerCancel_Click()\n        {"
       },
       {
-        "first": 3846,
-        "last": 3846
+        "first": 3883,
+        "last": 3883
       },
       {
         "text": "            if (_currentPadVm != null) _currentPadVm.RenameLayerPopup.IsOpen = false;"
       },
       {
-        "first": 3848,
-        "last": 3848
+        "first": 3885,
+        "last": 3885
       },
       {
-        "first": 3880,
-        "last": 3893
+        "first": 3917,
+        "last": 3930
       },
       {
         "text": "\n        /// <summary>ShiftLayer_Copy_Click (3818-3836) for the layer of the\n        /// tab's mask, which the page sends in place of the menu item's Tag\n        /// (3821).</summary>\n        internal void ShiftLayer_Copy_Click(string mask)\n        {"
       },
       {
-        "first": 3897,
-        "last": 3897
+        "first": 3934,
+        "last": 3934
       },
       {
         "text": "            // 3821: the tab's mask, which the page sends."
       },
       {
-        "first": 3899,
-        "last": 3913
+        "first": 3936,
+        "last": 3950
       },
       {
         "text": "\n        /// <summary>ShiftLayer_Paste_Click (3838-3839) for the layer of the\n        /// tab's mask, which the page sends.</summary>\n        internal void ShiftLayer_Paste_Click(string mask)\n            => PasteLayer(_currentPadVm, mask, _shiftLayerClipboard);"
       },
       {
-        "first": 3917,
-        "last": 3983
+        "first": 3954,
+        "last": 4020
       },
       {
         "text": "        /// <summary>ShiftLayer_Clear_Click (3904-3929) for the layer of the\n        /// tab's mask, which the page sends (3907).</summary>\n        internal void ShiftLayer_Clear_Click(string mask)\n        {"
       },
       {
-        "first": 3986,
-        "last": 3986
+        "first": 4023,
+        "last": 4023
       },
       {
         "text": "            // 3907: the tab's mask, which the page sends."
       },
       {
-        "first": 3988,
-        "last": 4012
+        "first": 4025,
+        "last": 4049
       },
       {
         "text": "        /// <summary>ShiftLayer_Delete_Click (3931-3932) for the layer of the\n        /// tab's mask, which the page sends.</summary>\n        internal void ShiftLayer_Delete_Click(string mask)\n            => ConfirmAndDeleteLayer(mask);"
       },
       {
-        "first": 4015,
-        "last": 4046
+        "first": 4052,
+        "last": 4083
       },
       {
         "text": "            // 3965-3967: ConfirmDialog.Show, which the page shows\n            // (ShowConfirmDialog, Confirm.cs). The lines after it run when\n            // the confirm's action closes it, and none of them run when\n            // Cancel or Escape closes it. Its owner, the main window, is\n            // left out: the page centers the confirm.\n            ShowConfirmDialog(ConfirmDialog.Open(Strings.Instance.Pad_Shift_DeleteConfirmTitle,\n                    confirmText, Strings.Instance.Pad_Shift_Delete), () =>\n            {"
       },
       {
-        "first": 4050,
-        "last": 4064
+        "first": 4087,
+        "last": 4101
       },
       {
         "text": "            });"
       },
       {
-        "first": 4065,
-        "last": 4641
+        "first": 4102,
+        "last": 4678
       }
     ],
     "check": {
       "1": "using System;",
       "78": "/// <summary>RecorderService reference set by MainWindow at startup",
       "83": "public static PadForge.Services.RecorderService Recorder { get; set; }",
-      "3289": "private void AddShiftLayer_Click(object sender, RoutedEventArgs e)",
-      "3291": "if (_currentPadVm == null) return;",
-      "3299": "var first = _currentPadVm.Mappings.FirstOrDefault();",
-      "3310": "            }",
-      "3312": "var slotMs = GetSlotMappingSet(_currentPadVm.PadIndex);",
-      "3313": "var existing = slotMs?.ShiftActivators",
-      "3314": "?? new System.Collections.Generic.List<Engine.Data.ShiftActivator>();",
-      "3316": "var dlg = new ShiftActivatorDialog(available, existing: null, otherActivators: existing,",
-      "3317": "recorder: Recorder, padIndex: _currentPadVm.PadIndex, flyoutEnabled: LayerFlyoutIsOn())",
-      "3318": "{",
-      "3319": "Owner = Window.GetWindow(this),",
-      "3320": "};",
-      "3321": "if (dlg.ShowDialog() != true || dlg.Result == null) return;",
-      "3322": "",
-      "3323": "// Splice the new activator into the slot's MappingSet, rebuild",
-      "3325": "slotMs = GetOrCreateSlotMappingSet(_currentPadVm.PadIndex);",
-      "3326": "AddLayer(slotMs, _currentPadVm.PadIndex, dlg.Result, AllPadViewModels());",
-      "3327": "_currentPadVm.RebuildLayerTabs(slotMs.ShiftActivators);",
-      "3328": "_currentPadVm.ActiveLayerMask = dlg.Result.LayerMask;",
-      "3329": "_currentPadVm.ConfigItemDirtyCallback?.Invoke();",
-      "3339": "internal static void AddLayer(",
-      "3358": "slotMs.ShiftActivators = new System.Collections.Generic.List<Engine.Data.ShiftActivator>(",
-      "3360": "System.Array.Empty<Engine.Data.ShiftActivator>())",
-      "3362": "}",
-      "3363": "",
-      "3364": "/// <summary>Whether the Shift Layer Flyout is on under Extras,",
-      "3368": "reachable (design time, a detached host).</summary>",
-      "3369": "private static bool LayerFlyoutIsOn()",
-      "3372": "&& mainVm.Dashboard.EnableShiftLayerFlyout;",
-      "3395": "private static System.Collections.Generic.List<Engine.Data.MappingRow> _shiftLayerClipboard;",
-      "3466": "private void ShiftLayer_Configure_Click(object sender, RoutedEventArgs e)",
-      "3468": "if (_currentPadVm == null) return;",
-      "3469": "string mask = TagToLayerMask(sender);",
-      "3470": "if (string.IsNullOrEmpty(mask)) return;",
-      "3475": "if (string.Equals(mask, \"Base\", StringComparison.Ordinal))",
-      "3477": "var baseMs = GetOrCreateSlotMappingSet(_currentPadVm.PadIndex);",
-      "3478": "var bdlg = new ShiftActivatorDialog(",
-      "3480": "baseMs.BaseFlyout ?? \"\", flyoutEnabled: LayerFlyoutIsOn())",
-      "3481": "{",
-      "3482": "Owner = Window.GetWindow(this),",
-      "3483": "};",
-      "3484": "if (bdlg.ShowDialog() != true || bdlg.Result == null) return;",
-      "3485": "baseMs.BaseLayerName = bdlg.Result.LayerName ?? \"\";",
-      "3486": "baseMs.BaseColor = bdlg.Result.Color ?? \"\";",
-      "3487": "baseMs.BaseIcon = bdlg.Result.Icon ?? \"\";",
-      "3488": "baseMs.BaseFlyout = bdlg.Result.Flyout ?? \"\";",
-      "3489": "_currentPadVm.RebuildLayerTabs(baseMs.ShiftActivators);",
-      "3490": "_currentPadVm.ConfigItemDirtyCallback?.Invoke();",
-      "3491": "return;",
-      "3492": "}",
-      "3494": "var slotMs = GetSlotMappingSet(_currentPadVm.PadIndex);",
-      "3498": "if (existing == null) return;",
-      "3500": "var available = new System.Collections.Generic.List<PadForge.ViewModels.InputChoice>();",
-      "3515": "            }",
-      "3517": "// For Configure, pass the OTHER activators (all except the one",
-      "3520": "var others = new System.Collections.Generic.List<Engine.Data.ShiftActivator>();",
-      "3522": "if (a != null && !ReferenceEquals(a, existing)) others.Add(a);",
-      "3524": "var dlg = new ShiftActivatorDialog(available, existing, others,",
-      "3525": "recorder: Recorder, padIndex: _currentPadVm.PadIndex, flyoutEnabled: LayerFlyoutIsOn())",
-      "3526": "{",
-      "3527": "Owner = Window.GetWindow(this),",
-      "3528": "};",
-      "3529": "if (dlg.ShowDialog() != true) return;",
-      "3532": "if (dlg.DeleteRequested)",
-      "3533": "{",
-      "3534": "ConfirmAndDeleteLayer(existing.LayerMask);",
-      "3535": "return;",
-      "3536": "}",
-      "3537": "if (dlg.Result == null) return;",
-      "3539": "// Apply edits in-place. LayerMask may change when the user",
-      "3542": "using (PadForge.Services.InputService.EnterMenuEdit())",
-      "3546": "string oldCycle = existing.CycleLayers;",
-      "3547": "ApplyShiftActivatorEdit(_currentPadVm.PadIndex, existing, dlg.Result);",
-      "3549": "if (!string.Equals(oldMask, existing.LayerMask, StringComparison.Ordinal))",
-      "3566": "RenameLayer(_currentPadVm, oldMask, existing, AllPadViewModels());",
-      "3604": "RetagMacrosEverywhere(AllPadViewModels(), oldMask, existing.LayerMask);",
-      "3607": "_currentPadVm.ConfigItemDirtyCallback?.Invoke();",
-      "3608": "}",
-      "3610": "internal static void ApplyShiftActivatorEdit(int slot, Engine.Data.ShiftActivator existing,",
-      "3695": "        }",
-      "3699": "private void ClearShiftRuntimeForTouchedSlots(string oldMask, string newMask)",
-      "3729": "}",
-      "3740": "private string _renameTargetMask;",
-      "3742": "private void ShiftLayer_Rename_Click(object sender, RoutedEventArgs e)",
-      "3744": "// The Base tab's Rename edits the base APPEARANCE (name,",
-      "3748": "if (string.Equals(TagToLayerMask(sender), \"Base\", StringComparison.Ordinal))",
-      "3749": "{",
-      "3750": "ShiftLayer_Configure_Click(sender, e);",
-      "3751": "return;",
-      "3752": "}",
-      "3753": "if (_currentPadVm == null) return;",
-      "3754": "string mask = TagToLayerMask(sender);",
-      "3755": "if (string.IsNullOrEmpty(mask)) return;",
-      "3759": "var existing = slotMs.ShiftActivators.Find(",
-      "3763": "_renameTargetMask = mask;",
-      "3764": "RenameLayerBox.Text = string.IsNullOrEmpty(existing.LayerName)",
-      "3766": ": existing.LayerName;",
-      "3767": "RenameLayerHint.Visibility = Visibility.Collapsed;",
-      "3774": "RenameLayerPopup.IsOpen = true;",
-      "3782": "        }",
-      "3786": "if (e.Key == System.Windows.Input.Key.Enter)",
-      "3788": "RenameLayerSave_Click(sender, new RoutedEventArgs());",
-      "3791": "else if (e.Key == System.Windows.Input.Key.Escape)",
-      "3793": "RenameLayerCancel_Click(sender, new RoutedEventArgs());",
-      "3798": "private void RenameLayerSave_Click(object sender, RoutedEventArgs e)",
-      "3800": "if (_currentPadVm == null || string.IsNullOrEmpty(_renameTargetMask)) return;",
-      "3801": "string newName = (RenameLayerBox.Text ?? \"\").Trim();",
-      "3802": "if (string.IsNullOrEmpty(newName))",
-      "3803": "            {",
-      "3804": "RenameLayerHint.Text = PadForge.Resources.Strings.Strings.Instance.Pad_Shift_HintNameRequired;",
-      "3805": "RenameLayerHint.Visibility = Visibility.Visible;",
-      "3806": "RenameLayerBox.Focus();",
-      "3807": "return;",
-      "3810": "var slotMs = GetSlotMappingSet(_currentPadVm.PadIndex);",
-      "3811": "if (slotMs?.ShiftActivators == null) { RenameLayerPopup.IsOpen = false; return; }",
-      "3813": "var existing = slotMs.ShiftActivators.Find(",
-      "3814": "a => a != null && string.Equals(a.LayerMask, _renameTargetMask, StringComparison.Ordinal));",
-      "3815": "if (existing == null) { RenameLayerPopup.IsOpen = false; return; }",
-      "3821": "if (string.Equals(a.LayerName, newName, StringComparison.OrdinalIgnoreCase))",
-      "3822": "                {",
-      "3823": "RenameLayerHint.Text = PadForge.Resources.Strings.Strings.Instance.Pad_Shift_HintNameDuplicate;",
-      "3824": "RenameLayerHint.Visibility = Visibility.Visible;",
-      "3825": "RenameLayerBox.Focus();",
-      "3826": "RenameLayerBox.SelectAll();",
-      "3827": "return;",
-      "3831": "existing.LayerName = newName;",
-      "3836": "_currentPadVm.RebuildLayerTabs(slotMs.ShiftActivators);",
-      "3840": "_renameTargetMask = null;",
-      "3841": "RenameLayerPopup.IsOpen = false;",
-      "3842": "        }",
-      "3844": "private void RenameLayerCancel_Click(object sender, RoutedEventArgs e)",
-      "3846": "_renameTargetMask = null;",
-      "3847": "RenameLayerPopup.IsOpen = false;",
-      "3848": "        }",
-      "3881": "internal static Engine.Data.MappingRow CloneLayerRow(Engine.Data.MappingRow source, string layer)",
-      "3893": "        }",
-      "3895": "private void ShiftLayer_Copy_Click(object sender, RoutedEventArgs e)",
-      "3897": "if (_currentPadVm == null) return;",
-      "3898": "string mask = TagToLayerMask(sender);",
-      "3913": "        }",
-      "3915": "private void ShiftLayer_Paste_Click(object sender, RoutedEventArgs e)",
-      "3916": "=> PasteLayer(_currentPadVm, TagToLayerMask(sender), _shiftLayerClipboard);",
-      "3923": "internal static void PasteLayer(PadViewModel pad, string mask,",
-      "3982": "        }",
-      "3984": "private void ShiftLayer_Clear_Click(object sender, RoutedEventArgs e)",
-      "3986": "if (_currentPadVm == null) return;",
-      "3987": "string mask = TagToLayerMask(sender);",
-      "4011": "        }",
-      "4013": "private void ShiftLayer_Delete_Click(object sender, RoutedEventArgs e)",
-      "4014": "=> ConfirmAndDeleteLayer(TagToLayerMask(sender));",
-      "4016": "/// <summary>Asks before a layer is deleted, then deletes it. A",
-      "4019": "private void ConfirmAndDeleteLayer(string mask)",
-      "4021": "if (_currentPadVm == null) return;",
-      "4028": "if (activator == null) return;",
-      "4030": "string layerName = string.IsNullOrEmpty(activator.LayerName) ? activator.LayerMask : activator.LayerName;",
-      "4037": ": string.Format(Strings.Instance.Pad_Shift_DeleteConfirm_Format, layerName);",
-      "4038": "// Capture the pad VM BEFORE the confirm (audit 2026-07-25 round",
-      "4045": "var padVmAtOpen = _currentPadVm;",
-      "4047": "if (!ConfirmDialog.Show(Window.GetWindow(this), Strings.Instance.Pad_Shift_DeleteConfirmTitle,",
-      "4048": "confirmText, Strings.Instance.Pad_Shift_Delete))",
-      "4049": "return;",
-      "4051": "// Re-validate after the confirm (R20): the activator may have",
-      "4063": "DeleteLayer(padVmAtOpen, slotMs, activator, AllPadViewModels());",
-      "4064": "padVmAtOpen.ConfigItemDirtyCallback?.Invoke();",
-      "4065": "        }",
-      "4075": "internal static void DeleteLayer(PadViewModel padVm,",
-      "4100": "internal static void ExecuteLayerDelete(",
-      "4336": "internal static bool RelatedSlotStillDeclares(",
-      "4379": "internal static void RenameMaskEverywhere(string oldMask, string newMask, PadForge.Engine.Data.ShiftActivator renamed,",
-      "4535": "internal static void RetagMacrosEverywhere(",
-      "4578": "internal static void RenameLayer(PadViewModel current, string oldMask,",
-      "4609": "private System.Collections.Generic.IEnumerable<PadViewModel> AllPadViewModels()",
-      "4611": "if (Application.Current?.MainWindow?.DataContext is MainViewModel mainVm",
-      "4618": "if (_currentPadVm?.Macros != null) yield return _currentPadVm;",
-      "4624": "private static Engine.Data.MappingSet GetSlotMappingSet(int padIndex)",
-      "4635": "private static Engine.Data.MappingSet GetOrCreateSlotMappingSet(int padIndex)",
-      "4640": "??= new Engine.Data.MappingSet();",
-      "4641": "        }"
+      "3326": "private void AddShiftLayer_Click(object sender, RoutedEventArgs e)",
+      "3328": "if (_currentPadVm == null) return;",
+      "3336": "var first = _currentPadVm.Mappings.FirstOrDefault();",
+      "3347": "            }",
+      "3349": "var slotMs = GetSlotMappingSet(_currentPadVm.PadIndex);",
+      "3350": "var existing = slotMs?.ShiftActivators",
+      "3351": "?? new System.Collections.Generic.List<Engine.Data.ShiftActivator>();",
+      "3353": "var dlg = new ShiftActivatorDialog(available, existing: null, otherActivators: existing,",
+      "3354": "recorder: Recorder, padIndex: _currentPadVm.PadIndex, flyoutEnabled: LayerFlyoutIsOn())",
+      "3355": "{",
+      "3356": "Owner = Window.GetWindow(this),",
+      "3357": "};",
+      "3358": "if (dlg.ShowDialog() != true || dlg.Result == null) return;",
+      "3359": "",
+      "3360": "// Splice the new activator into the slot's MappingSet, rebuild",
+      "3362": "slotMs = GetOrCreateSlotMappingSet(_currentPadVm.PadIndex);",
+      "3363": "AddLayer(slotMs, _currentPadVm.PadIndex, dlg.Result, AllPadViewModels());",
+      "3364": "_currentPadVm.RebuildLayerTabs(slotMs.ShiftActivators);",
+      "3365": "_currentPadVm.ActiveLayerMask = dlg.Result.LayerMask;",
+      "3366": "_currentPadVm.ConfigItemDirtyCallback?.Invoke();",
+      "3376": "internal static void AddLayer(",
+      "3395": "slotMs.ShiftActivators = new System.Collections.Generic.List<Engine.Data.ShiftActivator>(",
+      "3397": "System.Array.Empty<Engine.Data.ShiftActivator>())",
+      "3399": "}",
+      "3400": "",
+      "3401": "/// <summary>Whether the Shift Layer Flyout is on under Extras,",
+      "3405": "reachable (design time, a detached host).</summary>",
+      "3406": "private static bool LayerFlyoutIsOn()",
+      "3409": "&& mainVm.Dashboard.EnableShiftLayerFlyout;",
+      "3432": "private static System.Collections.Generic.List<Engine.Data.MappingRow> _shiftLayerClipboard;",
+      "3503": "private void ShiftLayer_Configure_Click(object sender, RoutedEventArgs e)",
+      "3505": "if (_currentPadVm == null) return;",
+      "3506": "string mask = TagToLayerMask(sender);",
+      "3507": "if (string.IsNullOrEmpty(mask)) return;",
+      "3512": "if (string.Equals(mask, \"Base\", StringComparison.Ordinal))",
+      "3514": "var baseMs = GetOrCreateSlotMappingSet(_currentPadVm.PadIndex);",
+      "3515": "var bdlg = new ShiftActivatorDialog(",
+      "3517": "baseMs.BaseFlyout ?? \"\", flyoutEnabled: LayerFlyoutIsOn())",
+      "3518": "{",
+      "3519": "Owner = Window.GetWindow(this),",
+      "3520": "};",
+      "3521": "if (bdlg.ShowDialog() != true || bdlg.Result == null) return;",
+      "3522": "baseMs.BaseLayerName = bdlg.Result.LayerName ?? \"\";",
+      "3523": "baseMs.BaseColor = bdlg.Result.Color ?? \"\";",
+      "3524": "baseMs.BaseIcon = bdlg.Result.Icon ?? \"\";",
+      "3525": "baseMs.BaseFlyout = bdlg.Result.Flyout ?? \"\";",
+      "3526": "_currentPadVm.RebuildLayerTabs(baseMs.ShiftActivators);",
+      "3527": "_currentPadVm.ConfigItemDirtyCallback?.Invoke();",
+      "3528": "return;",
+      "3529": "}",
+      "3531": "var slotMs = GetSlotMappingSet(_currentPadVm.PadIndex);",
+      "3535": "if (existing == null) return;",
+      "3537": "var available = new System.Collections.Generic.List<PadForge.ViewModels.InputChoice>();",
+      "3552": "            }",
+      "3554": "// For Configure, pass the OTHER activators (all except the one",
+      "3557": "var others = new System.Collections.Generic.List<Engine.Data.ShiftActivator>();",
+      "3559": "if (a != null && !ReferenceEquals(a, existing)) others.Add(a);",
+      "3561": "var dlg = new ShiftActivatorDialog(available, existing, others,",
+      "3562": "recorder: Recorder, padIndex: _currentPadVm.PadIndex, flyoutEnabled: LayerFlyoutIsOn())",
+      "3563": "{",
+      "3564": "Owner = Window.GetWindow(this),",
+      "3565": "};",
+      "3566": "if (dlg.ShowDialog() != true) return;",
+      "3569": "if (dlg.DeleteRequested)",
+      "3570": "{",
+      "3571": "ConfirmAndDeleteLayer(existing.LayerMask);",
+      "3572": "return;",
+      "3573": "}",
+      "3574": "if (dlg.Result == null) return;",
+      "3576": "// Apply edits in-place. LayerMask may change when the user",
+      "3579": "using (PadForge.Services.InputService.EnterMenuEdit())",
+      "3583": "string oldCycle = existing.CycleLayers;",
+      "3584": "ApplyShiftActivatorEdit(_currentPadVm.PadIndex, existing, dlg.Result);",
+      "3586": "if (!string.Equals(oldMask, existing.LayerMask, StringComparison.Ordinal))",
+      "3603": "RenameLayer(_currentPadVm, oldMask, existing, AllPadViewModels());",
+      "3641": "RetagMacrosEverywhere(AllPadViewModels(), oldMask, existing.LayerMask);",
+      "3644": "_currentPadVm.ConfigItemDirtyCallback?.Invoke();",
+      "3645": "}",
+      "3647": "internal static void ApplyShiftActivatorEdit(int slot, Engine.Data.ShiftActivator existing,",
+      "3732": "        }",
+      "3736": "private void ClearShiftRuntimeForTouchedSlots(string oldMask, string newMask)",
+      "3766": "}",
+      "3777": "private string _renameTargetMask;",
+      "3779": "private void ShiftLayer_Rename_Click(object sender, RoutedEventArgs e)",
+      "3781": "// The Base tab's Rename edits the base APPEARANCE (name,",
+      "3785": "if (string.Equals(TagToLayerMask(sender), \"Base\", StringComparison.Ordinal))",
+      "3786": "{",
+      "3787": "ShiftLayer_Configure_Click(sender, e);",
+      "3788": "return;",
+      "3789": "}",
+      "3790": "if (_currentPadVm == null) return;",
+      "3791": "string mask = TagToLayerMask(sender);",
+      "3792": "if (string.IsNullOrEmpty(mask)) return;",
+      "3796": "var existing = slotMs.ShiftActivators.Find(",
+      "3800": "_renameTargetMask = mask;",
+      "3801": "RenameLayerBox.Text = string.IsNullOrEmpty(existing.LayerName)",
+      "3803": ": existing.LayerName;",
+      "3804": "RenameLayerHint.Visibility = Visibility.Collapsed;",
+      "3811": "RenameLayerPopup.IsOpen = true;",
+      "3819": "        }",
+      "3823": "if (e.Key == System.Windows.Input.Key.Enter)",
+      "3825": "RenameLayerSave_Click(sender, new RoutedEventArgs());",
+      "3828": "else if (e.Key == System.Windows.Input.Key.Escape)",
+      "3830": "RenameLayerCancel_Click(sender, new RoutedEventArgs());",
+      "3835": "private void RenameLayerSave_Click(object sender, RoutedEventArgs e)",
+      "3837": "if (_currentPadVm == null || string.IsNullOrEmpty(_renameTargetMask)) return;",
+      "3838": "string newName = (RenameLayerBox.Text ?? \"\").Trim();",
+      "3839": "if (string.IsNullOrEmpty(newName))",
+      "3840": "            {",
+      "3841": "RenameLayerHint.Text = PadForge.Resources.Strings.Strings.Instance.Pad_Shift_HintNameRequired;",
+      "3842": "RenameLayerHint.Visibility = Visibility.Visible;",
+      "3843": "RenameLayerBox.Focus();",
+      "3844": "return;",
+      "3847": "var slotMs = GetSlotMappingSet(_currentPadVm.PadIndex);",
+      "3848": "if (slotMs?.ShiftActivators == null) { RenameLayerPopup.IsOpen = false; return; }",
+      "3850": "var existing = slotMs.ShiftActivators.Find(",
+      "3851": "a => a != null && string.Equals(a.LayerMask, _renameTargetMask, StringComparison.Ordinal));",
+      "3852": "if (existing == null) { RenameLayerPopup.IsOpen = false; return; }",
+      "3858": "if (string.Equals(a.LayerName, newName, StringComparison.OrdinalIgnoreCase))",
+      "3859": "                {",
+      "3860": "RenameLayerHint.Text = PadForge.Resources.Strings.Strings.Instance.Pad_Shift_HintNameDuplicate;",
+      "3861": "RenameLayerHint.Visibility = Visibility.Visible;",
+      "3862": "RenameLayerBox.Focus();",
+      "3863": "RenameLayerBox.SelectAll();",
+      "3864": "return;",
+      "3868": "existing.LayerName = newName;",
+      "3873": "_currentPadVm.RebuildLayerTabs(slotMs.ShiftActivators);",
+      "3877": "_renameTargetMask = null;",
+      "3878": "RenameLayerPopup.IsOpen = false;",
+      "3879": "        }",
+      "3881": "private void RenameLayerCancel_Click(object sender, RoutedEventArgs e)",
+      "3883": "_renameTargetMask = null;",
+      "3884": "RenameLayerPopup.IsOpen = false;",
+      "3885": "        }",
+      "3918": "internal static Engine.Data.MappingRow CloneLayerRow(Engine.Data.MappingRow source, string layer)",
+      "3930": "        }",
+      "3932": "private void ShiftLayer_Copy_Click(object sender, RoutedEventArgs e)",
+      "3934": "if (_currentPadVm == null) return;",
+      "3935": "string mask = TagToLayerMask(sender);",
+      "3950": "        }",
+      "3952": "private void ShiftLayer_Paste_Click(object sender, RoutedEventArgs e)",
+      "3953": "=> PasteLayer(_currentPadVm, TagToLayerMask(sender), _shiftLayerClipboard);",
+      "3960": "internal static void PasteLayer(PadViewModel pad, string mask,",
+      "4019": "        }",
+      "4021": "private void ShiftLayer_Clear_Click(object sender, RoutedEventArgs e)",
+      "4023": "if (_currentPadVm == null) return;",
+      "4024": "string mask = TagToLayerMask(sender);",
+      "4048": "        }",
+      "4050": "private void ShiftLayer_Delete_Click(object sender, RoutedEventArgs e)",
+      "4051": "=> ConfirmAndDeleteLayer(TagToLayerMask(sender));",
+      "4053": "/// <summary>Asks before a layer is deleted, then deletes it. A",
+      "4056": "private void ConfirmAndDeleteLayer(string mask)",
+      "4058": "if (_currentPadVm == null) return;",
+      "4065": "if (activator == null) return;",
+      "4067": "string layerName = string.IsNullOrEmpty(activator.LayerName) ? activator.LayerMask : activator.LayerName;",
+      "4074": ": string.Format(Strings.Instance.Pad_Shift_DeleteConfirm_Format, layerName);",
+      "4075": "// Capture the pad VM BEFORE the confirm (audit 2026-07-25 round",
+      "4082": "var padVmAtOpen = _currentPadVm;",
+      "4084": "if (!ConfirmDialog.Show(Window.GetWindow(this), Strings.Instance.Pad_Shift_DeleteConfirmTitle,",
+      "4085": "confirmText, Strings.Instance.Pad_Shift_Delete))",
+      "4086": "return;",
+      "4088": "// Re-validate after the confirm (R20): the activator may have",
+      "4100": "DeleteLayer(padVmAtOpen, slotMs, activator, AllPadViewModels());",
+      "4101": "padVmAtOpen.ConfigItemDirtyCallback?.Invoke();",
+      "4102": "        }",
+      "4112": "internal static void DeleteLayer(PadViewModel padVm,",
+      "4137": "internal static void ExecuteLayerDelete(",
+      "4373": "internal static bool RelatedSlotStillDeclares(",
+      "4416": "internal static void RenameMaskEverywhere(string oldMask, string newMask, PadForge.Engine.Data.ShiftActivator renamed,",
+      "4572": "internal static void RetagMacrosEverywhere(",
+      "4615": "internal static void RenameLayer(PadViewModel current, string oldMask,",
+      "4646": "private System.Collections.Generic.IEnumerable<PadViewModel> AllPadViewModels()",
+      "4648": "if (Application.Current?.MainWindow?.DataContext is MainViewModel mainVm",
+      "4655": "if (_currentPadVm?.Macros != null) yield return _currentPadVm;",
+      "4661": "private static Engine.Data.MappingSet GetSlotMappingSet(int padIndex)",
+      "4672": "private static Engine.Data.MappingSet GetOrCreateSlotMappingSet(int padIndex)",
+      "4677": "??= new Engine.Data.MappingSet();",
+      "4678": "        }"
     },
     "prefix": "using System;\nusing System.Windows;\nusing PadForge.Resources.Strings;\nusing PadForge.ViewModels;\nnamespace PadForge.Views\n{\n    public partial class PadPage\n    {",
     "suffix": "    }\n}",
     "sha": "1655cfc79ad97e22",
-    "left": "5d214184991e57be"
+    "left": "a82cc9582d0f1101"
   },
   {
     "name": "PadPage.ExtendedCard.cs",
@@ -3169,107 +3168,107 @@
         "text": "\n        /// <summary>OnDataContextChanged's lines for the card (737-747): the\n        /// page hears its pad's config. The box's page has its DataContext\n        /// set once (ForDeviceFacts).</summary>\n        void WireExtendedConfigBar()\n        {"
       },
       {
-        "first": 749,
-        "last": 759
+        "first": 752,
+        "last": 762
       },
       {
         "text": "        }\n\n        /// <summary>The card's lines of OnPadVmPropertyChanged (4720-4783): a\n        /// change of the slot's type syncs the card (4722), and a change of\n        /// its preset fills the card's boxes again (4754-4765). The branches'\n        /// other lines sync what the page draws itself. The page hears what\n        /// the controls hold after either.</summary>\n        void OnPadVmPropertyChangedForExtendedCard(object sender, PropertyChangedEventArgs e)\n        {\n            if (e.PropertyName == nameof(PadViewModel.OutputType))\n            {"
       },
       {
-        "first": 4858,
-        "last": 4858
+        "first": 4895,
+        "last": 4895
       },
       {
         "text": "                ExtendedConfigBarHeard();\n            }\n            else if (e.PropertyName == nameof(PadViewModel.ProfileId))\n            {"
       },
       {
-        "first": 4890,
-        "last": 4901
+        "first": 4927,
+        "last": 4938
       },
       {
         "text": "                ExtendedConfigBarHeard();\n            }\n        }\n"
       },
       {
-        "first": 4922,
-        "last": 4983
+        "first": 4959,
+        "last": 5020
       },
       {
         "text": "            // 4848-4862: the header's Preset and its two pickers, which the page\n            // shows by the same test (web/pages/pad.js, els.preset).\n"
       },
       {
-        "first": 4999,
-        "last": 5128
+        "first": 5036,
+        "last": 5165
       },
       {
         "text": ""
       },
       {
-        "first": 5944,
-        "last": 6002
+        "first": 5981,
+        "last": 6039
       },
       {
         "text": ""
       },
       {
-        "first": 6122,
-        "last": 6158
+        "first": 6159,
+        "last": 6195
       }
     ],
     "check": {
       "102": "private PadForge.ViewModels.ExtendedSlotConfig _currentExtendedConfig;",
-      "749": "// Track the active slot's ExtendedSlotConfig so we can refresh the",
-      "755": "if (_currentExtendedConfig != null)",
-      "756": "_currentExtendedConfig.PropertyChanged -= OnExtendedConfigBarPropertyChanged;",
-      "757": "_currentExtendedConfig = _currentPadVm?.ExtendedConfig;",
+      "752": "// Track the active slot's ExtendedSlotConfig so we can refresh the",
       "758": "if (_currentExtendedConfig != null)",
-      "759": "_currentExtendedConfig.PropertyChanged += OnExtendedConfigBarPropertyChanged;",
-      "4856": "else if (e.PropertyName == nameof(PadViewModel.OutputType))",
-      "4858": "SyncExtendedConfigBar();",
-      "4888": "else if (e.PropertyName == nameof(PadViewModel.ProfileId))",
-      "4890": "// When the user picks a new Extended profile, re-seed every",
-      "4895": "if (DataContext is PadViewModel vm",
-      "4896": "&& vm.OutputType == Engine.VirtualControllerType.Extended)",
-      "4898": "_syncingExtendedConfig = true;",
-      "4899": "SyncExtendedFields(vm);",
-      "4900": "_syncingExtendedConfig = false;",
-      "4901": "}",
-      "4923": "//  Extended configuration bar",
-      "4926": "private bool _syncingExtendedConfig;",
-      "4946": "private void OnExtendedConfigBarPropertyChanged(object sender, PropertyChangedEventArgs e)",
-      "4969": "SyncExtendedConfigBar();",
-      "4974": "SyncTabVisibility();",
-      "4978": "private void SyncExtendedConfigBar()",
-      "4982": "bool isExtended = vm.OutputType == Engine.VirtualControllerType.Extended;",
-      "4983": "",
-      "4984": "// The header's Preset shows for every slot that has an HIDMaestro",
-      "4993": "HMaestroProfileBar.Visibility = (vm.HasHMaestroProfileBar || isKbm)",
-      "4997": "KbmSurfacesCombo.Visibility = isKbm ? Visibility.Visible : Visibility.Collapsed;",
-      "4998": "",
-      "4999": "// The card shows by the view model (ShowExtendedCard). Its",
-      "5001": "if (isExtended)",
-      "5007": "}",
-      "5009": "private void SyncExtendedFields(PadViewModel vm)",
-      "5073": "}",
-      "5088": "private void ExtendedOverride_Changed(object sender, RoutedEventArgs e)",
-      "5114": "private static int ParseHexId(string text)",
-      "5125": "private void ExtendedOverride_KeyDown(object sender, KeyEventArgs e)",
-      "5127": "if (e.Key == Key.Enter) ExtendedOverride_Changed(sender, e);",
-      "5128": "}",
-      "5944": "private void ExtendedOemOverride_Toggled(object sender, RoutedEventArgs e)",
-      "5951": "private void ExtendedCustomize_Toggled(object sender, RoutedEventArgs e)",
-      "5958": "private void ExtendedResetDefaults_Click(object sender, RoutedEventArgs e)",
-      "5987": "vm.SyncExtendedConfigFromProfile();",
-      "6001": "SyncExtendedFields(vm);",
-      "6002": "}",
-      "6122": "private void ExtendedCustomValue_Changed(object sender, RoutedEventArgs e)",
-      "6127": "private void ExtendedCustomValue_KeyDown(object sender, KeyEventArgs e)",
-      "6133": "private void ApplyExtendedCustomValues()",
-      "6158": "}"
+      "759": "_currentExtendedConfig.PropertyChanged -= OnExtendedConfigBarPropertyChanged;",
+      "760": "_currentExtendedConfig = _currentPadVm?.ExtendedConfig;",
+      "761": "if (_currentExtendedConfig != null)",
+      "762": "_currentExtendedConfig.PropertyChanged += OnExtendedConfigBarPropertyChanged;",
+      "4893": "else if (e.PropertyName == nameof(PadViewModel.OutputType))",
+      "4895": "SyncExtendedConfigBar();",
+      "4925": "else if (e.PropertyName == nameof(PadViewModel.ProfileId))",
+      "4927": "// When the user picks a new Extended profile, re-seed every",
+      "4932": "if (DataContext is PadViewModel vm",
+      "4933": "&& vm.OutputType == Engine.VirtualControllerType.Extended)",
+      "4935": "_syncingExtendedConfig = true;",
+      "4936": "SyncExtendedFields(vm);",
+      "4937": "_syncingExtendedConfig = false;",
+      "4938": "}",
+      "4960": "//  Extended configuration bar",
+      "4963": "private bool _syncingExtendedConfig;",
+      "4983": "private void OnExtendedConfigBarPropertyChanged(object sender, PropertyChangedEventArgs e)",
+      "5006": "SyncExtendedConfigBar();",
+      "5011": "SyncTabVisibility();",
+      "5015": "private void SyncExtendedConfigBar()",
+      "5019": "bool isExtended = vm.OutputType == Engine.VirtualControllerType.Extended;",
+      "5020": "",
+      "5021": "// The header's Preset shows for every slot that has an HIDMaestro",
+      "5030": "HMaestroProfileBar.Visibility = (vm.HasHMaestroProfileBar || isKbm)",
+      "5034": "KbmSurfacesCombo.Visibility = isKbm ? Visibility.Visible : Visibility.Collapsed;",
+      "5035": "",
+      "5036": "// The card shows by the view model (ShowExtendedCard). Its",
+      "5038": "if (isExtended)",
+      "5044": "}",
+      "5046": "private void SyncExtendedFields(PadViewModel vm)",
+      "5110": "}",
+      "5125": "private void ExtendedOverride_Changed(object sender, RoutedEventArgs e)",
+      "5151": "private static int ParseHexId(string text)",
+      "5162": "private void ExtendedOverride_KeyDown(object sender, KeyEventArgs e)",
+      "5164": "if (e.Key == Key.Enter) ExtendedOverride_Changed(sender, e);",
+      "5165": "}",
+      "5981": "private void ExtendedOemOverride_Toggled(object sender, RoutedEventArgs e)",
+      "5988": "private void ExtendedCustomize_Toggled(object sender, RoutedEventArgs e)",
+      "5995": "private void ExtendedResetDefaults_Click(object sender, RoutedEventArgs e)",
+      "6024": "vm.SyncExtendedConfigFromProfile();",
+      "6038": "SyncExtendedFields(vm);",
+      "6039": "}",
+      "6159": "private void ExtendedCustomValue_Changed(object sender, RoutedEventArgs e)",
+      "6164": "private void ExtendedCustomValue_KeyDown(object sender, KeyEventArgs e)",
+      "6170": "private void ApplyExtendedCustomValues()",
+      "6195": "}"
     },
     "prefix": "using System;\nusing System.ComponentModel;\nusing System.Linq;\nusing System.Windows;\nusing System.Windows.Input;\nusing PadForge.ViewModels;\nnamespace PadForge.Views\n{\n    public partial class PadPage\n    {",
     "suffix": "    }\n}",
     "sha": "36dd042bc55af548",
-    "left": "64d83b14ee0366e5"
+    "left": "fd241babcd544d63"
   },
   {
     "name": "PadPage.ExtendedSettingResets.cs",
@@ -3302,96 +3301,96 @@
     "source": "PadForge.App/Views/PadPage.xaml.cs",
     "parts": [
       {
-        "first": 189,
-        "last": 206
+        "first": 192,
+        "last": 209
       },
       {
         "text": ""
       },
       {
-        "first": 6187,
-        "last": 6207
+        "first": 6224,
+        "last": 6244
       },
       {
         "text": "                // 6056-6057: ConfirmDialog.Notice, which the page shows\n                // (ShowConfirmDialog, Confirm.cs). Its owner, the main window,\n                // is left out: the page centers the notice.\n                ShowConfirmDialog(ConfirmDialog.OpenNotice(Strings.Instance.Pad_ExtendedClone_Title,\n                    Strings.Instance.Pad_ExtendedClone_NoDevice), () => { });"
       },
       {
-        "first": 6210,
-        "last": 6221
+        "first": 6247,
+        "last": 6258
       },
       {
         "text": "                // 6070-6071, as 6056-5858.\n                ShowConfirmDialog(ConfirmDialog.OpenNotice(Strings.Instance.Pad_ExtendedClone_Title,\n                    Strings.Instance.Pad_ExtendedClone_NoInputs), () => { });"
       },
       {
-        "first": 6224,
-        "last": 6238
+        "first": 6261,
+        "last": 6275
       },
       {
         "text": "            // 6087-6089: ConfirmDialog.Show, which the page shows\n            // (ShowConfirmDialog, Confirm.cs). The lines after it run when\n            // the confirm's action closes it, and none of them run when\n            // Cancel or Escape closes it. Its owner, the main window, is\n            // left out: the page centers the confirm.\n            ShowConfirmDialog(ConfirmDialog.Open(Strings.Instance.Pad_ExtendedClone_Title, content,\n                    Strings.Instance.Pad_ExtendedClone_Apply, kind: ConfirmKind.Primary), () =>\n            {"
       },
       {
-        "first": 6242,
-        "last": 6257
+        "first": 6279,
+        "last": 6294
       },
       {
         "text": "            // The page hears what the card's controls hold after the apply,\n            // which writes them (6149-6158).\n            ExtendedConfigBarHeard();\n            });"
       },
       {
-        "first": 6258,
-        "last": 6258
+        "first": 6295,
+        "last": 6295
       },
       {
         "text": ""
       },
       {
-        "first": 6260,
-        "last": 6492
+        "first": 6297,
+        "last": 6529
       }
     ],
     "check": {
-      "189": "/// <summary>What the Clone Device 1:1 confirm asks: the device, and",
-      "192": "internal static string CloneConfirmText(string deviceName, int axes, int buttons, int povs)",
-      "201": "internal static string CloneOverflowText(int axesMapped, int axesAvailable, int buttonsMapped,",
-      "206": "povsMapped, Strings.Counted(nameof(Strings.Devices_Caps_Povs_Format), povsAvailable));",
-      "207": "",
-      "6187": "/// <summary>",
-      "6195": "private void ExtendedCloneBtn_Click(object sender, RoutedEventArgs e)",
-      "6207": "{",
-      "6208": "ConfirmDialog.Notice(Window.GetWindow(this), Strings.Instance.Pad_ExtendedClone_Title,",
-      "6209": "Strings.Instance.Pad_ExtendedClone_NoDevice);",
-      "6210": "return;",
-      "6221": "{",
-      "6222": "ConfirmDialog.Notice(Window.GetWindow(this), Strings.Instance.Pad_ExtendedClone_Title,",
-      "6223": "Strings.Instance.Pad_ExtendedClone_NoInputs);",
-      "6224": "return;",
-      "6238": "var cfgAtOpen = vm.ExtendedConfig;",
-      "6239": "if (!ConfirmDialog.Show(Window.GetWindow(this), Strings.Instance.Pad_ExtendedClone_Title, content,",
-      "6240": "Strings.Instance.Pad_ExtendedClone_Apply, kind: ConfirmKind.Primary))",
-      "6241": "return;",
-      "6242": "",
-      "6252": "if (!ReferenceEquals(DataContext, vm)) return;",
-      "6255": "if (!ReferenceEquals(vm.SelectedMappedDevice, sel)) return;",
-      "6257": "ApplyPassthroughClone(vm, sel.InstanceGuid, deviceName, clone);",
-      "6258": "}",
-      "6259": "",
-      "6266": "/// <summary>",
-      "6277": "private void ApplyPassthroughClone(PadViewModel vm, Guid deviceGuid, string deviceLabel,",
-      "6311": "ExtendedCustomizeChk.IsChecked = true;",
-      "6315": "RawButtonCountBox.Text = cfg.ButtonCount.ToString();",
-      "6374": "var mw = Application.Current.MainWindow as MainWindow;",
-      "6375": "mw?.SettingsService?.PushUiExtraSourcesIntoSlotMappingSets();",
-      "6376": "PadForge.Services.InputService.RefreshMappingsToViewModel(vm);",
-      "6377": "mw?.SettingsService?.MarkDirty();",
-      "6378": "}",
-      "6384": "internal static void ClearPrimaryForClone(MappingItem mi, bool primaryIsCloneDevice)",
-      "6491": "}",
-      "6492": "}",
-      "6495": "//  MIDI configuration bar"
+      "192": "/// <summary>What the Clone Device 1:1 confirm asks: the device, and",
+      "195": "internal static string CloneConfirmText(string deviceName, int axes, int buttons, int povs)",
+      "204": "internal static string CloneOverflowText(int axesMapped, int axesAvailable, int buttonsMapped,",
+      "209": "povsMapped, Strings.Counted(nameof(Strings.Devices_Caps_Povs_Format), povsAvailable));",
+      "210": "",
+      "6224": "/// <summary>",
+      "6232": "private void ExtendedCloneBtn_Click(object sender, RoutedEventArgs e)",
+      "6244": "{",
+      "6245": "ConfirmDialog.Notice(Window.GetWindow(this), Strings.Instance.Pad_ExtendedClone_Title,",
+      "6246": "Strings.Instance.Pad_ExtendedClone_NoDevice);",
+      "6247": "return;",
+      "6258": "{",
+      "6259": "ConfirmDialog.Notice(Window.GetWindow(this), Strings.Instance.Pad_ExtendedClone_Title,",
+      "6260": "Strings.Instance.Pad_ExtendedClone_NoInputs);",
+      "6261": "return;",
+      "6275": "var cfgAtOpen = vm.ExtendedConfig;",
+      "6276": "if (!ConfirmDialog.Show(Window.GetWindow(this), Strings.Instance.Pad_ExtendedClone_Title, content,",
+      "6277": "Strings.Instance.Pad_ExtendedClone_Apply, kind: ConfirmKind.Primary))",
+      "6278": "return;",
+      "6279": "",
+      "6289": "if (!ReferenceEquals(DataContext, vm)) return;",
+      "6292": "if (!ReferenceEquals(vm.SelectedMappedDevice, sel)) return;",
+      "6294": "ApplyPassthroughClone(vm, sel.InstanceGuid, deviceName, clone);",
+      "6295": "}",
+      "6296": "",
+      "6303": "/// <summary>",
+      "6314": "private void ApplyPassthroughClone(PadViewModel vm, Guid deviceGuid, string deviceLabel,",
+      "6348": "ExtendedCustomizeChk.IsChecked = true;",
+      "6352": "RawButtonCountBox.Text = cfg.ButtonCount.ToString();",
+      "6411": "var mw = Application.Current.MainWindow as MainWindow;",
+      "6412": "mw?.SettingsService?.PushUiExtraSourcesIntoSlotMappingSets();",
+      "6413": "PadForge.Services.InputService.RefreshMappingsToViewModel(vm);",
+      "6414": "mw?.SettingsService?.MarkDirty();",
+      "6415": "}",
+      "6421": "internal static void ClearPrimaryForClone(MappingItem mi, bool primaryIsCloneDevice)",
+      "6528": "}",
+      "6529": "}",
+      "6532": "//  MIDI configuration bar"
     },
     "prefix": "using System;\nusing System.Collections.Generic;\nusing System.Windows;\nusing PadForge.Common.Input;\nusing PadForge.Resources.Strings;\nusing PadForge.ViewModels;\nnamespace PadForge.Views\n{\n    public partial class PadPage\n    {",
     "suffix": "    }\n}",
     "sha": "78adc8d249b9f107",
-    "left": "ed7cb9855ef3cd96"
+    "left": "fb6d5bdd09659899"
   },
   {
     "name": "ConfirmDialog.Notice.cs",
@@ -3556,37 +3555,37 @@
     "source": "PadForge.App/Views/PadPage.xaml.cs",
     "parts": [
       {
-        "first": 6160,
-        "last": 6171
+        "first": 6197,
+        "last": 6208
       },
       {
         "text": "            // 6020: ShowDialog, which the page shows (ShowPresetsDialog,\n            // ManagePresets.cs). The lines from it on run once the dialog\n            // closes, when the box's ShowDialog answers the result it\n            // closed with.\n            ShowPresetsDialog(dialog, () =>\n            {"
       },
       {
-        "first": 6172,
-        "last": 6184
+        "first": 6209,
+        "last": 6221
       },
       {
         "text": "            });"
       },
       {
-        "first": 6185,
-        "last": 6185
+        "first": 6222,
+        "last": 6222
       }
     ],
     "check": {
-      "6160": "private void ExtendedImportBtn_Click(object sender, RoutedEventArgs e)",
-      "6162": "if (DataContext is not PadViewModel vm) return;",
-      "6165": "var settingsService = mainWindow?.SettingsService;",
-      "6168": "var dialog = new ManageProfilesDialog(settingsService)",
-      "6170": "Owner = Application.Current.MainWindow",
-      "6171": "};",
-      "6172": "if (dialog.ShowDialog() == true && !string.IsNullOrWhiteSpace(dialog.ImportedProfileId))",
-      "6182": "Common.Input.SettingsManager.StampNintendoWire(vm.PadIndex, dialog.ImportedProfileId);",
-      "6183": "vm.ProfileId = dialog.ImportedProfileId;",
-      "6184": "}",
-      "6185": "}",
-      "6186": ""
+      "6197": "private void ExtendedImportBtn_Click(object sender, RoutedEventArgs e)",
+      "6199": "if (DataContext is not PadViewModel vm) return;",
+      "6202": "var settingsService = mainWindow?.SettingsService;",
+      "6205": "var dialog = new ManageProfilesDialog(settingsService)",
+      "6207": "Owner = Application.Current.MainWindow",
+      "6208": "};",
+      "6209": "if (dialog.ShowDialog() == true && !string.IsNullOrWhiteSpace(dialog.ImportedProfileId))",
+      "6219": "Common.Input.SettingsManager.StampNintendoWire(vm.PadIndex, dialog.ImportedProfileId);",
+      "6220": "vm.ProfileId = dialog.ImportedProfileId;",
+      "6221": "}",
+      "6222": "}",
+      "6223": ""
     },
     "prefix": "using System.Windows;\nusing PadForge.ViewModels;\nnamespace PadForge.Views\n{\n    public partial class PadPage\n    {",
     "suffix": "    }\n}",
@@ -3781,7 +3780,7 @@
     },
     "prefix": "",
     "suffix": "",
-    "sha": "33ec04c8e9b117e2",
+    "sha": "50c7fd796e590fbf",
     "left": "1542760afc89a4de"
   },
   {
@@ -4144,7 +4143,7 @@
       },
       {
         "first": 6679,
-        "last": 10534
+        "last": 10541
       }
     ],
     "check": {
@@ -4161,11 +4160,11 @@
       "6677": "ps.IrSmoothing = (padVm.IrSmoothingPercent / 100.0).ToString(ic);",
       "6678": "ps.PointerMode = string.IsNullOrEmpty(padVm.PointerMode) ? \"Mouse\" : padVm.PointerMode;",
       "6679": "ps.PointerFpsSpeed = padVm.PointerFpsSpeed.ToString(ic);",
-      "10534": "}"
+      "10541": "}"
     },
     "prefix": "",
     "suffix": "",
-    "sha": "0ed822e608647273",
+    "sha": "4c14263a42ab8ca9",
     "left": "047066c50f198996"
   },
   {
@@ -5321,13 +5320,13 @@
     "source": "PadForge.App/Models3D/ControllerModelBase.cs",
     "parts": [
       {
-        "first": 762,
-        "last": 808
+        "first": 749,
+        "last": 795
       }
     ],
     "check": {
-      "764": "internal static bool HasOwnAppearance(string family, string appearance)",
-      "808": "private static readonly Dictionary<string, (string[] Ids, string[] Names)> s_appearances = new(StringComparer.Ordinal);"
+      "751": "internal static bool HasOwnAppearance(string family, string appearance)",
+      "795": "private static readonly Dictionary<string, (string[] Ids, string[] Names)> s_appearances = new(StringComparer.Ordinal);"
     },
     "prefix": "using System;\nusing System.Collections.Generic;\nusing PadForge.Common.Shells;\n\nnamespace PadForge.Models3D\n{\n    // The looks of a family, its own and the catalog's shells. The model\n    // classes' own come from the packed art's list (ShellArt.cs).\n    public abstract partial class ControllerModelBase\n    {",
     "suffix": "    }\n}\n",
@@ -5396,8 +5395,8 @@
         "last": 22
       },
       {
-        "first": 3255,
-        "last": 3266
+        "first": 3292,
+        "last": 3303
       }
     ],
     "check": {
@@ -5405,12 +5404,12 @@
       "6": "using System.Windows.Controls;",
       "19": "namespace PadForge.Views",
       "21": "public partial class PadPage : UserControl",
-      "3255": "/// <summary>Choose a menu cell's icon in the shared picker (#390,",
-      "3259": "private void MenuCellChooseIcon_Click(object sender, RoutedEventArgs e)",
-      "3261": "if ((sender as FrameworkElement)?.DataContext is not PadForge.ViewModels.MenuCellItem cell)",
-      "3263": "IconPickerHost.Open(sender as UIElement, cell.IconName,",
-      "3265": "reference => cell.SetIcon(reference));",
-      "3266": "        }"
+      "3292": "/// <summary>Choose a menu cell's icon in the shared picker (#390,",
+      "3296": "private void MenuCellChooseIcon_Click(object sender, RoutedEventArgs e)",
+      "3298": "if ((sender as FrameworkElement)?.DataContext is not PadForge.ViewModels.MenuCellItem cell)",
+      "3300": "IconPickerHost.Open(sender as UIElement, cell.IconName,",
+      "3302": "reference => cell.SetIcon(reference));",
+      "3303": "        }"
     },
     "prefix": "",
     "suffix": "    }\n}",
@@ -5940,29 +5939,29 @@
         "text": "                // 196: the box, whose look, DialogTextBox, is the page's.\n                shade.Hex = new Wpf.Ui.Controls.TextBox { Width = 116, MaxLength = 7 };"
       },
       {
-        "first": 200,
-        "last": 344
+        "first": 201,
+        "last": 345
       },
       {
         "text": "                // 342: ConfirmDialog.Notice, which the page shows over the\n                // builder (ShowNotice, ThemeBuilder.cs).\n                ShowNotice(ConfirmDialog.OpenNotice(Title, s.ThemeBuilder_PictureFailed));"
       },
       {
-        "first": 346,
-        "last": 488
+        "first": 347,
+        "last": 489
       },
       {
         "text": "            // The box: a search or a fetch ends after the page's call, so the\n            // page hears what the dialog holds once these lines are done.\n            Dispatcher.BeginInvoke(new Action(Changed));"
       },
       {
-        "first": 489,
-        "last": 650
+        "first": 490,
+        "last": 651
       },
       {
         "text": "                // 648, as 342.\n                ShowNotice(ConfirmDialog.OpenNotice(Title, string.Format(s.Settings_ThemeSaveFailed_Format, ex.Message)));"
       },
       {
-        "first": 652,
-        "last": 658
+        "first": 653,
+        "last": 659
       }
     ],
     "check": {
@@ -5989,45 +5988,50 @@
       "190": "shade.Chip = new Border { Width = 22, Height = 22, CornerRadius = new CornerRadius(5) };",
       "198": "AutomationProperties.SetName(shade.Swatch, shade.Label + \", \" + s.ThemeBuilder_PickColor);",
       "199": "shade.Hex = new Wpf.Ui.Controls.TextBox { Style = (Style)FindResource(\"DialogTextBox\"), Width = 116, MaxLength = 7 };",
-      "200": "AutomationProperties.SetName(shade.Hex, shade.Label);",
-      "344": "{",
-      "345": "ConfirmDialog.Notice(this, Title, s.ThemeBuilder_PictureFailed);",
-      "346": "return;",
-      "485": "private void Status(string text)",
-      "488": "GameStatus.Visibility = string.IsNullOrEmpty(text) ? Visibility.Collapsed : Visibility.Visible;",
-      "489": "}",
-      "615": "private void ShowPreview() => ThemeManager.SetPreview(BuildTheme(forFile: false));",
-      "619": "if (TrySave()) DialogResult = true;",
-      "626": "internal bool TrySave()",
-      "630": "string path = _existing?.Path;",
-      "642": "if (dialog.ShowDialog(this) != true) return false;",
-      "647": "ThemeFile.Write(path, BuildTheme(forFile: true));",
-      "650": "{",
-      "651": "ConfirmDialog.Notice(this, Title, string.Format(s.Settings_ThemeSaveFailed_Format, ex.Message));",
-      "652": "return false;",
-      "654": "Saved = ThemeManager.Register(path);",
-      "658": "}"
+      "201": "AutomationProperties.SetName(shade.Hex, shade.Label);",
+      "345": "{",
+      "346": "ConfirmDialog.Notice(this, Title, s.ThemeBuilder_PictureFailed);",
+      "347": "return;",
+      "486": "private void Status(string text)",
+      "489": "GameStatus.Visibility = string.IsNullOrEmpty(text) ? Visibility.Collapsed : Visibility.Visible;",
+      "490": "}",
+      "616": "private void ShowPreview() => ThemeManager.SetPreview(BuildTheme(forFile: false));",
+      "620": "if (TrySave()) DialogResult = true;",
+      "627": "internal bool TrySave()",
+      "631": "string path = _existing?.Path;",
+      "643": "if (dialog.ShowDialog(this) != true) return false;",
+      "648": "ThemeFile.Write(path, BuildTheme(forFile: true));",
+      "651": "{",
+      "652": "ConfirmDialog.Notice(this, Title, string.Format(s.Settings_ThemeSaveFailed_Format, ex.Message));",
+      "653": "return false;",
+      "655": "Saved = ThemeManager.Register(path);",
+      "659": "}"
     },
     "prefix": "",
     "suffix": "",
     "sha": "b40d7d0e9949d2da",
-    "left": "04ee9927ed847914"
+    "left": "1a29e221e22edfd6"
   },
   {
     "name": "ShellComposer.Template.cs",
     "source": "PadForge.App/Common/Shells/ShellComposer.cs",
     "parts": [
       {
-        "first": 389,
-        "last": 425
+        "first": 64,
+        "last": 68
+      },
+      {
+        "first": 386,
+        "last": 422
       }
     ],
     "check": {
-      "394": "internal static BitmapSource Template(string family)"
+      "67": "internal const int LongestSide = 16384;",
+      "391": "internal static BitmapSource Template(string family)"
     },
     "prefix": "using System;\nusing System.Threading.Tasks;\nusing System.Windows.Media;\nusing System.Windows.Media.Imaging;\n\nnamespace PadForge.Common.Shells\n{\n    // The template people paint a shell's layout on. The page puts a shell\n    // together itself (web/shell-paint.js), so nothing else of the composer\n    // is here.\n    internal static class ShellComposer\n    {",
     "suffix": "    }\n}\n",
-    "sha": "a522fd9b5597801e"
+    "sha": "b55d85afac5bb7cd"
   },
   {
     "name": "DownloadFromDialog.Values.cs",
@@ -6181,43 +6185,43 @@
     "source": "PadForge.App/Views/PadPage.xaml.cs",
     "parts": [
       {
-        "first": 2819,
-        "last": 2821
+        "first": 2856,
+        "last": 2858
       },
       {
         "text": "        /// <remarks>On the box the lines run in two parts at ShowDialog\n        /// (2778): the lines up to it open the window, which the page shows\n        /// (ReleaseTest.cs), and the lines after it run when Apply closes\n        /// the window.</remarks>\n        internal void CenteringReleaseTest_Click()"
       },
       {
-        "first": 2823,
-        "last": 2827
+        "first": 2860,
+        "last": 2864
       },
       {
         "text": "            // 2778: ShowDialog. The lines after it run when Apply closes the\n            // window with true.\n            ShowReleaseTest(dialog, () =>\n            {"
       },
       {
-        "first": 2829,
-        "last": 2830
+        "first": 2866,
+        "last": 2867
       },
       {
         "text": "            });"
       },
       {
-        "first": 2831,
-        "last": 2831
+        "first": 2868,
+        "last": 2868
       }
     ],
     "check": {
-      "2819": "/// <summary>Opens the Release Test on the selected wheel. Apply keeps",
-      "2822": "private void CenteringReleaseTest_Click(object sender, RoutedEventArgs e)",
-      "2823": "        {",
-      "2824": "var vm = _currentPadVm;",
-      "2825": "var row = _centeringRow;",
-      "2826": "if (vm == null || row == null) return;",
-      "2827": "var dialog = new ReleaseTestDialog(row, vm) { Owner = Window.GetWindow(this) };",
-      "2828": "if (dialog.ShowDialog() != true) return;",
-      "2829": "vm.CenteringMeasured = true;",
-      "2830": "(Application.Current.MainWindow as MainWindow)?.SettingsService?.MarkDirty();",
-      "2831": "        }"
+      "2856": "/// <summary>Opens the Release Test on the selected wheel. Apply keeps",
+      "2859": "private void CenteringReleaseTest_Click(object sender, RoutedEventArgs e)",
+      "2860": "        {",
+      "2861": "var vm = _currentPadVm;",
+      "2862": "var row = _centeringRow;",
+      "2863": "if (vm == null || row == null) return;",
+      "2864": "var dialog = new ReleaseTestDialog(row, vm) { Owner = Window.GetWindow(this) };",
+      "2865": "if (dialog.ShowDialog() != true) return;",
+      "2866": "vm.CenteringMeasured = true;",
+      "2867": "(Application.Current.MainWindow as MainWindow)?.SettingsService?.MarkDirty();",
+      "2868": "        }"
     },
     "prefix": "using System.Windows;\n\nnamespace PadForge.Views\n{\n    public partial class PadPage\n    {",
     "suffix": "    }\n}",
@@ -7397,34 +7401,34 @@
         "text": "        // The MIDI card's boxes that its lines read and set (PadPage.xaml\n        // 4571-4621), as the XAML names them.\n        internal System.Windows.Controls.TextBox MidiChannelBox = new();\n        internal System.Windows.Controls.TextBox MidiCcCountBox = new();\n        internal System.Windows.Controls.TextBox MidiStartCcBox = new();\n        internal System.Windows.Controls.TextBox MidiNoteCountBox = new();\n        internal System.Windows.Controls.TextBox MidiStartNoteBox = new();\n        internal System.Windows.Controls.TextBox MidiVelocityBox = new();\n"
       },
       {
-        "first": 6498,
-        "last": 6535
+        "first": 6535,
+        "last": 6572
       },
       {
         "text": "                // SyncMidiOutputPortBox (6385) fills the legacy port's picker,\n                // which shows under the legacy Windows MIDI API alone\n                // (IsLegacyMidi), never on the box (MidiCard.cs)."
       },
       {
-        "first": 6537,
-        "last": 6538
+        "first": 6574,
+        "last": 6575
       },
       {
         "text": ""
       },
       {
-        "first": 6660,
-        "last": 6704
+        "first": 6697,
+        "last": 6741
       }
     ],
     "check": {
-      "6498": "private bool _syncingMidiConfig;",
-      "6503": "private void OnMidiConfigBarPropertyChanged(object sender,",
-      "6510": "private void SyncMidiConfigBar()",
-      "6535": "_syncingMidiConfig = false;",
-      "6537": "}",
-      "6538": "}",
-      "6660": "private void MidiConfig_Changed(object sender, RoutedEventArgs e) => ApplyMidiConfigValues();",
-      "6668": "private void ApplyMidiConfigValues()",
-      "6704": "}"
+      "6535": "private bool _syncingMidiConfig;",
+      "6540": "private void OnMidiConfigBarPropertyChanged(object sender,",
+      "6547": "private void SyncMidiConfigBar()",
+      "6572": "_syncingMidiConfig = false;",
+      "6574": "}",
+      "6575": "}",
+      "6697": "private void MidiConfig_Changed(object sender, RoutedEventArgs e) => ApplyMidiConfigValues();",
+      "6705": "private void ApplyMidiConfigValues()",
+      "6741": "}"
     },
     "suffix": "    }\n}",
     "sha": "03bfaabdac678a2f",
@@ -7527,103 +7531,103 @@
     "prefix": "using System;\nusing System.Windows;\nnamespace PadForge.Views\n{\n    public partial class PadPage\n    {",
     "parts": [
       {
-        "first": 2993,
-        "last": 3019
+        "first": 3030,
+        "last": 3056
       },
       {
         "text": "                    // 2970: ShowDialog. The page shows the window, and the\n                    // lines after it run once it closes with true (PickSound.cs).\n                    ShowPickSound(picker, () =>\n                    {"
       },
       {
-        "first": 3021,
-        "last": 3026
+        "first": 3058,
+        "last": 3063
       },
       {
         "text": "                    // 2977: Browse Files goes on to the file dialog (2981).\n                    BrowseSoundFileFromDisk(action);\n                    });\n                    return;"
       },
       {
-        "first": 3028,
-        "last": 3061
+        "first": 3065,
+        "last": 3098
       },
       {
         "text": "                // 3012-3014: one sound is the pick, and more go to the Pick a\n                // Sound window, whose pick comes once it closes.\n                Action<string> use = picked =>\n                {"
       },
       {
-        "first": 3065,
-        "last": 3066
+        "first": 3102,
+        "last": 3103
       },
       {
         "text": "                };\n                if (sounds.Count == 1) use(PadForge.Common.SoundPackageManager.MakeRef(pkg, sounds[0]));\n                else PromptPickFromList(pkg, sounds, action, use);"
       },
       {
-        "first": 3067,
-        "last": 3072
+        "first": 3104,
+        "last": 3109
       },
       {
         "text": "        /// <summary>The sounds inside one package, in the Pick a Sound\n        /// window (3023-3032). The chosen sound's reference into the\n        /// package goes to then once the window closes with it.</summary>\n        private void PromptPickFromList(string package, System.Collections.Generic.IReadOnlyList<string> items,\n            PadForge.ViewModels.MacroAction action, Action<string> then)"
       },
       {
-        "first": 3078,
-        "last": 3080
+        "first": 3115,
+        "last": 3117
       },
       {
         "text": "            ShowPickSound(dlg, () => then(dlg.SelectedSound));"
       },
       {
-        "first": 3082,
-        "last": 3082
+        "first": 3119,
+        "last": 3119
       },
       {
-        "first": 3268,
-        "last": 3276
+        "first": 3305,
+        "last": 3313
       }
     ],
     "check": {
-      "2997": "private void BrowseSoundFile_Click(object sender, RoutedEventArgs e)",
-      "2999": "if ((sender as FrameworkElement)?.DataContext is not PadForge.ViewModels.MacroAction action)",
-      "3002": "var packages = PadForge.Common.SoundPackageManager.Packages;",
-      "3003": "if (packages.Count > 0)",
-      "3014": "if (items.Count > 0)",
-      "3016": "var picker = new PickSoundDialog(items, allowBrowse: true,",
-      "3019": "{ Owner = Window.GetWindow(this) };",
-      "3020": "if (picker.ShowDialog() != true) return;",
-      "3021": "if (!picker.BrowseRequested)",
-      "3022": "{",
-      "3023": "if (!string.IsNullOrEmpty(picker.SelectedSound))",
-      "3024": "action.SoundFilePath = picker.SelectedSound;",
-      "3025": "return;",
-      "3026": "}",
-      "3028": "}",
-      "3029": "}",
-      "3031": "BrowseSoundFileFromDisk(action);",
-      "3032": "}",
-      "3038": "private void BrowseSoundFileFromDisk(PadForge.ViewModels.MacroAction action)",
-      "3040": "var dlg = new Microsoft.Win32.OpenFileDialog",
-      "3053": "if (dlg.ShowDialog() != true) return;",
-      "3058": "string pkg = PadForge.Common.SoundPackageManager.Register(dlg.FileName);",
-      "3060": "var sounds = PadForge.Common.SoundPackageManager.ListSounds(pkg);",
-      "3061": "if (sounds.Count == 0) return;",
-      "3062": "string picked = sounds.Count == 1",
-      "3063": "? PadForge.Common.SoundPackageManager.MakeRef(pkg, sounds[0])",
-      "3064": ": PromptPickFromList(pkg, sounds, action);",
-      "3065": "if (picked != null)",
-      "3066": "action.SoundFilePath = picked;",
-      "3067": "return;",
-      "3068": "}",
-      "3070": "action.SoundFilePath = dlg.FileName;",
-      "3071": "}",
-      "3072": "",
-      "3076": "private string PromptPickFromList(string package, System.Collections.Generic.IReadOnlyList<string> items,",
-      "3077": "PadForge.ViewModels.MacroAction action)",
-      "3078": "{",
-      "3079": "var dlg = new PickSoundDialog(package, items, _currentPadVm?.PadIndex ?? 0, action.SoundVolume)",
-      "3080": "{ Owner = Window.GetWindow(this) };",
-      "3081": "return dlg.ShowDialog() == true ? dlg.SelectedSound : null;",
-      "3082": "}",
-      "3268": "/// <summary>Preview the action's sound through the pad's configured",
-      "3270": "private void PreviewSoundFile_Click(object sender, RoutedEventArgs e)",
-      "3272": "if ((sender as FrameworkElement)?.DataContext is not PadForge.ViewModels.MacroAction action)",
-      "3275": "PadForge.Common.Input.SoundMacroService.Play(slot, null, action.SoundFilePath, action.SoundVolume, loop: false);",
-      "3276": "}"
+      "3034": "private void BrowseSoundFile_Click(object sender, RoutedEventArgs e)",
+      "3036": "if ((sender as FrameworkElement)?.DataContext is not PadForge.ViewModels.MacroAction action)",
+      "3039": "var packages = PadForge.Common.SoundPackageManager.Packages;",
+      "3040": "if (packages.Count > 0)",
+      "3051": "if (items.Count > 0)",
+      "3053": "var picker = new PickSoundDialog(items, allowBrowse: true,",
+      "3056": "{ Owner = Window.GetWindow(this) };",
+      "3057": "if (picker.ShowDialog() != true) return;",
+      "3058": "if (!picker.BrowseRequested)",
+      "3059": "{",
+      "3060": "if (!string.IsNullOrEmpty(picker.SelectedSound))",
+      "3061": "action.SoundFilePath = picker.SelectedSound;",
+      "3062": "return;",
+      "3063": "}",
+      "3065": "}",
+      "3066": "}",
+      "3068": "BrowseSoundFileFromDisk(action);",
+      "3069": "}",
+      "3075": "private void BrowseSoundFileFromDisk(PadForge.ViewModels.MacroAction action)",
+      "3077": "var dlg = new Microsoft.Win32.OpenFileDialog",
+      "3090": "if (dlg.ShowDialog() != true) return;",
+      "3095": "string pkg = PadForge.Common.SoundPackageManager.Register(dlg.FileName);",
+      "3097": "var sounds = PadForge.Common.SoundPackageManager.ListSounds(pkg);",
+      "3098": "if (sounds.Count == 0) return;",
+      "3099": "string picked = sounds.Count == 1",
+      "3100": "? PadForge.Common.SoundPackageManager.MakeRef(pkg, sounds[0])",
+      "3101": ": PromptPickFromList(pkg, sounds, action);",
+      "3102": "if (picked != null)",
+      "3103": "action.SoundFilePath = picked;",
+      "3104": "return;",
+      "3105": "}",
+      "3107": "action.SoundFilePath = dlg.FileName;",
+      "3108": "}",
+      "3109": "",
+      "3113": "private string PromptPickFromList(string package, System.Collections.Generic.IReadOnlyList<string> items,",
+      "3114": "PadForge.ViewModels.MacroAction action)",
+      "3115": "{",
+      "3116": "var dlg = new PickSoundDialog(package, items, _currentPadVm?.PadIndex ?? 0, action.SoundVolume)",
+      "3117": "{ Owner = Window.GetWindow(this) };",
+      "3118": "return dlg.ShowDialog() == true ? dlg.SelectedSound : null;",
+      "3119": "}",
+      "3305": "/// <summary>Preview the action's sound through the pad's configured",
+      "3307": "private void PreviewSoundFile_Click(object sender, RoutedEventArgs e)",
+      "3309": "if ((sender as FrameworkElement)?.DataContext is not PadForge.ViewModels.MacroAction action)",
+      "3312": "PadForge.Common.Input.SoundMacroService.Play(slot, null, action.SoundFilePath, action.SoundVolume, loop: false);",
+      "3313": "}"
     },
     "suffix": "    }\n}",
     "sha": "66ac50c575a0d532",
@@ -7634,40 +7638,40 @@
     "source": "PadForge.App/Views/PadPage.xaml.cs",
     "parts": [
       {
-        "first": 2911,
-        "last": 2935
+        "first": 2948,
+        "last": 2972
       },
       {
         "text": "        // 2887-2899: RemoveDreamcastFrame_Click, which finds the index of the picture clicked in its list. The page knows it, and model/PictureSteps.cs runs the handler's last line (2898)."
       },
       {
-        "first": 2951,
-        "last": 2976
+        "first": 2988,
+        "last": 3013
       }
     ],
     "check": {
-      "2911": "/// <summary>Show Dreamcast Screen (#469): a picture from a file joins",
-      "2913": "private void AddDreamcastFrame_Click(object sender, RoutedEventArgs e)",
-      "2917": "var dialog = new Microsoft.Win32.OpenFileDialog",
-      "2920": "Multiselect = true,",
-      "2922": "if (dialog.ShowDialog(Window.GetWindow(this)) != true) return;",
-      "2924": "foreach (var file in dialog.FileNames)",
-      "2928": "try { image = PadForge.Services.DreamcastScreenService.ImportPicture(file); }",
-      "2931": "else action.AddDreamcastFrame(image);",
-      "2933": "if (failed && Window.GetWindow(this)?.DataContext is PadForge.ViewModels.MainViewModel main)",
-      "2934": "main.SetStatus(PadForge.Resources.Strings.Strings.Instance.DreamcastScreen_ImportFailed, persist: true);",
-      "2935": "        }",
-      "2938": "private void RemoveDreamcastFrame_Click(object sender, RoutedEventArgs e)",
-      "2948": "action.RemoveDreamcastFrame(index);",
-      "2951": "/// <summary>Adds pictures to a Show Keyboard Screen action (#519),",
-      "2954": "private void AddKeyboardScreenFrame_Click(object sender, RoutedEventArgs e)",
-      "2965": "foreach (var file in dialog.FileNames)",
-      "2969": "try { frame = PadForge.Services.KeyboardScreenService.ImportFrame(file, action.ScreenKind); }",
-      "2972": "else action.AddScreenFrame(frame);",
-      "2975": "main.SetStatus(PadForge.Resources.Strings.Strings.Instance.DreamcastScreen_ImportFailed, persist: true);",
-      "2976": "        }",
-      "2980": "private void RemoveKeyboardScreenFrame_Click(object sender, RoutedEventArgs e)",
-      "2990": "action.RemoveScreenFrame(index);"
+      "2948": "/// <summary>Show Dreamcast Screen (#469): a picture from a file joins",
+      "2950": "private void AddDreamcastFrame_Click(object sender, RoutedEventArgs e)",
+      "2954": "var dialog = new Microsoft.Win32.OpenFileDialog",
+      "2957": "Multiselect = true,",
+      "2959": "if (dialog.ShowDialog(Window.GetWindow(this)) != true) return;",
+      "2961": "foreach (var file in dialog.FileNames)",
+      "2965": "try { image = PadForge.Services.DreamcastScreenService.ImportPicture(file); }",
+      "2968": "else action.AddDreamcastFrame(image);",
+      "2970": "if (failed && Window.GetWindow(this)?.DataContext is PadForge.ViewModels.MainViewModel main)",
+      "2971": "main.SetStatus(PadForge.Resources.Strings.Strings.Instance.DreamcastScreen_ImportFailed, persist: true);",
+      "2972": "        }",
+      "2975": "private void RemoveDreamcastFrame_Click(object sender, RoutedEventArgs e)",
+      "2985": "action.RemoveDreamcastFrame(index);",
+      "2988": "/// <summary>Adds pictures to a Show Keyboard Screen action (#519),",
+      "2991": "private void AddKeyboardScreenFrame_Click(object sender, RoutedEventArgs e)",
+      "3002": "foreach (var file in dialog.FileNames)",
+      "3006": "try { frame = PadForge.Services.KeyboardScreenService.ImportFrame(file, action.ScreenKind); }",
+      "3009": "else action.AddScreenFrame(frame);",
+      "3012": "main.SetStatus(PadForge.Resources.Strings.Strings.Instance.DreamcastScreen_ImportFailed, persist: true);",
+      "3013": "        }",
+      "3017": "private void RemoveKeyboardScreenFrame_Click(object sender, RoutedEventArgs e)",
+      "3027": "action.RemoveScreenFrame(index);"
     },
     "prefix": "using System.Windows;\nnamespace PadForge.Views\n{\n    public partial class PadPage\n    {",
     "suffix": "        // 2928-2941: RemoveKeyboardScreenFrame_Click, which model/PictureSteps.cs takes as it takes the other remove (2940).\n    }\n}",
@@ -7824,26 +7828,26 @@
     "source": "PadForge.App/Views/PadPage.xaml.cs",
     "parts": [
       {
-        "first": 5147,
-        "last": 5156
+        "first": 5184,
+        "last": 5193
       },
       {
         "text": "                // 5005: ShowDialog, which shows the dialog on the page\n                // (TouchpadRecorder.cs). No line after it runs.\n                ShowTouchpadRecorder(dlg);"
       },
       {
-        "first": 5158,
-        "last": 5169
+        "first": 5195,
+        "last": 5206
       }
     ],
     "check": {
-      "5147": "private void OnRecordTouchpadGestureRequested(object sender, ViewModels.RecordTouchpadGestureArgs e)",
-      "5151": "var dlg = new TouchpadGestureRecorderDialog(e?.DeviceGuid ?? Guid.Empty,",
-      "5155": "Owner = System.Windows.Window.GetWindow(this),",
-      "5157": "dlg.ShowDialog();",
-      "5158": "}",
-      "5165": "private void OnDeleteTouchpadGestureRequested(object sender, ViewModels.TouchpadCustomGestureItem item)",
-      "5168": "InputService?.DeleteCustomTouchpadGesture(item.Source.Name);",
-      "5169": "}"
+      "5184": "private void OnRecordTouchpadGestureRequested(object sender, ViewModels.RecordTouchpadGestureArgs e)",
+      "5188": "var dlg = new TouchpadGestureRecorderDialog(e?.DeviceGuid ?? Guid.Empty,",
+      "5192": "Owner = System.Windows.Window.GetWindow(this),",
+      "5194": "dlg.ShowDialog();",
+      "5195": "}",
+      "5202": "private void OnDeleteTouchpadGestureRequested(object sender, ViewModels.TouchpadCustomGestureItem item)",
+      "5205": "InputService?.DeleteCustomTouchpadGesture(item.Source.Name);",
+      "5206": "}"
     },
     "prefix": "using System;\n\nnamespace PadForge.Views\n{\n    public partial class PadPage\n    {\n        // 4991-4993: the section's heading.",
     "suffix": "    }\n}",
@@ -7953,7 +7957,7 @@
       },
       {
         "first": 289,
-        "last": 477
+        "last": 483
       }
     ],
     "check": {
@@ -7962,11 +7966,11 @@
       "265": "internal static void MakeStillOnAWorker(string family, string finish, Dispatcher tell, Action made)",
       "288": "worker.SetApartmentState(ApartmentState.STA);",
       "289": "worker.Start();",
-      "477": "}"
+      "483": "}"
     },
     "prefix": "",
     "suffix": "",
-    "sha": "910b3b9859252739",
+    "sha": "1a501248292bfb43",
     "left": "b2767c14b398e62b"
   },
   {
@@ -8000,15 +8004,15 @@
   {
     "name": "ControllerModelView.Buttons.cs",
     "source": "PadForge.App/Views/ControllerModelView.xaml.cs",
-    "first": 705,
-    "last": 784,
+    "first": 706,
+    "last": 785,
     "check": {
-      "714": "private static readonly (string Name, Func<PadViewModel, bool> Read)[] ButtonReaders =",
-      "750": "private static readonly string[] ButtonProperties =",
-      "761": "internal static bool TryReadButton(PadViewModel vm, string role, out bool held)",
-      "772": "internal static IReadOnlyList<string> ButtonRoles => ButtonProperties;",
-      "777": "internal static ulong HeldButtons(PadViewModel vm)",
-      "784": "}"
+      "715": "private static readonly (string Name, Func<PadViewModel, bool> Read)[] ButtonReaders =",
+      "751": "private static readonly string[] ButtonProperties =",
+      "762": "internal static bool TryReadButton(PadViewModel vm, string role, out bool held)",
+      "773": "internal static IReadOnlyList<string> ButtonRoles => ButtonProperties;",
+      "778": "internal static ulong HeldButtons(PadViewModel vm)",
+      "785": "}"
     },
     "prefix": "using System;\nusing System.Collections.Generic;\nusing PadForge.ViewModels;\n\nnamespace PadForge.Views\n{\n    public partial class ControllerModelView : System.Windows.Controls.UserControl\n    {",
     "suffix": "    }\n}",
@@ -12241,13 +12245,13 @@
     "source": "PadForge.App/Views/PadPage.xaml.cs",
     "parts": [
       {
-        "first": 7441,
-        "last": 7460
+        "first": 7478,
+        "last": 7497
       }
     ],
     "check": {
-      "7441": "/// <summary>Two-way 0..1 fraction (setting units) to 0..100 percent",
-      "7460": "}"
+      "7478": "/// <summary>Two-way 0..1 fraction (setting units) to 0..100 percent",
+      "7497": "}"
     },
     "prefix": "using System;\nusing System.Globalization;\nusing System.Windows.Data;\nnamespace PadForge.Views\n{",
     "suffix": "}",
@@ -12820,7 +12824,7 @@
       },
       {
         "first": 1281,
-        "last": 3217
+        "last": 3230
       }
     ],
     "check": {
@@ -12828,11 +12832,11 @@
       "1187": "? \"This address works only on the PC that runs PadForge.\"",
       "1188": ": \"This PadForge controller opens only with its access code. Use the full address from the PC that runs PadForge, code included.\";",
       "1280": "var body = ms.ToArray();",
-      "3217": "}"
+      "3230": "}"
     },
     "prefix": "",
     "suffix": "",
-    "sha": "0e5c881ac374dca3",
+    "sha": "2db2b3ffa4d52e83",
     "left": "11ac4db3403551a6"
   },
   {

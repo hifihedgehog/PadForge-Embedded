@@ -1,5 +1,5 @@
 // Clicks the Devices page's Bliss-Box tools (pages/devices.js, the Settings
-// card's device tools, DevicesPage.xaml 2796-2815) and their two dialogs
+// card's device tools, DevicesPage.xaml 2797-2816) and their two dialogs
 // (pages/devices-bliss.js) on a box that reads a Bliss-Box GPA 4.86 test
 // port on uhid, player 1, 16D0:0D04, which answers the API's feature
 // reports as BlissBoxSession.cs asks them
@@ -619,7 +619,7 @@
             + "while the port runs no job, and opens the Dreamcast Screen dialog" });
     }
 
-    // -- Read Arrows One by One (DevicesPage.xaml 2706-2718) --
+    // -- Read Arrows One by One (DevicesPage.xaml 2707-2719) --
 
     function arrowsSwitch() {
         return qa("#page-devices .dv-settings .dv-settings-switch").filter(function (s) {
@@ -656,7 +656,7 @@
     }
     // The switch pressed: PadForge's CheckBox sets the row's value through
     // its TwoWay binding before its Click runs NativeArrows_Click
-    // (DevicesPage.xaml 2712-2716), whose action stores the row's value for
+    // (DevicesPage.xaml 2713-2717), whose action stores the row's value for
     // the port (MainWindow.BlissBox.cs 159-165).
     async function flip(row, want, what) {
         var o = order(row);

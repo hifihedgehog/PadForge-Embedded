@@ -1,5 +1,5 @@
 """A stand-in for a phone on the Web Controller. It joins as PadForge's page
-does (controller_client.js 62-74), stays SECONDS from its first greeting,
+does (controller_client.js 67-79), stays SECONDS from its first greeting,
 then leaves. Run it on the box beside a click test that takes a phone's
 device (own-confirms.js and audio-macros.js, with phone in their settings).
 Usage: python3 web-phone.py PORT SECONDS [WAIT]

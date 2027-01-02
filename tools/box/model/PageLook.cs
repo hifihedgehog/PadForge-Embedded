@@ -57,7 +57,7 @@ public sealed class PageLook
     /// browser decodes them, as it does for the gallery's tiles
     /// (ThemeGallery.cs, ThemePictures). A picture the builder has just
     /// composed and not written to a file (ThemeBuilderDialog.xaml.cs
-    /// 594-604, ThemeFile.cs 88-96) goes out as the box composed it
+    /// 595-605, ThemeFile.cs 88-96) goes out as the box composed it
     /// (PagePictures.cs). A picture only a decoder of Windows' takes, such
     /// as a TIFF, has no address. A kept game look's picture is read from
     /// its stored bytes (GameLooks.cs 123-136).</summary>

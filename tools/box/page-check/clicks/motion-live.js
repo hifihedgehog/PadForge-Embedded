@@ -1,5 +1,5 @@
 // Reads the Gyro card's live picture (pages/pad-motion.js, gyroLive, from
-// PadPage.xaml 8997-9050 and Controls/LiveViews.cs) on a box while a pad
+// PadPage.xaml 9021-9074 and Controls/LiveViews.cs) on a box while a pad
 // changes between two poses, five seconds each:
 // - A, its right side 30 degrees down and its nose 20 up, turning at 30
 //   degrees a second in pitch, -60 in yaw and 90 in roll,
@@ -18,7 +18,7 @@
     var args = window.__boxClick || {};
     var out = B.result("Views/PadPage.xaml");
     var startHash = location.hash, pad = null, tabWas = null;
-    var GYRO = 8;   // TabGyro, PadPage.xaml.cs 1527-1545
+    var GYRO = 8;   // TabGyro, PadPage.xaml.cs 1530-1548
     var A = { name: "the leaning pose", roll: 30, pitch: 20, rates: [30, -60, 90], g: [-0.47, 0.81, -0.34] };
     var LEVEL = { name: "the level pose", roll: 0, pitch: 0, rates: [0, 0, 0], g: [0, 1, 0] };
 

@@ -1,4 +1,4 @@
-// Checks the menu editor's More fold (Views/PadPage.xaml 17333-17550) on a
+// Checks the menu editor's More fold (Views/PadPage.xaml 17362-17579) on a
 // box. The run makes slot 1 as Add a Controller's Xbox tile does when the
 // box lists no slot (MainWindow.xaml.cs 6326-6343), adds a menu with New
 // Menu, opens the fold, drives each control it shows and reads each write
@@ -309,7 +309,7 @@
             await B.waitFor(function () { return box.value === String(value); }, 3000, g[1] + "'s box to show " + value);
             return box;
         }
-        // Their tooltips (Strings.resx 5624-5626), the label's and the box's.
+        // Their tooltips (Strings.resx 5625-5627), the label's and the box's.
         var APOS = String.fromCharCode(0x2019), POS_TIP = "Where the overlay" + APOS + "s center sits on screen, in percent. 50 and 50 is the middle.";
         var GEO_TIPS = { PosXPercent: POS_TIP, PosYPercent: POS_TIP, ScalePercent: "Overlay size, in percent of its normal size.", OpacityPercent: "Overlay opacity. 100% is fully solid." };
         var geoWas = GEO.map(function (g) { return m()[g[0]]; });

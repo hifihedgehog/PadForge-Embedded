@@ -1187,9 +1187,18 @@
         return host;
     }
 
-    // The grid's six columns, the header's and each row's alike
-    // (13229-13236 and 13253-13260): 78, 150, 108, 100, 102 and the rest.
+    // The grid's six columns, the header's and each row's alike: 78, 150,
+    // 108, 100, 102 and the rest.
     function eqGrid(cls) { return h("div", "eq-grid-row" + (cls ? " " + cls : "")); }
+
+    // A field of a band with its name over it (EqFieldName), which shows
+    // where a band takes two lines. Remove Band has an empty one, as high as
+    // the names beside it.
+    function eqCell(row, name, part) {
+        var cell = el("div", "eq-cell", null, row), over = el("div", "eq-field-name", name || "\u00A0", cell);
+        if (!name) over.setAttribute("aria-hidden", "true");
+        cell.appendChild(part);
+    }
 
     // A box and its reset in a column (13269-13295): the reset docked at the
     // right, the box filling the rest and taking Tab first (TabIndex 0,
@@ -1235,15 +1244,15 @@
     // "0.###".
     function bandRow(src, pad, band) {
         var row = eqGrid("eq-band");
-        row.appendChild(settingRow({ minHeight: 44 }).add(
+        eqCell(row, SW.Pad_Audio_EqCol_On, settingRow({ minHeight: 44 }).add(
             bandCheck(src, band),
             settingReset(src, band, "ResetSettingCommand", SW.Common_Enabled, "Enabled")));
         var type = comboBox(src, band, "Type", EQ_TYPES, {});
         type.classList.add("eq-fill");
-        row.appendChild(eqDock(type, settingReset(src, band, "ResetSettingCommand", SW.Pad_Audio_EqCol_Type, "Type")));
-        [["FrequencyHz", SW.Pad_AT_Frequency, 2], ["GainDb", SW.Pad_Audio_EqCol_Gain, 2], ["Q", SW.Pad_Audio_EqCol_Q, 3]].forEach(function (c) {
+        eqCell(row, SW.Pad_Audio_EqCol_Type, eqDock(type, settingReset(src, band, "ResetSettingCommand", SW.Pad_Audio_EqCol_Type, "Type")));
+        [["FrequencyHz", SW.Pad_AT_Frequency, 2, SW.Pad_Audio_EqCol_Freq], ["GainDb", SW.Pad_Audio_EqCol_Gain, 2], ["Q", SW.Pad_Audio_EqCol_Q, 3]].forEach(function (c) {
             var box = valueEdit(src, band, c[0], { box: "text-box", cls: "eq-fill", format: function (v) { return floatText(v, c[2]); } });
-            row.appendChild(eqDock(box, settingReset(src, band, "ResetSettingCommand", c[1], c[0])));
+            eqCell(row, c[3] || c[1], eqDock(box, settingReset(src, band, "ResetSettingCommand", c[1], c[0])));
         });
         var remove = h("button", "ui-button eq-remove");
         remove.type = "button";
@@ -1252,7 +1261,7 @@
         var glyph = el("i", null, null, remove);
         glyph.setAttribute("data-ui", "DecorativeSymbolIcon");
         glyph.setAttribute("data-symbol", "Delete24");
-        row.appendChild(commandButton(src, remove, pad, "RemoveEqBandCommand", band));
+        eqCell(row, null, commandButton(src, remove, pad, "RemoveEqBandCommand", band));
         return row;
     }
 

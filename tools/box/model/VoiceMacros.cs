@@ -75,7 +75,7 @@ namespace PadForge.Views
             vm.RegisterVoicePhraseDialog = dialog;
         }
 
-        /// <summary>Manage Voice Macros (DevicesPage.xaml 2784-2786), a page
+        /// <summary>Manage Voice Macros (DevicesPage.xaml 2785-2787), a page
         /// call. WPF's ShowDialog turns off the program's other windows, so a
         /// second dialog cannot open while one is up, and here the call makes
         /// none: a dialog listens for phrases from its constructor on

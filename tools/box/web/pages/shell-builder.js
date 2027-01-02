@@ -225,7 +225,7 @@
 
     // A number box writes when it is left, and Enter and Escape leave none.
     // What stands in one counts as typed (TakeTyped, ColorwayBuilderDialog
-    // .xaml.cs 531-536).
+    // .xaml.cs 535-540).
     function takeTyped(v) { v.numbers.forEach(function (box) { box.commit(); }); }
 
     // Scrolls the dialog the least way that shows a row with what stands

@@ -20,7 +20,7 @@ public sealed partial class PageRoot
     partial void ConfigureSdlMapping(GraphWriter gw)
     {
         _devicesPage ??= new DevicesPage { DataContext = _main.Devices };
-        // Copy (DevicesPage.xaml 2404): the card's CopyCommand. Its copy
+        // Copy (DevicesPage.xaml 2405): the card's CopyCommand. Its copy
         // lands after an await (SdlMappingCard.cs 328-350), when no page's
         // message is being applied, so the box's clipboard tells no page.
         // The copy goes on the box's clipboard as PadForge's does, and to the
@@ -42,7 +42,7 @@ public sealed partial class PageRoot
             };
             card.CopyCommand.Execute(null);
         });
-        // Paste, Find and Guess (DevicesPage.xaml 2414, 2419 and 2423), which
+        // Paste, Find and Guess (DevicesPage.xaml 2415, 2420 and 2424), which
         // open the dialog for the card's device. Paste's dialog takes the
         // box's clipboard when its text passes the check
         // (SdlMappingDialog.xaml.cs 97-105), so the page puts its computer's

@@ -1,6 +1,6 @@
 // Remote Link's Assign Shared Devices window on the box. A paired PC's row
 // on the Extras page offers it while that PC is online (ExtrasPage.xaml
-// 1914-1916), and InputService opens a new window for each press
+// 1917-1919), and InputService opens a new window for each press
 // (OnPeerAssignmentsRequested, InputService.cs 765-774). PadForge shows it
 // with Show, beside its main window, which stays live. The window asks the
 // other PC over the link's assignment channel and lists what it answers.

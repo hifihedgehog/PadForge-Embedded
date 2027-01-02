@@ -217,6 +217,25 @@ namespace PadForge.Views
     }
 }
 
+namespace PadForge.Common.Shells
+{
+    /// <summary>The thread that opens a colorway file's pictures
+    /// (ShellFile.cs, PicturesOpen). Windows gives it an apartment for its
+    /// picture decoders. .NET on Linux refuses that with an error, which would
+    /// read as a broken file, and the decoder here needs none.</summary>
+    internal sealed class Thread
+    {
+        readonly System.Threading.Thread _thread;
+        internal Thread(System.Threading.ThreadStart start) => _thread = new(start);
+        internal static System.Threading.Thread CurrentThread => System.Threading.Thread.CurrentThread;
+        internal bool IsBackground { set => _thread.IsBackground = value; }
+        internal string Name { set => _thread.Name = value; }
+        internal void SetApartmentState(System.Threading.ApartmentState state) { }
+        internal void Start() => _thread.Start();
+        internal void Join() => _thread.Join();
+    }
+}
+
 namespace PadForge.Common
 {
     /// <summary>Common/SceneDevice.cs, WPF's device for the scenes a still is

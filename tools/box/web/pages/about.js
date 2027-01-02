@@ -139,7 +139,7 @@
         About_Bs2b: "bs2b",
         About_Bs2bDesc: "Bauer stereophonic-to-binaural crossfeed for headphone output.",
         About_Colorways: "Colorways",
-        About_ColorwaysDesc: "Microsoft, Sony Interactive Entertainment, 343 Industries, Activision, Arrowhead Game Studios, Bandai Namco, Bethesda, Bungie, Capcom, CD PROJEKT RED, Danjaq, Disney, Electronic Arts, Epic Games, Firewalk Studios, id Software, Insomniac Games, IO Interactive, Kojima Productions, Konami, LeBron James, LISA, Lucasfilm, Marvel, Mojang Studios, Naughty Dog, Nickelodeon, Obsidian Entertainment, OPI, Paramount, Pawprint Studio, Playground Games, Polyphony Digital, Porsche, Rare, Rebel Wolves, Rockstar Games, Santa Monica Studio, Square Enix, Sucker Punch Productions, Team Asobi, The Coalition, Viacom, Warner Bros.",
+        About_ColorwaysDesc: "Microsoft, Sony Interactive Entertainment, 343 Industries, Activision, Armor Project, Arrowhead Game Studios, Bandai Namco, Bethesda, Bird Studio, Bungie, Capcom, CD PROJEKT RED, Danjaq, DC Comics, Disney, Electronic Arts, Epic Games, Firewalk Studios, id Software, Insomniac Games, IO Interactive, Kojima Productions, Konami, LeBron James, LISA, Lucasfilm, Marvel, Mojang Studios, Naughty Dog, Nickelodeon, Obsidian Entertainment, OPI, Paramount, Pawprint Studio, Playground Games, Polyphony Digital, Porsche, Rare, Razer, Rebel Wolves, Rockstar Games, Santa Monica Studio, SEGA, Square Enix, Sucker Punch Productions, Team Asobi, The Coalition, Viacom, Warner Bros.",
         About_Concentus: "Concentus",
         About_ConcentusDesc: "Opus encoder and decoder for DualSense audio over Bluetooth and for Remote Play\u2019s sound. By Logan Stromberg.",
         About_EdRefCard2: "EDRefCard2",

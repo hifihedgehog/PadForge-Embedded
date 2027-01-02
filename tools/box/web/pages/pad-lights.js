@@ -442,6 +442,7 @@
         input.type = "text";
         input.spellcheck = false;
         input.autocomplete = "off";
+        input.setAttribute("data-number", "");
         input.title = SW.Pad_Lighting_HexTooltip;
         input.setAttribute("aria-label", SW.Pad_Lighting_Hex);
         function current() { return hexText(obj[props[0]], obj[props[1]], obj[props[2]]); }
@@ -514,7 +515,7 @@
         box.appendChild(colorPicker(src, entry, RGB));
         var line = el("div", "lighting-entry-hex-line", null, box);
         line.appendChild(swatchOf(src, entry, RGB, "lighting-entry-swatch"));
-        line.appendChild(textEdit(src, entry, "Hex", { cls: "lighting-entry-hex", label: SW.Pad_Lighting_Hex, tip: SW.Pad_Lighting_HexTooltip }));
+        line.appendChild(textEdit(src, entry, "Hex", { cls: "lighting-entry-hex", number: true, label: SW.Pad_Lighting_Hex, tip: SW.Pad_Lighting_HexTooltip }));
         CHANNELS.forEach(function (c) {
             var row = el("div", "lighting-rgb-line", null, box);
             rgbParts(src, entry, c[0], c[0], c[1]).forEach(function (part) { row.appendChild(part); });
@@ -1710,7 +1711,7 @@
         var line = el("div", "lightbar-hex-line", null, box);
         line.appendChild(swatchOf(src, kc, props, "lightbar-hex-swatch"));
         el("span", "lightbar-hex-label", SW.Pad_Lighting_Hex, line);
-        var input = textEdit(src, kc, hex, { cls: "lightbar-hex", label: SW.Pad_Lighting_Hex, tip: SW.Pad_Lighting_HexTooltip });
+        var input = textEdit(src, kc, hex, { cls: "lightbar-hex", number: true, label: SW.Pad_Lighting_Hex, tip: SW.Pad_Lighting_HexTooltip });
         input.addEventListener("keydown", function (e) { if (e.key === "Enter") input.commit(); });
         line.appendChild(input);
         CHANNELS.forEach(function (c, i) {

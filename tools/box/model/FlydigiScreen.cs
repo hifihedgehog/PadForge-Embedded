@@ -93,7 +93,7 @@ namespace PadForge.Views
 {
     public partial class DevicesPage
     {
-        /// <summary>Controller Screen's Click (DevicesPage.xaml 2819-2822),
+        /// <summary>Controller Screen's Click (DevicesPage.xaml 2820-2823),
         /// which runs FlydigiScreen_Click (DevicesPage.xaml.cs 1082-1083,
         /// lines.json DevicesPage.FlydigiScreen.cs).</summary>
         internal void FlydigiScreen() => FlydigiScreen_Click(this, new RoutedEventArgs());

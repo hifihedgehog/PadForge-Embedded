@@ -1726,7 +1726,7 @@
         src.watch(obj, rgb, paint);
         el("span", "hex-label", SW.Pad_Lighting_Hex, line);
         var dock = el("span", "hex-dock", null, line);
-        dock.appendChild(textEdit(src, obj, hexProp, { cls: "hex-edit", label: SW.Pad_Lighting_Hex, tip: SW.Pad_Lighting_HexTooltip }));
+        dock.appendChild(textEdit(src, obj, hexProp, { cls: "hex-edit", number: true, label: SW.Pad_Lighting_Hex, tip: SW.Pad_Lighting_HexTooltip }));
         if (reset) dock.appendChild(reset);
         return line;
     }

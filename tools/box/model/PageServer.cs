@@ -156,7 +156,7 @@ public sealed class PageServer
     /// <summary>How long a page whose queue was refused may hold the send in
     /// flight before its socket is aborted. PadForge gives a forwarded pad
     /// that stops answering the same 3 s (GamepadFreshness.DeadlineMs,
-    /// WebControllerServer.cs 2621).</summary>
+    /// WebControllerServer.cs 2622).</summary>
     const int StallMs = 3000;
 
     readonly Options _o;

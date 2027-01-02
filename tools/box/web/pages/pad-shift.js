@@ -594,6 +594,7 @@
         input.type = "text";
         input.spellcheck = false;
         input.autocomplete = "off";
+        input.setAttribute("data-number", "");
         input.placeholder = SW.Common_None;
         input.title = SW.Pad_Lighting_HexTooltip;
         input.setAttribute("aria-label", SW.Pad_Lighting_Hex);

@@ -131,15 +131,23 @@
         out.notes.push(what + " on a page of " + w + " by " + hgt + ": " + seen);
     }
 
-    // The readout of a label, which stands above the row.
+    // The readout of a label, which stands above the row. A picture higher
+    // than the page's room for it is scrolled to the row, and the labels at
+    // its top are out of sight then, so the pointer goes to the first label
+    // that it can reach.
     async function readoutClears(what) {
         var stage = document.querySelector(".pv-stage"), r = null, box = null;
         function readout() { var b = stage.querySelector(".pv-legend-strip"); return shown(b) && b; }
+        function inSight(label) {
+            var q = label.getBoundingClientRect(), at = document.elementFromPoint(q.left + q.width / 2, q.top + q.height / 2);
+            return !!at && label.contains(at);
+        }
         // The picture can still settle after the page took its new size, and
         // the labels are made anew with a row that changed, so each try
         // looks for the first label again.
         for (var tries = 0; tries < 6 && !box; tries++) {
-            r = all(stage, ".pv-legend-chip").filter(shown)[0].getBoundingClientRect();
+            var label = await B.waitFor(function () { return all(stage, ".pv-legend-chip").filter(shown).filter(inSight)[0]; }, 3000, "a label in sight");
+            r = label.getBoundingClientRect();
             await B.mouse("mouseMoved", r.left + r.width / 2, r.top + r.height / 2, 0);
             box = await B.waitFor(readout, 600, "").catch(function () { return null; });
         }

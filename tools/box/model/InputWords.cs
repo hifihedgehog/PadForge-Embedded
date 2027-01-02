@@ -11,8 +11,8 @@ namespace PadForge.ViewModels
 {
     public partial class PadViewModel
     {
-        /// <summary>Trigger Routing's activators (PadPage.xaml 7270-7293 and
-        /// 7361-7384), empty while none is saved.</summary>
+        /// <summary>Trigger Routing's activators (PadPage.xaml 7294-7317 and
+        /// 7385-7408), empty while none is saved.</summary>
         public string LeftTriggerRouteActivatorWords => WordsOf(LeftTriggerRouteActivator);
         public string RightTriggerRouteActivatorWords => WordsOf(RightTriggerRouteActivator);
 

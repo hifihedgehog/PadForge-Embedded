@@ -796,7 +796,7 @@ sealed class StreamClient : IScreenOrders, IDisposable
                 _held = false;
                 Allow(Says(news, "input"));
                 _until = PlayTalk.Text(news, "type") == "waiting" && news["seconds"] is JsonValue s && s.TryGetValue(out int seconds) && seconds > 0 ? now + seconds * 1000L : 0;
-                if (news["displays"] is JsonArray displays) _monitors = displays.Select(Monitor).OfType<ScreenMonitor>().Take(MostMonitors).ToArray();
+                if (news["displays"] is JsonArray displays) _monitors = Monitors(displays);
                 Tell(play, _picked.Hear(news["view"] as JsonObject));
                 See(play);
                 KeepView();
@@ -807,10 +807,18 @@ sealed class StreamClient : IScreenOrders, IDisposable
             case "input":
                 Allow(Says(news, "on"));
                 break;
+            case "displays":
+                // One of them changed.
+                _monitors = Monitors(news["displays"] as JsonArray);
+                See(play);
+                break;
         }
     }
 
     static bool Says(JsonObject news, string what) => news[what] is JsonValue said && said.TryGetValue(out bool so) && so;
+
+    static ScreenMonitor[] Monitors(JsonArray displays)
+        => displays == null ? [] : displays.Select(Monitor).OfType<ScreenMonitor>().Take(MostMonitors).ToArray();
 
     static ScreenMonitor? Monitor(JsonNode node)
         => node is JsonObject d && d["id"] is JsonValue i && i.TryGetValue(out string id) && id.Length is > 0 and <= 64

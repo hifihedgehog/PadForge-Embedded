@@ -11,7 +11,7 @@ public sealed partial class PageRoot
     partial void ConfigureGunCalibration(GraphWriter gw)
     {
         _devicesPage ??= new DevicesPage { DataContext = _main.Devices };
-        // Calibrate (DevicesPage.xaml 2730-2734): GunCalibrate_Click
+        // Calibrate (DevicesPage.xaml 2731-2735): GunCalibrate_Click
         // (DevicesPage.xaml.cs 792-808, lines.json
         // DevicesPage.GunCalibration.cs). The button shows while the selected
         // row's ShowGunCalibration holds and is on while its gun is connected.

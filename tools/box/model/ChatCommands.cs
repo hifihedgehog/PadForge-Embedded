@@ -9,7 +9,7 @@
 //
 // Each change the dialog makes goes through ChatCommandRegistry, whose
 // RegistryChanged runs InputService's handler (InputService.cs 1047,
-// InputService.TwitchChat.cs 197-223): it rebuilds the Twitch Chat row's
+// InputService.TwitchChat.cs 198-224): it rebuilds the Twitch Chat row's
 // objects and the pickers, and saves the settings.
 using System;
 using System.Collections;
@@ -46,7 +46,7 @@ namespace PadForge.Views
         void ShowChatCommandsDialog(ChatCommandsDialog dialog)
             => ChatCommandsDialog.ShowOn((ViewModels.DashboardViewModel)DataContext, dialog);
 
-        /// <summary>Manage Chat Commands (ExtrasPage.xaml 1689-1692), a page
+        /// <summary>Manage Chat Commands (ExtrasPage.xaml 1692-1695), a page
         /// call.</summary>
         internal void ManageChatCommands() => ManageChatCommands_Click(this, new RoutedEventArgs());
     }
@@ -61,7 +61,7 @@ namespace PadForge.Views
         /// Extras page's.</summary>
         void ShowChatCommandsDialog(ChatCommandsDialog dialog) => ChatCommandsDialog.ShowOn(ChatDashboard, dialog);
 
-        /// <summary>Manage Chat Commands (DevicesPage.xaml 2787-2789), a page
+        /// <summary>Manage Chat Commands (DevicesPage.xaml 2788-2790), a page
         /// call.</summary>
         internal void ManageChatCommands() => ManageChatCommands_Click(this, new RoutedEventArgs());
     }

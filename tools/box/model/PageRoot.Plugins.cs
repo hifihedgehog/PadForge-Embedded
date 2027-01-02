@@ -26,7 +26,7 @@ public sealed partial class PageRoot
     {
         _extrasPage ??= new ExtrasPage { DataContext = _main.Dashboard };
         _extrasPage.NoticeSettings = _main.Settings;
-        // Open a Recording... (ExtrasPage.xaml 4170): OpenRecording_Click
+        // Open a Recording... (ExtrasPage.xaml 4173): OpenRecording_Click
         // (ExtrasPage.xaml.cs 585-603, lines.json ExtrasPage.Plugins.cs),
         // whose file dialog answers with the file the page posted
         // (Transfers.cs, ArmOpen), or Cancel without one. A recording that

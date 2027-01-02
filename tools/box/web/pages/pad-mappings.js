@@ -619,6 +619,7 @@
                 var p = sec && sec.pad;
                 if (self.key === key && p && rowOfTarget(p, target)) pick(target);
             };
+            v.pickedTargets = function () { return self.key === key && sec && sec.pad && !isList() ? pickedTargets() : []; };
             v.onAnnotationsToggled = function (on) {
                 var p = sec && sec.pad;
                 if (p) write(p, "AnnotationOverlayEnabled", on);
@@ -964,9 +965,10 @@
         this.legend.shown = null;
     };
 
-    // LayoutAnnotations (729-766): each anchor taken through the drawing's
-    // scale and place, a chip shown only for a control inside the picture,
-    // and each in the column of its half.
+    // LayoutAnnotations (736-778): each anchor taken through the drawing's
+    // scale and place, a chip shown only for a control inside the picture, and
+    // each in the column of its half of the art. The half does not come from
+    // the place it is laid out at, which is rounded to whole pixels.
     View.prototype.layoutLegend = function () {
         var lg = this.legend, kit = legendKit();
         if (!lg || !kit || !this.legendOn || !this.drawing || !this.pad) return;
@@ -975,7 +977,7 @@
         var at = this.pad.getBoundingClientRect(), from = lg.layer.getBoundingClientRect(), scale = this.scale || 1;
         lg.lines.setAttribute("width", w);
         lg.lines.setAttribute("height", hgt);
-        var left = [], right = [];
+        var left = [], right = [], middle = (+this.drawing.layout.baseWidth || 0) / 2;
         lg.chips.forEach(function (chip) {
             var x = at.left - from.left + chip.anchor.x * scale, y = at.top - from.top + chip.anchor.y * scale;
             var shown = x >= 0 && x <= w && y >= 0 && y <= hgt;
@@ -983,12 +985,12 @@
             chip.leader.style.display = shown ? "" : "none";
             if (!shown) return;
             chip.at = { x: x, y: y };
-            (x < w / 2 ? left : right).push(chip);
+            (chip.anchor.x < middle ? left : right).push(chip);
         });
         var corner = kit.legend.corner(this.corner && this.corner.tools, this.corner && this.corner.buttons);
-        corner.leftFoot = kit.legend.layoutColumn(left, true, w, hgt, corner.left, this.row);
-        corner.rightFoot = kit.legend.layoutColumn(right, false, w, hgt, corner.right, this.row);
-        kit.legend.needs(lg.layer, left.length, right.length, corner);
+        var picked = sec && sec.pad && !isList() ? pickedTargets() : [];
+        kit.legend.needs(lg.layer, Math.max(kit.legend.layoutColumn(left, true, w, hgt, corner.left, this.row, picked),
+            kit.legend.layoutColumn(right, false, w, hgt, corner.right, this.row, picked)));
     };
 
     // UpdateAnnotationChipLights and LightChip (833-851): each chip lit by
@@ -1580,6 +1582,9 @@
             [page.querySelector(".section-band"), sec.root.querySelector(".pv-card-head")].forEach(function (el) { if (el) viewport -= el.offsetHeight; });
         }
         if (viewport <= 0) return;
+        // In a window too short for all of it the cards leave the view first,
+        // then labels, and the bar's foot only once the picture has its least
+        // height.
         var around = PAGE_FOOT + kbmFootHeight();
         var bar = steadyFoldedHeight(!els.bar.hidden, plainBarHeight(), "bar");
         // A type has cards when the output group is its (OutputTabVisible),
@@ -1587,10 +1592,16 @@
         // is not counted.
         var folded = steadyFoldedHeight(!!sec.pad && sec.pad.OutputTabVisible === true, foldedOutputHeight(), "folded");
         var ratio = global.devicePixelRatio > 0 ? global.devicePixelRatio : 1;
-        var pixels = Math.floor((viewport - around - bar - folded) * ratio + 0.001) - 2;
-        // And no lower than its legend needs (viewer3d.js, legendNeeds).
-        var layer = els.ground.querySelector(".pv-legend:not([hidden])");
-        els.ground.style.height = Math.max(PICTURE_MIN, pixels / ratio, layer && layer.boxNeeds || 0) + "px";
+        function fits(room) { return (Math.floor(room * ratio + 0.001) - 2) / ratio; }
+        // The height the labels need (viewer3d.js, legendNeeds) and the line
+        // under the ground, up to the next whole pixel. While the bar shows it
+        // counts only as far as the bar stays in view, since the bar is where
+        // the picked control's source is chosen.
+        var layer = els.ground.querySelector(".pv-legend:not([hidden])"), least = layer && layer.boxNeeds || 0;
+        if (least > 0) least += parseFloat(getComputedStyle(els.ground).borderBottomWidth) || 0;
+        least = Math.ceil(least * ratio - 0.001) / ratio;
+        if (bar > 0) least = Math.min(least, fits(viewport - around - bar));
+        els.ground.style.height = Math.max(PICTURE_MIN, least, fits(viewport - around - bar - folded)) + "px";
     }
 
     // The page under the head scrolls (ButtonsScroll, 3507-3511). The
@@ -2412,6 +2423,7 @@
         input.type = "text";
         input.spellcheck = false;
         input.autocomplete = "off";
+        input.setAttribute("data-number", "");
         input.setAttribute("aria-label", words);
         var dirty = false;
         function shown(t) {
@@ -3157,8 +3169,12 @@
         // The bar and the line are the picture's. The list has neither: its
         // open row is the pick's, and a row shows its own recording.
         if (els) {
-            if (f.picked) renderPicked();
-            else if (f.line) {
+            if (f.picked) {
+                renderPicked();
+                // In a picture too low for all labels the picked control's own
+                // comes first (ControllerModel2DView.xaml.cs, OnVmPropertyChanged).
+                if (picture) picture.layoutLegend();
+            } else if (f.line) {
                 renderLine();
                 syncFoot();
             }
@@ -5802,6 +5818,7 @@
         el.type = "text";
         el.spellcheck = false;
         el.autocomplete = "off";
+        el.setAttribute("data-number", "");
         el.setAttribute("aria-label", label);
         if (bx.tip) el.title = wordsOf(bx.tip);
         el.setAttribute("data-ek", ek);

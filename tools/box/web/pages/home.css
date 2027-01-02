@@ -298,7 +298,14 @@ button.home-power { margin: 0; }
 /* The detailed card (SlotCardDetailed). */
 .home-card.detailed .home-card-head { display: flex; align-items: center; margin-block: 16px 0; margin-inline: 18px 12px; }
 .home-card.detailed .home-type-tile { width: 34px; height: 34px; }
+/* TitleAndPill (Controls/TitleAndPill.cs): the name has its whole width
+   first, the pill takes what is left, down to its flame and an ellipsis
+   beside it, and only then the name gives way. The line under the name has
+   the name's room and pushes nothing. */
 .home-card.detailed .home-name-block { margin: 0 12px; }
+.home-card.detailed .home-preset { width: 0; min-width: 100%; }
+.home-card.detailed .home-power { flex: 0 1000000 auto; min-width: 58px; }
+.home-card.detailed .home-power-word { min-width: 0; overflow: var(--NameCut); text-overflow: ellipsis; }
 .home-card.detailed .home-type-name { font-size: 18px; line-height: var(--TallLine, 24px); }
 .home-card.detailed .home-type-num { margin-block: 0 3px; margin-inline: 6px 0; font-size: 13px; }
 .home-card.detailed .home-close { margin-inline-start: 4px; }

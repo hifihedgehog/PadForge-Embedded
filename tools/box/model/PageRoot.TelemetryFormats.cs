@@ -17,11 +17,11 @@ public sealed partial class PageRoot
     /// <summary>The choices of the custom formats dialog's pickers
     /// (TelemetryChoices, CustomTelemetryFormatEditor.cs 289-336), which
     /// PadForge's markup reads as statics (CustomTelemetryFormatsDialog.xaml
-    /// 126, 144, 227 and 235).</summary>
+    /// 127, 145, 228 and 236).</summary>
     public TelemetryChoicesRoot TelemetryChoices { get; } = new();
 
     /// <summary>The entries of a macro variable's telemetry picker, which
-    /// PadForge's markup reads as a static (PadPage.xaml 14291-14295). The
+    /// PadForge's markup reads as a static (PadPage.xaml 14320-14324). The
     /// page writes the picked one back as the variable's
     /// TelemetryOption.</summary>
     public ObservableCollection<TelemetryChannelOption> TelemetryChannelOptions => PadForge.ViewModels.TelemetryChannelOptions.Items;
@@ -29,7 +29,7 @@ public sealed partial class PageRoot
     partial void ConfigureTelemetryFormats(GraphWriter gw)
     {
         _extrasPage ??= new ExtrasPage { DataContext = _main.Dashboard };
-        // Games PadForge Does Not Know's button (ExtrasPage.xaml 1575-1577):
+        // Games PadForge Does Not Know's button (ExtrasPage.xaml 1578-1580):
         // GameTelemetryFormatsButton_Click (ExtrasPage.xaml.cs 206-212),
         // which opens the dialog as the Dashboard's
         // CustomTelemetryFormatsDialog. No arg.

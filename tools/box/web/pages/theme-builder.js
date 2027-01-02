@@ -467,6 +467,7 @@
         input.type = "text";
         input.spellcheck = false;
         input.autocomplete = "off";
+        input.setAttribute("data-number", "");
         function at() { return list(d.ColorRowsRows)[index] || null; }
         var answered = liveText(src, input, function (t) {
             if (v.live && src.has(d, "Hex_TextChanged")) src.invoke(d, "Hex_TextChanged", { Index: index, Text: t });

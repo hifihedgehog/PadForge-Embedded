@@ -28,7 +28,7 @@
     var args = window.__boxClick || {};
     var out = B.result("Views/HomePage.xaml");
     var made = null, viewWas = null, startHash = location.hash, focused = false, ownCreate = null;
-    // The buttons the pad holds, by PadForge's roles (ControllerModelView.xaml.cs 717-751).
+    // The buttons the pad holds, by PadForge's roles (ControllerModelView.xaml.cs 718-752).
     var HELD = ["ButtonA", "ButtonB", "ButtonX", "ButtonY", "LeftShoulder", "RightShoulder", "ButtonBack", "ButtonStart",
         "LeftThumbButton", "RightThumbButton", "DPadUp", "DPadDown", "DPadLeft", "DPadRight"];
 

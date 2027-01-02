@@ -58,13 +58,11 @@
 // by 232 (StagePictures.Fit). done gets { url, width, height, cut }.
 //
 // A key names a bundle, or a bundle and a shell laid over it:
-// "xboxseries|3fa9c1...". BoxModel3D.colorwayKey(family, appearances,
-// profileId) gives the key of what a pad wears, and BoxModel3D.lookKey
-// (family, look) the key of a look no pad wears yet (the shell builder's).
+// "xboxseries|3fa9c1...". BoxModel3D.colorwayKey(family, appearances)
+// gives the key of what a pad wears, and BoxModel3D.lookKey(family, look)
+// the key of a look no pad wears yet (the shell builder's).
 // BoxModel3D.appearancesOf(family) lists a family's colorways and shells.
-// shell-paint.js puts a shell together. "switchpro" in place of
-// "switch2pro" is the same model with the first Switch Pro Controller's
-// print.
+// shell-paint.js puts a shell together.
 (function () {
     "use strict";
 
@@ -578,21 +576,13 @@
         return key;
     }
 
-    // The first Switch Pro Controller wears the Switch 2 Pro's model with a
-    // print of its own, so what shows one at rest has a key of its own
-    // (StillFamily, StagePictures.cs, and Create's "SwitchPro",
-    // ControllerModelBase.cs). Its bundle and its shells are the other's.
-    var FIRST_SWITCH = /^switchpro(?=\||$)/;
-
-    function hasOwnPrint(key) { return FIRST_SWITCH.test(key); }
-
-    function shellOf(key) { return key == null ? null : dressed[key.replace(FIRST_SWITCH, "switch2pro")] || null; }
+    function shellOf(key) { return key == null ? null : dressed[key] || null; }
 
     // The bundle a key names.
     function bundleOf(key) {
         if (key == null) return key;
         var bar = key.indexOf("|");
-        return (bar < 0 ? key : key.slice(0, bar)).replace(FIRST_SWITCH, "switch2pro");
+        return bar < 0 ? key : key.slice(0, bar);
     }
 
     // Everything a family's model can wear, in the order PadForge shows it:
@@ -655,12 +645,11 @@
     // The bundle a family's model is drawn from in the colorway a store
     // names, as a Home card's still takes it (StagePictures.StillFor,
     // StagePictures.cs 141-146), or null until the list has come
-    // (colorways()). A family with no list draws its one bundle. profileId
-    // is the preset the model stands for.
-    function colorwayKey(name3D, appearances, profileId) {
+    // (colorways()). A family with no list draws its one bundle.
+    function colorwayKey(name3D, appearances) {
         if (lookList === null) return null;
-        var look = appearanceOf(name3D, appearances), key = look && look.keys[look.at] ? look.keys[look.at] : bundleKey(name3D);
-        return name3D === "Switch2Pro" && !hasExtraControls(name3D, profileId) ? key.replace("switch2pro", "switchpro") : key;
+        var look = appearanceOf(name3D, appearances);
+        return look && look.keys[look.at] ? look.keys[look.at] : bundleKey(name3D);
     }
 
     function bundle(key) {
@@ -789,11 +778,9 @@
 
     // Builds a view's own model from a bundle: its groups and geometries,
     // its materials, and its maps. extraControls wires the extra controls
-    // as buttons (ControllerModelBase.RegisterExtraButton, 603-607). A model
-    // without them may wear another print (pack3d.py take_bare).
+    // as buttons (ControllerModelBase.RegisterExtraButton, 603-607).
     function buildModel(b, extraControls) {
-        var head = b.head, bare = {};
-        if (!extraControls) (head.extra.meshes || []).forEach(function (r) { bare[r[0] + " " + r[1]] = r[2]; });
+        var head = b.head;
         var accent = highlightAccent();
         // Every group has materials of its own, and so has every sign on
         // one, so that a shell can change one without another.
@@ -829,8 +816,8 @@
         var groups = head.groups.map(function (g, gi) {
             var group = { name: g.name, index: gi, transform: null, children: [] };
             if (g.of == null) group.children = g.children.map(function (c, ci) {
-                var kept = c.rider ? [] : materials[gi], other = bare[gi + " " + ci];
-                var geo = { mesh: b.meshes[other === undefined ? c.mesh : other], material: material(c.material, kept), back: material(c.back, kept), group: group };
+                var kept = c.rider ? [] : materials[gi];
+                var geo = { mesh: b.meshes[c.mesh], material: material(c.material, kept), back: material(c.back, kept), group: group };
                 geo.rest = [geo.material, geo.back];
                 if (c.rider) riders.add(geo);
                 if (c.covering) covering.add(geo);
@@ -2341,7 +2328,7 @@
             return pick("XBOXONE", "XboxSeries");
         if (startsWith(id, "xbox-360")) return pick("XBOX360", "XBOX360");
         if (startsWith(id, "switch2-pro")) return pick("SWITCH2PRO", "Switch2Pro");
-        if (startsWith(id, "switch-pro")) return pick("SWITCHPRO", "Switch2Pro");
+        if (startsWith(id, "switch-pro")) return pick("SWITCHPRO", "SwitchPro");
         if (startsWith(id, "steam-controller-2")) return pick("STEAMCONTROLLER2", "SteamController2");
         if (startsWith(id, "steam-controller")) return pick("STEAMCONTROLLER", "SteamController");
         if (startsWith(id, "steam-deck")) return pick("STEAMDECK", "SteamDeck");
@@ -2354,13 +2341,9 @@
     // model class's folder, in lower case).
     function bundleKey(name3D) { return lowerOf(name3D); }
 
-    // HasExtraControls (ControllerModelBase.cs 615-624).
+    // HasExtraControls (ControllerModelBase.cs 617-624).
     function hasExtraControls(family, profileId) {
-        switch (family) {
-            case "XboxSeries": return profileId != null && startsWith(profileId, "xbox-series-");
-            case "Switch2Pro": return !!window.BoxNintendoMap && window.BoxNintendoMap.indexOf(profileId, "ButtonC") >= 0;
-            default: return false;
-        }
+        return family === "XboxSeries" && profileId != null && startsWith(profileId, "xbox-series-");
     }
 
     // ModelAppearanceIn (PadViewModel.cs 7030-7040): the colorway a pad's
@@ -3065,7 +3048,7 @@
             if (annotationDragHidden || !legend) return;
             var t = toScreen(), layer = legend.layer;
             var look = t && { t: t, chips: legend.chips, size: [layer.clientWidth, layer.clientHeight,
-                cornerTools ? cornerTools.offsetHeight : 0, canvas.offsetLeft, canvas.offsetTop].join() };
+                cornerTools ? cornerTools.offsetHeight : 0, canvas.offsetLeft, canvas.offsetTop].concat(pickedTargets()).join() };
             if (look && lastLook && look.chips === lastLook.chips && look.size === lastLook.size && sameMatrix(t, lastLook.t)) return;
             lastLook = look;
             reprojectAnnotations();
@@ -3194,15 +3177,21 @@
             return { x: x + canvas.offsetLeft, y: y + canvas.offsetTop };
         }
 
-        // ReprojectAnnotations (756-795): each chip shown only for a control
-        // in the picture, in the column of the half it is drawn in.
+        // ReprojectAnnotations (770-812): each chip shown only for a control
+        // in the picture, in the column of the side the camera sees it on. That
+        // side does not come from the projected place, which moves with the
+        // picture's size, and a control in the exact middle counts as right
+        // (ProjectAnnotationAnchor, 732-768). The picture takes the height its
+        // labels need in the view it opens with: turning the controller moves
+        // labels from one side to the other, and a picture that grew with them
+        // would move the page under the pointer.
         function reprojectAnnotations() {
             if (!annotationsOn || annotationDragHidden || !vm || !currentModel || !legend) return;
             var lg = legend, w = lg.layer.clientWidth, hgt = lg.layer.clientHeight;
             if (w < 40 || hgt < 40) return;
             lg.lines.setAttribute("width", w);
             lg.lines.setAttribute("height", hgt);
-            var t = toScreen(), left = [], right = [];
+            var t = toScreen(), place = visualMatrix(), toRight = norm(cross(camera.look, camera.up)), left = [], right = [];
             lg.chips.forEach(function (chip) {
                 var p = projectAnnotationAnchor(chip.anchor, t);
                 var shown = !!p && p.x >= 0 && p.x <= w && p.y >= 0 && p.y <= hgt;
@@ -3210,13 +3199,18 @@
                 chip.leader.style.display = shown ? "" : "none";
                 if (!shown) return;
                 chip.at = p;
-                (p.x < w / 2 ? left : right).push(chip);
+                var fromEye = sub(apply(place, meshCentroid(chip.anchor)), camera.position);
+                (dot(fromEye, toRight) < -1e-3 ? left : right).push(chip);
             });
-            var corner = legendCorner(cornerTools, cornerButtons);
-            corner.leftFoot = legendLayoutColumn(left, true, w, hgt, corner.left, touchRow);
-            corner.rightFoot = legendLayoutColumn(right, false, w, hgt, corner.right, touchRow);
-            legendNeeds(lg.layer, left.length, right.length, corner);
+            var corner = legendCorner(cornerTools, cornerButtons), picked = pickedTargets();
+            var need = Math.max(legendLayoutColumn(left, true, w, hgt, corner.left, touchRow, picked),
+                legendLayoutColumn(right, false, w, hgt, corner.right, touchRow, picked));
+            if (cameraIsDefault && modelYaw === 0 && modelPitch === 0) legendNeeds(lg.layer, need);
         }
+
+        // The targets of the picked control, whose label comes first in a
+        // picture too low for them all (PickedTargets, PadViewModel.Sections.cs).
+        function pickedTargets() { return typeof api.pickedTargets === "function" ? api.pickedTargets() : []; }
 
         // UpdateAnnotationChipLights and LightChip (883-903).
         function updateAnnotationChipLights() {
@@ -4176,9 +4170,8 @@
         }
         bundle(key).then(function (b) {
             if (disposed || !stage) return null;
-            // A still marks every extra control (ControllerStill.cs 48), and
-            // the first Switch Pro Controller has none.
-            var m = buildModel(b, !hasOwnPrint(key));
+            // A still marks every extra control (ControllerStill.cs 48).
+            var m = buildModel(b, true);
             return stage.takeTextures(m).then(function () {
                 if (shellOf(key) && stage && !disposed) return stage.dress(m, shellOf(key), null, false);
             }).then(function () { return m; });
@@ -4628,50 +4621,75 @@
     // view's Annotations.cs builds alike)
     // ---------------------------------------------------------------
 
-    // LegendColumn (LegendColumn.cs 25-38): a chip's height, the room
-    // between two chips where the picture has it and the least in a short
-    // picture, and the room a column keeps to the picture's top and foot.
-    var LEGEND = { chipHeight: 20, gap: 6, leastGap: 2, edgeMargin: 8 };
+    // LegendColumn (LegendColumn.cs 32-52): a chip's height, its least height
+    // in a low picture, where its border stands close around its words, the
+    // room between two chips where the picture has it and the least there is,
+    // and the room a column keeps to the picture's top and foot. A column
+    // begins under the buttons in its corner, which reach down to
+    // cornerBottom, 0 for none.
+    var LEGEND = { chipHeight: 20, leastChipHeight: 18, gap: 6, leastGap: 2, edgeMargin: 8 };
+    function legendTop(cornerBottom) { return Math.max(LEGEND.edgeMargin, cornerBottom + LEGEND.gap); }
 
-    // Tops (44-84): the top of each chip of a column. anchors are the
+    // Fit (54-80): how tall a column's chips are, and which of them show: all
+    // of them where they have room at the least gap, else as many as fit, the
+    // picked control's own first and the others from the top one down. picked
+    // tells for each chip, from the top one down, whether its control is the
+    // picked one. The thousandth keeps a picture of exactly the column's
+    // height from missing it by a rounding.
+    function legendFit(picked, height, cornerBottom) {
+        var count = picked.length, shown = picked.map(function () { return false; });
+        if (!count) return { chip: LEGEND.chipHeight, shown: shown };
+        var room = height - LEGEND.edgeMargin - legendTop(cornerBottom) + 0.001;
+        var left = Math.min(count, Math.max(0, Math.floor((room + LEGEND.leastGap) / (LEGEND.leastChipHeight + LEGEND.leastGap))));
+        [true, false].forEach(function (own) {
+            for (var i = 0; i < count && left > 0; i++) {
+                if (picked[i] !== own) continue;
+                shown[i] = true;
+                left--;
+            }
+        });
+        var chip = (room - (count - 1) * LEGEND.leastGap) / count;
+        return { chip: Math.min(LEGEND.chipHeight, Math.max(LEGEND.leastChipHeight, chip)), shown: shown };
+    }
+
+    // Tops (82-119): the top of each chip of a column. anchors are the
     // heights its controls are drawn at, from the top one down, height the
-    // picture's, and cornerBottom how far down the buttons in its corners
-    // reach, 0 for none.
-    function legendTops(anchors, height, cornerBottom) {
+    // picture's or how much of it the column may take, and chip how tall the
+    // chips are.
+    function legendTops(anchors, height, cornerBottom, chip) {
         var count = anchors ? anchors.length : 0;
         var tops = [];
         if (count === 0) return tops;
-        var foot = height - LEGEND.edgeMargin;
-        var chips = count * LEGEND.chipHeight;
-        function gapFrom(from) { return count > 1 ? Math.min(LEGEND.gap, (foot - from - chips) / (count - 1)) : LEGEND.gap; }
-        var top = Math.max(LEGEND.edgeMargin, cornerBottom + LEGEND.gap);
-        var gap = gapFrom(top);
-        if (gap < LEGEND.leastGap) {
-            top = LEGEND.edgeMargin;
-            gap = Math.max(LEGEND.leastGap, gapFrom(top));
-        }
+        var foot = height - LEGEND.edgeMargin, top = legendTop(cornerBottom);
+        var gap = count > 1 ? Math.min(LEGEND.gap, Math.max(LEGEND.leastGap, (foot - top - count * chip) / (count - 1))) : LEGEND.gap;
         var previousBottom = top - gap;
         for (var i = 0; i < count; i++) {
-            tops[i] = Math.max(anchors[i] - LEGEND.chipHeight / 2, previousBottom + gap);
-            previousBottom = tops[i] + LEGEND.chipHeight;
+            tops[i] = Math.max(anchors[i] - chip / 2, previousBottom + gap);
+            previousBottom = tops[i] + chip;
         }
-        if (tops[count - 1] + LEGEND.chipHeight > foot) {
-            tops[count - 1] = foot - LEGEND.chipHeight;
-            for (var j = count - 2; j >= 0; j--) tops[j] = Math.min(tops[j], tops[j + 1] - LEGEND.chipHeight - gap);
+        if (tops[count - 1] + chip > foot) {
+            tops[count - 1] = foot - chip;
+            for (var j = count - 2; j >= 0; j--) tops[j] = Math.min(tops[j], tops[j + 1] - chip - gap);
             tops[0] = Math.max(tops[0], top);
         }
         return tops;
     }
 
-    // Order (96-117): which chip stands at each place, so that no two
+    // HeightFor (121-127): the least height in which a whole column stands
+    // under the buttons in its corner at the least gap.
+    function legendHeightFor(count, cornerBottom) {
+        return count ? legendTop(cornerBottom) + count * LEGEND.chipHeight + (count - 1) * LEGEND.leastGap + LEGEND.edgeMargin : 0;
+    }
+
+    // Order (137-173): which chip stands at each place, so that no two
     // leaders cross. anchors are the controls' points ({ x, y }) in the
     // order legendTops had their heights, ends where each chip's leader
-    // meets its chip, and tops the places.
-    function legendOrder(anchors, ends, tops) {
+    // meets its chip, tops the places, and chip how tall the chips are.
+    function legendOrder(anchors, ends, tops, chip) {
         var count = anchors ? anchors.length : 0;
         var order = [];
         for (var i = 0; i < count; i++) order[i] = i;
-        function end(place) { return { x: ends[order[place]], y: tops[place] + LEGEND.chipHeight / 2 }; }
+        function end(place) { return { x: ends[order[place]], y: tops[place] + chip / 2 }; }
         for (var pass = 0; pass < count; pass++) {
             var traded = false;
             for (var k = 0; k + 1 < count; k++) {
@@ -4686,35 +4704,49 @@
         return order;
     }
 
-    // LayoutAnnotationColumn (ControllerModel2DView.Annotations.cs 776-831,
-    // ControllerModelView.Annotations.cs 805-857): a column's chips beside
-    // their controls, clear of each other and of the corners' buttons, in an
+    // LayoutAnnotationColumn (ControllerModel2DView.Annotations.cs 812-888,
+    // ControllerModelView.Annotations.cs 849-925): a column's chips beside
+    // their controls, clear of each other and of the corner's buttons, in an
     // order where no two leaders cross, each leader from its control to its
-    // chip's near edge. A chip is { at: its control's point, el, leader }. A
-    // column that reaches into the row of touch sensors at the picture's foot
-    // (row, pad-mappings.js, placeTouch) ends above it. Returns how much of
-    // the foot it leaves to the row.
-    function legendLayoutColumn(chips, leftSide, w, hgt, corner, row) {
+    // chip's near edge. A chip is { at: its control's point, row, el, leader }.
+    // A column that reaches into the row of touch sensors at the picture's
+    // foot (row, pad-mappings.js, placeTouch) ends above it. In a picture too
+    // short for them all it shows the ones legendFit picks, where picked are
+    // the targets of the picked control. Returns the least height of a
+    // picture the whole column has room in, which does not depend on the
+    // height the picture has.
+    function legendLayoutColumn(chips, leftSide, w, hgt, corner, row, picked) {
         if (!chips.length) return 0;
         chips.sort(function (a, b) { return a.at.y - b.at.y; });
-        var edge = LEGEND.edgeMargin, half = LEGEND.chipHeight / 2;
-        var heights = chips.map(function (c) { return c.at.y; });
-        var anchors = chips.map(function (c) { return c.at; });
-        var ends = chips.map(function (c) { var cw = c.el.offsetWidth; return leftSide ? edge + cw : w - edge - cw; });
-        var foot = row && ends.some(function (x) { return leftSide ? x + LEGEND.gap > row.left : x - LEGEND.gap < row.right; }) ? row.height : 0;
-        var tops = legendTops(heights, hgt - foot, corner);
-        var order = legendOrder(anchors, ends, tops);
+        var edge = LEGEND.edgeMargin;
+        chips.forEach(function (c) { var cw = c.el.offsetWidth; c.end = leftSide ? edge + cw : w - edge - cw; });
+        var foot = row && chips.some(function (c) { return leftSide ? c.end + LEGEND.gap > row.left : c.end - LEGEND.gap < row.right; }) ? row.height : 0;
+        var whole = legendHeightFor(chips.length, corner) + foot;
+        var fit = legendFit(chips.map(function (c) { return picked.indexOf(c.row.TargetSettingName) >= 0; }), hgt - foot, corner);
+        chips = chips.filter(function (c, i) {
+            c.el.hidden = !fit.shown[i];
+            c.leader.style.display = fit.shown[i] ? "" : "none";
+            return fit.shown[i];
+        });
+        // What a chip has over its least height is the room over and under
+        // its words.
+        var tall = fit.chip === LEGEND.chipHeight ? "" : fit.chip + "px", around = tall && (fit.chip - LEGEND.leastChipHeight) / 2 + "px";
+        var anchors = chips.map(function (c) { return c.at; }), ends = chips.map(function (c) { return c.end; });
+        var tops = legendTops(anchors.map(function (p) { return p.y; }), hgt - foot, corner, fit.chip);
+        var order = legendOrder(anchors, ends, tops, fit.chip);
         for (var place = 0; place < chips.length; place++) {
             var chip = chips[order[place]];
+            chip.el.style.height = tall;
+            chip.el.style.paddingBlock = around;
             chip.el.style.top = tops[place] + "px";
             chip.el.style.left = leftSide ? edge + "px" : "";
             chip.el.style.right = leftSide ? "" : edge + "px";
             chip.leader.setAttribute("x1", chip.at.x);
             chip.leader.setAttribute("y1", chip.at.y);
             chip.leader.setAttribute("x2", ends[order[place]]);
-            chip.leader.setAttribute("y2", tops[place] + half);
+            chip.leader.setAttribute("y2", tops[place] + fit.chip / 2);
         }
-        return foot;
+        return whole;
     }
 
     // Where the readout of a label the pointer is on stands
@@ -4735,23 +4767,20 @@
         return tools && getComputedStyle(tools).direction === "rtl" ? { left: own, right: other } : { left: other, right: own };
     }
 
-    // The height at which both columns clear the corners and the picture's
-    // foot. PadForge's window lets a column run past a low picture's top,
-    // which a phone's picture is with a control picked, so the page gives the
-    // picture this much (pad-mappings.js, sizePicture). The gap is one over
-    // the least, so that a height a little short of it still counts as enough
-    // (legendTops). Its layer keeps the number and says when it changes.
-    function legendNeeds(layer, left, right, corner) {
-        function needed(count, from, foot) {
-            return count ? Math.ceil(Math.max(LEGEND.edgeMargin, from + LEGEND.gap) + count * LEGEND.chipHeight + (count - 1) * (LEGEND.leastGap + 1) + LEGEND.edgeMargin + foot) : 0;
-        }
-        var need = Math.max(needed(left, corner.left, corner.leftFoot), needed(right, corner.right, corner.rightFoot));
+    // LegendHeight (ControllerModel2DView.Annotations.cs 782-799,
+    // ControllerModelView.Annotations.cs 816-836): the least height in which
+    // every chip stands clear of the corners and of the row at the foot. The
+    // page sizes the picture by it (pad-mappings.js, sizePicture), and gives
+    // it less while a picked control's bar needs the room, so nothing here
+    // may depend on the height it gives. The layer keeps the number and says
+    // when it changes.
+    function legendNeeds(layer, need) {
         if (layer.boxNeeds === need) return;
         layer.boxNeeds = need;
         layer.dispatchEvent(new CustomEvent("legendneeds", { bubbles: true }));
     }
 
-    // Cross (121-128).
+    // Cross (175-184).
     function legendCross(p1, p2, q1, q2) {
         function side(a, b, c) { return (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x); }
         var d1 = side(q1, q2, p1), d2 = side(q1, q2, p2);

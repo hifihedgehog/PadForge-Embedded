@@ -2383,6 +2383,7 @@
         input.type = "text";
         input.spellcheck = false;
         input.autocomplete = "off";
+        input.setAttribute("data-number", "");
         input.setAttribute("aria-label", label);
         function shown() { input.value = typeof obj[prop] === "number" ? String(obj[prop]) : ""; }
         shown();
@@ -2945,6 +2946,7 @@
             input.type = "text";
             input.spellcheck = false;
             input.autocomplete = "off";
+            input.setAttribute("data-number", "");
             input.setAttribute("aria-label", label);
             function shown() { if (document.activeElement !== input) input.value = str(d[prop]); }
             input.addEventListener("blur", function () {

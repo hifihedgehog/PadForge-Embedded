@@ -106,7 +106,7 @@ namespace PadForge.Views
             _settings = settings;
             _dispatcher = dispatcher;
             _parts = ShellParts.Of(draft.Family).Append(ShellRegions.Letters).ToArray();
-            _letters = ShellParts.LettersOf(draft.Family).ToArray();
+            _letters = ShellParts.Letters;
             _sideParts = ShellParts.ForPictures(draft.Family).ToArray();
             (_front, _back) = (new Side(draft.Front), new Side(draft.Back));
             _lookTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(100) };
@@ -151,7 +151,7 @@ namespace PadForge.Views
         }
 
         /// <summary>New Colorway until the shell has a file.</summary>
-        public string Title => _draft.IsNew ? Strings.Instance.ColorwayBuilder_NewTitle : Strings.Instance.Colorway_Edit;
+        public string Title => _draft.Path == null ? Strings.Instance.ColorwayBuilder_NewTitle : Strings.Instance.Colorway_Edit;
         public string Subtitle => string.Format(CultureInfo.CurrentCulture, Strings.Instance.ColorwayBuilder_Subtitle_Format, ShellParts.ControllerName(_draft.Family));
         public string Family => _draft.Family;
 
@@ -344,12 +344,13 @@ namespace PadForge.Views
 
         /// <summary>The picture in the template's layout. A PNG or a JPEG goes
         /// into the file as it is. Another kind of picture, or one too large
-        /// for a file, is saved anew at the template's size (TakeLayout,
-        /// 385-398).</summary>
+        /// for a file or too long to be painted, is saved anew at the
+        /// template's size (TakeLayout, 388-404).</summary>
         internal void LayoutFile(string path)
         {
             if (Read(path, out byte[] bytes) != null)
-                _draft.Layout = ThemePictures.TypeOf(bytes) is "image/png" or "image/jpeg" && bytes.Length <= ShellFile.MaxPictureBytes ? bytes
+                _draft.Layout = ThemePictures.TypeOf(bytes) is "image/png" or "image/jpeg" && bytes.Length <= ShellFile.MaxPictureBytes
+                    && BoundedBitmap.Opens(bytes, ShellComposer.LongestSide) ? bytes
                     : ShellPictures.Encode(BoundedBitmap.FromBytes(bytes, ShellDraft.PictureWidth, ShellDraft.PictureWidth, scaleUp: false));
             Changed();
         }

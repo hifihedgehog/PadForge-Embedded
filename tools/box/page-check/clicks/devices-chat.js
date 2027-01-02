@@ -1,5 +1,5 @@
 // Clicks the Devices page's Manage Chat Commands (pages/devices.js, the
-// Settings card's device tools, DevicesPage.xaml 2757-2832 and 2787-2789)
+// Settings card's device tools, DevicesPage.xaml 2758-2833 and 2788-2790)
 // on a box whose Twitch Chat is off with no channel. The run turns Twitch
 // Chat on with extras-twitchchat.js's made-up channel, which no one
 // streams on, so the box opens the Twitch Chat row
@@ -18,7 +18,7 @@
     var args = window.__boxClick || {};
     var out = B.result("Views/DevicesPage.xaml");
     var CHANNEL = "qv93tzx81bx"; // extras-twitchchat.js's
-    var TOOL = "Manage Chat Commands", TITLE = "Chat Commands", CLOSE = "Close"; // Strings.resx 6637, 6638 and 5039
+    var TOOL = "Manage Chat Commands", TITLE = "Chat Commands", CLOSE = "Close"; // Strings.resx 6638, 6639 and 5040
     var turnedOn = false, startHash = location.hash;
 
     function list(v) { return Array.isArray(v) ? v : []; }

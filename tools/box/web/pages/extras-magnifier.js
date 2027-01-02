@@ -222,7 +222,7 @@
         swatch.setEnabled = function (on) { swatch.disabled = !on; };
         open(false);
         var hex = kit.textEdit(m.src, m.vm, "BorderHex",
-            { cls: "dz-value-edit ex-mg-edit ex-mg-hex", label: W.Extras_Magnifier_BorderColor, tip: W.Pad_Lighting_HexTooltip });
+            { cls: "dz-value-edit ex-mg-edit ex-mg-hex", number: true, label: W.Extras_Magnifier_BorderColor, tip: W.Pad_Lighting_HexTooltip });
         hex.addEventListener("keydown", function (e) { if (e.key === "Enter") hex.commit(); });
         rowOf(r, [swatch, hex, P.reset(m, "BorderHex", W.Extras_Magnifier_BorderColor)]);
         r.picker = picker;

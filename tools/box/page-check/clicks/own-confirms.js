@@ -1,8 +1,8 @@
 // Checks three of the confirms the page asks itself, on a box: Remove on a
-// device row's X (Views/DevicesPage.xaml 475-481, RemoveDevice_Click,
+// device row's X (Views/DevicesPage.xaml 476-482, RemoveDevice_Click,
 // DevicesPage.xaml.cs 583-600), Unassign on the X of a device's pill under
-// Driven by (Views/PadPage.xaml 2811-2818, UnassignDevice_Click and
-// AskToUnassign, PadPage.xaml.cs 2688-2709) and Save Current Setup Here in
+// Driven by (Views/PadPage.xaml 2835-2842, UnassignDevice_Click and
+// AskToUnassign, PadPage.xaml.cs 2725-2746) and Save Current Setup Here in
 // a profile card's More (Views/ProfilesPage.xaml 377-379, OnSaveSetupHere,
 // MainWindow.xaml.cs 7195-7217). Each handler calls ConfirmDialog.Show,
 // whose action stands in the danger look unless the caller asks for
@@ -29,7 +29,7 @@
 // the run gives the X or More the focus as the browser does at a press,
 // and checks that the keyboard is back on it once the confirm has gone. A
 // row's X is transparent until the pointer is on its row
-// (DevicesPage.xaml 310-324). A script cannot move the pointer, so the run
+// (DevicesPage.xaml 311-325). A script cannot move the pointer, so the run
 // clicks the X where it stands.
 //
 // With yes in the settings, the ProductName of a test device that is
@@ -240,7 +240,7 @@
         await B.waitFor(function () { return !q(".pr-menu-popup"); }, 2000, "the card's menu to close");
     }
 
-    // Remove (DevicesPage.xaml 475-481), on the first row of the main
+    // Remove (DevicesPage.xaml 476-482), on the first row of the main
     // list, else on the first row of a fold, which the run opens with a
     // click on its line.
     async function removeAsked() {
@@ -298,7 +298,7 @@
         out.skipped.push({ file: DEVICES, line: 469, why: "the run answers the confirm without its Remove, which would forget the device and its settings" });
     }
 
-    // Unassign (PadPage.xaml 2811-2818), on the first slot that lists a
+    // Unassign (PadPage.xaml 2835-2842), on the first slot that lists a
     // device with an InstanceGuid, since the page asks about no other
     // (pages/pad.js askToUnassign).
     async function unassignAsked() {

@@ -686,7 +686,7 @@
         swatch.addEventListener("click", function () { r.open(picker.hidden); });
         swatch.setEnabled = function (on) { swatch.disabled = !on; };
         r.open(false);
-        var hex = kit.textEdit(m.src, m.vm, hexProp, { cls: "dz-value-edit ex-os-edit ex-os-hex", label: label, tip: W.Pad_Lighting_HexTooltip });
+        var hex = kit.textEdit(m.src, m.vm, hexProp, { cls: "dz-value-edit ex-os-edit ex-os-hex", number: true, label: label, tip: W.Pad_Lighting_HexTooltip });
         hex.addEventListener("keydown", function (e) { if (e.key === "Enter") hex.commit(); });
         rowOf(r, [swatch, hex, P.reset(m, hexProp, label)]);
         r.picker = picker;

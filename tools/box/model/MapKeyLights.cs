@@ -71,7 +71,7 @@ namespace PadForge.Views
             vm.MapKeyLightsDialog = dialog;
         }
 
-        /// <summary>Map Key Lights (DevicesPage.xaml 2793-2795), a page
+        /// <summary>Map Key Lights (DevicesPage.xaml 2794-2796), a page
         /// call.</summary>
         internal void MapKeyLights() => MapKeyLights_Click(this, new RoutedEventArgs());
     }

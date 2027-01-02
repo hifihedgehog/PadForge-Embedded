@@ -61,7 +61,7 @@ namespace PadForge.Views
             vm.RegisterNfcTagDialog = dialog;
         }
 
-        /// <summary>Register / Manage NFC Tags (DevicesPage.xaml 2781-2783), a
+        /// <summary>Register / Manage NFC Tags (DevicesPage.xaml 2782-2784), a
         /// page call. WPF's ShowDialog turns off the program's other windows,
         /// so a second dialog cannot open while one is up, and here the call
         /// makes none: a dialog listens for tags from its constructor

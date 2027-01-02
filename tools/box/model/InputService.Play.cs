@@ -27,7 +27,7 @@ namespace PadForge.Services
         {
             var sessions = RemotePlaySessions.Shared;
             string none = new RemotePlayTalk(sessions, new RemotePlayHost(sessions))
-                .Words(new RemotePlayNews(null, RemotePlayEnd.NoScreen, default)).ToJsonString();
+                .Words(new RemotePlayNews(null, RemotePlayEnd.NoScreen, default), null).ToJsonString();
             talk.MessageArrived = _ => talk.End(none);
         }
 

@@ -28,6 +28,7 @@ using PadForge.Engine;
 using PadForge.Resources.Strings;
 using PadForge.Services;
 using PadForge.ViewModels;
+using SkiaSharp;
 
 static class ShellCheck
 {
@@ -70,16 +71,19 @@ static class ShellCheck
 
     // ----- files ------------------------------------------------------------
 
-    /// <summary>Bytes a browser takes for a picture of the kind. Nothing here
-    /// decodes one.</summary>
-    static byte[] Png(int n, int length = 40) => Picture([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A], n, length);
-    static byte[] Jpeg(int n, int length = 40) => Picture([0xFF, 0xD8, 0xFF, 0xE0], n, length);
+    /// <summary>A small picture of the kind, another one for each number, and
+    /// as long as asked for: what follows a picture's end is not read.</summary>
+    static byte[] Png(int n, int length = 0) => Picture(SKEncodedImageFormat.Png, n, length);
+    static byte[] Jpeg(int n, int length = 0) => Picture(SKEncodedImageFormat.Jpeg, n, length);
 
-    static byte[] Picture(byte[] head, int n, int length)
+    static byte[] Picture(SKEncodedImageFormat kind, int n, int length = 0, int width = 8)
     {
-        var bytes = new byte[length];
+        using var bitmap = new SKBitmap(width, 8);
+        bitmap.Erase(new SKColor((byte)(n * 37), (byte)(n * 91 + 5), (byte)(200 - n)));
+        using var data = bitmap.Encode(kind, 90);
+        byte[] picture = data.ToArray(), bytes = new byte[Math.Max(length, picture.Length)];
         new Random(n).NextBytes(bytes);
-        head.CopyTo(bytes, 0);
+        picture.CopyTo(bytes, 0);
         return bytes;
     }
 
@@ -314,6 +318,8 @@ static class ShellCheck
         ("a zip cut off in the middle", () => Pictures(Png(1), Jpeg(2), Png(3))[..200], ShellFault.NotAShell),
         ("a zip without its settings", () => Zip(("front.png", Png(1))), ShellFault.NotAShell),
         ("a zip without a picture it names", () => Zip(("shell.json", Json("{" + Head + ",\"front\":\"front.png\"}"))), ShellFault.NotAShell),
+        ("a picture that is none", () => Pictures([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 1, 2, 3, 4], Jpeg(2), Png(3)), ShellFault.NotAShell),
+        ("a picture too long to be painted", () => Pictures(Png(1), Picture(SKEncodedImageFormat.Png, 2, width: ShellComposer.LongestSide + 1), Png(3)), ShellFault.NotAShell),
         ("broken settings", () => Json("{" + Head + ",\"colors\":{\"shell\":"), ShellFault.NotAShell),
         ("a color that is none", () => Json("{" + Head + ",\"colors\":{\"shell\":\"blue\"}}"), ShellFault.NotAShell),
         ("another program's file", () => Json("{\"padforgeTheme\":1,\"name\":\"Ocean\"}"), ShellFault.NotAShell),
@@ -335,6 +341,12 @@ static class ShellCheck
             Is("read from a file, " + what, ShellFile.Read(file).Fault.ToString(), fault.ToString());
         }
         Is("a file that is not there", ShellFile.Read(Path.Combine(folder, "None.pfshell")).Fault.ToString(), "Missing");
+        // One that changed is read on a thread of the pool, where its pictures
+        // are opened on a thread of their own.
+        string good = Path.Combine(folder, "Good.pfshell");
+        File.WriteAllBytes(good, Pictures(Png(1), Jpeg(2), Png(3)));
+        Is("a file with pictures", ShellFile.Read(good).Fault.ToString(), "None");
+        Is("  and on a thread of the pool", Task.Run(() => ShellFile.Read(good)).Result.Fault.ToString(), "None");
         Directory.Delete(folder, true);
     }
 
@@ -435,7 +447,7 @@ static class ShellCheck
         while (!holds())
         {
             if (clock.Elapsed > TimeSpan.FromSeconds(20)) return false;
-            Thread.Sleep(20);
+            System.Threading.Thread.Sleep(20);
         }
         return true;
     }

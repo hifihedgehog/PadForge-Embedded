@@ -1,6 +1,6 @@
 // Reads the page under a right-to-left language: what
 // PadForge keeps left to right there (its FlowDirection="LeftToRight"
-// places and Common/TextDirection.cs at bb59658c8) against the page's
+// places, Common/TextDirection.cs and Common/BidiText.cs) against the page's
 // counterparts.
 //
 // First a probe in a right-to-left box of this page: TextDirection's own
@@ -88,11 +88,13 @@
     }
 
     // -- The probe --
-    // TextDirection's examples (TextDirection.cs 17-31, 216-241): a name
-    // with a year in brackets, a name and its license before Arabic, a
-    // number label, a value with its minus, a sentence, a value and its
-    // unit, a file's name that begins with a number in Arabic, without and
-    // with brackets, and a cut name.
+    // The examples of TextDirection.cs (11-31, 248-272) and of BidiText.cs:
+    // a name with a year in brackets, a name and its license before Arabic,
+    // a number label, a value with its minus, a sentence, a value and its
+    // unit, in Arabic a file's name that begins with a number, without and
+    // with brackets, a number before a name, a word that begins with a
+    // number, such a name before a comma, and a cut name. Two numbers with
+    // their units and a year before a name keep the line's order.
     function probe() {
         var host = document.createElement("div");
         host.dir = "rtl";
@@ -106,6 +108,11 @@
             { key: "minus", text: "-6.5" },
             { key: "name with its number", text: arabic + " 64 Audio U12t.txt", from: 5 },
             { key: "the same with brackets", text: arabic + " 64 Audio U12t (1).txt", from: 5 },
+            { key: "number before a name", text: arabic + " 360 Controller", from: 5 },
+            { key: "word with its number", text: arabic + " 64-bit Windows 11", from: 5 },
+            { key: "name before a comma", text: arabic + " 2.4 GHz Xbox 360, 2 " + arabic, from: 5, upTo: 21, keeps: true },
+            { key: "size and rate", text: arabic + " 1920 x 1080 60 Hz", from: 5, keeps: true },
+            { key: "year before a name", text: arabic + " 2021 Jan Schmidt", from: 5, keeps: true },
             { key: "sentence", text: "Choose your preferred display language." },
             { key: "value and unit", text: "100 Hz" },
             { key: "cut name", text: "Nintendo Switch Pro Controller", cut: true }
@@ -121,7 +128,8 @@
             if (window.BoxPageText) {
                 window.BoxPageText.apply(el);
                 r.flipped = window.BoxPageText.flipped(el);
-                r.after = read();
+                // What keeps the line's order has no sign put into it.
+                r.after = c.keeps ? el.textContent === c.text : read();
             }
             res[c.key] = r;
         });
@@ -136,6 +144,13 @@
             if (window.BoxPageText) window.BoxPageText.apply(box);
             res["box, " + side] = { after: numberReads(box, side === "start" ? "right" : "left") };
         });
+        // A box for a color, which begins with a sign and holds letters.
+        var color = document.createElement("input");
+        color.setAttribute("data-number", "");
+        color.value = "#FF4D1C";
+        host.appendChild(color);
+        if (window.BoxPageText) window.BoxPageText.apply(color);
+        res["box of a color"] = { after: numberReads(color, "right") };
         // The dir attribute on a drawing, in a right-to-left box.
         var svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
         svg.setAttribute("dir", "ltr");
@@ -159,7 +174,7 @@
 
     function reads(fd, fw) {
         var r = { pins: {}, units: 0, flipped: 0, missed: [] };
-        var boxes = qa('input[inputmode="decimal"], input[inputmode="numeric"]', fd);
+        var boxes = qa('input[inputmode="decimal"], input[inputmode="numeric"], input[data-number]', fd);
         r.boxes = boxes.length;
         r.boxesOff = boxes.filter(function (b) { return !numberReads(b); }).length;
         PINS.forEach(function (sel) {
@@ -317,7 +332,7 @@
             if (a.text && b.text) {
                 // A text the helper turned left to right keeps its side while
                 // it fits, and a cut one starts at the left, its ellipsis at
-                // its end (TextDirection.cs 216-224).
+                // its end (TextDirection.cs 349-369).
                 var cut = fw.BoxPageText && fw.BoxPageText.flipped(pt.el) && a.text.w > a.me.w + 0.5;
                 var dt = (pt.ownLtr || cut ? (a.text.l - a.me.l) - (b.text.l - b.me.l) : (a.me.r - a.text.r) - (b.text.l - b.me.l));
                 if (Math.abs(a.text.w - b.text.w) <= 1.5 && Math.abs(dt) > 1.5) note(res.groups, "text of " + keyOf(pt.el), dt);
@@ -495,7 +510,7 @@
             if (r.lBeforeR === false) fails.push(name + " the stick pair stands R before L");
             if (r.pillLeft === false || r.dotsInOrder === false) fails.push(name + " the tile face is mirrored");
             if (r.units !== r.flipped) fails.push(name + " " + (r.units - r.flipped) + " of " + r.units + " units not flipped");
-            if (r.boxesOff) fails.push(name + " " + r.boxesOff + " of " + r.boxes + " boxes put a minus behind its number");
+            if (r.boxesOff) fails.push(name + " " + r.boxesOff + " of " + r.boxes + " boxes put a sign behind its number");
         }
         if (unread.length) out.notes.push("not read, since slot 1 does not offer them: " + unread.join(", "));
         if (EXTRAS) {

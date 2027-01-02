@@ -357,7 +357,7 @@
             for (var wide of [360, 645, 700, 905, 960, 1180]) {
                 await B.viewSize(wide, 900);
                 await B.sleep(250);
-                var room = q(".eq-buttons", eq).parentElement.getBoundingClientRect(), past = qa(".eq-grid-row > *, .eq-buttons > *", eq).filter(shows).filter(function (e) {
+                var room = q(".eq-buttons", eq).parentElement.getBoundingClientRect(), past = qa(".eq-head > *, .eq-band > .eq-cell > *, .eq-buttons > *", eq).filter(shows).filter(function (e) {
                     var r = e.getBoundingClientRect();
                     return r.width > 0 && (r.right > room.right + 0.5 || r.left < room.left - 0.5);
                 });

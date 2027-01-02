@@ -333,7 +333,7 @@
         var folders = BoxModel3D.assetFolders(pad.ProfileId, type);
         if ((type === "Nintendo" || type === "Extended") && !folders.dedicated) return null;
         return { flat: s.LiveArt && Array.isArray(s.LiveArt.Layers) ? s.LiveArt.$id : null, model: folders.name3D,
-            preset: pad.ProfileId, appearances: pad.Model3DAppearances, mode: pictureMode() };
+            appearances: pad.Model3DAppearances, mode: pictureMode() };
     }
 
     // PadViewModel.MappedDeviceInfo (PadViewModel.cs 1225-1402).
@@ -1235,7 +1235,7 @@
         if (!art) return null;
         if (art.pending) return { kind: "wait", key: "" };
         if (art.mode !== "2d" && can3D()) {
-            var key = BoxModel3D.colorwayKey(art.model, art.appearances, art.preset);
+            var key = BoxModel3D.colorwayKey(art.model, art.appearances);
             if (key === null) return { kind: "wait", key: "" };
             if (!noModel[key]) return { kind: "3d", key: key };
         }
@@ -1595,7 +1595,7 @@
         // The name trims, so under a right-to-left language a name with no
         // Hebrew or Arabic letter reads left to right in its place, as
         // TextDirection flips MarqueeLabel's resting copy (TextDirection.cs
-        // 222-228 and 264-283).
+        // 300-302 and 349-369).
         if (document.documentElement.dir === "rtl" && window.BoxPageText.wouldFlip(slot.preset, true)) {
             preset.dir = "ltr";
             preset.style.textAlign = "right";
@@ -1629,7 +1629,14 @@
         var f = Icons.flame(round ? 12.5 : 11.5, slot.heat === "Forging" ? "lit" : slot.heat === "Waiting" ? "cooling" : "cold", 1.2);
         if (slot.initializing) f.classList.add("flash");
         p.appendChild(f);
-        if (!round) p.appendChild(polite(h("span", "home-power-word", slot.word)));   // 1021
+        if (!round) {
+            var word = p.appendChild(polite(h("span", "home-power-word", slot.word)));   // 1021
+            // Cut short, the word is its own tooltip (IsPillCut).
+            word.addEventListener("pointerenter", function () {
+                if (word.scrollWidth > word.clientWidth) word.title = word.textContent;
+                else word.removeAttribute("title");
+            });
+        }
         return p;
     }
 

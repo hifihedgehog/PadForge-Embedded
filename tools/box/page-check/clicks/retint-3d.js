@@ -1,7 +1,7 @@
 // Checks that the controller page's 3D view makes its glows again in the
 // accent of a look put on while it shows (viewer3d.js onLook and
-// retintAccentHighlights, ControllerModelBase.cs 650-672 and
-// ControllerModelView.xaml.cs 170-177). The run opens the first
+// retintAccentHighlights, ControllerModelBase.cs 637-659 and
+// ControllerModelView.xaml.cs 171-178). The run opens the first
 // controller's page in 3D, with the 2D/3D button put back after, and moves
 // the pointer over a grid of points. A lit part's color is one only the
 // frame with it lit hands to WebGL. It takes one point whose lit frame
@@ -119,7 +119,7 @@
         window.addEventListener("padforge-look-applied", function () { applied = true; });
         // A part held lit while the look goes on is drawn in the new
         // material when its geometry holds the highlight itself
-        // (ControllerModelBase.cs 667-668). A stick's ring and a bumper
+        // (ControllerModelBase.cs 654-655). A stick's ring and a bumper
         // glow in a material of their own (ModelGlow.cs 182-239),
         // which keeps the old accent until the part is lit again, in
         // PadForge as here. So each point is held lit across a look change

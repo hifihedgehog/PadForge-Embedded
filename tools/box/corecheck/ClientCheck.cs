@@ -928,8 +928,18 @@ static partial class ClientCheck
         box.Pads.Press(PadKey.Back);
         Comes("Back closes it", () => box.Client.Page == null && box.Screen.Shown.Empty && !box.Pads.Held);
 
+        // The PC's displays change while its picture is shown: it says so in a
+        // word of its own, and the pick stays.
         box.Pads.Look(PadGlance.Both);
         Comes("and it opens again", () => box.Pads.Held && box.Client.Page?.Id == "menu");
+        const string Rest = "Sound off, Pointer Size 2.0\xD7, Stop)";
+        pc.Say("""{"type":"displays","displays":[{"id":"\\\\.\\DISPLAY1","width":2560,"height":1440,"main":true,"rate":60},{"id":"\\\\.\\DISPLAY2","width":3840,"height":2160,"main":false,"rate":60}]}""");
+        Comes("a display with another size", () => box.Shows, "Desk / Playing (>Keep Playing, Quality Best Picture, Display Display 2 (3840 x 2160), " + Rest);
+        pc.Say("""{"type":"displays"}""");
+        Comes("a PC that has none left to pick from", () => box.Shows, "Desk / Playing (>Keep Playing, Quality Best Picture, " + Rest);
+        Is("and the PC hears nothing of it", pc.HeardNothing);
+        pc.Say("""{"type":"displays","displays":[{"id":"\\\\.\\DISPLAY2","width":1920,"height":1080,"main":true},{"id":"\\\\.\\DISPLAY3","width":1280,"height":720}]}""");
+        Comes("and two again", () => box.Shows, "Desk / Playing (>Keep Playing, Quality Best Picture, Display Display 2 (1920 x 1080), " + Rest);
         box.Pads.Press(PadKey.Down, PadKey.Down, PadKey.Down, PadKey.Down, PadKey.Down, PadKey.Accept);
         Is("Stop leaves", pc.Next(), Leaves);
         Comes("the first page is back, and the screen has the controllers", () => box.Shows == FirstPage && box.Pads.Held);

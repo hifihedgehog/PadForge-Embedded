@@ -620,7 +620,7 @@ namespace Wpf.Ui.Appearance
     /// <summary>WPF UI's accent manager (src/Wpf.Ui/Appearance/
     /// ApplicationAccentColorManager.cs 162-203 and 253-383 at 4.3.0,
     /// lepoco/wpfui, MIT) on the path PadForge's two calls take
-    /// (EmberTheme.cs 73 and 591). Each names its accent and no glass color,
+    /// (EmberTheme.cs 73 and 601). Each names its accent and no glass color,
     /// so the three shades come from WPF UI's color math alone
     /// (ColorExtensions.cs 54-59, 151-193, 255-302, 331-396 and 448-485), ported
     /// below with its float steps.</summary>

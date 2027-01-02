@@ -15,7 +15,8 @@
 //   (PadViewModel.AudioDsp.cs 331-357) and shown as floats in "0.##" and
 //   "0.###", each clear of its box's border and whole. Its picker, check
 //   box and five resets (SettingResetCommands.cs 1333-1380), and Remove
-//   Band.
+//   Band. In a card too narrow for one line a row takes two, the grid's
+//   head is gone and each field has its name over it.
 // - The curve: its grid, numbers, line and a handle per band, hollow for a
 //   band that is off. A drag of a handle writes the frequency and gain the
 //   pointer's place gives (EqCurveControl.cs 283-294), and the wheel over
@@ -316,6 +317,31 @@
             if (lead < 8 || b.scrollWidth > b.clientWidth)
                 throw new Error("column " + c + "'s number starts " + lead + " from its box's border and takes " + b.scrollWidth + " of " + b.clientWidth);
         });
+        B.step("a wide card and narrow ones");
+        function over() { return Array.prototype.map.call(r0.children, function (cell) { var n = cell.querySelector(".eq-field-name"); return shown(n) ? n.textContent.trim() : null; }); }
+        var gridHead = one(line, ".eq-head", "the grid's head");
+        try {
+            await B.viewSize(1200, 1000);
+            await B.sleep(300);
+            var rooms = [r0.getBoundingClientRect().width];
+            if (!shown(gridHead) || over().some(function (n) { return n !== null; })) throw new Error("bands with a room of " + Math.round(rooms[0]) + " have the names " + JSON.stringify(over()) + " over their fields, and the grid's head " + (shown(gridHead) ? "shows" : "is gone"));
+            for (var wide of [1600, 600, 360]) {
+                await B.viewSize(wide, 1000);
+                await B.sleep(300);
+                var box = r0.getBoundingClientRect(), room = "with a room of " + Math.round(box.width);
+                rooms.push(box.width);
+                if (shown(gridHead)) throw new Error(room + " the bands keep the grid's head");
+                if (JSON.stringify(over()) !== JSON.stringify(W.heads.concat([""]))) throw new Error(room + " over the fields stands " + JSON.stringify(over()));
+                Array.prototype.forEach.call(r0.children, function (cell, at) {
+                    var n = cell.querySelector(".eq-field-name").getBoundingClientRect(), f = cell.lastElementChild.getBoundingClientRect();
+                    if (f.height < 1 || n.bottom > f.top + 0.5 || f.right > box.right + 0.5 || f.left < box.left - 0.5) throw new Error(room + " field " + at + " stands from " + (f.left - box.left).toFixed(1) + " to " + (f.right - box.left).toFixed(1) + ", " + (f.top - n.bottom).toFixed(1) + " under its name");
+                });
+                [2, 3, 4].forEach(function (c) { var b = boxOf(r0, c); if (b.scrollWidth > b.clientWidth) throw new Error(room + " column " + c + "'s number takes " + b.scrollWidth + " of " + b.clientWidth); });
+                if (window.cdpShot) { window.cdpShot(JSON.stringify({ name: "room-" + Math.round(box.width) })); await B.sleep(500); }
+            }
+            out.notes.push("the bands on one line with a room of " + Math.round(rooms[0]) + ", on two with " + rooms.slice(1).map(Math.round).join(", "));
+        } finally { await B.viewSize(); }
+        await B.sleep(300);
         rec(13283, "the row's Frequency box writes 250.125, shown as 250.13, and 21600 for a typed 30000. Read on a fresh connection");
         rec(13288, "the row's Gain box writes 3.456, shown as 3.46, and -30 for a typed -50. Read on a fresh connection");
         rec(13293, "the row's Q box writes 1.23456, shown as 1.235, and 0.05 for a typed 0. Read on a fresh connection");

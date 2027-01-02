@@ -185,6 +185,9 @@ namespace System.Windows.Threading
         }
 
         public static Dispatcher CurrentDispatcher => t_current ??= new Dispatcher(Thread.CurrentThread);
+        /// <summary>A thread's dispatcher, or null while it has none. Only the
+        /// calling thread is ever asked for.</summary>
+        public static Dispatcher FromThread(Thread thread) => thread == Thread.CurrentThread ? t_current : null;
 
         /// <summary>The dispatcher of the thread that calls it, made for it
         /// if it has none: the box calls this on its model thread first.</summary>

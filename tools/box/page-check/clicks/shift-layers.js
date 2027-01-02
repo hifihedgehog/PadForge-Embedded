@@ -11,11 +11,11 @@
 // Layer opens the confirm again, and the confirm's action deletes the layer.
 // The window's values print as booleans and counts. PadForge's delete
 // disables and untags every pad's macros on the layer, walking the main
-// window's pads (PadPage.xaml.cs 4609-4619). With walk set, the run makes
+// window's pads (PadPage.xaml.cs 4646-4656). With walk set, the run makes
 // slot 2 as Add a Controller's Xbox tile does, puts a macro of slot 2 on
 // the layer too, and deletes slot 2 at the end unless keep2 is set. With
 // author set, it turns on NoInherit for the first grid row while the layer
-// is shown, as the row's switch does (PadPage.xaml 1645-1646), so the layer
+// is shown, as the row's switch does (PadPage.xaml 1669-1670), so the layer
 // holds one authored row when it is deleted.
 // Everything else it made is removed at the end, whatever happened before.
 //

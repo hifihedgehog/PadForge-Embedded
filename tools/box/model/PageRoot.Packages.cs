@@ -1,10 +1,10 @@
-// The Sound Packages and Icon Packages cards (PadPage.xaml 13554-13591 and
-// 17556-17610): the registries they list, with Add, Create and Remove. On
+// The Sound Packages and Icon Packages cards (PadPage.xaml 13583-13620 and
+// 17585-17639): the registries they list, with Add, Create and Remove. On
 // Windows a package is a file the user keeps where they choose, and the
 // registry names its path (SoundPackageManager.cs 9-27). On the box the
 // user's file comes from the page, so the box keeps it beside the program,
 // the place PadForge's own words give for packages that stay portable
-// (Pad_Audio_Packages_Desc, Strings.resx 4756) and where it lands a
+// (Pad_Audio_Packages_Desc, Strings.resx 4757) and where it lands a
 // profile's bundled packages (ProfileTransfer.cs 278-293), and registers
 // it there. Create writes the new package there as well, registers it, and
 // hands the page a copy, as a save dialog's file goes to the page
@@ -29,14 +29,14 @@ public sealed partial class PageRoot
 {
     /// <summary>The packages each card lists, as RefreshSoundPackages and
     /// RefreshIconPackages hand them to the cards' lists (PadPage.xaml.cs
-    /// 3138-3143 and 3201-3206).</summary>
+    /// 3175-3180 and 3238-3243).</summary>
     public IReadOnlyList<SoundPackageManager.PackageRef> SoundPackages => SoundPackageManager.Packages;
     public IReadOnlyList<IconPackageManager.PackageRef> IconPackages => IconPackageManager.Packages;
 
     partial void WirePackages()
     {
         // The page's lists follow each registry, as PadPage's do
-        // (PadPage.xaml.cs 568-573, 3132-3143 and 3195-3206).
+        // (PadPage.xaml.cs 571-576, 3169-3180 and 3232-3243).
         SoundPackageManager.RegistryChanged += (_, _) => Raise(nameof(SoundPackages));
         IconPackageManager.RegistryChanged += (_, _) => Raise(nameof(IconPackages));
     }

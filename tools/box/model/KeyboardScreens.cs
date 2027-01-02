@@ -76,7 +76,7 @@ namespace PadForge.Views
 {
     public partial class DevicesPage
     {
-        /// <summary>The Screen button's Click (DevicesPage.xaml 2816-2818),
+        /// <summary>The Screen button's Click (DevicesPage.xaml 2817-2819),
         /// which runs KeyboardScreen_Click (DevicesPage.xaml.cs 1079-1080,
         /// lines.json DevicesPage.KeyboardScreens.cs).</summary>
         internal void KeyboardScreen() => KeyboardScreen_Click(this, new RoutedEventArgs());
@@ -355,7 +355,7 @@ namespace PadForge.Views
             _copies.Clear();
         }
 
-        /// <summary>The mode's reset (KeyboardScreenDialog.xaml 74).</summary>
+        /// <summary>The mode's reset (KeyboardScreenDialog.xaml 75).</summary>
         internal void PressResetMode()
         {
             if (Shut) return;

@@ -273,7 +273,8 @@ html[dir="rtl"] .pv-touch { direction: rtl; }
 /* The 2D view's legend (ControllerModel2DView.xaml 20-24 and
    .Annotations.cs): a layer over the drawing, under the ring and the
    buttons, outside the drawing's scale, where only the chips take the
-   pointer. A chip is 20 tall, corners 6, a line of 1 and 6 by 1 inside,
+   pointer. A chip is 20 tall, 18 at the least in a low picture, corners 6, a
+   line of 1 and 6 by 1 inside,
    steel raised with the soft steel line, its name at 12 in the tabular
    figures in the secondary text (659-697, LegendColumn.cs 28). A leader
    is a cold line of 1 at 0.40 (699-706). The wiring strip at the foot has
